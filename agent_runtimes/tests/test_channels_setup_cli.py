@@ -777,3 +777,44 @@ def test_install_and_app_create_name_setup(world):
         assert f"agent channels {kind} setup <deployment-uid>" in said.output
     said = _run("slack", "ls")
     assert "agent channels slack setup <deployment-uid>" in said.output
+
+
+def _words(output: str) -> str:
+    """An output's words, whatever the width its help was drawn at."""
+    return " ".join(output.replace("│", " ").split())
+
+
+def test_setup_is_listed_first_and_says_what_own_app_spares(world):
+    for kind, spared in (
+        ("slack", "A Slack app that exists already (its id): none is created."),
+        (
+            "discord",
+            "A Discord application that exists already (its id): its id is not asked.",
+        ),
+        ("whatsapp", "A Meta app that exists already (its id): its id is not asked."),
+    ):
+        listed = _run(kind, "--help").output
+        names = [
+            line.replace("│", " ").split()[0]
+            for line in listed.split("Commands", 1)[1].splitlines()[1:]
+            if line.replace("│", " ").split()
+        ]
+        assert names[0] == "setup", listed
+        assert {"ls", "install", "app"} <= set(names)
+        assert spared in _words(_run(kind, "setup", "--help").output)
+    assert world["asked"] == []
+
+
+def test_app_create_and_install_say_what_setup_says(world):
+    # One sentence for each lesson of a console, said by `setup` and by hand alike.
+    said = _run("discord", "setup", LIVE, answers=DISCORD_ANSWERS).output
+    by_hand = _run("discord", "app", "create", "--name", "Desk").output
+    for lesson in (
+        'name it Desk (Discord may ask "Are you human?").',
+        '("Private application cannot have a default authorization link").',
+        command.DISCORD_CHANNEL_ID_SAID,
+    ):
+        assert lesson in said and lesson in by_hand
+    by_hand = _run("whatsapp", "app", "create", "--name", "Desk").output
+    assert command.WHATSAPP_NUMBER_SAID.partition(": ")[2] in by_hand
+    assert f"{command.VERIFY_TOKEN_SHAPE}, given" in by_hand

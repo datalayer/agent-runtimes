@@ -94,6 +94,7 @@ from typing import (
 from urllib.parse import urlencode
 
 import typer
+from typer.core import TyperGroup
 
 if TYPE_CHECKING:
     from rich.text import Text
@@ -232,6 +233,8 @@ class Kind:
     own_app: str
     where: str
     install_with: str
+    #: What became of an installation made through an app Datalayer shared.
+    before_said: str = ""
 
     @property
     def command(self) -> str:
@@ -284,6 +287,10 @@ DISCORD = Kind(
     own_app="Discord application",
     where="in Discord",
     install_with="--public-key <public-key> --channel <channel-id>",
+    before_said=(
+        "An agent installed before, through an application Datalayer shared,"
+        " is installed again through yours."
+    ),
 )
 WHATSAPP = Kind(
     name="whatsapp",
@@ -298,8 +305,65 @@ WHATSAPP = Kind(
     own_app="Meta app",
     where="on WhatsApp",
     install_with="--support <how to reach you> --privacy https://…",
+    before_said=(
+        "A number connected before, through an app Datalayer shared,"
+        " is installed again through yours."
+    ),
 )
 KINDS: Dict[str, Kind] = {one.name: one for one in (SLACK, DISCORD, WHATSAPP)}
+
+
+# --- what each console teaches: said once, by `setup`, `app create` and `install` alike ---
+
+#: How a person links their Datalayer account in Slack.
+SLACK_FIRST_MENTION = (
+    "the first mention posts a link that connects your Datalayer account:"
+    " it works once, for ten minutes"
+)
+#: How a Discord channel's id is copied.
+DISCORD_CHANNEL_ID_SAID = (
+    "in Discord, turn on Developer Mode (User Settings, Advanced), then"
+    " right-click the channel and choose Copy Channel ID"
+)
+#: The number a Meta app answers on, and what Meta checks of it.
+WHATSAPP_NUMBER_SAID = (
+    "Add your business's number: in the app's WhatsApp setup, with its"
+    " display name and the code Meta sends to it, and add a payment method to"
+    " the WhatsApp account. Wait for Meta to verify the display name: the"
+    " install refuses a number whose name Meta has not verified."
+)
+#: The shape of a webhook verify token, as WHATSAPP_VERIFY_TOKEN checks it.
+VERIFY_TOKEN_SHAPE = "8 to 256 printable characters, with no space"
+
+
+def slack_request_url_said(app_id: str, url: str = "") -> str:
+    """The step that verifies a Slack app's Request URL, on Event Subscriptions."""
+    url = url or f"{_slack_url()}/slack/apps/{app_id}/events"
+    return (
+        f"Verify its Request URL: open {SLACK_APPS}/{app_id}/event-subscriptions ;"
+        f" the Request URL is {url} (paste it there if it is not) and Slack says"
+        " Verified. If Slack says the URL did not respond, press Retry. Then"
+        " Save Changes."
+    )
+
+
+def discord_create_said(name: str) -> str:
+    """The step that creates a Discord application, which a person does."""
+    return (
+        f"Create the Discord application: open {DISCORD_APPS} , choose New"
+        f' Application and name it {name} (Discord may ask "Are you human?").'
+    )
+
+
+def discord_private_said(app_id: str) -> str:
+    """The step that makes a Discord application private, in the order Discord takes."""
+    page = f"{DISCORD_APPS}/{app_id}"
+    return (
+        f"Make it private: open {page}/installation , set Install Link to"
+        f" None and save; then open {page}/bot , turn Public Bot off and save."
+        " In that order: Discord refuses the second before the first"
+        ' ("Private application cannot have a default authorization link").'
+    )
 
 
 # --- what an installation says (pure) -------------------------------------------------
@@ -776,9 +840,17 @@ app = typer.Typer(
 )
 
 
+class _SetupFirst(TyperGroup):
+    """A channel's commands as `--help` lists them: `setup`, the easy way, first."""
+
+    def list_commands(self, ctx: Any) -> List[str]:
+        return sorted(super().list_commands(ctx), key=lambda name: name != "setup")
+
+
 def _group(kind: Kind, help_text: str) -> typer.Typer:
     group = typer.Typer(
         name=kind.name,
+        cls=_SetupFirst,
         help=help_text,
         no_args_is_help=True,
         pretty_exceptions_show_locals=False,
@@ -1015,6 +1087,7 @@ def _own_app(kind: Kind, own_app: str, agent: str) -> str:
             f"Installing an agent {kind.where} takes a {kind.own_app} of your own:"
             f" {kind.setup_said(agent)} does it step by step; or run"
             f" {kind.two_commands(agent)}."
+            + (f" {kind.before_said}" if kind.before_said else "")
         )
     return own_app
 
@@ -1833,9 +1906,8 @@ def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
         f"Install it in your workspace: open {page}/install-on-team and choose Allow.",
         secrets,
         f"Ship an agent through it: `{SLACK.command} install <deployment-uid> --own-app {app_id} {SLACK.install_with}`",
-        f"Verify its Request URL: open {page}/app-manifest and choose to verify the"
-        " URL (Slack verifies a URL set by a manifest only when asked, and Datalayer"
-        " answers once the agent is shipped, the step before).",
+        f"{slack_request_url_said(app_id)} Datalayer answers Slack once the agent is"
+        " shipped, the step before.",
         f"Invite it to the channel, in Slack: `/invite @{name}`",
     ]
 
@@ -2111,10 +2183,10 @@ def install_command(
             ("bot events", ", ".join(connected.get("bot_events") or []), ""),
         ],
         [
-            f"Verify its Request URL: open {SLACK_APPS}/{own_app}/app-manifest and choose to"
-            " verify the URL (the request URL above is the one in its Event Subscriptions and"
-            " Interactivity).",
+            slack_request_url_said(own_app, str(connected.get("request_url") or "")),
             f"Invite it to {'the channel' if channel else 'a channel'}, in Slack: `/invite @{name}`",
+            f"Link your Datalayer account, in Slack: mention `@{name}` in that channel"
+            f" ({SLACK_FIRST_MENTION}).",
             f"Ask it, in that channel: `@{name} what can you do?`",
         ],
     )
@@ -2240,12 +2312,13 @@ def discord_app_create_command(
         name,
         "Discord lets no program create an application",
         [
-            f"Create the application: open {DISCORD_APPS} , choose New Application and name it {name}.",
+            discord_create_said(name),
             "Copy its Application ID and its Public Key: both are on its General Information page (neither is a secret).",
-            "Make its bot token: on its Installation page set Install Link to None and save (Discord refuses a"
-            " private bot with an install link), on its Bot page turn Public Bot off and save, choose Reset Token, then give"
+            discord_private_said("<app-id>"),
+            f"Make its bot token: open {DISCORD_APPS}/<app-id>/bot , choose Reset Token, then give"
             f" the token without echo with `read -rs {DISCORD_BOT_TOKEN_ENV} && export {DISCORD_BOT_TOKEN_ENV}`",
             f"Add its bot to your server: open {_discord_add_url('<app-id>')} , choose the server and Authorize.",
+            f"Copy the channel's id: {DISCORD_CHANNEL_ID_SAID}.",
             f"Ship an agent through it: `{DISCORD.command} install <deployment-uid> --own-app <app-id> {DISCORD.install_with}`",
             "Set its Interactions Endpoint URL: paste the address the step before printed on the"
             " General Information page and save (Discord verifies it at once).",
@@ -2323,7 +2396,8 @@ def discord_install_command(
     says each step). `--own-app ID --public-key KEY` name it; without
     `--own-app` nothing is asked and the two commands to run are said. The
     agent answers in the one channel `--channel ID` names, else in any channel
-    of the server.
+    of the server. An agent installed before, through an application Datalayer
+    shared, is installed again through yours.
 
     Add the application's bot to your server with the link printed. Its bot
     token is read from DISCORD_BOT_TOKEN, else asked without echo, and sent to
@@ -2474,8 +2548,7 @@ def whatsapp_app_create_command(
         [
             f"Create the app: open {META_APPS}/creation/ , under your business portfolio,"
             f" name it {name}, and add the WhatsApp product to it.",
-            "Add your business's number: in the app's WhatsApp setup, with its display name and"
-            " the code Meta sends to it, and add a payment method to the WhatsApp account.",
+            WHATSAPP_NUMBER_SAID,
             f"Make a system user's token: open {META_BUSINESS} and, under System users, add a"
             " system user with full control of the app and of the WhatsApp account, then choose"
             " Generate new token with whatsapp_business_messaging, whatsapp_business_management"
@@ -2483,7 +2556,7 @@ def whatsapp_app_create_command(
             f" `read -rs {WHATSAPP_TOKEN_ENV} && export {WHATSAPP_TOKEN_ENV}`",
             "Give the app's secret: copy the App ID and the App secret from the app's basic settings,"
             f" then give the secret without echo with `read -rs {META_APP_SECRET_ENV} && export {META_APP_SECRET_ENV}`",
-            "Choose a webhook verify token, if you want your own: 8 to 256 characters with no space, given"
+            f"Choose a webhook verify token, if you want your own: {VERIFY_TOKEN_SHAPE}, given"
             f" without echo with `read -rs {WHATSAPP_VERIFY_TOKEN_ENV} && export {WHATSAPP_VERIFY_TOKEN_ENV}`"
             " (with none, the next step makes one and keeps it in a file only you read)",
             f"Ship an agent through it: `{WHATSAPP.command} install <deployment-uid> --own-app <app-id> {WHATSAPP.install_with}`",
@@ -2503,7 +2576,7 @@ def _verify_token(app_id: str) -> Tuple[str, Optional[Path]]:
     if given:
         if not WHATSAPP_VERIFY_TOKEN.match(given):
             raise ChannelsRefused(
-                f"{WHATSAPP_VERIFY_TOKEN_ENV} is 8 to 256 printable characters, with no space."
+                f"{WHATSAPP_VERIFY_TOKEN_ENV} is {VERIFY_TOKEN_SHAPE}."
             )
         return given, None
     path = _apps_home(WHATSAPP) / f"{app_id}.json"
@@ -2614,7 +2687,8 @@ def whatsapp_install_command(
     WHATSAPP_VERIFY_TOKEN; with none, one is made and kept in a file only you
     read (~/.datalayer/whatsapp/<app id>.json), never printed. The agent
     answers in the number's 1:1 chats, and in any group of the number, or only
-    in the group `--group` names.
+    in the group `--group` names. A number connected before, through an app
+    Datalayer shared, is installed again through yours.
 
     Once connected, the callback URL and the webhook fields are printed: you
     save them, with the verify token, in the app's dashboard at Meta.
@@ -2771,7 +2845,7 @@ SETUP_SECRETS: Dict[str, Tuple[Tuple[str, str, "re.Pattern[str]", str], ...]] = 
         (WHATSAPP_PIN_ENV, "number's six-digit PIN", WHATSAPP_PIN, "WhatsApp"),
         (
             WHATSAPP_VERIFY_TOKEN_ENV,
-            "webhook verify token (8 to 256 characters, no space)",
+            f"webhook verify token ({VERIFY_TOKEN_SHAPE})",
             WHATSAPP_VERIFY_TOKEN,
             "Meta",
         ),
@@ -3096,11 +3170,6 @@ def _slack_steps(setup: _Setup) -> List[_Step]:
     def name() -> str:
         return known("name", "<app name>")
 
-    def url() -> str:
-        return known("url") or (
-            f"{_slack_url()}/slack/apps/{known('app_id', '<app-id>')}/events"
-        )
-
     def create() -> str:
         whole = _manifest(name(), "")
         slack_api = _configuring(setup.secret(0, "Configuration token (not shown)"))
@@ -3150,8 +3219,7 @@ def _slack_steps(setup: _Setup) -> List[_Step]:
             setup,
             [
                 f"Mention it, in {known('place')}: `@{name()} what can you do?`"
-                " (the first mention posts a link that connects your Datalayer"
-                " account: it works once, for ten minutes)",
+                f" ({SLACK_FIRST_MENTION})",
                 "Or post as the agent, by your hand:"
                 f' `{SLACK.command} say "Hello from {name()}" --channel {known("place")}'
                 f" --agent {agent}`",
@@ -3205,12 +3273,7 @@ def _slack_steps(setup: _Setup) -> List[_Step]:
         ),
         _Step(
             "request-url",
-            lambda: (
-                f"Verify its Request URL: open {page()}/event-subscriptions ;"
-                f" the Request URL is {url()} (paste it there if it is not) and Slack says"
-                " Verified. If Slack says the URL did not respond, press Retry. Then"
-                " Save Changes."
-            ),
+            lambda: slack_request_url_said(known("app_id", "<app-id>"), known("url")),
         ),
         _Step(
             "invite",
@@ -3220,8 +3283,7 @@ def _slack_steps(setup: _Setup) -> List[_Step]:
             "check",
             lambda: (
                 "Check, and try it: the installation is read; then mention"
-                f" @{name()} in the channel (the first mention posts a link that connects"
-                " your Datalayer account: it works once, for ten minutes)."
+                f" @{name()} in the channel ({SLACK_FIRST_MENTION})."
             ),
             check,
             every_run=True,
@@ -3293,10 +3355,9 @@ def _discord_steps(setup: _Setup) -> List[_Step]:
             "app",
             lambda: (
                 f"Your Discord application {known('app_id')}: named with --own-app,"
-                " nothing is created."
+                " its id is not asked."
                 if known("brought")
-                else f"Create the Discord application: open {DISCORD_APPS} , choose New"
-                f' Application and name it {name()} (Discord may ask "Are you human?").'
+                else f"{discord_create_said(name())}"
                 " Then copy its Application ID, on its General Information page."
             ),
             app_id,
@@ -3311,12 +3372,7 @@ def _discord_steps(setup: _Setup) -> List[_Step]:
         ),
         _Step(
             "private",
-            lambda: (
-                f"Make it private: open {page()}/installation , set Install Link to"
-                f" None and save; then open {page()}/bot , turn Public Bot off and save."
-                " In that order: Discord refuses the second before the first"
-                ' ("Private application cannot have a default authorization link").'
-            ),
+            lambda: discord_private_said(known("app_id", "<app-id>")),
         ),
         _Step(
             "token",
@@ -3338,8 +3394,7 @@ def _discord_steps(setup: _Setup) -> List[_Step]:
         ),
         _place_step(
             setup,
-            "digits: in Discord, turn on Developer Mode (User Settings, Advanced), then"
-            " right-click the channel and choose Copy Channel ID",
+            f"digits: {DISCORD_CHANNEL_ID_SAID}",
         ),
         _Step(
             "install",
@@ -3456,7 +3511,7 @@ def _whatsapp_steps(setup: _Setup) -> List[_Step]:
         _Step(
             "app",
             lambda: (
-                f"Your Meta app {known('app_id')}: named with --own-app, nothing is created."
+                f"Your Meta app {known('app_id')}: named with --own-app, its id is not asked."
                 if known("brought")
                 else f"Create the Meta app: open {META_APPS}/creation/ and, under your"
                 f" business portfolio, name it {name()} and add the WhatsApp product to"
@@ -3466,12 +3521,7 @@ def _whatsapp_steps(setup: _Setup) -> List[_Step]:
         ),
         _Step(
             "number",
-            lambda: (
-                "Add your business's number: in the app's WhatsApp setup, with its"
-                " display name and the code Meta sends to it, and add a payment method to"
-                " the WhatsApp account. Wait for Meta to verify the display name: the"
-                " install refuses a number whose name Meta has not verified."
-            ),
+            lambda: WHATSAPP_NUMBER_SAID,
         ),
         _Step(
             "token",
@@ -3595,6 +3645,7 @@ def _setup_verb(
     steps_of: Callable[[_Setup], List[_Step]],
     console: str,
     creates: str,
+    own_app_said: str,
 ) -> None:
     @group.command(
         name="setup",
@@ -3618,7 +3669,7 @@ def _setup_verb(
         own_app: str = typer.Option(
             "",
             "--own-app",
-            help=f"A {kind.own_app} that exists already (its id): none is created.",
+            help=f"A {kind.own_app} that exists already (its id): {own_app_said}.",
         ),
         restart: bool = _RESTART,
     ) -> None:
@@ -3643,6 +3694,7 @@ _setup_verb(
     "Slack's pages",
     "The Slack app is created here, from Datalayer's manifest, with a"
     " configuration token of yours.",
+    "none is created",
 )
 _setup_verb(
     DISCORD,
@@ -3651,6 +3703,7 @@ _setup_verb(
     "Discord's developer portal",
     "Discord lets no program create an application: the first steps say how"
     " you create it.",
+    "its id is not asked",
 )
 
 
@@ -3683,7 +3736,7 @@ def whatsapp_setup_command(
     own_app: str = typer.Option(
         "",
         "--own-app",
-        help="A Meta app that exists already (its id): none is created.",
+        help="A Meta app that exists already (its id): its id is not asked.",
     ),
     support: str = typer.Option(
         "",
