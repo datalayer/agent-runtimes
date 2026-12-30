@@ -98,6 +98,8 @@ from typing import Any, Awaitable, Callable, Mapping, Optional
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "ORGANIZATION_ADMIN",
+    "ORGANIZATION_ADMINISTRATORS",
     "ORGANIZATION_OWNER",
     "OWN_ROUTES_ONLY",
     "MembershipsUnread",
@@ -547,9 +549,15 @@ def owner_of(deployment_uid: str) -> str:
     return str(_claims_of_held(held).get("account_uid") or "")
 
 
-#: IAM's administrator role in an organization (`OrganizationRoles.OWNER`),
-#: as its memberships carry it (`roles_ss`).
+#: IAM's owner role in an organization (`OrganizationRoles.OWNER`), as its
+#: memberships carry it (`roles_ss`).
 ORGANIZATION_OWNER = "organization_owner"
+#: IAM's admin role in an organization (`OrganizationRoles.ADMIN`): granted
+#: and removed by an owner.
+ORGANIZATION_ADMIN = "organization_admin"
+#: The administrators of an organization: its owners and its admins, the one
+#: notion IAM names `ORGANIZATION_ADMINISTRATORS`.
+ORGANIZATION_ADMINISTRATORS = frozenset({ORGANIZATION_OWNER, ORGANIZATION_ADMIN})
 
 
 class MembershipsUnread(RuntimeError):
@@ -609,8 +617,9 @@ async def administers(organization_uid: str, bearer: str) -> bool:
     Read from IAM with their own token, as Spacer and Contents read an
     organization's owners: their membership of it (``GET
     /api/iam/v1/memberships``, `datalayer_core.models.iam.MembershipsModel`)
-    carries IAM's administrator role, :data:`ORGANIZATION_OWNER`, which only
-    an organization's memberships carry. A member without it does not.
+    carries one of IAM's administrator roles, :data:`ORGANIZATION_ADMINISTRATORS`
+    (owner or admin), which only an organization's memberships carry. A
+    member without one does not.
     Fails closed: `MembershipsUnread` when IAM cannot say.
     """
     from datalayer_core.models.iam import MembershipsModel
@@ -626,7 +635,8 @@ async def administers(organization_uid: str, bearer: str) -> bool:
             f"IAM said memberships this runtime cannot read ({type(error).__name__})."
         ) from error
     return any(
-        membership.uid == organization_uid and ORGANIZATION_OWNER in membership.roles_ss
+        membership.uid == organization_uid
+        and not ORGANIZATION_ADMINISTRATORS.isdisjoint(membership.roles_ss)
         for membership in memberships
     )
 
