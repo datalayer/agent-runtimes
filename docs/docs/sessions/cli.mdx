@@ -393,7 +393,7 @@ Mention 3f2c…: answered.
 - A run still going 5 seconds before the mention's deadline (10 minutes) is
   stopped, with everything it started, and the session reads that Codex ran
   out of time.
-- `--cwd <folder>` names another folder; `--codex-sandbox workspace-write`
+- `--cwd <folder>` names another folder; `--sandbox workspace-write`
   lets Codex change files in it. `codex exec` asks no approval: a command
   its sandbox refuses fails. Anybody who may mention your Codex in the
   session can ask it for something, so keep `read-only` unless you trust
@@ -421,7 +421,7 @@ Claude Code answers each mention in /home/ann/project (read-only), one at a time
   `~/.datalayer/agent-runtimes/attached/<session>.claude-code.json`. Its
   result is posted as the answer to the mention.
 - `read-only` (unsaid) asks nothing, so a tool that needs your approval is
-  refused: Claude Code reads and answers. `--codex-sandbox workspace-write`
+  refused: Claude Code reads and answers. `--sandbox workspace-write`
   runs it with `acceptEdits`. None of your MCP servers is loaded.
 - Deadline, one run at a time and the environment without Datalayer
   variables are as for Codex; its inference is on your own Anthropic plan.

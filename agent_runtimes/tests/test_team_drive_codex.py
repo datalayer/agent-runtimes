@@ -556,12 +556,17 @@ def test_the_cli_refuses_a_drive_before_the_code_is_spent(
     for args, said in (
         (["--drive", "claude"], "--drive runs codex"),
         (
-            ["--drive", "codex", "--codex-sandbox", "danger-full-access"],
-            "--codex-sandbox",
+            ["--drive", "codex", "--sandbox", "danger-full-access"],
+            "--sandbox is read-only or workspace-write",
         ),
         (["--drive", "codex"], "Codex is not installed"),
     ):
         refused = runner.invoke(app, ["attach", "dlai_x", *args])
         assert refused.exit_code == 1
         assert said in refused.stderr
+    former = runner.invoke(
+        app, ["attach", "dlai_x", "--drive", "codex", "--codex-sandbox", "read-only"]
+    )
+    assert former.exit_code == 2
+    assert "No such option" in former.stderr
     assert spent == []

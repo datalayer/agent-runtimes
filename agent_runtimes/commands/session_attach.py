@@ -418,9 +418,9 @@ def attach(
         "--cwd",
         help="With --drive, where the agent runs: the current directory unsaid.",
     ),
-    codex_sandbox: str = typer.Option(
+    sandbox: str = typer.Option(
         "read-only",
-        "--codex-sandbox",
+        "--sandbox",
         help=(
             "With --drive, the agent's sandbox: read-only or workspace-write "
             "(Claude Code: its default permission mode, or acceptEdits)."
@@ -437,7 +437,7 @@ def attach(
     from `agent sessions wait`. Only MCP is written on standard output.
 
     --drive codex serves no MCP: for each mention it runs `codex exec` in
-    --cwd (read-only unless --codex-sandbox workspace-write), one at a time,
+    --cwd (read-only unless --sandbox workspace-write), one at a time,
     in one Codex conversation per session (`codex exec resume`, kept across
     restarts), and posts Codex's last message as the answer; a run still going at the
     mention's deadline is stopped and says so. Codex gets no Datalayer token.
@@ -464,10 +464,10 @@ def attach(
             _refused(
                 ValueError(f"--drive runs {', '.join(driving.DRIVERS)}, not {drive}.")
             )
-        if codex_sandbox not in driving.SANDBOXES:
+        if sandbox not in driving.SANDBOXES:
             _refused(
                 ValueError(
-                    f"--codex-sandbox is {' or '.join(driving.SANDBOXES)}, not {codex_sandbox}."
+                    f"--sandbox is {' or '.join(driving.SANDBOXES)}, not {sandbox}."
                 )
             )
         if not shutil.which(driving.PROGRAMS[drive]):
@@ -521,7 +521,7 @@ def attach(
             await driving.drive(
                 bridge,
                 where,
-                sandbox=codex_sandbox,
+                sandbox=sandbox,
                 tell=lambda said: errors.print(said, markup=False, highlight=False),
                 driver=drive,
             )
@@ -533,7 +533,7 @@ def attach(
         asyncio.run(serve())
         return
     errors.print(
-        f"{driving.NAMES[drive]} answers each mention in {where} ({codex_sandbox}), "
+        f"{driving.NAMES[drive]} answers each mention in {where} ({sandbox}), "
         "one at a time. Ctrl-C detaches.",
         markup=False,
         highlight=False,
