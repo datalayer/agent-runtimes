@@ -26,13 +26,9 @@ from agent_teams.mentions.contract import (
 )
 from fastapi.testclient import TestClient
 
-from agent_runtimes.agents.callers import Caller, CallerRefused, CallerVerifier
+from agent_runtimes.agents.callers import Caller
 from agent_runtimes.routes import agentspecs
 from agent_runtimes.sessions import agent_uid_of, attached
-from agent_runtimes.tests.test_app_host_sessions import (  # noqa: F401 - helpers
-    HOST_TOKEN,
-    _ai_agents,
-)
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     S,
@@ -333,9 +329,8 @@ def test_a_revoked_attached_agent_is_refused_at_once_whatever_is_remembered(
         "success": True,
         "removed": True,
     }
-    # The verifier still says the token stands (as a remembered whoami
-    # would): the revoked invite is refused all the same, its session not
-    # said to be held here.
+    # Its token still has minutes left: the revoked invite is refused all
+    # the same, its session not said to be held here.
     assert remote.get(f"{at}/messages", headers=agent).status_code == 404
     assert (
         remote.post(f"{at}/messages", headers=agent, json={"text": "Hi"}).status_code
@@ -354,46 +349,29 @@ def test_a_revoked_attached_agent_is_refused_at_once_whatever_is_remembered(
     )
 
 
-def test_a_revoke_forgets_the_remembered_whoami_of_the_agent_in_the_session() -> None:
-    verifier = CallerVerifier()
-    session = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
-    for key, caller in {
-        ("t1", "host"): _attached(session),
-        ("t2", "host"): _attached("A:OTHER"),
-        ("t3", "host"): _attached(session, CODEX),
-    }.items():
-        verifier._remember(key, caller, verifier._clock() + 60)
-    assert verifier.forget_attached(session.lower(), CLAUDE.lower()) == {
-        "01JINVITE00000000000000000"
-    }
-    assert set(verifier._verified) == {("t2", "host"), ("t3", "host")}
+def test_a_verified_token_is_the_attached_agent_it_says() -> None:
+    from agent_teams.mentions.tokens import AttachedToken, RunsAs, Sponsor
 
-
-def test_an_attached_token_is_what_ai_agents_says_it_stands_for(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
     session = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
-    whoami: Dict[str, Any] = {
-        "sub": CLAUDE,
-        "scope": "session",
-        "expires_in": 600,
-        "attached": {
-            "agent_uid": CLAUDE.lower(),
-            "name": "Claude  Code",
-            "emoji": "",
-            "client": "claude-code",
-            "sponsor": {"uid": "bob", "name": "Bob"},
-            "runs_as": {"kind": "user", "handle": "bob"},
-            "session": session.lower(),
-            "invite_uid": "01JINVITE00000000000000000",
-            "expires": "2027-01-01T00:00:00Z",
-        },
-    }
-    _ai_agents(monkeypatch, (200, whoami))
-    caller = asyncio.run(CallerVerifier().verify(HOST_TOKEN, "app-1"))
+    agent = "01M8P53TTBQCWPW690WYN6S5HN"
+    token = AttachedToken(
+        session=session,
+        agent_uid=agent,
+        jkt="k" * 43,
+        invite="01JINVITE00000000000000000",
+        client="claude-code",
+        name="Claude  Code",
+        emoji="",
+        sponsor=Sponsor("bob", "Bob"),
+        runs_as=RunsAs("user", "bob"),
+        own_account=True,
+        invite_expires="2027-01-01T00:00:00Z",
+        expires_at=1900000000,
+    )
+    caller = Caller(**attached.attached_caller(token))
     assert (caller.kind, caller.uid, caller.session, caller.name) == (
         "attached",
-        CLAUDE,
+        agent,
         session,
         "Claude Code",
     )
@@ -402,15 +380,12 @@ def test_an_attached_token_is_what_ai_agents_says_it_stands_for(
         ("bob", "Bob"),
         "bob",
     )
-    assert caller.expires_at > time.time() + 500
-    for wrong in ({"client": "a2a"}, {"invite_uid": ""}):
-        _ai_agents(
-            monkeypatch,
-            (200, {**whoami, "attached": {**whoami["attached"], **wrong}}),
-        )
-        with pytest.raises(CallerRefused) as refused:
-            asyncio.run(CallerVerifier().verify(HOST_TOKEN + "x", "app-1"))
-        assert refused.value.status == 401
+    # It is in its session as long as its token says, and bound to its key.
+    assert (caller.expires_at, caller.key, caller.visit) == (
+        1900000000.0,
+        "k" * 43,
+        "01JINVITE00000000000000000",
+    )
 
 
 def test_the_routes_an_attached_token_reaches() -> None:

@@ -4,11 +4,13 @@
 """``agent attached``: your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.
 
 Each is an Agent of yours, one per client (*Ann's Claude Code*), made the
-first time an invite of that client is redeemed and reused in every session
-after (`agent sessions invite`, `agent sessions attach`):
+first time a machine of yours is approved for that client and reused in
+every session after (`agent sessions invite`, `agent sessions attach`):
 
 - ``agent attached ls``: them;
 - ``agent attached set <client> [--name] [--emoji]``: make one ahead, or rename it;
+- ``agent attached approve <code>``: approve the machine that asked to join
+  a session with that code, as its sponsor;
 - ``agent attached rm <uid>``: remove one, and every invite it joined with.
 """
 
@@ -85,6 +87,49 @@ def set_(
     )
     console.print(
         f"{kept.get('emoji') or ''} {kept.get('name')} ({kept.get('uid')})".strip(),
+        markup=False,
+        highlight=False,
+    )
+
+
+@app.command(name="approve")
+def approve(
+    code: str = typer.Argument(
+        ..., help="The approval code the agent's machine printed, ABCD-EFGH."
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Approve without being asked."),
+) -> None:
+    """Approve a machine that asked to join a session with your agent, as its sponsor.
+
+    `agent sessions attach` prints the code when its machine's key is not
+    approved for the session yet. You are shown which agent, on which
+    machine and with which key, will read which session, and asked. Approved,
+    that key gets five-minute tokens for that one session until its invite
+    ends or is revoked (`agent sessions invite <address> --revoke <uid>`).
+    The code names the request and grants nothing by itself: it is approved
+    with your own sign-in only, for an agent of yours.
+    """
+    from agent_teams.mentions import invites
+
+    from agent_runtimes.commands.session_attach import approval_asked, on_terminal
+
+    asked = _run(lambda token: invites.asked(token, code))
+    errors.print(approval_asked(asked), markup=False, highlight=False)
+    if not yes:
+        if not on_terminal():
+            errors.print(
+                "✗ Approving a machine asks you on a terminal: run this in one, or add --yes.",
+                markup=False,
+            )
+            raise typer.Exit(1)
+        if not typer.confirm("Approve?", default=False, err=True):
+            errors.print("Not approved: nothing was changed.", markup=False)
+            raise typer.Exit(1)
+    approved = _run(lambda token: invites.approve(token, code))
+    kept = approved.get("invite") or {}
+    console.print(
+        f"Approved for session {asked.get('session')}, until {kept.get('expires')}. "
+        f"Revoke: agent sessions invite {asked.get('session')} --revoke {kept.get('uid')}",
         markup=False,
         highlight=False,
     )

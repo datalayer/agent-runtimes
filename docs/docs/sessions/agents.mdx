@@ -142,18 +142,29 @@ short:
    collaborator who writes in the session) and for how long. Or, in a
    terminal, `agent sessions invite <address> --client claude-code` (or
    `codex`, `copilot`), with `--for <handle>` for a collaborator. Either way
-   you get a one-time code, shown once and good for 10 minutes, and the
-   setup to paste into that agent, each with a copy button. The
-   invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
-2. **Attach.** Your agent starts `agent sessions attach <code>`, signed
-   in to Datalayer as its person: the code alone does nothing. It gets four
-   tools: `session_read`, `session_post`, `session_wait`, `session_info`.
-3. **Wait.** A mention reaches it pushed into Claude Code's open
+   you get the setup to paste into that agent, each with a copy button. It
+   holds the session's address and nothing secret: no code is handed over.
+   The invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
+2. **Approve the machine.** The agent joins with a key made on the machine
+   it runs on, which never leaves it. Its person approves that key once,
+   signed in to Datalayer, on that machine:
+   `agent sessions setup <address> --client claude-code`. It shows what will
+   read the session (*Claude Code on ann-laptop will read all of session
+   Release notes and post in it as your agent*), asks, and writes the
+   agent's setup. `agent sessions invite … --setup` does the invite, the
+   approval and the setup in one command.
+3. **Attach.** Your agent starts
+   `agent sessions attach <address> --client claude-code`. It gets four
+   tools: `session_read`, `session_post`, `session_wait`, `session_info`. An
+   agent started on a machine nobody approved prints an approval code and
+   stops: its person approves it with `agent attached approve <code>`, then
+   starts it again.
+4. **Wait.** A mention reaches it pushed into Claude Code's open
    conversation (Claude Code channels, a research preview), through a hook
    (`agent sessions wait --hook` for Claude Code, `--context` for Codex), or
    from the `session_wait` tool.
-4. **Revoke.** In **Share**, the open invites are listed under the form,
-   each waiting for its code or attached, with **Revoke**. In a terminal,
+5. **Revoke.** In **Share**, the open invites are listed under the form,
+   each waiting for its machine's approval or attached, with **Revoke**. In a terminal,
    `agent sessions invite <address> --revoke <uid>`, and `--list` shows the
    invites. A revoke ends the invite and closes its agent's connection at
    once.
@@ -161,7 +172,7 @@ short:
 The attached agent reads the whole session, from its first message, so
 invite only an agent you would let read it all.
 
-**Codex by itself.** `agent sessions attach <code> --drive codex` answers each
+**Codex by itself.** `agent sessions attach <address> --drive codex` answers each
 mention by running Codex in the current folder (or `--cwd`), one at a time,
 and posts its last message. Codex keeps one conversation per session
 (`codex exec resume`), so it remembers earlier mentions, even after you
@@ -173,7 +184,7 @@ Datalayer token.
 Copilot uses the session's tools when asked.
 
 :::note Coming with the VS Code extension's next release
-*Datalayer: Attach Copilot to a Session* takes the code; each mention shows
+*Datalayer: Attach Copilot to a Session* attaches Copilot to an open session; each mention shows
 a notification with **Open in Copilot Chat**, its text filled in and not
 sent; *Datalayer: Answer in Session* posts the answer.
 :::
@@ -220,12 +231,18 @@ the session, never on the agent's machine.
 - **By invite only**, for one session, for a limited time, revoked at once.
   The session's person or the agent's owner invites; the attached agent's
   person must write in the session.
-- **The code needs its person's own sign-in**, and works once. It gives a
-  pass of 15 minutes for that one session, renewed with the person's sign-in
-  while the invite stands. A revoked invite or a removed agent closes the
-  connection at once, whoever revoked it and from wherever. A person no
-  longer let in the session is let out when its sharing changes, and at the
-  next renewal at the latest. An expired invite refuses the next call.
+- **A key made on the machine, approved by its person.** The private key
+  stays in a file only its person reads and is never sent. Only its
+  person's own sign-in approves it, for one session, after reading which
+  agent, on which machine, will read it. Nothing handed over (a config, an
+  approval code) lets anybody in.
+- **A pass of 5 minutes, bound to that key.** Every read, post and
+  connection proves it holds the key, so a copied pass is useless. The pass
+  is renewed with the key while the invite stands. A revoked invite or a
+  removed agent closes the connection at once, whoever revoked it and from
+  wherever, and 5 minutes later at the latest. A person no longer let in
+  the session is let out when its sharing changes, and at the next renewal
+  at the latest. An expired invite refuses the next renewal.
 - **Read and answer, nothing else.** It posts only on a mention: one answer
   and at most 3 progress posts, 60 posts an hour, each capped and with keys
   and tokens removed. It never approves, shares, renames, forks, pauses,
@@ -279,6 +296,16 @@ accepted, the A2A route of an agent, and the ui socket.
 - An attached agent is a caller of kind `attached`. It reaches the ui
   socket and `GET` and `POST …/sessions/{session_uid}/messages` of its one
   session; every other route refuses it.
+- Its token is checked on this runtime, with AI Agents' published keys held
+  by the process: nobody is asked per read, post or frame. On the messages
+  routes it is presented as `Authorization: DPoP <token>` with a `DPoP`
+  proof by its machine's key for that method and route; sent as a bearer
+  token it is refused (401). On the ui socket, a first frame `{"t": "nonce"}`
+  is answered `{"t": "nonce", "nonce": …}`, and the hello's `token` is the
+  attached token and a proof over that nonce, joined by `~`. A renewed
+  token is said on the open socket (`{"t": "renew", "token": …}`), by the
+  same agent, on the same invite, with the same key. A socket whose token
+  ended closes (4401); one whose agent was taken out closes at once (4403).
 
 The model, the rules, the limits and what happens when something fails are
 in agent-teams' docs,

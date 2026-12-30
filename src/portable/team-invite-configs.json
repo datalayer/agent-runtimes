@@ -1,47 +1,47 @@
 {
-  "code": "dlai_x7Q2",
+  "address": "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH",
   "program": "agent",
   "configs": {
     "claude-code": [
       [
         "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach dlai_x7Q2\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
+        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
       ],
       [
         "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"dlai_x7Q2\"]\ntool_timeout_sec = 120"
+        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
       ],
       [
         "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"dlai_x7Q2\"\n      ]\n    }\n  }\n}"
+        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
       ]
     ],
     "codex": [
       [
         "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"dlai_x7Q2\"]\ntool_timeout_sec = 120"
+        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
       ],
       [
         "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach dlai_x7Q2\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
+        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
       ],
       [
         "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"dlai_x7Q2\"\n      ]\n    }\n  }\n}"
+        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
       ]
     ],
     "copilot": [
       [
         "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"dlai_x7Q2\"\n      ]\n    }\n  }\n}"
+        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
       ],
       [
         "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach dlai_x7Q2\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
+        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
       ],
       [
         "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"dlai_x7Q2\"]\ntool_timeout_sec = 120"
+        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
       ]
     ]
   }

@@ -860,13 +860,14 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
     },
     /**
      * Invite a sponsor's own agent into a session (`POST …/invites`):
-     * the invite and its one-time code, said this once. `sponsorUid` `''`
+     * the invite, which carries no code: the agent joins with a key made
+     * on its machine, once its sponsor approved it. `sponsorUid` `''`
      * is the caller; `hours` unsaid, `INVITE_HOURS`.
      */
     invite: async (
       address: string,
       made: { client: string; sponsorUid?: string; hours?: number },
-    ): Promise<{ invite: SessionInvite; code: string }> => {
+    ): Promise<{ invite: SessionInvite }> => {
       const body = await json(
         `${AI_AGENTS_AGENTS_PATH}${invitesPath(address)}`,
         'POST',
@@ -877,11 +878,10 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
         },
       );
       const invite = sessionInviteOf(body.invite);
-      const code = said(body.code);
-      if (!invite || !code) {
-        throw new Error('ai-agents answered no invite and code.');
+      if (!invite) {
+        throw new Error('ai-agents answered no invite.');
       }
-      return { invite, code };
+      return { invite };
     },
     /** Revoke an invite (`DELETE …/invites/{uid}`): its code and its tokens are refused from now on. */
     revokeInvite: async (

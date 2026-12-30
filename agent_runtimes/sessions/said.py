@@ -358,6 +358,7 @@ async def listen(
     opened: Optional[
         Callable[[Callable[[str], Awaitable[None]]], Awaitable[None]]
     ] = None,
+    prove: Optional[Callable[[str], str]] = None,
 ) -> AsyncIterator[Dict[str, Any]]:
     """Each said op's body of a session, from now on, as the runtime tells
     everybody connected to it; who is in it (`sessions.presence`), as
@@ -390,6 +391,12 @@ async def listen(
         Awaited once per connection, as soon as it is welcomed, with
         ``send(text)``, which writes one frame on that connection: how an
         attached agent's bridge says the waits it holds open.
+    prove : callable, optional
+        For an attached agent's bridge, in place of ``token``: the socket is
+        asked its nonce first (``{"t": "nonce"}``), and the hello's
+        credential is ``prove(nonce)``, the attached token with a proof by
+        its machine key over that nonce
+        (`agent_teams.mentions.presented.joined`).
 
     Yields
     ------
@@ -413,11 +420,22 @@ async def listen(
             async with connect(
                 ui_socket_url(base, channel), subprotocols=[UI_WS_PROTOCOL]
             ) as socket:
+                credential = token
+                if prove is not None:
+                    await socket.send(json.dumps({"t": "nonce"}))
+                    asked = json.loads(await socket.recv())
+                    nonce = asked.get("nonce") if asked.get("t") == "nonce" else ""
+                    if not nonce or not isinstance(nonce, str):
+                        raise SaidRefused(
+                            "The session's socket sent no nonce to sign: its "
+                            "runtime is older than this agent."
+                        )
+                    credential = prove(nonce)
                 await socket.send(
                     json.dumps(
                         {
                             "t": "hello",
-                            "token": token,
+                            "token": credential,
                             "scope": session_uid,
                             "since": since,
                         }

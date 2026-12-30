@@ -5,18 +5,19 @@
 
 /**
  * *Add an agent*, in a session's Share: a person's own Claude Code, Codex
- * or Copilot joins the session by a one-time code, reads the whole session
- * and posts in it as "Ann's Claude Code". The page twin of
- * `agent sessions invite`.
+ * or Copilot is invited into the session, reads the whole session and posts
+ * in it as "Ann's Claude Code". The page twin of `agent sessions invite`.
  *
  * Whoever may share the session picks the agent, for whom (themselves or one
  * of the session's writers) and for how long, and is shown the setup to copy
  * into that agent first (`inviteConfigs`, the CLI's own texts, which hold the
- * code), then the code alone. Below, the session's open invites, each said
+ * session's address and nothing secret), then the command its person runs
+ * once on the agent's machine, signed in, to approve that machine's key: no
+ * code is handed over. Below, the session's open invites, each said
  * *In the session* while its agent is there (`present`, the presence the
  * chat already holds: nothing is asked for it), and revoked at once:
- * ai-agents refuses its code and tokens from then on, and the runtime holding
- * the session closes its agent's connection (`ways.detach`), as the CLI does.
+ * ai-agents signs its key no token from then on, and the runtime holding
+ * the session closes its agent's connection, as the CLI does.
  *
  * Fast: the invites are read in one request, when Share opens (the host may
  * start it before this draws, `listed`); nothing is polled. An invite made or
@@ -53,7 +54,6 @@ import {
 import type { PresentPerson } from '../../portable/sessionPresence';
 import {
   INVITE_CLIENTS,
-  INVITE_CODE_S,
   INVITE_HOURS,
   INVITE_MAX_HOURS,
   VSCODE_ATTACH_COMMAND,
@@ -68,12 +68,12 @@ import {
 export type SessionInviteWays = {
   /** The session's invites (`GET …/invites`), one request. */
   list: () => Promise<SessionInvite[]>;
-  /** Invite a sponsor's own agent (`POST …/invites`): the code is said this once. */
+  /** Invite a sponsor's own agent (`POST …/invites`): the invite, which carries no code. */
   invite: (made: {
     client: string;
     sponsorUid: string;
     hours: number;
-  }) => Promise<{ invite: SessionInvite; code: string }>;
+  }) => Promise<{ invite: SessionInvite }>;
   /** Revoke one (`DELETE …/invites/{uid}`). */
   revoke: (uid: string) => Promise<SessionInvite>;
   /**
@@ -98,8 +98,10 @@ export const SESSION_INVITE_WORDS = {
   hoursHint: `Hours, ${INVITE_MAX_HOURS} at most.`,
   make: 'Create the invite',
   making: 'Creating…',
-  code: 'One-time code',
-  codeOnce: `Shown this once: it works once, within ${Math.round(INVITE_CODE_S / 60)} minutes. The setup above holds it.`,
+  made: 'Invite made',
+  approve: 'Approve the machine',
+  approveHint:
+    'Its person runs this once on the machine the agent runs on, signed in (`datalayer sign in`): it shows what will read the session, asks, and approves the key made on that machine. The setup holds the session’s address and nothing secret.',
   readsAll:
     'The agent reads the whole session, from its first message, and every message written while it is attached.',
   setup: 'Copy this setup',
@@ -111,8 +113,8 @@ export const SESSION_INVITE_WORDS = {
       'Paste it in .vscode/mcp.json of your folder, then start the server from that file.',
   } as Record<string, string>,
   setupHint:
-    'It starts `agent sessions attach` with the code, on a machine where `agent` is installed and signed in as the person it is for (`datalayer sign in`).',
-  vscode: `Or, in VS Code with the Datalayer extension: run “${VSCODE_ATTACH_COMMAND}” and paste the code.`,
+    'It starts `agent sessions attach` on a machine where `agent` is installed: the agent joins with a key made on that machine, once its person approved it.',
+  vscode: `Or, in VS Code with the Datalayer extension: run “${VSCODE_ATTACH_COMMAND}”.`,
   here: (who: string): string =>
     `${who} is in the session. Mention it with @ in the prompt.`,
   hereLabel: 'In the session',
@@ -125,8 +127,8 @@ export const SESSION_INVITE_WORDS = {
   late: (why: string): string =>
     `Revoked. Its agent’s connection closes at its next call: ${why}`,
   states: {
-    waiting: 'Waiting for its code',
-    // Redeemed, and its agent is not in the session now (else `hereLabel`).
+    waiting: 'Waiting for its machine’s approval',
+    // Approved, and its agent is not in the session now (else `hereLabel`).
     attached: 'Away',
     expired: 'Expired',
     ended: 'Session ended',
@@ -190,7 +192,18 @@ export function inviteIsHere(
 }
 
 /**
- * The session's *Add an agent*: the form, the code shown once with
+ * What an invite's person runs once on the machine its agent runs on, signed
+ * in, to approve that machine's key for the session (`agent sessions setup`).
+ */
+export function approveCommand(
+  invite: Pick<SessionInvite, 'session' | 'client'>,
+  program = 'agent',
+): string {
+  return `${program} sessions setup ${invite.session.toUpperCase()} --client ${invite.client}`;
+}
+
+/**
+ * The session's *Add an agent*: the form, the invite made with
  * its setup, and the open invites with Revoke. Drawn for whoever may share
  * the session.
  */
@@ -221,10 +234,7 @@ export function SessionInvites({
   const [sponsor, setSponsor] = useState('');
   const [hours, setHours] = useState(String(INVITE_HOURS));
   const [busy, setBusy] = useState('');
-  const [made, setMade] = useState<{
-    code: string;
-    invite: SessionInvite;
-  } | null>(null);
+  const [made, setMade] = useState<{ invite: SessionInvite } | null>(null);
   const [shownConfig, setShownConfig] = useState(0);
   const [note, setNote] = useState('');
   // Read once: the host's read when it started one, else ours.
@@ -263,8 +273,9 @@ export function SessionInvites({
     return state === 'waiting' || state === 'attached';
   });
   const configs = made
-    ? inviteConfigs(made.code, made.invite.client, program)
+    ? inviteConfigs(made.invite.session, made.invite.client, program)
     : [];
+  const approval = made ? approveCommand(made.invite, program) : '';
   const shown = configs[Math.min(shownConfig, configs.length - 1)];
 
   const make = async (): Promise<void> => {
@@ -353,7 +364,7 @@ export function SessionInvites({
           variant="accent"
           dashed
           p={3}
-          data-session-invite-code=""
+          data-session-invite-made=""
           sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
         >
           <Box display="flex" alignItems="center" gap={2}>
@@ -369,7 +380,7 @@ export function SessionInvites({
                 color: 'accent.fg',
               }}
             >
-              {SESSION_INVITE_WORDS.code}
+              {SESSION_INVITE_WORDS.made}
             </Text>
             <Box flex={1} />
             <Box
@@ -454,14 +465,12 @@ export function SessionInvites({
           <Box display="flex" alignItems="center" gap={2}>
             <Text
               as="code"
-              data-session-invite-code-value=""
+              data-session-invite-approve-value=""
               sx={{
                 flex: 1,
                 minWidth: 0,
                 fontFamily: MONO,
-                fontSize: 3,
-                fontWeight: 'bold',
-                letterSpacing: '0.06em',
+                fontSize: 0,
                 color: 'fg.default',
                 bg: 'canvas.default',
                 border: '1px solid',
@@ -473,16 +482,19 @@ export function SessionInvites({
                 userSelect: 'all',
               }}
             >
-              {made.code}
+              {approval}
             </Text>
             <CopyToClipboardButton
-              value={made.code}
-              ariaLabel="Copy the code"
+              value={approval}
+              ariaLabel="Copy the approval command"
             />
           </Box>
           <Box display="flex" flexDirection="column" gap={1}>
             <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
-              {SESSION_INVITE_WORDS.codeOnce}
+              {SESSION_INVITE_WORDS.approve}
+            </Text>
+            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+              {SESSION_INVITE_WORDS.approveHint}
             </Text>
             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
               {SESSION_INVITE_WORDS.readsAll}
