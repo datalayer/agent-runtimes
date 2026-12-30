@@ -85,3 +85,32 @@ def test_a_row_carries_the_operators_reason() -> None:
     )
     assert (row["phase"], row["reason"]) == ("failed", "Its image could not be pulled.")
     assert agent_list.row_of({"uid": "U2", "phase": "running"})["reason"] == ""
+
+
+def test_agent_get_says_why_an_always_on_agent_does_not_run() -> None:
+    """`agent get` of an always-on agent that spent its limit: its phase says
+    ``starting`` with no reason, its always-on record says it waits and why.
+    Seen in the Team Sessions drill: the session's agent stayed "starting"
+    for hours with nothing said."""
+    from agent_runtimes.commands.agent_list import always_on_says
+
+    why = (
+        "It has spent 61.36 of its 50.00 credits for today: its computer is "
+        "started again tomorrow (UTC), or when you raise its limit."
+    )
+    assert always_on_says(True, 50.0, {"state": "waiting", "why": why}) == (
+        f"yes, at most 50.0 credits a day (waiting: {why})"
+    )
+    assert always_on_says(True, 50.0, {"state": "paused", "why": ""}) == (
+        "yes, at most 50.0 credits a day (paused)"
+    )
+
+
+def test_agent_get_says_only_the_limit_of_an_always_on_agent_that_runs() -> None:
+    from agent_runtimes.commands.agent_list import always_on_says
+
+    assert always_on_says(True, 10.0, {"state": "running", "why": ""}) == (
+        "yes, at most 10.0 credits a day"
+    )
+    assert always_on_says(True, 10.0, None) == "yes, at most 10.0 credits a day"
+    assert always_on_says(False, None, {"state": "waiting", "why": "x"}) == "no"

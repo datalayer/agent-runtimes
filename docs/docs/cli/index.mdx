@@ -642,7 +642,11 @@ is shared with. Of an agent shared with you, it says what its owner lets you
 see: talking to it or viewing it, you see neither who it runs as nor whom else
 it is shared with. Other accounts' public agents, the demos among them, are not
 listed. `agent get` shows one, by its uid, its slug or its address; one shared
-with you, by its uid.
+with you, by its uid. Of an always-on agent of yours that does not run, it says
+why beside its limit: `Always on: yes, at most 50.0 credits a day (waiting: It
+has spent 61.36 of its 50.00 credits for today: its computer is started again
+tomorrow (UTC), or when you raise its limit.)`; `--json` says it as
+`always_on_state` and `always_on_why`.
 
 ```bash
 agent ls

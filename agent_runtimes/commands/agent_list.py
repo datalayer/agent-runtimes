@@ -491,6 +491,36 @@ def _found(hosted: Any, agent: str) -> Tuple[Dict[str, Any], Optional[Dict[str, 
     return dict(hosted.app(uid).view), deployment
 
 
+def always_on_says(always_on: bool, spend_limit: Any, record: Any) -> str:
+    """What `agent get` says of an always-on agent: its limit a day, and, when
+    its record does not say it runs, its state and why (an agent that spent
+    its limit is ``waiting``, while its phase still says ``starting``).
+
+    Parameters
+    ----------
+    always_on : bool
+        Whether the agent is always-on.
+    spend_limit : float or None
+        The most it may spend in a day, in credits.
+    record : dict or None
+        Its deployment's always-on record: ``{state, why, …}``.
+
+    Returns
+    -------
+    str
+        ``no``, or ``yes, at most 50.0 credits a day (waiting: It has spent …)``.
+    """
+    if not always_on:
+        return "no"
+    said = f"yes, at most {spend_limit} credits a day"
+    kept = record if isinstance(record, dict) else {}
+    state = str(kept.get("state") or "").strip()
+    why = " ".join(str(kept.get("why") or "").split())
+    if state and state != "running":
+        said += f" ({state}{': ' + why if why else ''})"
+    return said
+
+
 def get_agent_command(
     agent: str = typer.Argument(
         ..., help="The agent: its uid, its slug, or its address."
@@ -523,6 +553,11 @@ def get_agent_command(
         "version": deployed.get("version"),
         "state": str(deployed.get("state") or ""),
         "spend_limit": deployed.get("spend_limit"),
+        # What its always-on record says now, and why when it does not run.
+        "always_on_state": str(
+            (deployed.get("always_on_record") or {}).get("state") or ""
+        ),
+        "always_on_why": str((deployed.get("always_on_record") or {}).get("why") or ""),
         "addresses": addresses_of(deployed["slug"])
         if deployed.get("addresses")
         else {},
@@ -545,9 +580,11 @@ def get_agent_command(
             ("Deployed", f"version {row['version']}, {row['state']}"),
             (
                 "Always on",
-                f"yes, at most {row['spend_limit']} credits a day"
-                if row["always_on"]
-                else "no",
+                always_on_says(
+                    bool(row["always_on"]),
+                    row["spend_limit"],
+                    deployed.get("always_on_record"),
+                ),
             ),
             ("Page", _address(row["slug"], False)),
             *((kind, url) for kind, url in row["addresses"].items()),
