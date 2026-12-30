@@ -22,17 +22,17 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from agent_runtimes.sessions.addresses import CLOUD, LOCAL, ulid_of
-from agent_runtimes.sessions.capability import SessionsCapability
-from agent_runtimes.sessions.stores import (
-    FileConversationStore,
-    MemoryConversationStore,
-    locked,
-    sessions_root,
-)
+from agent_runtimes.sessions.roots import locked, sessions_root
 from agent_runtimes.utils.ulid import new_ulid
+
+if TYPE_CHECKING:
+    # Loaded where a store or a capability is made: they bring Pydantic AI,
+    # which a command that only reads the local agents' ULIDs does without.
+    from agent_runtimes.sessions.capability import SessionsCapability
+    from agent_runtimes.sessions.stores import FileConversationStore
 
 #: The local agents' ULIDs by agentspec id, in the sessions folder.
 AGENTS_FILE = "agents.json"
@@ -93,6 +93,8 @@ def local_store(
     ``from_first_message`` is a runtime's: a session opened with nothing
     said yet is the process's, written with its first turn.
     """
+    from agent_runtimes.sessions.stores import FileConversationStore
+
     return FileConversationStore(
         (root or sessions_root()) / agent_uid, from_first_message=from_first_message
     )
@@ -117,6 +119,9 @@ def new_sessions(
     turn: one opened and left with nothing said leaves nothing on the
     machine.
     """
+    from agent_runtimes.sessions.capability import SessionsCapability
+    from agent_runtimes.sessions.stores import MemoryConversationStore
+
     where = locality or runtime_locality()
     if agent_uid:
         uid = ulid_of(agent_uid, "An agent's uid")

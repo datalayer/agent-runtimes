@@ -15,11 +15,16 @@ never mind which.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional
 
 from agent_runtimes.sessions.addresses import LOCAL, parse_address
 from agent_runtimes.sessions.agents import local_store
-from agent_runtimes.sessions.capability import SessionsCapability, SessionsRefused
+from agent_runtimes.sessions.refused import SessionsRefused
+
+if TYPE_CHECKING:
+    # Loaded where a local place is made: a runtime's place does without
+    # the capability, and Pydantic AI with it.
+    from agent_runtimes.sessions.capability import SessionsCapability
 
 #: Said of a pause or a resume asked of a session in this machine's files.
 NOTHING_RUNS_HERE = (
@@ -94,6 +99,8 @@ class LocalPlace(Place):
     sessions: SessionsCapability = field(init=False)
 
     def __post_init__(self) -> None:
+        from agent_runtimes.sessions.capability import SessionsCapability
+
         self.sessions = SessionsCapability(
             self.agent_uid,
             store=local_store(self.agent_uid),

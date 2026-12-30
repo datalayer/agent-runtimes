@@ -415,7 +415,7 @@ async def _local_described(root: Optional[Path]) -> List[Dict[str, Any]]:
     """
     from agent_runtimes.sessions import SessionsCapability, local_store
     from agent_runtimes.sessions.agents import local_agent_uids
-    from agent_runtimes.sessions.stores import sessions_root
+    from agent_runtimes.sessions.roots import sessions_root
 
     folder = root or sessions_root()
     by_spec = local_agent_uids(folder)

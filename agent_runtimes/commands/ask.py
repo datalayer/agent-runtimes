@@ -144,7 +144,7 @@ def _turn(
     """
     import time
 
-    from agent_runtimes.sessions.capability import SessionsRefused
+    from agent_runtimes.sessions.refused import SessionsRefused
 
     for wait in (*ADDRESS_WAITS, None):
         try:
@@ -193,8 +193,8 @@ def ask(
     """
     import httpx
 
-    from agent_runtimes.sessions.capability import SessionsRefused
     from agent_runtimes.sessions.places import session_uid_of
+    from agent_runtimes.sessions.refused import SessionsRefused
 
     if not question.strip():
         _refuse("Ask it something.")

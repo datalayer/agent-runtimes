@@ -608,7 +608,7 @@ def runtime_agent_uid(server: Optional[str], agent: str, token: str) -> str:
 
 
 def _run(coro: Any) -> Any:
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     try:
         return asyncio.run(coro)
@@ -790,7 +790,7 @@ def everyones_rows(agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
         Not the agent's owner (the server's sentence), signed out, or no answer.
     """
     from agent_runtimes.agent.cloud_sessions import everyones_sessions
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     if not agent:
         raise SessionsRefused(
@@ -2366,8 +2366,8 @@ async def _resumed_where_kept(
         CloudSessionsRefused,
         kept_conversation,
     )
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
     from agent_runtimes.sessions.places import RuntimePlace
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     try:
         return dict(await place.resume(session_uid))

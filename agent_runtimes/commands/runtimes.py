@@ -991,8 +991,8 @@ def say(
     said; with it, the line is that session's next turn.
     """
     from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
-    from agent_runtimes.sessions.capability import SessionsRefused
     from agent_runtimes.sessions.places import RuntimePlace
+    from agent_runtimes.sessions.refused import SessionsRefused
     from agent_runtimes.utils.ulid import is_ulid
 
     if not uid:

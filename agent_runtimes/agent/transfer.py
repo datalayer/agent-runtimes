@@ -22,8 +22,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
-from agent_runtimes.sessions.capability import SessionsRefused
 from agent_runtimes.sessions.places import Place
+from agent_runtimes.sessions.refused import SessionsRefused
 
 #: What the two places are called in a sentence.
 SAID = {ON_THIS_MACHINE: "this machine", ON_DATALAYER: "Datalayer"}
