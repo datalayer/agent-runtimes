@@ -411,6 +411,47 @@ def test_an_ag_ui_chat_goes_on_with_a_session_its_runtime_no_longer_holds(
     assert _listed(web)[0]["turns"] == 2
 
 
+def test_a_chat_going_on_with_a_session_datalayer_never_heard_of_opens_it_there(
+    steward: Said, web: TestClient, cloud: Runtimes
+) -> None:
+    from agent_runtimes.agents import sessions as held
+
+    # One per transport: kept in the store, held by nobody, unknown to the
+    # Operator (imported onto this runtime).
+    for thread, go_on in (
+        (uid("agui-imported"), lambda t: _agui(web, t, ["Hello", "Back?"])),
+        (
+            uid("vercel-imported"),
+            lambda t: _vercel(web, t, ["Hello", "Back?"], ["Heard 1: Hello"]),
+        ),
+    ):
+        assert _agui(web, thread, ["Hello"]).status_code == 200
+        assert held._SESSIONS.pop(thread, None) is not None
+        cloud.calls.clear()
+        cloud.known = set()
+        # The Operator does not take its opening: the chat is refused in a
+        # sentence, and the session is not held.
+        cloud.refuses = True
+        refused = go_on(thread)
+        assert refused.status_code == 502, refused.text
+        assert "did not take its opening" in refused.text
+        assert held.session_of(thread) is None
+        # It takes it: opened there once, as its person, before the run.
+        cloud.refuses = False
+        cloud.calls.clear()
+        again = go_on(thread)
+        assert again.status_code == 200, again.text
+        assert [(c["method"], c["authorization"]) for c in cloud.calls][:2] == [
+            ("PATCH", "Bearer ada"),
+            ("POST", "Bearer ada"),
+        ]
+        [opened] = cloud.of("POST")
+        assert opened["body"]["session_uid"] == thread
+        assert thread in cloud.known
+        live = held.session_of(thread)
+        assert live is not None and live.state == "open"
+
+
 def test_a_vercel_ai_request_is_refused_while_a_turn_of_its_session_runs(
     steward: Said, web: TestClient
 ) -> None:

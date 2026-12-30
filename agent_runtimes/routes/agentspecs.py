@@ -4717,6 +4717,58 @@ async def logout_sessions(agent_uid: str, request: Request) -> Dict[str, Any]:
     return {"ended": ended}
 
 
+async def _held_again_told(
+    caller: Caller, opener: Optional[Caller], bearer: str, **opening: Any
+) -> Any:
+    """
+    Hold again a session this runtime keeps in its store, the Operator told first.
+
+    What every path that goes on with a kept session shares: a person's
+    resume, a Vercel AI chat and an AG-UI run. The session is held, and
+    found by any request, only once the Operator was told it is open
+    (`sessions.platform.resumed_on_platform`), which opens there one it
+    never heard of (imported here).
+
+    Parameters
+    ----------
+    caller : Caller
+        Who goes on with it.
+    opener : Caller or None
+        Who opened it, when the store says so: another than ``caller`` is
+        joined by them.
+    bearer : str
+        The caller's token, ``""`` for none.
+    **opening : Any
+        What `agents.sessions.held_from_store` takes.
+
+    Returns
+    -------
+    LiveSession
+        The session, held and not yet resumed.
+
+    Raises
+    ------
+    HTTPException
+        502 in a sentence when the Operator could not be told: the session
+        is not held, paused in the store still, and the next request retries.
+    """
+    from agent_runtimes.agents.sessions import held_from_store
+    from agent_runtimes.sessions.platform import PlatformRefused, resumed_on_platform
+
+    async def told(live: Any) -> None:
+        if opener is not None and opener is not caller:
+            live.joined_by(caller)
+        live.keep_opener_token(caller, bearer)
+        # Told before it is held: one imported here is opened there first.
+        await resumed_on_platform(live, bearer)
+
+    try:
+        return await held_from_store(**opening, before_held=told)
+    except PlatformRefused as unknown:
+        # Never held: paused in the store still, the next resume retries.
+        raise HTTPException(status_code=502, detail=str(unknown)) from None
+
+
 @router.post("/{agent_uid}/sessions/{session_uid}/resume")
 async def resume_session(
     agent_uid: str, session_uid: str, body: ResumeSessionRequest, request: Request
@@ -4739,7 +4791,6 @@ async def resume_session(
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
-        held_from_store,
         resuming,
         session_app,
         session_of,
@@ -4747,11 +4798,7 @@ async def resume_session(
         set_request_poster,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
-    from agent_runtimes.sessions.platform import (
-        PlatformRefused,
-        report,
-        resumed_on_platform,
-    )
+    from agent_runtimes.sessions.platform import report
 
     agent_id, _ = _agent_of(agent_uid)
 
@@ -4796,27 +4843,18 @@ async def resume_session(
         )
         _prune()
 
-        async def told(live: Any) -> None:
-            if opener is not None and opener is not authorized.caller:
-                live.joined_by(authorized.caller)
-            live.keep_opener_token(authorized.caller, bearer or "")
-            # Told before it is held: one imported here is opened there first.
-            await resumed_on_platform(live, bearer or "")
-
-        try:
-            live = await held_from_store(
-                agent_id=agent_id,
-                app=app,
-                instance=instance,
-                opened_by=opener or authorized.caller,
-                acts_as=acts_as,
-                uid=session_uid,
-                user=user,
-                before_held=told,
-            )
-        except PlatformRefused as unknown:
-            # Never held: paused in the store still, the next resume retries.
-            raise HTTPException(status_code=502, detail=str(unknown)) from None
+        live = await _held_again_told(
+            authorized.caller,
+            opener,
+            bearer or "",
+            agent_id=agent_id,
+            app=app,
+            instance=instance,
+            opened_by=opener or authorized.caller,
+            acts_as=acts_as,
+            uid=session_uid,
+            user=user,
+        )
         return _stream(live.resume(head=live.session_event()))
 
     try:
@@ -5044,8 +5082,8 @@ async def chat_session(
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
-        held_from_store,
         new_session,
+        resuming,
         session_app,
         session_of,
         set_request_channel,
@@ -5069,6 +5107,7 @@ async def chat_session(
     # The chat's person's message is its poster's (`sessions.authors`).
     set_request_poster(caller)
     set_request_channel(_channel_said(request))
+    told = False
     try:
         live = session_of(uid)
         if live is None:
@@ -5089,13 +5128,26 @@ async def chat_session(
                 if not opens:
                     return None, token
                 live = await new_session(**opening)
+                live.keep_opener_token(caller, token)
             else:
                 if signs_user:
                     opening["user"] = _signed_user(app, instance, user_token)
-                live = await held_from_store(**opening)
-                if opener is not caller:
-                    live.joined_by(caller)
-            live.keep_opener_token(caller, token)
+                # One at a time per session, the Operator told before it is
+                # held, as a person's resume of it (`resume_session`).
+                async with resuming(uid):
+                    live = session_of(uid)
+                    if live is None:
+                        live = await _held_again_told(caller, opener, token, **opening)
+                        told = True
+                if not told and not await _may_drive(
+                    live, authorized, token, shared=True
+                ):
+                    raise SessionRefused(
+                        404, f"No session {uid} of {agent} is held here."
+                    )
+                if not told:
+                    # Held meanwhile by another request: theirs to go on with.
+                    live.acts_as = acts_as
         elif live.agent_id != agent or not await _may_drive(
             live, authorized, token, shared=True
         ):
@@ -5115,7 +5167,9 @@ async def chat_session(
             # (the conversation so far) not read by a chat that holds it.
             async for _ in live.resume():
                 pass
-            report(live, token, state="open")
+            if not told:
+                # One held again from the store was told as it was held.
+                report(live, token, state="open")
         return live, token
     except SessionRefused as refused:
         raise _refused(refused) from None
