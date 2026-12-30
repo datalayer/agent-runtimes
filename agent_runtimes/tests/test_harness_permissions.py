@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The skills and guards rules on a coding-agent harness, through the Shield's proxy.
+"""The skills and guards rules on a native agent harness, through the Shield's proxy.
 
 One mechanism for Claude Code, Codex and OpenCode: the rules become
 documents of the policy the proxy enforces. A withheld skill is not written

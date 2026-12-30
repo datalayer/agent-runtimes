@@ -41,7 +41,7 @@ const MARKET_SCENES = [
   'collaborative-data-analysis',
 ];
 
-/** The demo stages: the home page's four, a coding agent behind the Shield, a Shopper buying from a shop, and the market stages. */
+/** The demo stages: the home page's four, a native agent behind the Shield, a Shopper buying from a shop, and the market stages. */
 const DEMO_SCENES = [
   ...Object.keys(HOME_SCENES),
   'coding-agent-behind-the-shield',
@@ -49,7 +49,7 @@ const DEMO_SCENES = [
   ...MARKET_SCENES,
 ];
 
-/** The beats each demo stage plays: four on the home page's, five on a market stage, three at the shop, two for the coding agent. */
+/** The beats each demo stage plays: four on the home page's, five on a market stage, three at the shop, two for the native agent. */
 const beatsOf = (id: string): number =>
   id in HOME_SCENES
     ? 4
@@ -182,7 +182,7 @@ describe('the scene catalogue', () => {
     expect(stageBackdropOf(undefined)).toBe('studio');
   });
 
-  it('lets a coding agent act in its workspace behind the Shield', () => {
+  it('lets a native agent act in its workspace behind the Shield', () => {
     const scene = SCENE_CATALOGUE['coding-agent-behind-the-shield'];
     expect(scene.team).toBe('');
     expect(scene.cast.map(member => [member.member, member.agent])).toEqual([

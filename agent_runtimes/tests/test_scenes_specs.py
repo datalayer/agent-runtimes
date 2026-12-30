@@ -28,7 +28,7 @@ HOME_SCENES = {
 }
 
 
-#: The demo stages: the home page's four, and a coding agent behind the Shield.
+#: The demo stages: the home page's four, and a native agent behind the Shield.
 DEMO_SCENES = (*HOME_SCENES, "coding-agent-behind-the-shield", "buy-from-a-shop")
 
 #: The Personal Agent Protocol's Stages, scripted.
@@ -111,7 +111,7 @@ def test_each_beat_says_its_cue_its_moves_and_what_it_shows() -> None:
         for scene in SCENE_CATALOGUE.values()
         if scene.kind == "team" and scene.id not in LIVE_STAGES
     ):
-        # The home page's scenes play four beats; buying from a shop three; the coding agent two.
+        # The home page's scenes play four beats; buying from a shop three; the native agent two.
         beats = (
             4 if scene.id in HOME_SCENES else 3 if scene.id == "buy-from-a-shop" else 2
         )

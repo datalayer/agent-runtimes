@@ -2582,7 +2582,8 @@ def join(
         False,
         "--in-my-name",
         help="Let this session's agent act in your name for 90 days, in what it reaches "
-        "for who uses it, before you post (ended in Settings, In your name).",
+        "for who uses it, before you post (ended in Settings, In your name, or with "
+        "`agent permissions in-my-name end`).",
     ),
     agent: str = _agent_option(),
     server: Optional[str] = _server_option(),
@@ -2661,6 +2662,12 @@ def join(
             _exit(to_read)
         console.print(str(to_read), markup=False, highlight=False)
         return
+
+    # Said from the terminal: the others see it in its presence, and the
+    # agent's hint names this command (`acting.goes_without_instruction`).
+    from agent_runtimes.sessions.presence import CHANNEL_HEADER
+
+    place.headers = {**place.headers, CHANNEL_HEADER: "cli"}
 
     def post(text: str) -> None:
         answered = _run(place.say(text, session_uid=address.rpartition(":")[2]))

@@ -319,7 +319,7 @@ export const TOOLBOX_GROUPS: readonly {
   kind: CanvasPartKind;
   label: string;
 }[] = [
-  // The agents first: a coding agent over ACP behind the Shield is the agent itself.
+  // The agents first: a native agent over ACP behind the Shield is the agent itself.
   { kind: 'agent', label: 'Agents' },
   // The model next: what thinks, then what it reaches.
   { kind: 'model', label: 'Models' },

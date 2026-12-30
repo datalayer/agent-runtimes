@@ -61,7 +61,7 @@ export type QuestionCardProps = {
 
 /**
  * A protocol display under its tool row: what it shows is
- * `displayLine`'s and the display's own — a coding agent's `diff` as a
+ * `displayLine`'s and the display's own — a native agent's `diff` as a
  * unified diff in the file's language (`unifiedDiffLines`), its `terminal`
  * as the command and the output kept; what the person does goes out
  * through the host — a sign-in page opened outside the conversation, an

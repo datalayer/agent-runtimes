@@ -183,6 +183,11 @@ export abstract class BaseProtocolAdapter implements ProtocolAdapter {
       headers['Authorization'] = `Bearer ${this.config.authToken}`;
     }
 
+    // What the client is, for a runtime that reads it (a session's turn).
+    if (this.config.channel) {
+      headers['X-Datalayer-Channel'] = this.config.channel;
+    }
+
     return { ...headers, ...additionalHeaders };
   }
 

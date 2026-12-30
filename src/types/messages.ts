@@ -102,7 +102,7 @@ export type MessageAuthorKind = 'person' | 'local' | 'channel' | 'agent';
 
 /**
  * Where a channel's author wrote: a place of another service that a session
- * declared as part of itself (a Slack channel).
+ * declared as part of itself (a Slack or a Discord channel).
  */
 export interface MessageAuthorChannel {
   /** The channel's kind: `slack`. */
@@ -150,7 +150,7 @@ export interface MessageAuthor {
   session?: string;
   /** For an `agent` author: the account it runs as. */
   runs_as?: RunsAs;
-  /** For an attached agent: the coding agent it is. */
+  /** For an attached agent: the native agent it is. */
   client?: AttachedClient;
   /** For an attached agent: the person it is the agent of. */
   sponsor?: Sponsor;

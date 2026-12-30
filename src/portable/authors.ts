@@ -165,7 +165,7 @@ export function channelSaidBy(
 
 /**
  * How a message from an agent is known: "Researcher (agent)", and for a
- * person's own coding agent attached to the session "Claude Code (agent),
+ * person's own agent attached to the session "Claude Code (agent),
  * with Ann"; `''` for an author that is no agent.
  */
 export function agentSaidBy(author: MessageAuthor | null | undefined): string {

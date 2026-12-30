@@ -233,7 +233,8 @@ def given_to(deployment_uid: str, bearer: Optional[str]) -> bool:
 
 #: The AG-UI custom event of a turn that goes without the servers its agent
 #: reaches in each person's name, for the person talking has not let it act
-#: in theirs: ``{"deployment_uid": ..., "servers": [...]}``.
+#: in theirs: ``{"deployment_uid": ..., "principal_uid": ..., "person_uid":
+#: ..., "servers": [...]}``.
 ACTING_REQUIRED_EVENT = "acting.grant_required"
 
 #: The deployment the run in this context is of and the servers it goes
@@ -258,24 +259,57 @@ def run_went_without() -> tuple[str, tuple[str, ...]]:
     return _GOES_WITHOUT.get()
 
 
-def goes_without_instruction(servers: Iterable[str]) -> str:
-    """What a run is told when the person talking has not let its agent act in their name."""
+#: The channels a chat says it is (`sessions.presence.CLIENT_CHANNELS`): its
+#: notice has the button.
+_CHAT_CHANNELS = frozenset({"web", "desktop", "vscode", "mobile"})
+
+
+def goes_without_instruction(servers: Iterable[str], channel: str = "") -> str:
+    """What a run is told when the person talking has not let its agent act in their name.
+
+    The way to allow it is the one that fits where the turn came from, as
+    its request said its channel: the button of a chat's notice, `agent
+    sessions join` from a terminal in a session, else the agent's page or
+    `agent ask`.
+    """
+    if channel in _CHAT_CHANNELS:
+        how = "press Let it act in my name, shown with your answer"
+    elif channel == "cli":
+        how = "allow it with `agent sessions join <address> --in-my-name`"
+    else:
+        how = (
+            "allow it on your page (Let it act in my name) or with "
+            "`agent ask <address> --in-my-name`"
+        )
     return (
         "The person talking to you now has not let you act in their name, so these "
         f"servers are not reachable this turn: {', '.join(servers)}. When they ask for "
         "something that needs one of them, do not say its tools are missing or broken: "
-        "say that they can allow it on your page (Let it act in my name) or with "
-        "`agent ask <address> --in-my-name`, then ask again."
+        f"say that they can {how}, then ask again."
     )
 
 
-def goes_without_event(deployment_uid: str, servers: Iterable[str]) -> Any:
-    """Build the AG-UI custom event that says which servers a turn goes without."""
+def goes_without_event(
+    deployment_uid: str,
+    servers: Iterable[str],
+    principal_uid: str = "",
+    person_uid: str = "",
+) -> Any:
+    """Build the AG-UI custom event that says which servers a turn goes without.
+
+    With the agent's principal and whose turn it was, a chat gives the
+    person's yes itself, and shows the notice to nobody else.
+    """
     from ag_ui.core import CustomEvent
 
     return CustomEvent(
         name=ACTING_REQUIRED_EVENT,
-        value={"deployment_uid": deployment_uid, "servers": list(servers)},
+        value={
+            "deployment_uid": deployment_uid,
+            "principal_uid": principal_uid,
+            "person_uid": person_uid,
+            "servers": list(servers),
+        },
     )
 
 

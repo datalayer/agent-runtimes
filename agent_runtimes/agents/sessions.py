@@ -191,7 +191,7 @@ from agent_runtimes.sessions.authors import (
     stamp_asked,
 )
 from agent_runtimes.sessions.capability import ulid_or_refused
-from agent_runtimes.sessions.presence import PRESENCE_KEY, SessionPresence
+from agent_runtimes.sessions.presence import AWAY_KEY, PRESENCE_KEY, SessionPresence
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
 from agent_runtimes.voice import heard as heard_input
@@ -796,6 +796,20 @@ def set_request_poster(caller: Optional[Caller]) -> None:
         then its opener's).
     """
     _REQUEST_POSTER.set(caller)
+
+
+def request_came_from() -> Tuple[str, str]:
+    """Whose turn the current request posts and the channel it said.
+
+    Returns
+    -------
+    tuple of str
+        The person's uid (``""`` for a caller that is no person) and the
+        channel (`set_request_channel`, ``""`` for none said).
+    """
+    poster = _REQUEST_POSTER.get()
+    person = poster.uid if poster is not None and poster.kind == "person" else ""
+    return person, _REQUEST_CHANNEL.get()
 
 
 def request_poster(live: "LiveSession") -> Caller:
@@ -3301,6 +3315,7 @@ class LiveSession:
         UI_HUB.forget(self.uid)
         UI_FILES.discard(self.uid)
         _forget_rules(self.uid)
+        _forget_attached(self.uid)
         self.recorder.forget(self.uid)
         return exported
 
@@ -4365,9 +4380,16 @@ UI_HUB = UiHub()
 def _tell_presence(session_uid: str, people: List[Dict[str, Any]]) -> None:
     """Tell everybody connected to a session who is in it now: a ``meta``
     op on its ui socket, of id ``presence``, its body ``{presence: [...]}``
-    (`sessions.presence`), the whole list each time.
+    (`sessions.presence`), the whole list each time; with its attached
+    agents that are away (``away``).
     """
-    UI_HUB.emit(MetaOp(scope=session_uid, id=PRESENCE_KEY, body={PRESENCE_KEY: people}))
+    UI_HUB.emit(
+        MetaOp(
+            scope=session_uid,
+            id=PRESENCE_KEY,
+            body={PRESENCE_KEY: people, AWAY_KEY: PRESENCE.away(session_uid)},
+        )
+    )
 
 
 #: Who is in each session of this runtime now, and from where
@@ -4449,6 +4471,13 @@ async def run_hooks(
         raise SessionRefused(refused.status, refused.reason) from None
     except HookFailed as failed:
         raise SessionRefused(500, str(failed)) from None
+
+
+def _forget_attached(session: str) -> None:
+    """The attached agents of a session, and what was counted of them, go with it."""
+    from agent_runtimes.sessions.attached import forget
+
+    forget(session)
 
 
 def _forget_rules(session: str) -> None:
@@ -5001,6 +5030,7 @@ __all__ = [
     "scope_for",
     "scope_of",
     "session_of",
+    "request_came_from",
     "set_request_channel",
     "spend_budget",
     "refused_by_budget",

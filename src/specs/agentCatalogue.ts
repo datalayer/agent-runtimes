@@ -5586,7 +5586,7 @@ export const CODE_EXPLAINER_AGENT_0_0_1: AgentSpec = {
   name: 'Code Explainer',
   kind: 'chat',
   description:
-    'A coding agent lent one repository, read only: it reads the files it is asked about and explains them, and every edit it tries is refused by the Shield, which says the rule.',
+    'A native agent lent one repository, read only: it reads the files it is asked about and explains them, and every edit it tries is refused by the Shield, which says the rule.',
   tagline: '',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'coding-agent-opencode:0.0.1',

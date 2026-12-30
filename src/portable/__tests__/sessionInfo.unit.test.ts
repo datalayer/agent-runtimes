@@ -228,6 +228,53 @@ describe('sessionPeopleOf', () => {
       ['agent:claude-1', 'agent', 'Here now'],
     ]);
   });
+
+  it('draws an attached agent that is away as away, unlit, once', () => {
+    const people = sessionPeopleOf(
+      sessionInfoOf(answered),
+      [{ uid: 'claude-1', name: 'Claude Code', kind: 'agent' }],
+      [],
+      [
+        { uid: 'codex-1', name: 'Codex' },
+        // Present and listed away at once (a stale list): present wins.
+        { uid: 'claude-1', name: 'Claude Code' },
+      ],
+    );
+    expect(
+      people.slice(-2).map(one => [one.id, one.present, one.role]),
+    ).toEqual([
+      ['agent:claude-1', true, 'Here now'],
+      ['agent:codex-1', false, 'Away'],
+    ]);
+  });
+
+  it('draws an agent that answered, then went away, as away, last', () => {
+    const people = sessionPeopleOf(
+      sessionInfoOf(answered),
+      [{ uid: 'copilot-1', name: 'Copilot', kind: 'agent' }],
+      [
+        { uid: 'codex-1', name: 'Codex', working: false },
+        { uid: 'claude-1', name: 'Claude Code', working: true },
+        { uid: 'agent-2', name: 'Writer (agent)', working: false },
+        { uid: 'copilot-1', name: 'Copilot', working: false },
+      ],
+      [
+        { uid: 'codex-1', name: 'Codex' },
+        { uid: 'claude-1', name: 'Claude Code' },
+        // Present and listed away at once (a stale list): present wins.
+        { uid: 'copilot-1', name: 'Copilot' },
+      ],
+    );
+    expect(
+      people.slice(-4).map(one => [one.id, one.present, one.role]),
+    ).toEqual([
+      ['agent:agent-2', false, 'Answered here'],
+      ['agent:copilot-1', false, 'Answered here'],
+      ['agent:codex-1', false, 'Away'],
+      ['agent:claude-1', false, 'Away'],
+    ]);
+    expect(people.filter(one => one.id === 'agent:codex-1')).toHaveLength(1);
+  });
 });
 
 describe('renaming', () => {

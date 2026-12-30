@@ -68,7 +68,7 @@ dependencies = [
     # process holds it (`held_by`), which the local sessions rule reads.
     # 1.1.10: a team in one session (`agent_teams.mentions`): who may be
     # named, a mention routed and quoted, its answer posted back, the A2A
-    # extension, and a coding agent invited into a session. This runtime
+    # extension, and a native agent invited into a session. This runtime
     # is its host (`sessions.team_host`).
     # 1.1.11: a mention is handed over with a mention token ai-agents
     # signs, verified here with its published keys (the `mentions` extra:
@@ -77,7 +77,12 @@ dependencies = [
     # token names.
     # 1.1.12: the setup of a native agent (Claude Code, Codex, VS Code
     # Copilot) written from an invite's code (`mentions.client_setup`).
-    "agent-teams[mentions]>=1.1.12,<2",
+    # 1.1.13: what holds an attached agent (`mentions.safeguards`): its
+    # posts per mention and per hour, its presence from its open wait.
+    # 1.1.14: its bridge says the waits it holds open on the session's
+    # socket (`contract.WAIT_FRAME`), and a post is checked first, then
+    # admitted where it is kept (`Safeguard.check`).
+    "agent-teams[mentions]>=1.1.14,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports

@@ -852,10 +852,12 @@ NOT_THE_RUNTIMES = {
     "DISCORD_BOT_TOKEN",
     "META_APP_SECRET",
     "SLACK_BOT_TOKEN",
+    "SLACK_CONFIG_TOKEN",
     "SLACK_SIGNING_SECRET",
     "SLACK_USER_TOKEN",
     "WHATSAPP_PIN",
     "WHATSAPP_TOKEN",
+    "WHATSAPP_VERIFY_TOKEN",
     # What a test of datalayer_core reads, in a pod's image with no test.
     "TEST_DATALAYER_API_KEY",
 }

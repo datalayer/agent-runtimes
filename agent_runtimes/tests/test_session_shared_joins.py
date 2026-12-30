@@ -1191,6 +1191,7 @@ def test_somebody_it_is_shared_with_who_has_not_let_it_act_in_their_name_is_told
     from pydantic_ai.toolsets import FunctionToolset
 
     from agent_runtimes.agents import acting
+    from agent_runtimes.agents.principal import principal_uid_of
     from agent_runtimes.mcp import datalayer_gateway, displays
     from agent_runtimes.models.models import remember_agentspec_instance
     from agent_runtimes.tests.test_app_sessions import Said
@@ -1233,7 +1234,9 @@ def test_somebody_it_is_shared_with_who_has_not_let_it_act_in_their_name_is_told
     acting.remember_servers_in_users_name(
         "notes-assistant", [SimpleNamespace(server="odoo", acts_as="user")]
     )
-    notice = acting.goes_without_instruction(["odoo"])
+    # Carol posts from a terminal, in the session: the hint names its command.
+    notice = acting.goes_without_instruction(["odoo"], "cli")
+    assert "`agent sessions join <address> --in-my-name`" in notice
     try:
         _open(remote, "own-bob", "bob")
         at = f"{S()}/{uid('own-bob')}"
@@ -1244,7 +1247,9 @@ def test_somebody_it_is_shared_with_who_has_not_let_it_act_in_their_name_is_told
         platform.share("own-bob", "bob", "carol")
         events = events_of(
             remote.post(
-                f"{at}/messages", headers=as_("carol"), json={"text": "Carol joins in"}
+                f"{at}/messages",
+                headers={**as_("carol"), "X-Datalayer-Channel": "cli"},
+                json={"text": "Carol joins in"},
             )
         )
         # IAM was asked once more, with her own token: his is never used for her.
@@ -1257,7 +1262,15 @@ def test_somebody_it_is_shared_with_who_has_not_let_it_act_in_their_name_is_told
             for event in events
             if event.get("type") == "CUSTOM"
             and event.get("name") == acting.ACTING_REQUIRED_EVENT
-        ] == [{"deployment_uid": DEPLOYMENT, "servers": ["odoo"]}]
+        ] == [
+            {
+                "deployment_uid": DEPLOYMENT,
+                "principal_uid": principal_uid_of(DEPLOYMENT),
+                # Whose turn it was: a chat shows its notice to her alone.
+                "person_uid": "carol",
+                "servers": ["odoo"],
+            }
+        ]
         # Bob's next turn, within his token's lifetime: IAM is not asked
         # again, and nothing is said of what Carol's went without.
         events = events_of(

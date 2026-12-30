@@ -107,7 +107,7 @@ export function mentionablesOf(raw: unknown): Mentionable[] {
 /**
  * The rows of the composer's `@` menu: what is typed (the mention, without
  * its `@`), the agent's name and face, the account it runs as, and whether
- * what it reads of the session: an attached coding agent reads all of it
+ * what it reads of the session: an attached agent reads all of it
  * (`session_read`), an agent of the same account the recent messages, any
  * other the mention only. The session's own agent is never one: it answers
  * every message already.
@@ -122,7 +122,7 @@ export function mentionableAgentsOf(
     description: [
       runsAsSaid(one.runs_as),
       ...(one.reach === 'attached'
-        ? ['a coding agent attached to this session', 'reads the whole session']
+        ? ['an agent attached to this session', 'reads the whole session']
         : [
             one.same_account
               ? 'reads the recent messages'

@@ -4,18 +4,23 @@
 """A session's channels: `agent sessions channels …`.
 
 A session of an agent on Datalayer declares a channel — a place of another
-service, a Slack channel first — so what is asked of the agent there is a
-turn of the session, said by "<name> in Slack channel <channel>", and the
-agent answers there. ai-agents keeps which place is part of which session
-(``GET|PUT|DELETE …/sessions/{address}/channels``); the verbs:
+service: a Slack channel, a Discord channel (`KINDS`) — so what is asked of
+the agent there is a turn of the session, said by "<name> in Slack channel
+<channel>", and the agent answers there. ai-agents keeps which place is part
+of which session (``GET|PUT|DELETE …/sessions/{address}/channels``); the verbs:
 
 - ``agent sessions channels ADDRESS``: the session's channels
   (``--installations``: where its agent is installed, to choose from);
-- ``agent sessions channels add ADDRESS --slack WORKSPACE --channel ID``;
+- ``agent sessions channels add ADDRESS --slack WORKSPACE --channel ID``, or
+  ``--discord SERVER --channel ID``: exactly one of the two;
 - ``agent sessions channels rm ADDRESS CHANNEL``.
 
+A session is part of one channel of each kind: declaring another of the same
+kind replaces it.
+
 The agent's owner alone declares and removes the channels of its sessions:
-a channel is a place of the workspace the owner installed the agent in.
+a channel is a place of the workspace or the server the owner installed the
+agent in.
 Whoever reads the session lists them. Every refusal is a sentence, and the
 command exits 1 on it.
 """
@@ -24,6 +29,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import typer
@@ -31,6 +37,45 @@ from typer.core import TyperGroup
 
 #: What a Slack channel's id looks like: what Slack's channel details show.
 SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Z0-9]{2,32}$")
+
+#: What a Discord channel's id looks like: a snowflake.
+DISCORD_CHANNEL_ID = re.compile(r"^\d{15,22}$")
+
+
+@dataclass(frozen=True)
+class Kind:
+    """One service a session's channel is a place of: how `add` names it."""
+
+    #: The kind at ai-agents, and the option that names its installation.
+    name: str
+    label: str
+    #: What an installation is in: a workspace, a server.
+    home: str
+    #: A place's id: its shape, in words, and where to copy it from.
+    place_id: "re.Pattern[str]"
+    id_said: str
+    id_hint: str
+
+
+SLACK = Kind(
+    name="slack",
+    label="Slack",
+    home="workspace",
+    place_id=SLACK_CHANNEL_ID,
+    id_said="the Slack channel's id (C… or G…)",
+    id_hint="copy it from the channel's details in Slack",
+)
+DISCORD = Kind(
+    name="discord",
+    label="Discord",
+    home="server",
+    place_id=DISCORD_CHANNEL_ID,
+    id_said="the Discord channel's id (digits)",
+    id_hint="copy it with Copy Channel ID in Discord, Developer Mode on",
+)
+
+#: The kinds a session's channel is of, by name.
+KINDS: Dict[str, Kind] = {one.name: one for one in (SLACK, DISCORD)}
 
 
 class _ListByDefault(TyperGroup):
@@ -52,7 +97,7 @@ class _ListByDefault(TyperGroup):
 app = typer.Typer(
     name="channels",
     cls=_ListByDefault,
-    help="A session's channels (a Slack channel): list them, `add` one, `rm` one.",
+    help="A session's channels (a Slack or a Discord channel): list them, `add` one, `rm` one.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -77,7 +122,7 @@ async def session_channels(
         The channel to declare: ``kind``, ``host_uid``, ``place_id`` and
         ``name``.
     remove : str
-        The kind of the channel to remove (``slack``).
+        The kind of the channel to remove (``slack``, ``discord``).
 
     Returns
     -------
@@ -174,6 +219,7 @@ def installation_named(
         Nothing, or more than one, is named so: the sentence says which are.
     """
     of_kind = [one for one in installations if one.get("kind") == kind]
+    home = KINDS[kind].home if kind in KINDS else "installation"
     asked = named.strip().lower()
     found = [
         one
@@ -191,13 +237,13 @@ def installation_named(
     listed = ", ".join(installation_said(one) for one in of_kind)
     if not of_kind:
         raise ValueError(
-            f"This session's agent is installed in no {kind} workspace: install it "
+            f"This session's agent is installed in no {kind} {home}: install it "
             "from Datalayer (Settings, or the agent's Deploy tab) first."
         )
     if found:
         raise ValueError(f"{named!r} names more than one of: {listed}. Say its uid.")
     raise ValueError(
-        f"The agent is not installed in a {kind} workspace named {named!r}. It is in: {listed}."
+        f"The agent is not installed in a {kind} {home} named {named!r}. It is in: {listed}."
     )
 
 
@@ -234,7 +280,8 @@ def ls(
     """List the channels a session is part of.
 
     Whoever reads the session lists them; `--installations` lists the Slack
-    workspaces its agent is installed in, for whoever may declare a channel.
+    workspaces and the Discord servers its agent is installed in, for whoever
+    may declare a channel.
     """
     from agent_runtimes.commands import sessions
 
@@ -264,7 +311,7 @@ def ls(
                 ]
             )
         elif not installed:
-            _print(["Its agent is installed in no workspace."])
+            _print(["Its agent is installed in no workspace or server."])
         else:
             _print(
                 ["Its agent is installed in:"]
@@ -286,38 +333,52 @@ def add(
         ..., help="The session's address, <agent>:<session>."
     ),
     slack: str = typer.Option(
-        ...,
+        "",
         "--slack",
         help="The Slack workspace the agent is installed in: its name, its Slack team id or its installation uid.",
+    ),
+    discord: str = typer.Option(
+        "",
+        "--discord",
+        help="The Discord server the agent is installed in: its name, its server id or its installation uid.",
     ),
     channel: str = typer.Option(
         ...,
         "--channel",
         "-c",
-        help="The Slack channel's id (C… or G…, in the channel's details in Slack).",
+        help="The channel's id: Slack's (C… or G…, in the channel's details) or Discord's (digits, Copy Channel ID).",
     ),
     name: str = typer.Option(
         "", "--name", "-n", help="A label for it in the session's list: general."
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the channel as JSON."),
 ) -> None:
-    """Declare a Slack channel as part of a session.
+    """Declare a Slack or a Discord channel as part of a session.
 
-    From then on, what is asked of @Datalayer in that channel is a turn of
-    this session, said by "<name> in Slack channel <channel>", and the agent
-    answers there. Only the agent's owner declares it; a channel is part of
-    one session, and a session of one Slack channel (declaring another
-    replaces it).
+    Say exactly one of `--slack WORKSPACE` and `--discord SERVER`. From then
+    on, what is asked of the agent's app in that channel is a turn of this
+    session, said by "<name> in Slack channel <channel>" (or "in Discord
+    channel"), and the agent answers there, in a thread. Only the agent's
+    owner declares it; a channel is part of one session, and a session of
+    one channel of each kind (declaring another Slack channel replaces its
+    Slack channel).
     """
     from agent_runtimes.commands import sessions
 
     sessions._quiet()
     try:
-        place_id = channel.strip()
-        if not SLACK_CHANNEL_ID.match(place_id):
+        named = {SLACK.name: slack.strip(), DISCORD.name: discord.strip()}
+        said = [kind for kind, value in named.items() if value]
+        if len(said) != 1:
             raise sessions.SessionsRefused(
-                f"--channel is the Slack channel's id (C… or G…), not {channel!r}: "
-                "copy it from the channel's details in Slack (--name is a label of your own)."
+                "Say exactly one of --slack WORKSPACE and --discord SERVER."
+            )
+        kind = KINDS[said[0]]
+        place_id = channel.strip()
+        if not kind.place_id.match(place_id):
+            raise sessions.SessionsRefused(
+                f"--channel is {kind.id_said}, not {channel!r}: "
+                f"{kind.id_hint} (--name is a label of your own)."
             )
         kept = _read(address)
         if not kept.get("may_change"):
@@ -326,7 +387,7 @@ def add(
             )
         try:
             installation = installation_named(
-                kept.get("installations") or [], "slack", slack
+                kept.get("installations") or [], kind.name, named[kind.name]
             )
         except ValueError as refused:
             raise sessions.SessionsRefused(str(refused)) from None
@@ -335,7 +396,7 @@ def add(
                 sessions._token(),
                 address,
                 declare={
-                    "kind": "slack",
+                    "kind": kind.name,
                     "host_uid": installation["uid"],
                     "place_id": place_id,
                     "name": name.strip().lstrip("#"),
@@ -363,7 +424,8 @@ def rm(
         ..., help="The session's address, <agent>:<session>."
     ),
     channel: str = typer.Argument(
-        ..., help="The channel to remove: its kind (slack), its id or its name."
+        ...,
+        help="The channel to remove: its kind (slack, discord), its id or its name.",
     ),
     as_json: bool = typer.Option(
         False, "--json", help="Print what was removed as JSON."
@@ -408,6 +470,9 @@ def rm(
 
 
 __all__ = [
+    "DISCORD",
+    "KINDS",
+    "SLACK",
     "app",
     "channel_said",
     "installation_named",

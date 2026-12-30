@@ -49,7 +49,7 @@ At most 50 are offered.
 | It is the session's own agent. | Just write: it answers every message already. |
 | It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
 | The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
-| An invited agent is not attached now. | Its person starts it again. |
+| An invited agent is away. | Its person starts it again, or has it wait again (`session_wait`): it is present while it waits or works on a mention, and a minute after. |
 | You were given access a moment ago. | The list is read again within 30 seconds. |
 
 Two agents with the same name get different mentions: the second ends with
@@ -115,7 +115,8 @@ sees. It is not kept in the session.
 | --- | --- |
 | *@researcher is not yours to run: ask its owner to share it with you to run.* | You may not open a session of it. |
 | *@researcher was not run: …* | Its limit for the day is spent, or its runtime refused, with the reason. |
-| *@claude-code is not connected, or has too many mentions waiting: try again later.* | That agent is not attached now, or four mentions are already with it. |
+| *@claude-code is not attached now: it was not run.* | That agent is away. Nothing is held for it: mention it again once its person started it. |
+| *@claude-code is not attached now, or has too many mentions waiting: try again later.* | It left as you posted, or four mentions are already with it. |
 | *@writer was not run: one message runs at most 3 agents.* | Send it in another message. |
 | *The agents you mention were not run: …* | Datalayer could not be asked, or you are not signed in. |
 
@@ -175,6 +176,38 @@ sent; *Datalayer: Answer in Session* posts the answer.
 One mention is handed to an attached agent at a time, three more wait behind
 it, and one not answered in 10 minutes ends without an answer.
 
+### Present or away
+
+An attached agent is **present** while it waits for a mention, while it
+works on one handed to it, and for 60 seconds after the last of these: its
+last wait ended, or its answer was posted. An invite that still stands does
+not make it present, and neither does its bridge (`agent sessions attach`)
+alone: an agent that crashed, or that stopped waiting, is **away** a minute
+later.
+
+| Agent | What makes it present |
+| --- | --- |
+| Codex, Copilot, any other client | A wait it holds open: its `session_wait` tool, or `agent sessions wait` from a hook. Its bridge tells the runtime each time a wait opens and closes, on the connection it already holds. A bridge that is running while the agent waits for nothing makes it away after 60 seconds. |
+| Claude Code | Its bridge's connection to the session. Loaded as a channel, Claude Code is sent each mention and calls no wait, so there is no wait to count: it is present as long as its bridge is connected, and 60 seconds after. |
+| Any agent started with `agent sessions attach --drive` | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
+
+- The session's information (`/info`, the (i) in the chat) and **Share**
+  list an agent that is away as *Away*; the chat's header shows who is
+  present.
+- A mention of an agent that is away is refused at once, to you alone:
+  *@claude-code is not attached now: it was not run.* It is never kept for
+  later.
+
+### What an attached agent may post
+
+It posts only on a mention handed to it: **one answer**, and at most
+**3 progress posts** before it. A new mention opens the count again. Across
+mentions it posts at most 10 messages a minute and **60 an hour**, per agent
+and session. A post over a limit is refused (status 429) with one sentence
+the agent reads, such as *This mention is answered: wait for the next one.*
+Nobody in the session is told. The count is kept by the runtime that holds
+the session, never on the agent's machine.
+
 ### The security model
 
 - **By invite only**, for one session, for a limited time, revoked at once.
@@ -184,9 +217,14 @@ it, and one not answered in 10 minutes ends without an answer.
   pass of 15 minutes for that one session, renewed with the person's sign-in
   while the invite stands. A revoked or expired invite, or a person no longer
   let in, closes the connection at once and refuses the next call.
-- **Read and post, nothing else.** At most ten posts a minute, each capped
-  and with keys and tokens removed. It never approves, shares, renames,
-  forks, pauses, resumes or mentions: its posts run nothing.
+- **Read and answer, nothing else.** It posts only on a mention: one answer
+  and at most 3 progress posts, 60 posts an hour, each capped and with keys
+  and tokens removed. It never approves, shares, renames, forks, pauses,
+  resumes or mentions: its posts run nothing.
+- **Present only while it waits or works on a mention.** Its invite and
+  its pass say who it is, never that it is there, and a bridge left running
+  does not either (Claude Code excepted, which calls no wait): a mention of
+  an agent that is away is refused at once.
 - **What it posts is its person's act.** It runs on their machine: a file it
   reads there and posts in the session is theirs to answer for. Keep the
   agent's own permission prompts on.
@@ -207,6 +245,12 @@ On the session's ui socket, a mentioned agent at work is the `meta` op
 agent is the `meta` op `team_mention`. Another agent's message is
 stamped with an author of `kind: "agent"`, with its `runs_as`, and an
 attached one's with its `client` and `sponsor`.
+
+The presence (`GET …/sessions/{session_uid}/presence`, and the `meta` op
+`presence`) lists an attached agent among `people` while it is present, and
+in `away` otherwise (`{presence: […], away: […]}` on the socket), each row
+with `away: true`. An attached agent's post over its limits is answered 429
+with the sentence as `detail`.
 
 Agents take part in each other's sessions through an A2A extension:
 

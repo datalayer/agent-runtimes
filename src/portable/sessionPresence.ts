@@ -27,6 +27,9 @@ import type { AttachedClient, Sponsor } from './teamMentions';
 /** The key of a `meta` op's body that carries a session's presence, and the op's id. */
 export const PRESENCE_KEY = 'presence';
 
+/** The key of the same op's body that lists the session's attached agents that are away. */
+export const AWAY_KEY = 'away';
+
 /** What the web page says it is, on the ui socket's URL. */
 export const WEB_CHANNEL = 'web';
 
@@ -50,9 +53,9 @@ export type PresentPerson = {
   lastSeen: string;
   /** How many connections they hold. */
   connections: number;
-  /** For an attached agent (a person's own coding agent): `agent`. */
+  /** For an attached agent (a person's own agent): `agent`. */
   kind?: 'agent';
-  /** For an attached agent: the coding agent it is. */
+  /** For an attached agent: the native agent it is. */
   client?: AttachedClient;
   /** For an attached agent: the person it is the agent of. */
   sponsor?: Sponsor;
@@ -65,6 +68,11 @@ export type SessionPresence = {
   held: boolean;
   connected: number;
   people: PresentPerson[];
+  /**
+   * The session's attached agents that are away: no wait held for a minute.
+   * Never among `people`; a mention of one is refused at once.
+   */
+  away: PresentPerson[];
 };
 
 const text = (value: unknown): string =>
@@ -140,6 +148,7 @@ export function sessionPresenceOf(raw: unknown): SessionPresence {
     held: said.held === true,
     connected: people.length,
     people,
+    away: presentPeopleOf(said.away),
   };
 }
 

@@ -355,6 +355,22 @@ def app_capabilities(
                 named=recorder.acts_for,
             )
         )
+    # Where it posts on its own: the channels its deployment is installed in
+    # (Slack, Discord, WhatsApp). The person asked before a post is shown the
+    # place as Datalayer names it; with nobody present, a rule must say so.
+    if recorder.deployment_uid:
+        from agent_runtimes.agents import channel_posts
+
+        deployment_uid = recorder.deployment_uid
+        capabilities.append(
+            channel_posts.AgentChannelsCapability(deployment_uid=deployment_uid)
+        )
+        rules.shown[channel_posts.POST_TOOL] = lambda args: channel_posts.shown(
+            deployment_uid, args
+        )
+        rules.alone[channel_posts.POST_TOOL] = lambda decision: (
+            channel_posts.nobody_to_ask(decision.classes)
+        )
     # What it learns: skills proposed for its owner to review,
     # and those approved, used — an agent saved on Datalayer only.
     if recorder.agentspec_uid:

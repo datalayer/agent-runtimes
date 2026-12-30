@@ -508,7 +508,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     // the linkedin server and it holds no session: nothing drawn otherwise —
     // a visitor gets it locked below instead.
     BrowserSessionPlugin,
-    // A coding agent's diff and terminal, where its tool results carry them:
+    // A native agent's diff and terminal, where its tool results carry them:
     // two renderers, no binding — the display says what it is.
     ShieldDisplaysPlugin,
     // The agent's own: what its spec names under `ui` — each draws one of

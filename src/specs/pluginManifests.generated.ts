@@ -32,7 +32,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "Anthropic's coding agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+      "description": "Anthropic's native agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "Claude Code",
       "emoji": "🧰",
       "extension": "agent-runtimes",
@@ -81,7 +81,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "load",
             "steering": false
           },
-          "description": "Anthropic's coding agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+          "description": "Anthropic's native agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
           "docs": "https://github.com/agentclientprotocol/claude-agent-acp",
           "enabled": true,
           "honours": {
@@ -152,7 +152,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "OpenAI's coding agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+      "description": "OpenAI's native agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "Codex",
       "emoji": "🧰",
       "extension": "agent-runtimes",
@@ -194,7 +194,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "load",
             "steering": false
           },
-          "description": "OpenAI's coding agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+          "description": "OpenAI's native agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
           "docs": "https://github.com/agentclientprotocol/codex-acp",
           "enabled": true,
           "honours": {
@@ -393,7 +393,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "binaries": "uv (uvx), Python 3.12 to 3.15 (requires_python on PyPI)",
             "credential": "The provider's key fast-agent is given (ANTHROPIC_API_KEY, OPENAI_API_KEY or HF_TOKEN); ANTHROPIC_API_KEY declared",
             "licence_source": "https://pypi.org/project/fast-agent-acp/",
-            "note": "A framework, not a coding agent: each agent it defines is an ACP mode; the client's MCP servers are attached; sessions are listed. Launched with uvx fast-agent-acp (docs/docs/acp/index.md); reads skills from .fast-agent/skills, .agents/skills and .claude/skills; its default prompt reads AGENTS.md.",
+            "note": "A framework, not a native agent: each agent it defines is an ACP mode; the client's MCP servers are attached; sessions are listed. Launched with uvx fast-agent-acp (docs/docs/acp/index.md); reads skills from .fast-agent/skills, .agents/skills and .claude/skills; its default prompt reads AGENTS.md.",
             "terms_source": "https://github.com/evalstate/fast-agent/blob/main/LICENSE",
             "version": "0.10.45"
           },
@@ -418,7 +418,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "served_to_third_parties": "permitted",
             "tier_restrictions": null
           },
-          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
+          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a native agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
           "version": "0.0.1"
         }
       },
@@ -450,7 +450,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "Google's coding agent, which speaks ACP itself when started with --experimental-acp.",
+      "description": "Google's native agent, which speaks ACP itself when started with --experimental-acp.",
       "display_name": "Gemini CLI",
       "emoji": "🧰",
       "extension": "agent-runtimes",
@@ -491,7 +491,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "none",
             "steering": false
           },
-          "description": "Google's coding agent, which speaks ACP itself when started with --experimental-acp.",
+          "description": "Google's native agent, which speaks ACP itself when started with --experimental-acp.",
           "docs": "https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/cli-reference.md",
           "enabled": false,
           "honours": {
@@ -664,7 +664,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "Anomaly's open coding agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
+      "description": "Anomaly's open native agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "OpenCode",
       "emoji": "🧰",
       "extension": "agent-runtimes",
@@ -695,7 +695,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "none",
             "steering": false
           },
-          "description": "Anomaly's open coding agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
+          "description": "Anomaly's open native agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
           "docs": "https://opencode.ai/docs/acp/",
           "enabled": true,
           "honours": {
@@ -878,7 +878,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "Earendil's pi coding agent, driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+      "description": "Earendil's pi, a native agent driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "pi",
       "emoji": "🧰",
       "extension": "agent-runtimes",
@@ -908,7 +908,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "load",
             "steering": false
           },
-          "description": "Earendil's pi coding agent, driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+          "description": "Earendil's pi, a native agent driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
           "docs": "https://github.com/svkozak/pi-acp",
           "enabled": true,
           "honours": {

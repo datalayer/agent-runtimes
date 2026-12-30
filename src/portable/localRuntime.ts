@@ -20,7 +20,7 @@
  *   harnesses declare by name (the environment first, the host's secret
  *   store second), the folder as the harness's workspace, the file session
  *   store, and the person's token and IAM when signed in.
- * - **The harness on the machine.** Before a coding agent starts in a folder,
+ * - **The harness on the machine.** Before a native agent starts in a folder,
  *   what `agent harness setup <id>` needs is checked here: the
  *   binaries the register names, the pinned adapter in the harness home,
  *   the credential the harness declares — each missing part a sentence, and

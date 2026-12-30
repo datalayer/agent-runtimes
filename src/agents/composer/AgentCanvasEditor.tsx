@@ -1439,7 +1439,7 @@ function Designer({
             : null}
           {part.kind === 'agent'
             ? (() => {
-                // A coding agent over ACP: its register's terms, its credential, what it honours.
+                // A native agent over ACP: its register's terms, its credential, what it honours.
                 const agentRef = (data as Record<string, unknown> | null)
                   ?.agent;
                 const harness = harnessOf(

@@ -206,7 +206,11 @@ describe('SessionInvites', () => {
     ).toBe(false);
     expect(inviteIsHere(invite(), [agent({ kind: undefined })])).toBe(false);
 
-    const ways = waysOf([invite(), invite({ uid: 'I2', client: 'codex' })]);
+    const ways = waysOf([
+      invite(),
+      invite({ uid: 'I2', client: 'codex' }),
+      invite({ uid: 'I3', client: 'copilot', agent_uid: 'AG3' }),
+    ]);
     themed(<SessionInvites ways={ways} present={[agent()]} />);
     await waitFor(() =>
       expect(
@@ -219,6 +223,11 @@ describe('SessionInvites', () => {
     const waiting = document.querySelector('[data-session-invite="I2"]');
     expect(waiting?.hasAttribute('data-session-invite-here')).toBe(false);
     expect(waiting?.textContent).toContain(SESSION_INVITE_WORDS.states.waiting);
+    // Redeemed, and its agent holds no wait now: away.
+    const away = document.querySelector('[data-session-invite="I3"]');
+    expect(away?.hasAttribute('data-session-invite-here')).toBe(false);
+    expect(away?.textContent).toContain('Away');
+    expect(SESSION_INVITE_WORDS.states.attached).toBe('Away');
     expect(ways.list).toHaveBeenCalledTimes(1);
   });
 });

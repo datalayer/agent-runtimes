@@ -281,10 +281,13 @@ export function SessionHeaderBar({
   header,
   present,
   agents,
+  away,
 }: {
   header: ChatSessionHeader;
   present: readonly PresentPerson[];
   agents?: readonly SessionAgent[];
+  /** The session's attached agents that are away, as its presence lists them. */
+  away?: readonly PresentPerson[];
 }): JSX.Element {
   return (
     <span
@@ -312,6 +315,7 @@ export function SessionHeaderBar({
             load={header.loadInfo}
             present={present}
             agents={agents}
+            away={away}
           />
         </Suspense>
       ) : null}

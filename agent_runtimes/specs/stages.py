@@ -136,8 +136,8 @@ CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1 = StageSpec.model_validate(
     {
         "id": "coding-agent-behind-the-shield",
         "version": "0.0.1",
-        "name": "A Coding Agent Behind the Shield",
-        "description": "A coding agent lent one repository to read explains a file; the edit it is then asked for is refused by the Shield, which says the rule.",
+        "name": "A Native Agent Behind the Shield",
+        "description": "A native agent lent one repository to read explains a file; the edit it is then asked for is refused by the Shield, which says the rule.",
         "scene": "coding-agent-behind-the-shield:0.0.1",
         "agent": "",
         "battle": "",

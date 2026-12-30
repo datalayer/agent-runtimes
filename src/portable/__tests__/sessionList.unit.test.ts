@@ -184,7 +184,7 @@ describe('the places', () => {
       'The local runtime of project did not answer: fetch failed',
     );
     expect(noLocalRuntimeSentence('File → Work in a folder…')).toBe(
-      'No local runtime is running: start a coding agent in a folder, or File → Work in a folder….',
+      'No local runtime is running: start an agent in a folder, or File → Work in a folder….',
     );
     expect(NO_LOCAL_SESSION_YET).toContain('Work in a folder');
   });

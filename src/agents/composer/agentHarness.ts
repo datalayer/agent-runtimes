@@ -4,7 +4,7 @@
  */
 
 /**
- * An agent whose agent is a coding agent over ACP: the **harness** its agent runs on — Claude Code,
+ * An agent whose agent is a native agent over ACP: the **harness** its agent runs on — Claude Code,
  * Codex, … — read from the catalogue agent it names (`agent:`), and what the
  * Studio says of it.
  *
@@ -77,7 +77,7 @@ export const servedOnDatalayer = (id: string): boolean =>
 
 /** The words of the harness's Properties and its Validate card. */
 export const HARNESS_WORDS = {
-  title: 'Coding agent',
+  title: 'Native agent',
   behindTheShield: (name: string) =>
     `${name} runs over ACP behind the Shield: what it does to its files, the commands it runs and the connections it reaches are decided by your rules, your organization’s rules and the Shield’s default, and every action is in its activity.`,
   onDatalayer:

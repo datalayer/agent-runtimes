@@ -61,7 +61,7 @@ export const getExampleGroup = (id: string): string => {
   // The other agent protocols' examples, a group per protocol: signed requests, a UCP checkout.
   if (id === 'ProtocolSignedRequestsExample') return 'Web Bot Auth';
   if (id === 'ProtocolUcpCheckoutExample') return 'UCP';
-  // The Shield: a coding agent behind it, and its policy.
+  // The Shield: a native agent behind it, and its policy.
   if (id.startsWith('Shield')) return 'Shield';
   if (id.startsWith('AgUi')) return 'AG-UI';
   if (id.startsWith('CopilotKit')) return 'CopilotKit';

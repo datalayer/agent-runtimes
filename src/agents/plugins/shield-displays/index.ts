@@ -4,7 +4,7 @@
  */
 
 /**
- * `@datalayer/agent-plugin-shield-displays` — a coding agent's *diff* and
+ * `@datalayer/agent-plugin-shield-displays` — a native agent's *diff* and
  * *terminal*, drawn where its tool results carry them.
  *
  * The runtime sends each beside the tool's result in
@@ -73,7 +73,7 @@ export function createShieldDisplaysPlugin(): ReactorPlugin<
     name: SHIELD_DISPLAYS_PLUGIN_NAME,
     displayName: 'Diffs and terminals',
     description:
-      'What a coding agent changed, as a unified diff, and what it ran, with its output.',
+      'What a native agent changed, as a unified diff, and what it ran, with its output.',
     octicon: 'diff',
     emoji: '\u{1F6E1}',
     contributes: [

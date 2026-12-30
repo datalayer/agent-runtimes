@@ -909,6 +909,7 @@ sensitive-data-guard: required at the organization level 01HZX5V3E8ACME000000000
 | `agent permissions rules <agent>` · `rules set <action> allow\|if-asked\|ask\|deny <agent>` · `rules unset <action> <agent>` | The agent's own rules, [below](#rules-the-agents-own-and-one-sessions). |
 | `agent permissions rules --session <address>` · `rules set <class> allow\|ask\|deny --session <address>` · `rules unset <name or class> --session <address>` | The rules of one running session, below. |
 | `agent permissions grants <agent>` · `grants add <action> <agent> --until <day> --words … [--to …]` · `grants rm <uid>` | What you approved in advance, [below](#approved-in-advance). |
+| `agent permissions in-my-name` · `in-my-name end <agent>` | The agents you let act in your name (state, until when, what each reaches), and the end of one, by the agent's name, its uid or the uid the list shows: [acting in each person's name](../sessions/sharing.mdx#in-your-name). |
 | `agent permissions guard <guard> require\|disable\|inherit [--level …]` | Required, the guard runs on every agent of the level, whatever its spec says; disabled, it does not; `inherit` leaves it to each agent's spec. A guard the catalogue does not name, or one agent-runtimes does not run yet (required, no session would start), is refused before anything is written. |
 
 The other rules of a layer are written with `agent shield policies`, on your
@@ -985,7 +986,7 @@ $ agent permissions rules set delete deny 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
 **The rules of one running session** are added by a person while it runs: in
 force at once, kept with the session, gone with it. A rule names a class
 (`read`, `write`, `send`, `buy`, `delete`, `execute`) and says `allow`, `ask`
-or `deny`; on a coding agent it may also name where (`--where inside|outside`
+or `deny`; on a native agent it may also name where (`--where inside|outside`
 the workspace), paths (`--path`) and commands (`--command`). It may only
 **tighten** what the policies above it say: one that would permit more is
 refused in the runtime's sentence.
@@ -1084,7 +1085,7 @@ not; who is connected now is the runtime's to say.
 | --- | --- |
 | `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
 | `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
-| `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
+| `/channels` | The channels this session is part of (a Slack or a Discord channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
 | `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. The tool tables list the tools allowed or asked about; the denied are counted in each heading, and one line says how many are not shown. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
 | `/policy all` | The same, with the denied tools listed too, as `agent permissions policy --all` draws it. It takes the same parts and the same narrowing: `/policy all tools <server>`. `/policy` ends with a grey line that says so: `/policy all to show more details`. |
 
@@ -1159,27 +1160,70 @@ and [Session channels](../sessions/channels.mdx).
 
 ### Your agents in Slack: `agent channels slack`
 
-The same installations the Studio's Slack card shows (Deploy → Channels →
-Slack), from a terminal, signed in with `datalayer sign in`. An agent is named
-by its deployment uid (on the card, and in `agent channels slack ls`).
+An agent answers in Slack through **a Slack app of your own**, one you bring
+for that agent: Datalayer has no Slack app to install. Two commands do it,
+signed in with `datalayer sign in`: `app create` makes the app, `install`
+ships the agent through it. An agent is named by its deployment uid (in the
+Studio, on the agent's Deploy tab).
 
 ```bash
-# Every installation: workspace and team id, app (Datalayer's or yours, its id),
+agent channels slack app create --name "Datalayer Exercise"
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
+```
+
+Once connected, `install` says where the agent answers and what is left to
+you, numbered. On a terminal the headline is green, the address underlined and
+each command green; in a pipe the same words are plain. `install` on Discord
+and on WhatsApp is drawn the same way.
+
+```text
+● Connected  Desk  A0123456789  in Acme
+  answers in   C0123456789
+  request URL  https://slack.datalayer.run/slack/apps/A0123456789/events
+  bot events   agent_session_stopped, app_home_opened, app_mention, app_uninstalled, assistant_thread_started, message.im, tokens_revoked
+
+Left to you
+
+ 1  Verify its Request URL
+    open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (the request URL above is the one in its Event Subscriptions and Interactivity).
+
+ 2  Invite it to the channel, in Slack
+    /invite @Datalayer Exercise
+
+ 3  Ask it, in that channel
+    @Datalayer Exercise what can you do?
+```
+
+`install` without `--own-app` is refused at once, before anything is asked of
+Datalayer or of Slack, and says the two commands:
+
+```text
+✗ Installing an agent in Slack takes a Slack app of your own: run `agent channels slack app create --name "My agent"`, then `agent channels slack install 01KLIVE0000000000000000000 --own-app <app-id> --channel C…`.
+```
+
+```bash
+# Every installation: workspace and team id, your app and its id,
 # state, paused, deliveries, when it was connected, where each agent answers,
-# and ✗ for an agent it still names that was taken down
+# and ✗ for an agent it still names that was taken down. In colour on a terminal:
+# a green dot is active (or an agent that runs), yellow paused or pending, red
+# answers nobody. Ended installations are counted; --all draws them, dim
 agent channels slack ls
 agent channels slack ls --agent 01KLIVE0000000000000000000 --json
 
-# Ship an agent through Datalayer's app: to one channel, or to any channel
-# (a channel bound to an agent wins over the any-channel agent).
-# With Datalayer's app in no workspace of yours yet, a one-use install link is printed.
-agent channels slack install 01KLIVE0000000000000000000 --channel C0123456789
-agent channels slack install 01KLIVE0000000000000000000 --anywhere --workspace Acme
+# Create the Slack app you bring for the agent, from a manifest (see below)
+agent channels slack app create --name "Datalayer Exercise"
+agent channels slack app create --name "Datalayer Exercise" --manual
+agent channels slack app manifest --name "Datalayer Exercise" --app A0123456789
+agent channels slack app delete A0123456789
 
-# Or through a Slack app of your own: its secrets from the environment (or asked
-# without echo), never flags; the Request URL to set in the app is printed
-export SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=xoxb-…
-agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789
+# Ship an agent through it: to one channel, or to any channel the app is invited to
+# (a channel bound to an agent wins over the any-channel agent). --own-app is
+# required. The bot token is read from the environment (or asked without echo),
+# never a flag; the signing secret is the one `app create` kept (else
+# SLACK_SIGNING_SECRET, or asked). The app's Request URL is printed
+export SLACK_BOT_TOKEN=xoxb-…
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --anywhere
 
 # One channel's rule, pause and resume
 agent channels slack channel Acme C0123456789 --agent 01KLIVE0000000000000000000
@@ -1187,6 +1231,10 @@ agent channels slack channel Acme C0123456789 --off
 agent channels slack channel Acme C0123456789 --clear
 agent channels slack pause Acme
 agent channels slack resume Acme
+
+# Post as the agent, not as you: a new message of the channel, shown with its name
+agent channels slack say "The close is done." --channel C0123456789 --agent 01KLIVE0000000000000000000
+agent channels slack say "<!here> the close is done." --channel C0123456789 --notify-everyone --json
 
 # Prove it: post as you (your Slack user token, xoxp-…) the very message a person
 # types, and print the agent's answer from its thread
@@ -1199,6 +1247,81 @@ agent channels slack uninstall Acme --agent 01KLIVE0000000000000000000
 agent channels slack uninstall Acme --yes
 ```
 
+#### A Slack app of your own, created by a command
+
+`agent channels slack app create --name "…"` makes the Slack app you bring for
+an agent, in place of the pages of api.slack.com. In Slack the agent is then
+mentioned by that name: `@Datalayer Exercise`. Slack creates an app for a
+program that holds a **configuration token** of yours: at
+[api.slack.com/apps](https://api.slack.com/apps), under *Your App Configuration
+Tokens*, choose *Generate Token* and your workspace, and copy the access token
+(`xoxe.xoxp-…`, good for 12 hours). Give it to your shell without echo; it is
+never a flag and never printed:
+
+```bash
+read -rs SLACK_CONFIG_TOKEN && export SLACK_CONFIG_TOKEN
+agent channels slack app create --name "Datalayer Exercise"
+```
+
+```text
+● Slack app created  Datalayer Exercise  A0123456789
+  secrets  /home/you/.datalayer/slack/A0123456789.json  (only you read it; none is printed)
+
+Left to you  (Slack lets no program do it)
+
+ 1  Install it in your workspace
+    open https://api.slack.com/apps/A0123456789/install-on-team and choose Allow.
+
+ 2  Copy its Bot User OAuth Token
+    open https://api.slack.com/apps/A0123456789/oauth, copy the token (xoxb-…), then give it without echo with read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN
+
+ 3  Ship an agent through it
+    agent channels slack install <deployment-uid> --own-app A0123456789 --channel C…
+
+ 4  Verify its Request URL
+    open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (Slack verifies a URL set by a manifest only when asked, and Datalayer answers once the agent is shipped, the step before).
+
+ 5  Invite it to the channel, in Slack
+    /invite @Datalayer Exercise
+```
+
+On a terminal the headline is green, each address underlined and each command
+green; in a pipe the same words are plain.
+
+The command makes three requests to Slack, one per step: the manifest is
+checked, the app is created, then it is given its events under its own Request
+URL at Datalayer (which holds the app's id, so it is set once Slack gave one).
+The app asks the five bot permissions Datalayer's Slack service needs
+(`app_mentions:read`, `assistant:write`, `chat:write`, `im:history`,
+`users:read`) and seven events. Slack answers the app's secrets once: they are
+written to `~/.datalayer/slack/<app id>.json`, a file only you read, and
+`install --own-app` reads the signing secret from it, so only the bot token is
+left to give.
+
+Three things stay with a person, because Slack offers no program a way to do
+them: making the configuration token, allowing the app in the workspace (which
+gives its bot token), and verifying a Request URL that a manifest set.
+
+- **No token.** With `SLACK_CONFIG_TOKEN` not set, nothing is created: the
+  command prints every step, starting with the token, and exits 1.
+- **`--manual`.** Nothing is asked of Slack: the command prints a link that
+  opens Slack's *Create an app* page with the manifest filled in, the steps in
+  a browser, and the manifest.
+- **`--manifest FILE`.** A JSON manifest of yours, in place of Datalayer's,
+  under the name you give. Write `{{APP_ID}}` where the app's id goes in its
+  `event_subscriptions` and `interactivity`.
+- **`app manifest --name "…" [--app A…]`** prints the manifest as JSON and asks
+  nothing of Slack; with `--app`, the whole manifest of that app, to paste on
+  its *App Manifest* page.
+- **`app delete A…`** deletes the app at Slack (asked first, `--yes` skips the
+  question) and the secrets kept of it. End its installation at Datalayer with
+  `agent channels slack uninstall`.
+
+A refusal is one sentence. A manifest Slack refuses is said with Slack's own
+reason and where in the manifest; a token Slack no longer takes says to make a
+new one; an app of the same name already created from this machine is not made
+twice.
+
 `post` reads the installation before posting anything: a channel turned off,
 no agent shipped there, an agent taken down or not running is said in the
 terminal, and nothing is posted. Once posted, a refusal of Datalayer (your
@@ -1207,47 +1330,197 @@ only you see it: `post` then says it had no answer in time. Your user token
 needs `chat:write` and the history scope of where you ask (`channels:history`,
 `groups:history`, or `im:history` with `im:write` for `--direct`), and `users:read` to find the bot.
 
+#### `say`: post as the agent
+
+`post` asks the agent a question, as you. `say` is the other way round: it
+posts **as the agent**, by your hand. The message is a new message of the
+channel (never a reply in a thread), shown with the agent's name. Nothing is
+asked of the agent: no turn runs and no session opens. You own the
+installation, so nobody is asked to approve it; Datalayer records that you
+posted it.
+
+```text
+$ agent channels slack say "The close is done." --channel C0123456789 --agent 01KLIVE0000000000000000000
+Posted as Desk (the agent, not you) in channel C0123456789 of Acme: message 1700000000.000100.
+```
+
+| Option | What it does |
+| --- | --- |
+| `--channel`, `-c` | The channel's ID (on WhatsApp `--group`, `-g`: the group's). |
+| `--to` | WhatsApp only: a linked person's own chat, by their WhatsApp ID, within 24 hours of their last message. |
+| `--agent`, `-a` | The agent that says it, by its deployment uid. Implied when the installation has one agent. |
+| `--workspace`, `-w` | The installation, when you have several: its name, its ID there or its uid (`--server`, `-s` on Discord; `--number`, `-n` on WhatsApp). |
+| `--notify-everyone` | Let mentions of a whole channel through (`@channel`, `@here`, `@everyone`, a role, more than five people). Without it such a text is refused. |
+| `--key` | A key of your own, 8 to 128 letters, digits, `-` or `_`: the same key posts once, however often the command runs. |
+| `--json` | Print the post: its `id` there, its `place`, the `agent` and `duplicate`. |
+
+Each run posts under a key of its own, so running the command twice posts
+twice. A script that may run twice (a cron job, a retried step) says `--key`:
+the second run answers that it was already posted and posts nothing. When
+Datalayer does not answer, the command says the key it used, so that you can
+run it again without posting twice:
+
+```text
+$ agent channels slack say "The close is done." --channel C0123456789 --key close-2030-01
+Posted as Desk (the agent, not you) in channel C0123456789 of Acme: it was already posted, nothing was posted again.
+```
+
+It is refused, in a sentence, and exits 1, when the agent may not post
+there: the channel is bound to another agent or turned off, the installation
+is paused, the app is not in the channel (invite it first), a WhatsApp chat
+is outside its 24 hours, the text is longer than 2,000 characters, or the
+agent posted too much this hour (the sentence says how many seconds to wait).
+
+#### The agent posts on its own
+
+A deployed agent has the same post as a tool, `channel_post`, and lists
+where it may post with `channel_places`. Its rules decide each call: with no
+rule on sending you are asked first, and the approval shows the place as
+Datalayer names it and the whole text. Ask it from one terminal, and answer
+from another:
+
+```bash
+# Terminal 1: ask the agent to post; the turn waits for your approval
+agent ask books-finance "Post 'The close is done.' in Slack channel C0123456789."
+
+# Terminal 2: what waits, then approve it (or reject it)
+agent approvals ls
+agent approvals show 01M6Y0SQ
+agent approvals approve 01M6Y0SQ
+```
+
+Approved, the agent posts and the first terminal prints its answer;
+rejected, or left unanswered, nothing is posted. In a conversation
+(`agent connect books-finance`) the same call is shown in the chat, where
+you approve it. For an agent that posts without asking — an always-on agent
+that reports when its schedule ran, with nobody there to ask — give it a
+rule that says *do it* for sending:
+
+```yaml
+rules:
+  - action: Tell the team when the close is done
+    applies_to: [send]
+    behaviour: do_it
+```
+
+Without that rule a run with nobody present posts nothing, and says so. See
+[Posting to its channels](../agents/agent-renderer.mdx#posting-to-its-channels).
+
 ### Your agents in Discord and on WhatsApp: `agent channels discord|whatsapp`
 
-The same verbs as Slack, for the Studio's Discord and WhatsApp cards: `ls`,
-`install`, `channel` (on WhatsApp `group`), `pause`, `resume`, `uninstall`
-and `post`. A Discord channel is named by its id (Copy Channel ID, with
+The same commands as Slack: `app create`, `install`, `ls`, `say`, `channel`
+(on WhatsApp `group`), `pause`, `resume`, `uninstall` and `post`. As on Slack,
+an agent answers through an app you bring for it (a Discord application, a
+Meta app with your business's WhatsApp number): Datalayer has no app of its
+own to install, and `install` without `--own-app` is refused at once with the
+two commands to run. A Discord channel is named by its id (Copy Channel ID, with
 Developer Mode on); on WhatsApp a *channel* is a group of the business
 number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
 are its direct messages. A channel or group bound to an agent wins over the
 any-channel agent; one turned off answers nobody.
 
 ```bash
-# Discord: ship through Datalayer's app, to one channel or to any channel of the server.
-# With Datalayer's app in no server of yours yet, a one-use link adding it is printed.
-agent channels discord ls
-agent channels discord install 01KLIVE0000000000000000000 --channel 123456789012345678
-agent channels discord install 01KLIVE0000000000000000000 --anywhere --server Acme
+# Discord: the steps that create the Discord application you bring (Discord lets
+# no program create one), numbered, each with its address or its command
+agent channels discord app create --name "Datalayer Exercise"
 
-# Or through a Discord application of your own: its bot token from the environment
-# (or asked without echo), never a flag; the link adding its bot to your server and
-# the Interactions Endpoint URL to set in the application are printed
+# Ship an agent through it, to one channel or to any channel of the server.
+# --own-app is required. Its bot token is read from the environment (or asked
+# without echo), never a flag; the link adding its bot to your server and the
+# Interactions Endpoint URL to set in the application are printed
 export DISCORD_BOT_TOKEN=…
-agent channels discord install 01KLIVE0000000000000000000 --anywhere \
-  --own-app 123456789012345678 --public-key <64 hex, General Information> [--server <server id>]
+agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
+  --public-key <64 hex, General Information> --channel 323456789012345678
+agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
+  --public-key <64 hex, General Information> --anywhere [--server <server id>]
 
+agent channels discord ls
 agent channels discord channel Acme 123456789012345678 --off
 agent channels discord pause Acme
 agent channels discord uninstall Acme --yes
 
-# WhatsApp: always through your own Meta app (Datalayer has none). The webhook address
-# and verify token to set in the app are printed first; once Meta verified it, run again
-# with the key printed (or press Enter in a terminal)
-agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
-  --support support@example.com --privacy https://example.com/privacy
+# WhatsApp: the steps that create the Meta app you bring, with your business's
+# number (Meta lets no program create one)
+agent channels whatsapp app create --name "Datalayer Exercise"
+
+# Ship an agent through it. --own-app, --support and --privacy are required. The
+# app's secret and a system user token are read from the environment (or asked
+# without echo). The webhook's verify token is yours (WHATSAPP_VERIFY_TOKEN, 8 to
+# 256 characters, no space); with none, one is made and kept in
+# ~/.datalayer/whatsapp/<app id>.json, a file only you read. Once connected, the
+# callback URL and the webhook fields to save in the app at Meta are printed
 export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
-agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
-  --support support@example.com --privacy https://example.com/privacy --webhook-key <key> [--group <group id>]
+agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
+  --support support@example.com --privacy https://example.com/privacy [--group <group id>]
 
 agent channels whatsapp ls
 agent channels whatsapp group "Acme Pharmacy" <group id> --agent 01KLIVE0000000000000000000
 agent channels whatsapp uninstall "Acme Pharmacy" --yes
+
+# Post as the agent, not as you: in a Discord channel, a WhatsApp group,
+# or a linked person's own WhatsApp chat (within 24 hours of their last message)
+agent channels discord say "The close is done." --channel 123456789012345678 --agent 01KLIVE0000000000000000000
+agent channels whatsapp say "The close is done." --group <group id>
+agent channels whatsapp say "Your order is ready." --to 32470000000
 ```
+
+`app create` asks nothing of Discord, of Meta or of Datalayer: it prints the
+steps a person does in a browser, drawn as Slack's `--manual` draws them.
+
+```text
+By hand, in a browser, for the Discord application Datalayer Exercise  (Discord lets no program create an application)
+
+ 1  Create the application
+    open https://discord.com/developers/applications , choose New Application and name it Datalayer Exercise.
+
+ 2  Copy its Application ID and its Public Key
+    both are on its General Information page (neither is a secret).
+
+ 3  Make its bot token
+    on its Bot page choose Reset Token and turn Public Bot off, then give the token without echo with read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN
+
+ 4  Add its bot to your server
+    open https://discord.com/oauth2/authorize?client_id=<app-id>&integration_type=0&permissions=309237763136&scope=bot%20applications.commands , choose the server and Authorize.
+
+ 5  Ship an agent through it
+    agent channels discord install <deployment-uid> --own-app <app-id> --public-key <public-key> --channel <channel-id>
+
+ 6  Set its Interactions Endpoint URL
+    paste the address the step before printed on the General Information page and save (Discord verifies it at once).
+```
+
+On WhatsApp the install comes first and the webhook after: the address
+answers Meta only once the app is connected.
+
+```text
+● Connected  Desk  1234567890  on Acme Pharmacy
+  answers in      its 1:1 chats and any group of the number
+  callback URL    https://whatsapp.datalayer.run/whatsapp/apps/1234567890/events
+  webhook fields  messages, account_alerts, account_update, …
+  verify token    kept in /home/you/.datalayer/whatsapp/1234567890.json (only you read it; it is not printed)
+
+Left to you
+
+ 1  Save its webhook
+    in the app's dashboard at Meta, under WhatsApp, Configuration (Use cases, Customize, Configuration for an app made from a use case), enter the callback URL above and the verify token; Meta calls the address at once and saves.
+
+ 2  Subscribe its webhook fields
+    on the same page, subscribe each webhook field above.
+
+ 3  Link your Datalayer account, from your phone
+    write link to Acme Pharmacy.
+
+ 4  Ask it
+    write to Acme Pharmacy, or name it in a group.
+```
+
+`say` posts as the agent, by your hand, as on Slack
+([`say`: post as the agent](#say-post-as-the-agent)): a new message shown
+with the agent's name, nothing asked of the agent. The agent makes the same
+post on its own with its `channel_post` tool, decided by its rules
+([The agent posts on its own](#the-agent-posts-on-its-own)). On WhatsApp a
+post is free text inside the 24 hours after the chat's last message, never a
+template: outside, it is refused in a sentence.
 
 `post` proves where an agent answers without posting anything: Discord lets
 no program write as a person (driving your account with its token is
@@ -1289,7 +1562,9 @@ agent connect https://books-finance.agent.datalayer.ai                # a conver
 An agent with a connection `as: user` — its owner's account among them, when
 the connection is [`lent`](/agents/session-api) — reaches it only for a person
 who let it act in their name. Until then it goes without, and `agent ask` says
-so. `--in-my-name` lets it; `agent connect` asks you. End it in
+so. `--in-my-name` lets it; `agent connect` asks you. See what acts in your
+name with `agent permissions in-my-name` and end one with
+`agent permissions in-my-name end <agent>`, or in
 *Settings → In your name*. It is asked of each person, not of the session:
 when you post in a session somebody else opened (`agent sessions join`), the
 agent goes without those servers in your turns until you let it, tells you
@@ -1858,7 +2133,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/sharing` | | Whom this session is shared with: who, role and permission (read or write); `/sharing add <handle> [read\|write]` and `/sharing remove <handle>` change it, for its person and the agent's owner, within the agent's collaborators |
 | `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
 | `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |
-| `/channels` | | The channels this session is part of (a Slack channel), and who declared each |
+| `/channels` | | The channels this session is part of (a Slack or a Discord channel), and who declared each |
 | `/policy` | | The policy in force for this agent and session: who it runs as, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize this session's context usage grid (the agent's instructions and tools, this conversation alone); `/context agent` for the agent's as a whole |

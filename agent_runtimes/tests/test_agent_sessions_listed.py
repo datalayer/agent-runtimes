@@ -49,7 +49,7 @@ UID = "01M780EXBBXNNH629KKJJ3PR62"
 #: The agent's ULID: the first half of a session's address.
 AGENT = "01M780EXBBXNNH629KKJJ3PR6A"
 LONG = (
-    "Which coding agent are you? Answer in one short sentence, then stop — and say why."
+    "Which native agent are you? Answer in one short sentence, then stop — and say why."
 )
 
 

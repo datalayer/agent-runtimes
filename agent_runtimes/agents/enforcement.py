@@ -24,6 +24,9 @@ What a call is, before it is decided:
   `load_skill`…), which are reading;
 - proposing a skill and reading the approved ones (`propose_skill`,
   `use_learned_skill`), which its owner decides, and are reading;
+- posting to a channel it is installed in (`channel_post`), which sends, and
+  publishes besides when it notifies everyone (`extra_conditions`); the
+  person asked is shown the place as Datalayer names it (`shown`);
 - the tools that compose an output besides words (`write_notebook`), which
   touch nothing outside the run and are reading too — offered only in a run
   whose caller accepts their format (`agent_runtimes.output.formats`).
@@ -150,6 +153,7 @@ from agent_runtimes.agents.rules import (
     SESSION_RULE,
     UNCLASSED,
     Decision,
+    condition_holds,
     decision_for,
     gives,
     is_read_only,
@@ -181,7 +185,7 @@ from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
-from agent_runtimes.types import AgentSpec
+from agent_runtimes.types import ActionConditionSpec, AgentSpec
 
 #: Tools of the runtime itself that only look: discovering tools and skills.
 READING_TOOLS: frozenset[str] = frozenset(
@@ -260,6 +264,9 @@ logger = logging.getLogger(__name__)
 
 #: What the person is asked with: the tool, its arguments, the decision.
 Ask = Callable[[str, Dict[str, Any], Decision], Awaitable[Any]]
+
+#: What the person is shown of a call in place of its arguments: the call's arguments in.
+Shown = Callable[[Mapping[str, Any]], Awaitable[Dict[str, Any]]]
 
 #: Told that the person is asked: the tool, and why, in a sentence.
 Notify = Callable[[str, str], Awaitable[None]]
@@ -686,6 +693,19 @@ class AgentRulesCapability(AbstractCapability[Any]):
     extra_classes: Dict[str, List[str]] = field(default_factory=dict)
     """What tools the catalogue does not know do, by runtime name."""
 
+    extra_conditions: Dict[str, List[ActionConditionSpec]] = field(default_factory=dict)
+    """What the arguments of a call make such a tool do besides
+    (`rules.condition_holds`): a post that notifies everyone publishes."""
+
+    shown: Dict[str, Shown] = field(default_factory=dict)
+    """For a tool of the runtime's own, by name: what the person is shown
+    when they are asked, in place of the arguments the model wrote — a place
+    as Datalayer names it. The call itself runs with its own arguments."""
+
+    alone: Dict[str, Callable[[Decision], str]] = field(default_factory=dict)
+    """For a tool of the runtime's own, by name: what it says when nobody is
+    present and no rule covers what it does, in place of the common sentence."""
+
     known_mcp_tools: Optional[Callable[[], Set[str]]] = None
     """The MCP tool names the runtime knows (`server__tool` among them)."""
 
@@ -968,8 +988,17 @@ class AgentRulesCapability(AbstractCapability[Any]):
         # runtime's own, or the page's — may be classed by the session.
         if tool_name in self.extra_classes:
             classes = list(self.extra_classes[tool_name])
+            # What its arguments make this call do besides: decided by its
+            # class, whatever a rule that names the tool says.
+            besides = [
+                item
+                for condition in self.extra_conditions.get(tool_name, [])
+                if condition_holds(condition, args)
+                for item in condition.classes
+            ]
             return Enforced(
-                tool_name, decision_for(self.app, tool_name, classes=classes)
+                tool_name,
+                decision_for(self.app, tool_name, classes=classes, besides=besides),
             )
         return Enforced(tool_name, _unclassed(tool_name))
 
@@ -1410,12 +1439,16 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 stopped = replace(decision, behaviour=LEAVE_TO_ME, because=UNATTENDED)
                 if self.record is not None:
                     self.record(replace(enforced, decision=stopped))
+                said = self.alone.get(call.tool_name)
                 raise self._refused(
                     ctx,
                     call,
                     tool_def,
                     args,
-                    AgentRuleBlockedError(stopped, unattended_sentence(unruled)),
+                    AgentRuleBlockedError(
+                        stopped,
+                        said(unruled) if said else unattended_sentence(unruled),
+                    ),
                     AGENT_RUNTIMES,
                 )
         # What it sends says who wrote it: signed before it is
@@ -1684,7 +1717,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         try:
             await asyncio.wait_for(
                 asked_and_answered(
-                    self._ask(tool_name, args, decision, sentence),
+                    self._ask(
+                        tool_name,
+                        await self._shown(tool_name, args),
+                        decision,
+                        sentence,
+                    ),
                     tool_name,
                     sentence,
                     answered,
@@ -1706,6 +1744,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
             resolved(False)
             raise
         return resolved(True)
+
+    async def _shown(self, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        """What the person is shown of a call they are asked about: its
+        arguments, or what the runtime says of them for a tool of its own
+        (`shown`), read before they are asked.
+        """
+        said = self.shown.get(tool_name)
+        return dict(await said(args)) if said is not None else args
 
     async def _deferred(
         self,

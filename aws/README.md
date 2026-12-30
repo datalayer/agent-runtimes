@@ -246,7 +246,7 @@ AgentCore Runtime runs one image for every agentspec: agent-runtimes from
 PyPI, started with `agent-runtimes run local: --target agentcore` and the agentspec
 id in `AGENT_SPEC_ID` ([`docker/Dockerfile.agentcore`](../docker/Dockerfile.agentcore):
 Python 3.11 on Debian slim, wheels only, a non-root user, ports 8080 and
-9000; no Node.js, so no npm MCP server and no coding-agent harness). The
+9000; no Node.js, so no npm MCP server and no native agent harness). The
 GitHub Actions workflow
 [`agentcore-image.yml`](../.github/workflows/agentcore-image.yml) builds it
 natively for linux/arm64 (AgentCore's platform) and linux/amd64, checks on

@@ -125,7 +125,7 @@ class Caller:
     #: place, name, sigil)`` — ``("slack", "Slack", "channel", "general",
     #: "#")``; empty for anybody else. Its ``name`` is who wrote there.
     channel: Tuple[str, ...] = ()
-    #: For an attached agent (`sessions.attached`): the coding agent it is
+    #: For an attached agent (`sessions.attached`): the native agent it is
     #: (``claude-code``, ``codex``, ``copilot``, ``other``); ``""`` else.
     client: str = ""
     #: For an attached agent: its sponsor, as ``(uid, name)``; empty else.
@@ -556,7 +556,7 @@ class CallerVerifier:
             )
         said = response.json()
         if "attached" in said:
-            # A person's own coding agent, invited into one session: no
+            # A person's own agent, invited into one session: no
             # host, no deployment, no person (`sessions.attached`).
             from agent_runtimes.sessions.attached import attached_caller
 

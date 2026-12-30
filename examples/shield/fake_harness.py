@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The fake coding agent the Shield's examples run on, and a workspace for it.
+"""The fake native agent the Shield's examples run on, and a workspace for it.
 
 The agent is the ACP SDK agent the tests run every harness drill on
 (``agent_runtimes/tests/fixtures/acp_fake_agent.py``): it needs no model and no

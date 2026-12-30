@@ -82,7 +82,7 @@ export interface ToolCallCompleteContext {
 }
 
 /**
- * A tool call said again while it runs: a coding agent's
+ * A tool call said again while it runs: a native agent's
  * terminal output so far, a diff as it grows — the display its update
  * carries (`datalayer.harness.tool_call`), handed to the host as
  * the stream brings it, before `onToolCallComplete`.

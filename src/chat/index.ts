@@ -78,7 +78,7 @@ export {
   SessionHeaderBar,
   type SessionMember,
 } from './base/SessionCollaborators';
-// A session's Share: invite a coding agent (Claude Code, Codex, Copilot) by a one-time code.
+// A session's Share: invite your own agent (Claude Code, Codex, Copilot) by a one-time code.
 export {
   SESSION_INVITE_WORDS,
   SessionInvites,
@@ -187,6 +187,15 @@ export {
   type ToolApprovalBannerProps,
   type PendingApproval,
 } from './tools/ToolApprovalBanner';
+export {
+  ACTING_GRANT_REQUIRED,
+  ACTING_PATH,
+  ActingNoticePanel,
+  actingNoticeOf,
+  letActInMyName,
+  type ActingNotice,
+  type ActingNoticePanelProps,
+} from './tools/ActingNotice';
 export {
   IDENTITY_AUTHORIZATION_REQUIRED,
   IdentityAuthorizationPanel,

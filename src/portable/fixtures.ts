@@ -17,7 +17,7 @@ import { RUN_END_WORDS } from './records';
 
 /** A fresh copy of the fixture conversation. */
 /**
- * A coding agent's diff and terminal, as the runtime sends them beside a tool
+ * A native agent's diff and terminal, as the runtime sends them beside a tool
  * result (`_meta["reactor.ui/display"]`): what the phone
  * draws, read by `protocolDisplayOf`.
  */

@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A team in one session end to end, in process: a person's ``@agent`` in a session, through
-ai-agents, back into the session; and a coding agent attached to it.
+ai-agents, back into the session; and an agent attached to it.
 
 The runtime app holds Bob's session S of *Notes Assistant*; Ada, the agent's
 owner, follows S on its ui socket. ai-agents is a small ASGI app reached

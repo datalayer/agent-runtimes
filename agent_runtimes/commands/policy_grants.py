@@ -38,6 +38,9 @@ from agent_runtimes.commands.policy_rules import ListByDefault, targets_of
 #: Where IAM keeps what a person approved in advance.
 APPROVALS_PATH = "/api/iam/v1/oauth/task-grants/approvals"
 
+#: Where IAM keeps what a person lets act in their name.
+ACTING_PATH = "/api/iam/v1/oauth/task-grants/acting"
+
 #: The actions that can be approved in advance: reading is done without asking.
 IN_ADVANCE_ACTIONS: Tuple[str, ...] = ("send", "buy", "delete", "publish", "write")
 
@@ -317,6 +320,162 @@ class Approvals:
         return dict(body.get("approval") or {})
 
 
+#: Each state of what acts in a person's name, as *Settings → In your name* says it.
+ACTING_WORDS: Dict[str, str] = {
+    "standing": "Acts in your name",
+    "paused": "Paused by its builder",
+    "expired": "Its 90 days passed",
+    "ended": "Ended",
+}
+
+
+class Acting(Approvals):
+    """What a person lets act in their name, at IAM with their own token.
+
+    Parameters
+    ----------
+    http : httpx.Client
+        A client that signs as the person.
+    iam_url : str
+        IAM's address.
+    """
+
+    def __init__(self, http: Any, iam_url: str) -> None:
+        self.http = http
+        self.url = f"{iam_url.rstrip('/')}{ACTING_PATH}"
+
+    def all(self) -> List[Dict[str, Any]]:
+        """List every agent the person let act in their name: one read.
+
+        Returns
+        -------
+        list of dict
+            Each as IAM answers it, the standing ones first.
+        """
+        body = self._ask(
+            "GET", self.url, "What agents may do in your name could not be read"
+        )
+        rank = {"standing": 0, "paused": 1, "expired": 2}
+        newest = sorted(
+            (
+                dict(item)
+                for item in body.get("acting") or []
+                if isinstance(item, Mapping)
+            ),
+            key=lambda item: str(item.get("given_at") or ""),
+            reverse=True,
+        )
+        return sorted(newest, key=lambda item: rank.get(str(item.get("state")), 3))
+
+    def end(self, uid: str) -> Dict[str, Any]:
+        """End one: from now, the agent does nothing in the person's name.
+
+        Parameters
+        ----------
+        uid : str
+            Its uid, as the list shows it.
+
+        Returns
+        -------
+        dict
+            It, ended.
+        """
+        body = self._ask(
+            "POST", f"{self.url}/{quote(uid, safe='')}/end", "It was not ended"
+        )
+        return dict(body.get("acting") or {})
+
+
+def acting_named(found: Sequence[Mapping[str, Any]], named: str) -> Dict[str, Any]:
+    """Find the one an agent's name or uid says, among those that act now.
+
+    Parameters
+    ----------
+    found : sequence of Mapping
+        As `Acting.all` answers them.
+    named : str
+        The agent's name (case ignored), its uid, its deployment's, or the
+        uid the list shows.
+
+    Returns
+    -------
+    dict
+        The one that stands (or is paused) for it.
+
+    Raises
+    ------
+    GrantsRefused
+        None acts in the person's name by that name, or more than one does.
+    """
+    said = named.strip()
+    live = [
+        dict(item)
+        for item in found
+        if str(item.get("state")) in ("standing", "paused")
+        and (
+            said.lower() == str(item.get("agentspec_name") or "").lower()
+            or said.upper()
+            in (
+                str(item.get("agentspec_uid") or "").upper(),
+                str(item.get("deployment_uid") or "").upper(),
+                str(item.get("uid") or "").upper(),
+            )
+        )
+    ]
+    if not live:
+        raise GrantsRefused(f"{said} does not act in your name: nothing to end.")
+    if len(live) > 1:
+        raise GrantsRefused(
+            f"{said} names {len(live)} of your agents: end one by its uid "
+            f"({', '.join(str(item.get('uid')) for item in live)})."
+        )
+    return live[0]
+
+
+def draw_acting(out: Any, found: Sequence[Mapping[str, Any]]) -> None:
+    """Draw what a person lets act in their name.
+
+    Parameters
+    ----------
+    out : Console
+        Where it is drawn: a table in a terminal, a markdown table piped.
+    found : sequence of Mapping
+        As `Acting.all` answers them.
+    """
+    from agent_runtimes.commands.policy_view import _say, _table
+
+    if not found:
+        _say(out, "No agent may act in your name.", "bold")
+        return
+    styles = {"standing": "green", "paused": "yellow"}
+    _table(
+        out,
+        f"In your name ({len(found)})",
+        ("Agent", "State", "Until", "Reaches", "Uid"),
+        [
+            (
+                str(item.get("agentspec_name") or item.get("agentspec_uid") or ""),
+                ACTING_WORDS.get(str(item.get("state")), "Ended"),
+                str(item.get("until") or "")[:10],
+                ", ".join(
+                    str(connection.get("server") or "")
+                    for connection in item.get("connections") or []
+                    if isinstance(connection, Mapping)
+                )
+                or "-",
+                str(item.get("uid") or ""),
+            )
+            for item in found
+        ],
+        [styles.get(str(item.get("state"))) for item in found],
+    )
+    _say(
+        out,
+        "  Each is yours alone, for 90 days: `agent permissions in-my-name end AGENT` "
+        "ends one, --in-my-name lets it again.",
+    )
+
+
 def approval_line(approval: Mapping[str, Any]) -> str:
     """Say an approval back: *send to @example.com, until 2026-10-09*.
 
@@ -432,6 +591,12 @@ def _approvals() -> Approvals:
     )
 
 
+def _acting() -> Acting:
+    """Reach IAM's *in your name*, signed as the person, or exit saying why."""
+    reach = _approvals()
+    return Acting(reach.http, reach.url.removesuffix(APPROVALS_PATH))
+
+
 def _spec_of(agent_uid: str) -> Optional[Mapping[str, Any]]:
     """The agent's spec, as its draft holds it, or the platform's sentence."""
     from agent_runtimes.agents.deployments import DeployRefused
@@ -526,16 +691,83 @@ def grants_rm(
     typer.echo(f"✓ Withdrawn: {approval_line(gone)}. From now, it asks you again.")
 
 
+# --- in your name -----------------------------------------------------------------------
+
+in_my_name_app = typer.Typer(
+    name="in-my-name",
+    help="What you let act in your name: list it (agent, until when), `end` one.",
+    invoke_without_command=True,
+    pretty_exceptions_show_locals=False,
+)
+
+
+@in_my_name_app.callback()
+def in_my_name(ctx: typer.Context) -> None:
+    """List the agents you let act in your name, or `end` one.
+
+    An agent reaches some servers in the name of whoever talks to it, only
+    once that person lets it (--in-my-name, or *Let it act in my name*), for
+    90 days. Yours alone: nobody gives or ends it for somebody else.
+    """
+    if ctx.invoked_subcommand is None:
+        in_my_name_ls(as_json=False)
+
+
+@in_my_name_app.command("ls")
+def in_my_name_ls(
+    as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
+) -> None:
+    """List what you let act in your name: the agent, its state, until when, what it reaches."""
+    try:
+        found = _acting().all()
+    except GrantsRefused as refused:
+        raise _refuse(refused) from None
+    if as_json:
+        typer.echo(json.dumps({"acting": found}, indent=2))
+        return
+    draw_acting(_out(), found)
+
+
+@in_my_name_app.command("end")
+def in_my_name_end(
+    agent: str = typer.Argument(
+        ..., help="The agent: its name, its uid, or the uid the list shows."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print it, ended, as JSON."),
+) -> None:
+    """End what an agent may do in your name: from now, it does nothing in your name."""
+    try:
+        reach = _acting()
+        one = acting_named(reach.all(), agent)
+        gone = reach.end(str(one.get("uid") or ""))
+    except GrantsRefused as refused:
+        raise _refuse(refused) from None
+    if as_json:
+        typer.echo(json.dumps(gone, indent=2))
+        return
+    name = str(one.get("agentspec_name") or one.get("agentspec_uid") or agent)
+    typer.echo(
+        f"✓ Ended: {name} does nothing in your name from now. "
+        "--in-my-name lets it again."
+    )
+
+
 __all__ = [
+    "ACTING_PATH",
+    "ACTING_WORDS",
     "APPROVALS_PATH",
+    "Acting",
     "Approvals",
     "GrantsRefused",
     "IN_ADVANCE_ACTIONS",
+    "acting_named",
     "actions_to_approve",
     "app",
     "approval_line",
     "checked_words",
+    "draw_acting",
     "draw_approvals",
+    "in_my_name_app",
     "in_order",
     "recipients_of",
     "until_of",

@@ -61,6 +61,7 @@ def _attached(
     *,
     name: str = "Claude Code",
     sponsor: str = "bob",
+    client: str = "claude-code",
 ) -> Caller:
     return Caller(
         kind="attached",
@@ -69,7 +70,7 @@ def _attached(
         handle=sponsor,
         visit="01JINVITE00000000000000000",
         session=session,
-        client="claude-code",
+        client=client,
         sponsor=(sponsor, sponsor.title()),
         expires_at=time.time() + 600,
     )
@@ -107,6 +108,21 @@ def _session(client: TestClient, verifier: AttachedVerifier, name: str) -> str:
     return f"{S()}/{uid(name)}"
 
 
+def _mentioned(live: Any, session: str, mention: str = "m1") -> None:
+    """Stand in for a mention handed to the attached agent: it holds it open,
+    and may post on it.
+    """
+    attached._entry(live, _attached(session)).guard.mention_opened(mention)
+
+
+def _held(name: str) -> Any:
+    from agent_runtimes.agents import sessions as held_sessions
+
+    live = held_sessions.session_of(uid(name))
+    assert live is not None
+    return live
+
+
 # --- through the routes --------------------------------------------------------------------
 
 
@@ -115,6 +131,7 @@ def test_an_attached_agent_posts_stamped_and_its_post_runs_no_turn(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     at = _session(remote, invited, "own-bob")
+    _mentioned(_held("own-bob"), invited.invited)
     before = remote.get(f"{at}/messages", headers=as_("bob")).json()["messages"]
     posted = remote.post(
         f"{at}/messages",
@@ -151,6 +168,7 @@ def test_an_attached_agents_post_is_kept_quoted_and_shown_as_said(
     from agent_runtimes.sessions.authors import author_said
 
     at = _session(remote, invited, "own-quoted")
+    _mentioned(_held("own-quoted"), invited.invited)
     posted = remote.post(
         f"{at}/messages", headers=as_("attached"), json={"text": INJECTED}
     )
@@ -235,6 +253,7 @@ def test_an_answer_is_kept_once_and_the_person_takes_the_agent_out(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     at = _session(remote, invited, "own-bob")
+    _mentioned(_held("own-bob"), invited.invited, "m1")
     first = remote.post(
         f"{at}/messages",
         headers=as_("attached"),
@@ -265,6 +284,7 @@ def test_a_revoked_attached_agent_is_refused_at_once_whatever_is_remembered(
     from agent_runtimes.tests.test_team_e2e import _hello
 
     at = _session(remote, invited, "own-revoked")
+    _mentioned(_held("own-revoked"), invited.invited)
     agent = as_("attached")
     assert (
         remote.post(f"{at}/messages", headers=agent, json={"text": "Hi"}).status_code
@@ -536,6 +556,7 @@ def test_a_post_waits_for_the_runs_of_the_sessions_chats(live: Live) -> None:
             _run = asyncio.get_running_loop().create_task(ended.wait())
 
         live._chat_runs["r1"] = Chat()
+        _mentioned(live, live.address)
         posting = asyncio.ensure_future(attached.post(live, caller, "Done."))
         await asyncio.sleep(0.01)
         assert not posting.done() and live.said == []
@@ -559,13 +580,18 @@ def test_who_may_be_mentioned_is_read_from_memory(live: Live) -> None:
 def test_an_attached_agent_posts_within_its_rate(live: Live) -> None:
     async def run() -> None:
         caller = _attached(live.address)
+        # Mentioned again and again, it answers each: the minute's limit holds.
         for n in range(ATTACHED_POSTS_PER_MINUTE):
-            await attached.post(live, caller, f"Line {n}")
+            _mentioned(live, live.address, f"m{n}")
+            await attached.post(live, caller, f"Line {n}", f"m{n}")
+        _mentioned(live, live.address, "over")
         with pytest.raises(attached.AttachedRefused) as refused:
-            await attached.post(live, caller, "One more")
+            await attached.post(live, caller, "One more", "over")
         assert refused.value.status == 429
+        assert f"{ATTACHED_POSTS_PER_MINUTE} messages a minute" in refused.value.reason
         live.state = "paused"
         other = _attached(live.address, CODEX)
+        attached._entry(live, other).guard.mention_opened("m1")
         with pytest.raises(attached.AttachedRefused) as paused:
             await attached.post(live, other, "Hi")
         assert paused.value.status == 409

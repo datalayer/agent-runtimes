@@ -907,6 +907,11 @@ class AGUITransport(BaseTransport):
                 )
 
                 without_deployment, without_servers = run_went_without()
+                without_person, without_channel = "", ""
+                if without_servers:
+                    from ..agents.sessions import request_came_from
+
+                    without_person, without_channel = request_came_from()
 
                 # Never a tool its spec's server config turns off.
                 from ..agents.ceiling import within_spec
@@ -957,7 +962,7 @@ class AGUITransport(BaseTransport):
                         for part in (
                             _run_instructions.get(),
                             header_told,
-                            goes_without_instruction(without_servers)
+                            goes_without_instruction(without_servers, without_channel)
                             if without_servers
                             else "",
                         )
@@ -1029,12 +1034,17 @@ class AGUITransport(BaseTransport):
                         if without_servers:
                             from ag_ui.encoder import EventEncoder
 
+                            from ..agents.principal import principal_uid_of
+
                             original_iter = _after_the_first(
                                 original_iter,
                                 EventEncoder()
                                 .encode(
                                     goes_without_event(
-                                        without_deployment, without_servers
+                                        without_deployment,
+                                        without_servers,
+                                        principal_uid_of(without_deployment),
+                                        without_person,
                                     )
                                 )
                                 .encode("utf-8"),

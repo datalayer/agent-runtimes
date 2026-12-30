@@ -214,7 +214,22 @@ def _rules(app: AgentSpec, agent_id: Optional[str] = None) -> AgentRulesCapabili
     from agent_runtimes.agents.learning import LEARNING_CLASSES
 
     extra.update({name: list(classes) for name, classes in LEARNING_CLASSES.items()})
-    return AgentRulesCapability(app=app, agent_id=agent_id, extra_classes=extra)
+    # Posting to a channel it is installed in sends, and publishes besides
+    # when it notifies everyone; listing where it may post reads.
+    from agent_runtimes.agents.channel_posts import (
+        CHANNEL_CLASSES,
+        CHANNEL_CONDITIONS,
+    )
+
+    extra.update({name: list(classes) for name, classes in CHANNEL_CLASSES.items()})
+    return AgentRulesCapability(
+        app=app,
+        agent_id=agent_id,
+        extra_classes=extra,
+        extra_conditions={
+            name: list(conditions) for name, conditions in CHANNEL_CONDITIONS.items()
+        },
+    )
 
 
 def _contribute(contributions: PluginContributions, app: AgentSpec) -> None:

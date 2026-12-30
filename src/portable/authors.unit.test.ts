@@ -6,7 +6,7 @@
 /**
  * An agent as the author of a message in another's session: read from what
  * the runtime stamps (`{kind: "agent", uid, name, emoji, session, runs_as}`,
- * and for a person's attached coding agent its `client` and `sponsor`), and
+ * and for a person's attached agent its `client` and `sponsor`), and
  * said as "Name (agent)" or "Claude Code (agent), with Ann".
  */
 

@@ -3,7 +3,7 @@
 
 """A local agent decides with the Shield's local policy file, as ``agent-shield run`` reads it.
 
-On a machine IAM does not manage, the file a coding agent behind the Shield
+On a machine IAM does not manage, the file a native agent behind the Shield
 is governed by (the workspace's ``agent-shield.yaml``, else the one under
 ``~/.agent-shield``) governs this machine's own agents too: each call is
 decided by its documents beside the agent's own decision. A file that is
@@ -87,7 +87,7 @@ async def test_a_local_agent_decides_with_the_local_policy(workspace: Path) -> N
     assert aarm.local_documents() == []
     await call(rules, SEARCH, {"query": "x"})
     assert [receipt["decision"] for receipt in receipts] == ["ALLOW"]
-    # The file a coding agent behind the Shield is governed by, from now on.
+    # The file a native agent behind the Shield is governed by, from now on.
     (workspace / "agent-shield.yaml").write_text(NO_READING)
     with pytest.raises(AgentRuleBlockedError):
         await call(rules, SEARCH, {"query": "y"})

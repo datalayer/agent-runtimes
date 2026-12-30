@@ -385,7 +385,7 @@ def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> 
         "72a52412b51f401ab91555394f4ef82c",
         "agent",
         "mh49-pi",
-        "Which coding agent are you?",
+        "Which native agent are you?",
         ON_DATALAYER,
         "2026-10-28T09:00:00Z",
         agentspec_uid="app-1",

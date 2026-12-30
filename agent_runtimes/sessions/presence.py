@@ -42,6 +42,17 @@ it on the session's ui socket twice: the ``meta`` op of key
 time. An agent whose end is never told leaves after `WORKING_SECONDS`, and
 its ``{agent_working: null, uid}`` is told then (`working_ended`).
 
+**Attached agents.** A person's own agent attached to a session
+(`sessions.attached`) is listed from the moment the runtime knows it until
+it is taken out or the session ends, under one value: whether it is present
+(`agent_teams.mentions.safeguards.Safeguard.present`: it holds a wait, or
+held one a minute ago at most). Present, it is in the list with the people,
+``kind: "agent"`` with its client and sponsor; else it is in `away`, the
+second list the presence route answers and the op carries
+(``{presence: […], away: […]}``), each row with ``away: true``. No timer
+runs per agent: a reader compares one time with the clock, and the sweep
+that already runs tells a change nobody read.
+
 A runtime holds an agent's sessions in one process (one pod per agent, one
 event loop): the registry is that process's, in memory, and is lost with it
 — as its sockets are.
@@ -61,6 +72,8 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "AGENT_CHANNEL",
+    "ATTACHED_CHANNEL",
+    "AWAY_KEY",
     "CHANNEL_HEADER",
     "CHANNEL_PARAM",
     "CLIENT_CHANNELS",
@@ -88,6 +101,9 @@ __all__ = [
 
 #: The key of a ``meta`` op's body that carries a session's presence, and the op's id.
 PRESENCE_KEY = "presence"
+
+#: The key of the same op's body that carries the session's attached agents that are away.
+AWAY_KEY = "away"
 
 #: The agent's owner (or the machine itself, a local runtime's person).
 OWNER = "owner"
@@ -125,8 +141,12 @@ AGENT_CHANNEL = "agent"
 #: How long an agent at work stays present when its end is never told.
 WORKING_SECONDS = 900.0
 
-#: A connection's kind: a socket held open, a turn posted, an agent at work.
-_SOCKET, _POST, _WORKING = "socket", "post", "working"
+#: A connection's kind: a socket held open, a turn posted, an agent at work,
+#: an attached agent (present or away, as its `present` says).
+_SOCKET, _POST, _WORKING, _ATTACHED = "socket", "post", "working", "attached"
+
+#: The channel an attached agent is present from: its bridge says none.
+ATTACHED_CHANNEL = "api"
 
 #: The fields of an author a presence says.
 _IDENTITY = ("uid", "name", "handle", "emoji")
@@ -222,8 +242,14 @@ class _Connection:
     place: str
     connected_at: float
     last_seen: float
+    #: For an attached agent: whether it is present now (its safeguard's
+    #: one value); ``None`` for anybody else.
+    present: Optional[Callable[[], bool]] = None
 
     def expired(self, now: float) -> bool:
+        if self.kind == _ATTACHED:
+            # Listed until it is taken out or its session ends (`attached_gone`).
+            return False
         lasts = {_SOCKET: CONNECTED_SECONDS, _WORKING: WORKING_SECONDS}.get(
             self.kind, POSTED_SECONDS
         )
@@ -431,6 +457,95 @@ class SessionPresence:
         """An agent named in a session is done with the mention: it leaves."""
         self.disconnect(session_uid, f"agent:{uid}")
 
+    # --- attached agents ---------------------------------------------------
+
+    def attached(
+        self, session_uid: str, author: Mapping[str, Any], present: Callable[[], bool]
+    ) -> None:
+        """An attached agent is known to a session: listed from now on,
+        present or away as ``present`` says each time it is read.
+
+        Parameters
+        ----------
+        session_uid : str
+            The session.
+        author : Mapping
+            Who it is (`sessions.attached.author_of`).
+        present : callable
+            Whether it is present now: its safeguard's one value.
+        """
+        uid = str(author.get("uid") or "")
+        if not uid:
+            raise ValueError("An attached agent is named by its uid.")
+        now = self._clock()
+        self._sessions.setdefault(session_uid, {})[f"{_ATTACHED}:{uid}"] = _Connection(
+            kind=_ATTACHED,
+            identity=_identity_of(author),
+            role=COLLABORATOR,
+            channel=ATTACHED_CHANNEL,
+            place="",
+            connected_at=now,
+            last_seen=now,
+            present=present,
+        )
+        self._changed(session_uid)
+        self._sweep_soon()
+
+    def attached_changed(
+        self, session_uid: str, uid: str, *, back: bool = False
+    ) -> None:
+        """A wait of an attached agent opened or closed: heard now, and told
+        when who is present changed.
+
+        Parameters
+        ----------
+        session_uid : str
+            The session.
+        uid : str
+            The attached agent.
+        back : bool
+            Whether it was away until this wait: it is present since now.
+        """
+        known = self._sessions.get(session_uid, {}).get(f"{_ATTACHED}:{uid}")
+        if known is None:
+            return
+        known.last_seen = self._clock()
+        if back:
+            known.connected_at = known.last_seen
+        self._changed(session_uid)
+        self._sweep_soon()
+
+    def attached_gone(self, session_uid: str, uid: str) -> None:
+        """An attached agent was taken out, or its session ended: listed no more."""
+        self.disconnect(session_uid, f"{_ATTACHED}:{uid}")
+
+    def away(self, session_uid: str) -> List[Dict[str, Any]]:
+        """The attached agents of a session that are away, by when they were
+        last heard.
+
+        Returns
+        -------
+        list of dict
+            ``{uid, name, handle, emoji, kind, client, sponsor, role,
+            last_seen, away: True}``.
+        """
+        held = self._sessions.get(session_uid, {})
+        gone = [
+            one
+            for one in held.values()
+            if one.present is not None and not one.present()
+        ]
+        gone.sort(key=lambda one: one.last_seen)
+        return [
+            {
+                **one.identity,
+                "role": one.role,
+                "last_seen": _iso(one.last_seen),
+                "away": True,
+            }
+            for one in gone
+        ]
+
     def role_of(self, session_uid: str, uid: str) -> str:
         """The role a person is present with in a session, ``""`` when absent."""
         for one in self._sessions.get(session_uid, {}).values():
@@ -466,16 +581,33 @@ class SessionPresence:
         return list(self._sessions)
 
     def sweep(self) -> None:
-        """Let go of every connection nothing was heard on in time, and tell."""
+        """Let go of every connection nothing was heard on in time, and tell;
+        an attached agent found away since the last sweep is told too.
+        """
         for uid in list(self._sessions):
             self._expire(uid)
+            if any(
+                one.present is not None for one in self._sessions.get(uid, {}).values()
+            ):
+                self._changed(uid)
 
     # --- inside ----------------------------------------------------------------
 
     def _people_now(self, session_uid: str) -> List[Dict[str, Any]]:
         by_person: Dict[str, Dict[str, Any]] = {}
-        for one in self._sessions.get(session_uid, {}).values():
+        held = self._sessions.get(session_uid, {})
+        # An attached agent that is away is away on every connection of its
+        # uid (its working line too): in `away`, never with who is here.
+        # Its predicate is asked once.
+        away = {
+            str(one.identity.get("uid") or "")
+            for one in held.values()
+            if one.present is not None and not one.present()
+        }
+        for one in held.values():
             uid = str(one.identity.get("uid") or "")
+            if uid in away:
+                continue
             person = by_person.get(uid)
             if person is None:
                 person = by_person[uid] = {
@@ -531,7 +663,9 @@ class SessionPresence:
             self._ended(session_uid, agent)
 
     def _changed(self, session_uid: str) -> None:
-        """Tell a session's presence when who is there, as what or from where, changed."""
+        """Tell a session's presence when who is there, as what or from where,
+        or which attached agent is away, changed.
+        """
         people = self._people_now(session_uid)
         said = tuple(
             (
@@ -541,6 +675,10 @@ class SessionPresence:
                 tuple(person["places"]),
             )
             for person in people
+        ) + tuple(
+            ("away", str(one.identity.get("uid") or ""))
+            for one in self._sessions.get(session_uid, {}).values()
+            if one.present is not None and not one.present()
         )
         if self._told.get(session_uid, ()) == said:
             return

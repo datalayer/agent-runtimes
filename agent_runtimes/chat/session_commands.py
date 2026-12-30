@@ -10,7 +10,8 @@ active and for how long, its turns, the tokens its runs used (input, output,
 reasoning) and the credits when said, the runtime it runs on and its image,
 and its people — its person, whom it is shared with and at what level, the
 agent's collaborators for whoever says its sharing — those connected now lit,
-agents included (the runtime's presence, which the chat already reads).
+agents included (the runtime's presence, which the chat already reads), and
+its attached agents that are away, said so.
 
 ``/rename <name>`` renames it, at most 200 characters (``/rename`` alone takes
 the name back), on the runtime that holds it: its person's alone. The
@@ -149,12 +150,14 @@ def face_said(face: Optional[Mapping[str, Any]], kind: str = "") -> str:
 
 
 def people_of(
-    info: Mapping[str, Any], present: Optional[Sequence[Mapping[str, Any]]] = None
+    info: Mapping[str, Any],
+    present: Optional[Sequence[Mapping[str, Any]]] = None,
+    away: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     """Everybody a session names, once each, with their role, permission and whether they are
     connected now: its person, then whom it is shared with, then the agent's other collaborators
     (for whoever says its sharing), then whoever is connected and named nowhere else (an agent
-    taking part).
+    taking part), then its attached agents that are away (``away``, the presence's second list).
     """
     here = {str(one.get("uid") or "") for one in present or []}
     rows: List[Dict[str, Any]] = []
@@ -198,6 +201,13 @@ def people_of(
             "connected",
             "",
         )
+    for one in away or []:
+        add(
+            {"uid": one.get("uid"), "handle": "", "name": who_of(one)},
+            "agent",
+            "away",
+            "",
+        )
     return rows
 
 
@@ -207,6 +217,7 @@ ROLE_WORDS = {
     "shared": "Shared with",
     "collaborator": "Collaborator, not shared",
     "connected": "Connected",
+    "away": "Away",
 }
 
 
@@ -214,7 +225,9 @@ ROLE_WORDS = {
 
 
 def info_panel(
-    info: Mapping[str, Any], present: Optional[Sequence[Mapping[str, Any]]] = None
+    info: Mapping[str, Any],
+    present: Optional[Sequence[Mapping[str, Any]]] = None,
+    away: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> Panel:
     """A session's information, as `/info` draws it."""
     facts = Table.grid(padding=(0, 2))
@@ -292,7 +305,7 @@ def info_panel(
     people.add_column("Who")
     people.add_column("Role")
     people.add_column("Permission")
-    for one in people_of(info, present):
+    for one in people_of(info, present, away):
         people.add_row(
             Text("●", style="green") if one["present"] else Text("○", style="dim"),
             Text(one["said"], style="bold" if one["present"] else ""),
@@ -353,15 +366,15 @@ async def read_info(tux: "CliTux") -> Dict[str, Any]:
 
 async def info(tux: "CliTux") -> None:
     """Draw this session's information."""
-    from .commands.collaborators import present_now
+    from .commands.collaborators import roster_now
 
     try:
-        said, (present, _) = await asyncio.gather(read_info(tux), present_now(tux))
+        said, (present, away, _) = await asyncio.gather(read_info(tux), roster_now(tux))
     except SessionCommandRefused as refused:
         tux._failed(str(refused))
         return
     tux.console.print()
-    tux.console.print(info_panel(said, present))
+    tux.console.print(info_panel(said, present, away))
     tux.console.print()
 
 

@@ -3,7 +3,7 @@
 
 """Slash command: /channels - The channels this session is part of.
 
-A session declares a place of another service (a Slack channel) with
+A session declares a place of another service (a Slack or a Discord channel) with
 ``agent sessions channels add``: what is asked of the agent there is a turn
 of the session, known as "<name> in Slack channel #<channel>". ``/channels``
 lists them, with who declared each. Read at ai-agents with the person's
@@ -21,9 +21,7 @@ if TYPE_CHECKING:
 
 NAME = "channels"
 ALIASES: list[str] = []
-DESCRIPTION = (
-    "The channels this session is part of (a Slack channel), and who declared each"
-)
+DESCRIPTION = "The channels this session is part of (a Slack or a Discord channel), and who declared each"
 SHORTCUT = None
 GROUP = "Sessions"
 

@@ -36,7 +36,8 @@ export type RenderedAction = Readonly<{
 type Renderer = Readonly<{
   name: string;
   matches(presentation: ApprovalPresentation): boolean;
-  render(presentation: ApprovalPresentation): RenderedAction;
+  /** `self` is how the host names the app that shows the approval. */
+  render(presentation: ApprovalPresentation, self: string): RenderedAction;
 }>;
 
 /**
@@ -74,6 +75,7 @@ function rendered(
   presentation: ApprovalPresentation,
   fields: RenderedField[],
   known: readonly string[],
+  self: string,
   extra: string[] = [],
 ): RenderedAction {
   const unknown = unknownKeys(presentation, known);
@@ -81,7 +83,7 @@ function rendered(
     ...extra,
     ...(unknown.length
       ? [
-          `@Datalayer does not know how to show ${unknown.join(', ')} of this action: review it in Datalayer.`,
+          `${self} does not know how to show ${unknown.join(', ')} of this action: review it in Datalayer.`,
         ]
       : []),
   ];
@@ -121,7 +123,7 @@ const mail: Renderer = {
   name: 'mail',
   matches: presentation =>
     presentation.action_class === 'send' && isMail(presentation.tool_name),
-  render(presentation) {
+  render(presentation, self) {
     const args = presentation.arguments;
     const fields: RenderedField[] = [];
     const missing: string[] = [];
@@ -161,7 +163,7 @@ const mail: Renderer = {
       extra.push(
         `The request does not say ${missing.join(', ')}: review it in Datalayer.`,
       );
-    return rendered('mail', presentation, fields, MAIL_KEYS, extra);
+    return rendered('mail', presentation, fields, MAIL_KEYS, self, extra);
   },
 };
 
@@ -199,7 +201,7 @@ export const PAP_CONFIRM_KEYS = [
 const papConfirm: Renderer = {
   name: 'pap-confirm',
   matches: presentation => isPapConfirm(presentation.tool_name),
-  render(presentation) {
+  render(presentation, self) {
     const args = presentation.arguments;
     const fields: RenderedField[] = [];
     const missing: string[] = [];
@@ -260,6 +262,7 @@ const papConfirm: Renderer = {
       presentation,
       fields,
       PAP_CONFIRM_KEYS,
+      self,
       extra,
     );
   },
@@ -269,7 +272,7 @@ const papConfirm: Renderer = {
 const datalayerOnly: Renderer = {
   name: 'datalayer-only',
   matches: presentation => DATALAYER_ONLY.has(presentation.action_class),
-  render(presentation) {
+  render(presentation, self) {
     const words: Record<string, string> = {
       read: 'Only mail is decided outside Datalayer: reading is decided in Datalayer.',
       write:
@@ -278,8 +281,7 @@ const datalayerOnly: Renderer = {
       execute: 'Running code is decided in Datalayer.',
       financial: 'Moving money is decided in Datalayer.',
       publish: 'Publishing is decided in Datalayer.',
-      unknown:
-        '@Datalayer does not know this action: it is decided in Datalayer.',
+      unknown: `${self} does not know this action: it is decided in Datalayer.`,
     };
     return {
       complete: false,
@@ -300,10 +302,12 @@ export const RENDERERS: readonly Renderer[] = [papConfirm, datalayerOnly, mail];
 
 /**
  * How a host shows an approval, by the renderer that knows its tool; with
- * none, nothing is decided in the host.
+ * none, nothing is decided in the host. `self` is how the host names the app
+ * that shows it: every app is one a person brought, under its own name.
  */
 export function renderApproval(
   presentation: ApprovalPresentation,
+  self: string,
 ): RenderedAction {
   const renderer = RENDERERS.find(one => one.matches(presentation));
   if (!renderer)
@@ -311,9 +315,9 @@ export function renderApproval(
       complete: false,
       fields: presentation.fields.map(({ label, value }) => ({ label, value })),
       reasons: [
-        `@Datalayer has no way yet to show ${presentation.tool_name} whole: review it in Datalayer.`,
+        `${self} has no way yet to show ${presentation.tool_name} whole: review it in Datalayer.`,
       ],
       renderer: 'none',
     };
-  return renderer.render(presentation);
+  return renderer.render(presentation, self);
 }

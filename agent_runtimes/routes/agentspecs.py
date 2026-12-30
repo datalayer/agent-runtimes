@@ -3967,16 +3967,22 @@ async def session_presence(
     session this runtime keeps and does not hold (paused) has nobody in it.
     The same list is told on the session's ui socket as it changes: a
     ``meta`` op of id ``presence``.
+
+    ``away`` lists the session's attached agents that are not present (no
+    wait held for a minute): each as in ``people``, with ``away: true``. An
+    agent in it is not mentionable now.
     """
     from agent_runtimes.agents import sessions as live_sessions
     from agent_runtimes.sessions import SessionsRefused
 
     agent_id, sessions = _agent_of(agent_uid)
     live = live_sessions.session_of(session_uid)
+    away: List[Dict[str, Any]] = []
     if live is not None and live.agent_id == agent_id:
         live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
         address, held = live.address, True
         people = live_sessions.PRESENCE.people(session_uid)
+        away = live_sessions.PRESENCE.away(session_uid)
     else:
         _, scope, joinable, _ = await _kept_for(
             agent_id, agent_uid, session_uid, request
@@ -3993,6 +3999,7 @@ async def session_presence(
         "joinable": joinable,
         "connected": len(people),
         "people": people,
+        "away": away,
     }
 
 
@@ -4542,8 +4549,29 @@ class _JoinerSocket:
         self._present = (session_uid, connection)
 
     async def receive(self) -> Any:
-        """A frame from the page: whatever is heard says it is still there."""
+        """A frame from the page: whatever is heard says it is still there.
+
+        On an attached agent's socket, the frame its bridge says its open
+        waits with (`agent_teams.mentions.contract.waits_of`) is read here,
+        and the socket's own reader hears a pong in its place; any other
+        frame costs one search.
+        """
         message = await self._websocket.receive()
+        live, caller = self._attached
+        text = message.get("text") if live is not None else None
+        if text:
+            from agent_teams.mentions.contract import waits_of
+            from reactor.ui.ws import CLOSE_REFUSED, UiSocketRefused
+
+            from agent_runtimes.sessions import attached
+
+            try:
+                waits = waits_of(text)
+            except ValueError as refused:
+                raise UiSocketRefused(CLOSE_REFUSED, str(refused)) from None
+            if waits is not None:
+                attached.waiting(live, caller, self._websocket, waits)
+                message = {"type": "websocket.receive", "text": '{"t":"pong"}'}
         session_uid, connection = self._present
         if connection:
             from agent_runtimes.agents import sessions
@@ -4620,14 +4648,15 @@ async def session_ui(websocket: WebSocket) -> None:
         if not live.answers_to(authorized.caller):
             # A joiner's standing is asked again while the socket is open.
             guarded.watch(live, authorized, token)
-        author: Optional[Mapping[str, Any]]
+        author: Optional[Mapping[str, Any]] = None
         if authorized.caller.kind == "attached":
             # Held in the session's ledger: mentioned, kicked when revoked.
+            # Present while its bridge says a wait open on this socket, and
+            # a minute after, as the ledger says it (`sessions.attached`).
             from agent_runtimes.sessions import attached
 
             attached.connected(live, authorized.caller, websocket)
             guarded.attached(live, authorized.caller)
-            author = attached.author_of(authorized.caller)
         else:
             author = author_of(authorized.caller)
         # Who is in the session now: this person, from the channel their

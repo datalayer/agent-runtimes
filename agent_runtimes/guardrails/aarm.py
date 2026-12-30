@@ -508,12 +508,12 @@ def managed_documents() -> List[Policy]:
     """The documents in force on this runtime, beside the agent's own decision on a call.
 
     Managed (a Datalayer runtime): the organization's and the teams'
-    documents — the same read as a coding agent's sessions
+    documents — the same read as a native agent's sessions
     (``policies_in_force``): IAM's documents, pulled or kept until they
     expire, the poll keeping them fresh; ``PolicyUnavailable`` with none
     readable. Unmanaged (a laptop): the Shield's local policy file, as
     ``agent-shield run`` reads it (:func:`local_documents`), so one file
-    governs a coding agent behind the Shield and this machine's own agents.
+    governs a native agent behind the Shield and this machine's own agents.
     """
     from agent_runtimes.guardrails.managed_policies import runtime_policies
 

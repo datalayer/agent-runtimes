@@ -247,7 +247,7 @@ describe('the conversation a run builds', () => {
     });
   });
 
-  it("draws a coding agent's terminal while it runs, then its result", () => {
+  it("draws a native agent's terminal while it runs, then its result", () => {
     const wire = (output: string, exit: number | null) => ({
       type: 'application/vnd.datalayer.shield.terminal+json',
       version: 1,

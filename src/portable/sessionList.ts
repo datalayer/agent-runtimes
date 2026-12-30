@@ -400,7 +400,7 @@ export const SIGNED_OUT_SENTENCE =
  * @returns The sentence.
  */
 export function noLocalRuntimeSentence(howToStart: string): string {
-  return `No local runtime is running: start a coding agent in a folder, or ${howToStart}.`;
+  return `No local runtime is running: start an agent in a folder, or ${howToStart}.`;
 }
 
 /** The sentence under *On this machine* while no folder was ever worked in. */

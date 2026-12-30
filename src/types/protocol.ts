@@ -122,6 +122,13 @@ export interface ProtocolAdapterConfig {
   /** Authentication token/key */
   authToken?: string;
 
+  /**
+   * The channel the client is (`web`, `desktop`, `vscode`, `mobile`), said
+   * to a Datalayer runtime with each request (`X-Datalayer-Channel`): what
+   * the others see a turn posted from, and what the agent's hints fit.
+   */
+  channel?: string;
+
   /** Agent ID or name */
   agentId?: string;
 

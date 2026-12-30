@@ -180,29 +180,30 @@ class RuntimeHost:
         return one_here(live, mentioned, text, caller, message_uid, bearer, asked_in)
 
     def attached_mentionables(self, live: Any) -> List[Any]:
-        """Say the attached agents connected to the session, from its ledger."""
+        """Say the attached agents present in the session, from its ledger."""
         from .attached import mentionables
 
         return mentionables(live)
 
-    def attached_reached(self, live: Any) -> Set[str]:
-        """Say the uids (upper case) of the attached agents that reached the session."""
-        from .attached import LEDGER
+    def attached_present(self, live: Any) -> Set[str]:
+        """Say the uids (upper case) of the attached agents present in the session."""
+        from .attached import LEDGER, clock
 
+        now = clock()
         return {
             uid.upper()
             for uid, entry in LEDGER.get(str(live.uid), {}).items()
-            if entry.reached()
+            if entry.guard.present(now)
         }
 
     def offline_mentions(self, live: Any) -> Set[str]:
-        """Say the names attached agents of the session are known by that answer nothing now."""
+        """Say the names the session's attached agents that are away are known by."""
         from .attached import offline_mentions
 
         return offline_mentions(live)
 
     def deliver_attached(self, live: Any, mention: Any) -> bool:
-        """Hand a mention to an attached agent; ``False`` when it cannot take it."""
+        """Hand a mention to an attached agent; ``False`` when it is away or cannot take it."""
         from .attached import deliver_attached
 
         return deliver_attached(live, mention)
