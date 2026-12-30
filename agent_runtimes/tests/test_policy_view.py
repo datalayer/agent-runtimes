@@ -291,7 +291,7 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
     said = plain(draw_policy, policy_of(AGENT, session=SESSION, read=stubs()))
     lines = said.splitlines()
     assert lines[0] == f"Policy of Accountant ({AGENT})"
-    assert "Runs as: @acme (organization)" in lines
+    assert "Run as: @acme (organization)" in lines
     assert "You: its owner" in lines
     assert f"Session: {SESSION}" in lines
     assert "Layers (4), outermost first; each only narrows" in lines

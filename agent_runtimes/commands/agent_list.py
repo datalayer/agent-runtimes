@@ -213,7 +213,7 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
     table.add_column("Phase", no_wrap=True)
     table.add_column("Access")
     table.add_column("Engine", no_wrap=True)
-    table.add_column("Runs as")
+    table.add_column("Run as")
     table.add_column("Address", no_wrap=True)
     table.add_column("Shared with")
     for row in rows:
@@ -534,7 +534,7 @@ def get_agent_command(
         ("Agent", f"{row['name']} ({row['uid']})"),
         ("Phase", row["phase"] + (f": {row['reason']}" if row["reason"] else "")),
         ("Access", access_says(row)),
-        ("Runs as", entity_says(row["runs_as"])),
+        ("Run as", entity_says(row["runs_as"])),
         ("Shared with", row["shared_with"]),
     ]
     if row["access"] not in ("", "owner"):

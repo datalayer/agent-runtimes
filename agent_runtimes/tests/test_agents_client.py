@@ -242,7 +242,7 @@ def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_as(
         "Phase",
         "Access",
         "Engine",
-        "Runs as",
+        "Run as",
         "Address",
         "Shared with",
     ]

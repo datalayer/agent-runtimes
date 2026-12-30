@@ -246,7 +246,7 @@ def info_panel(
             if part
         ),
     )
-    facts.add_row("Runs as", face_said(info.get("runs_as")))
+    facts.add_row("Run as", face_said(info.get("runs_as")))
     facts.add_row(
         "State",
         f"{info.get('state') or '—'} · you: {STANDING_WORDS.get(str(you.get('standing')), '—')}, "

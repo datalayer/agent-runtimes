@@ -675,7 +675,7 @@ def _draw_head(out: Any, view: Mapping[str, Any]) -> None:
     named = f"{agent['name']} ({agent['uid']})" if agent["name"] else agent["uid"]
     lines = [
         f"Policy of {named}",
-        f"Runs as: {view['runsAs']['says'] or 'nobody said'}",
+        f"Run as: {view['runsAs']['says'] or 'nobody said'}",
     ]
     if agent["access"]:
         lines.append(
