@@ -190,7 +190,7 @@ def write_setup(client: str, code: str, cwd: Optional[Path] = None) -> str:
             )
         return f"Claude Code: {SERVER_NAME} set for you (claude mcp add-json --scope user). {then}"
     if plan.what != client_setup.UNCHANGED:
-        client_setup.write(plan.path, plan.text)
+        client_setup.write(plan.path, plan.text, was=plan.was)
     return f"{plan.path}: the {SERVER_NAME} entry is {plan.what}, nothing else changed. {then}"
 
 
