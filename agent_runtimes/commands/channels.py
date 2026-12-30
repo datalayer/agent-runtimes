@@ -1531,8 +1531,38 @@ def _configure(slack: Slack, method: str, **params: Any) -> Dict[str, Any]:
         ) from None
 
 
-def _numbered(steps: Sequence[str], start: int = 1) -> List[str]:
-    return [f"{start + index}. {step}" for index, step in enumerate(steps)]
+_STEP_PARTS = re.compile(r"(`[^`]+`|https://[^\s,;)]+|\([^()]*\))")
+
+
+def steps_shown(steps: Sequence[str], start: int = 1) -> "Text":
+    """Numbered steps as they are drawn: the number and what the step is in
+    bold, then what to do on a line of its own — an address underlined, a
+    command (written between backticks, which are not printed) in green, an
+    aside in parentheses dim.
+    """
+    from rich.text import Text
+
+    shown = Text()
+    for index, step in enumerate(steps):
+        title, _, body = step.partition(": ")
+        if index:
+            shown.append("\n\n")
+        shown.append(f"{start + index:>2}  ", style="bold cyan")
+        if not body:
+            title, body = "", title
+        shown.append(title, style="bold")
+        if title and body:
+            shown.append("\n    ")
+        for part in _STEP_PARTS.split(body):
+            if part.startswith("`"):
+                shown.append(part[1:-1], style="green")
+            elif part.startswith("https://"):
+                shown.append(part, style="underline blue")
+            elif part.startswith("("):
+                shown.append(part, style="dim")
+            else:
+                shown.append(part)
+    return shown
 
 
 def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
@@ -1540,21 +1570,21 @@ def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
     page = f"{SLACK_APPS}/{app_id}"
     secrets = (
         f"Copy its Signing Secret from {page}/general (App Credentials) and its Bot"
-        f" User OAuth Token (xoxb-…) from {page}/oauth, without echo:"
-        f" read -rs {SIGNING_SECRET_ENV} && export {SIGNING_SECRET_ENV};"
-        f" read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}"
+        f" User OAuth Token (xoxb-…) from {page}/oauth, then give them without echo with"
+        f" `read -rs {SIGNING_SECRET_ENV} && export {SIGNING_SECRET_ENV}` and"
+        f" `read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}`"
         if signing
-        else f"Copy its Bot User OAuth Token (xoxb-…) from {page}/oauth, without echo:"
-        f" read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}"
+        else f"Copy its Bot User OAuth Token: open {page}/oauth, copy the token (xoxb-…),"
+        f" then give it without echo with `read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}`"
     )
     return [
         f"Install it in your workspace: open {page}/install-on-team and choose Allow.",
         secrets,
-        f"Ship an agent through it: agent channels slack install <deployment-uid> --own-app {app_id} --channel C…",
+        f"Ship an agent through it: `agent channels slack install <deployment-uid> --own-app {app_id} --channel C…`",
         f"Verify its Request URL: open {page}/app-manifest and choose to verify the"
         " URL (Slack verifies a URL set by a manifest only when asked, and Datalayer"
         " answers once the agent is shipped, the step before).",
-        f"In Slack, invite it to the channel: /invite @{name}",
+        f"Invite it to the channel, in Slack: `/invite @{name}`",
     ]
 
 
@@ -1624,30 +1654,51 @@ def app_create_command(
                     f" `agent channels slack app manifest {said} --app <app-id>` prints at"
                     f" {SLACK_APPS}/<app-id>/app-manifest and save."
                 )
-            _say(
+            from rich.text import Text
+
+            _show(
                 [
-                    f"By hand, in a browser, for the Slack app {name}:",
-                    *_numbered([*first, *_left_to_you("<app-id>", name, signing=True)]),
-                    "The manifest, as the link of step 1 carries it:",
-                    json.dumps(staged, indent=2),
+                    Text(
+                        f"By hand, in a browser, for the Slack app {name}", style="bold"
+                    ),
+                    "",
+                    steps_shown(
+                        [*first, *_left_to_you("<app-id>", name, signing=True)]
+                    ),
+                    "",
+                    Text("The manifest, as the link of step 1 carries it", style="dim"),
                 ]
             )
+            print(json.dumps(staged, indent=2))
             return
         if not (os.environ.get(CONFIG_TOKEN_ENV) or "").strip():
-            _say(
+            from rich.text import Text
+
+            by_hand = Text("Or create it by hand in a browser: ", style="dim")
+            by_hand.append(
+                f"agent channels slack app create {said} --manual", style="green"
+            )
+            _show(
                 [
-                    f"Nothing was created. The Slack app {name}, step by step:",
-                    *_numbered(
+                    Text.assemble(
+                        ("○ Nothing was created", "yellow"),
+                        ("  The Slack app ", ""),
+                        (name, "bold"),
+                        (", step by step", ""),
+                    ),
+                    "",
+                    steps_shown(
                         [
-                            f"Create a configuration token: open {SLACK_APPS}, and under"
-                            " Your App Configuration Tokens choose Generate Token and your"
-                            " workspace; copy the access token (xoxe.xoxp-…, good for 12 hours).",
-                            f"Give it to this shell without echo: read -rs {CONFIG_TOKEN_ENV} && export {CONFIG_TOKEN_ENV}",
-                            f"Run this again: agent channels slack app create {said}",
+                            f"Create a configuration token: open {SLACK_APPS} and, under"
+                            " Your App Configuration Tokens, choose Generate Token and your"
+                            " workspace; copy the access token (xoxe.xoxp-…, good for 12 hours)",
+                            f"Give it to this shell without echo: `read -rs {CONFIG_TOKEN_ENV} && export {CONFIG_TOKEN_ENV}`",
+                            f"Run this again: `agent channels slack app create {said}`",
                             *_left_to_you("<app-id>", name),
                         ]
                     ),
-                    f"Or create it by hand in a browser: agent channels slack app create {said} --manual",
+                    "",
+                    by_hand,
                 ]
             )
             raise ChannelsRefused(f"{CONFIG_TOKEN_ENV} is not set: no app was created.")
@@ -1690,12 +1741,29 @@ def app_create_command(
                     f" paste what `agent channels slack app manifest {said} --app {app_id}`"
                     f" prints at {SLACK_APPS}/{app_id}/app-manifest."
                 ) from None
-        _say(
+        from rich.text import Text
+
+        _show(
             [
-                f"Created: the Slack app {name} ({app_id}).",
-                f"Its secrets are kept in {path}, which only you read; none is printed.",
-                "What is left is yours, Slack lets no program do it:",
-                *_numbered(_left_to_you(app_id, name)),
+                Text.assemble(
+                    ("● Slack app created", "green"),
+                    ("  ", ""),
+                    (name, "bold"),
+                    ("  ", ""),
+                    (app_id, "cyan"),
+                ),
+                Text.assemble(
+                    ("  secrets  ", "dim"),
+                    (str(path), ""),
+                    ("  (only you read it; none is printed)", "dim"),
+                ),
+                "",
+                Text.assemble(
+                    ("Left to you", "bold"),
+                    ("  (Slack lets no program do it)", "dim"),
+                ),
+                "",
+                steps_shown(_left_to_you(app_id, name)),
             ]
         )
     except ChannelsRefused as refused:

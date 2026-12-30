@@ -439,10 +439,11 @@ def test_app_create_makes_the_app_keeps_its_secrets_and_says_what_is_left(
     assert not [secret for secret in SECRETS if secret in said.output]
     # What a person still does, numbered, each with its address or its command.
     lines = said.output.splitlines()
-    assert lines[0] == f"Created: the Slack app {NAME} ({NEW_APP})."
+    assert lines[0] == f"● Slack app created  {NAME}  {NEW_APP}"
     assert str(kept) in lines[1]
-    steps = [line for line in lines if line[:2] in {"1.", "2.", "3.", "4.", "5."}]
+    steps = _steps(said.output)
     assert len(steps) == 5
+    assert steps[2].splitlines()[0] == " 3  Ship an agent through it"
     assert f"https://api.slack.com/apps/{NEW_APP}/install-on-team" in steps[0]
     assert f"https://api.slack.com/apps/{NEW_APP}/oauth" in steps[1]
     assert "read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN" in steps[1]
@@ -454,15 +455,26 @@ def test_app_create_makes_the_app_keeps_its_secrets_and_says_what_is_left(
     assert f"/invite @{NAME}" in steps[4]
 
 
+def _steps(output: str) -> list[str]:
+    """The numbered steps of an output, each with the lines under it."""
+    steps: list[str] = []
+    for line in output.splitlines():
+        if line[:2].strip().isdigit() and line[2:4] == "  ":
+            assert int(line[:2]) == len(steps) + 1
+            steps.append(line)
+        elif steps and line.startswith("    "):
+            steps[-1] += "\n" + line
+    return steps
+
+
 def test_app_create_without_a_token_creates_nothing_and_says_every_step(world):
     said = _run("app", "create", "--name", NAME)
     assert said.exit_code == 1
     assert world["manifests"] == []
     lines = said.output.splitlines()
-    numbered = [line for line in lines if line.split(". ", 1)[0].isdigit()]
-    assert [line.split(". ", 1)[0] for line in numbered] == [
-        str(one) for one in range(1, 9)
-    ]
+    numbered = _steps(said.output)
+    assert len(numbered) == 8
+    assert lines[0] == f"○ Nothing was created  The Slack app {NAME}, step by step"
     assert "https://api.slack.com/apps" in numbered[0]
     assert "Your App Configuration Tokens" in numbered[0]
     assert "read -rs SLACK_CONFIG_TOKEN && export SLACK_CONFIG_TOKEN" in numbered[1]

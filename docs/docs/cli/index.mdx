@@ -1228,15 +1228,29 @@ agent channels slack app create --name "Datalayer Exercise"
 ```
 
 ```text
-Created: the Slack app Datalayer Exercise (A0123456789).
-Its secrets are kept in /home/you/.datalayer/slack/A0123456789.json, which only you read; none is printed.
-What is left is yours, Slack lets no program do it:
-1. Install it in your workspace: open https://api.slack.com/apps/A0123456789/install-on-team and choose Allow.
-2. Copy its Bot User OAuth Token (xoxb-…) from https://api.slack.com/apps/A0123456789/oauth, without echo: read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN
-3. Ship an agent through it: agent channels slack install <deployment-uid> --own-app A0123456789 --channel C…
-4. Verify its Request URL: open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (Slack verifies a URL set by a manifest only when asked, and Datalayer answers once the agent is shipped, the step before).
-5. In Slack, invite it to the channel: /invite @Datalayer Exercise
+● Slack app created  Datalayer Exercise  A0123456789
+  secrets  /home/you/.datalayer/slack/A0123456789.json  (only you read it; none is printed)
+
+Left to you  (Slack lets no program do it)
+
+ 1  Install it in your workspace
+    open https://api.slack.com/apps/A0123456789/install-on-team and choose Allow.
+
+ 2  Copy its Bot User OAuth Token
+    open https://api.slack.com/apps/A0123456789/oauth, copy the token (xoxb-…), then give it without echo with read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN
+
+ 3  Ship an agent through it
+    agent channels slack install <deployment-uid> --own-app A0123456789 --channel C…
+
+ 4  Verify its Request URL
+    open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (Slack verifies a URL set by a manifest only when asked, and Datalayer answers once the agent is shipped, the step before).
+
+ 5  Invite it to the channel, in Slack
+    /invite @Datalayer Exercise
 ```
+
+On a terminal the headline is green, each address underlined and each command
+green; in a pipe the same words are plain.
 
 The command makes three requests to Slack, one per step: the manifest is
 checked, the app is created, then it is given its events under its own Request
