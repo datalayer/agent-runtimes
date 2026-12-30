@@ -103,6 +103,10 @@ class PlatformUnreachable(RuntimeError):
     """Runtimes did not answer, said in a sentence."""
 
 
+class PlatformRefused(RuntimeError):
+    """The Operator refused a session this runtime holds, said in a sentence."""
+
+
 def use_platform_transport(transport: Optional[Any]) -> None:
     """What the calls go through: an ``httpx`` transport standing in for
     Runtimes in a test; ``None`` puts the network back.
@@ -380,6 +384,65 @@ async def send_report(
     return True
 
 
+async def resumed_on_platform(live: Any, bearer: str) -> None:
+    """
+    Tell the Operator a session held again from this runtime's store is open.
+
+    One awaited ``PATCH …/sessions/{session_uid} {state: open}``. When the
+    Operator has no session of that uid (404: one imported onto this runtime
+    and never opened there), it is opened there, once, with the name it keeps
+    (``POST …/sessions``, `opening_of`): the next resume finds it. Nothing is
+    sent when the session is nobody's account's on the platform.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session, held again and not yet resumed.
+    bearer : str
+        The token of the person who resumes it.
+
+    Raises
+    ------
+    PlatformRefused
+        When the Operator has no such session and does not take its opening:
+        resumed here, nobody would list it.
+    """
+    import httpx
+
+    headers = credentials_of_session(live, bearer)
+    if not headers:
+        return
+    try:
+        async with httpx.AsyncClient(
+            timeout=REPORT_TIMEOUT_SECONDS, transport=_TRANSPORT
+        ) as client:
+            answered = await client.patch(
+                f"{runtimes_url()}{SESSIONS_PATH}/{live.uid}",
+                json={"state": "open"},
+                headers=dict(headers),
+            )
+    except Exception as error:  # noqa: BLE001 - said once; a session never waits on a report
+        logger.warning(
+            "Session %s: the platform was not told it resumed: %s", live.uid, error
+        )
+        return
+    if answered.status_code == 404:
+        if not await post_opening(live.address, opening_of(live), headers):
+            raise PlatformRefused(
+                f"Session {live.address} is kept on this runtime and unknown to "
+                "Datalayer, which did not take its opening: it was not resumed, "
+                "since nobody would list it. Try again."
+            )
+        return
+    if answered.status_code >= 300:
+        logger.warning(
+            "Session %s: the platform refused its resume (%s): %s",
+            live.uid,
+            answered.status_code,
+            answered.text[:200],
+        )
+
+
 def report(live: Any, bearer: str, **changes: Any) -> None:
     """Report a change of a session — paused, resumed — in a task of its
     own, fire-and-forget: the session goes on at once. A person's goes with
@@ -460,6 +523,7 @@ __all__ = [
     "END_TIMEOUT_SECONDS",
     "OPEN_TIMEOUT_SECONDS",
     "PERSON",
+    "PlatformRefused",
     "THROUGH_THE_DEPLOYMENT",
     "REPORT_TIMEOUT_SECONDS",
     "RUNTIMES_URL_VARIABLE",
@@ -478,6 +542,7 @@ __all__ = [
     "post_opening",
     "report",
     "report_with",
+    "resumed_on_platform",
     "runtime_uid",
     "runtimes_url",
     "send_report",

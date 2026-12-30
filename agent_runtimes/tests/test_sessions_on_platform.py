@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, Iterator, List, Optional, Set
 
 import httpx
 import pytest
@@ -50,6 +50,10 @@ class Runtimes:
         self.calls: List[Dict[str, Any]] = []
         self.status = 0
         self.detail = ""
+        #: The sessions the Operator has, when a test says them: a PATCH of
+        #: any other is a 404, a POST adds one (refused with `refuses`).
+        self.known: Optional[Set[str]] = None
+        self.refuses = False
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
@@ -69,6 +73,13 @@ class Runtimes:
             if request.method == "PATCH"
             else body.get("session_uid")
         )
+        if self.known is not None:
+            if request.method == "PATCH" and session_uid not in self.known:
+                return httpx.Response(404, json={"detail": "No such session."})
+            if request.method == "POST":
+                if self.refuses:
+                    return httpx.Response(422, json={"detail": "Not taken."})
+                self.known.add(str(session_uid))
         answer = {"session_uid": session_uid, "state": body.get("state") or "open"}
         if body.get("state") == "ended":
             answer["conversation_kept"] = True
@@ -269,6 +280,72 @@ def test_a_persons_pause_and_resume_are_reported_fire_and_forget(
     )
     _soon(lambda: len(cloud.of("PATCH")) == 4)
     assert cloud.of("PATCH")[3]["body"] == {"state": "open"}
+
+
+def _imported(remote: TestClient, source: str, target: str) -> None:  # noqa: F811
+    """A session's export imported under another uid, as ``agent sessions import`` does."""
+    exported = remote.get(f"{S()}/{source}/conversation", headers=as_("ada")).json()
+    exported = {**exported, "session_uid": ""}
+    put = remote.put(f"{S()}/{target}/conversation", headers=as_("ada"), json=exported)
+    assert put.status_code == 201, put.text
+
+
+def test_an_imported_session_resumed_is_opened_on_the_platform_once(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-0020"))
+    target = uid("cloud-0021")
+    _imported(remote, uid("cloud-0020"), target)
+    cloud.known = {uid("cloud-0020")}
+    cloud.calls.clear()
+    resumed = events_of(
+        remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={})
+    )
+    assert any(e["type"] == "MESSAGES_SNAPSHOT" for e in resumed)
+    # One PATCH finds nothing, then its opening, as its person, with its name.
+    assert [call["method"] for call in cloud.calls] == ["PATCH", "POST"]
+    [opened] = cloud.of("POST")
+    assert opened["path"] == platform.SESSIONS_PATH
+    assert opened["authorization"] == "Bearer ada"
+    assert opened["body"]["session_uid"] == target
+    live = sessions.session_of(target)
+    assert live is not None and live.name
+    assert opened["body"]["name"] == live.name
+    assert opened["body"]["placement"] == {"engine": "datalayer", "runtimeUid": RUNTIME}
+    # The Operator has it now: paused, let go and resumed again, nothing is opened twice.
+    remote.post(f"{S()}/{target}/stop", headers=as_("ada"))
+    _soon(lambda: len(cloud.of("PATCH")) == 2)
+    sessions._SESSIONS.pop(target)
+    events_of(remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={}))
+    assert len(cloud.of("POST")) == 1
+    assert cloud.of("PATCH")[-1]["body"] == {"state": "open"}
+
+
+def test_an_opening_the_platform_refuses_stops_the_resume_in_a_sentence(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-0022"))
+    target = uid("cloud-0023")
+    _imported(remote, uid("cloud-0022"), target)
+    cloud.known, cloud.refuses = set(), True
+    refused = remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={})
+    assert refused.status_code == 502
+    assert (
+        "unknown to Datalayer, which did not take its opening"
+        in refused.json()["detail"]
+    )
+    # Not held: the next resume goes through its store, and opens it there.
+    assert sessions.session_of(target) is None
+    cloud.refuses = False
+    events_of(remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={}))
+    assert [call["body"]["session_uid"] for call in cloud.of("POST")][-1] == target
+    assert target in cloud.known
 
 
 def test_a_local_runtime_tells_the_platform_nothing(

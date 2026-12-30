@@ -4843,6 +4843,18 @@ async def held_from_store(
     return live
 
 
+def let_go(uid: str) -> None:
+    """
+    Let go of a session held again from the store and never resumed.
+
+    Parameters
+    ----------
+    uid : str
+        The session: paused in the store still, held again by its next resume.
+    """
+    _SESSIONS.pop(uid, None)
+
+
 def _with_code(
     live: LiveSession, agent_id: str, app: AgentSpec, recorder: AgentRecorder
 ) -> None:

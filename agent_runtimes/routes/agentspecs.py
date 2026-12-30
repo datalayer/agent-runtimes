@@ -4525,19 +4525,27 @@ async def resume_session(
     keeps — paused here earlier, imported, transferred — held again first,
     its conversation, settings, files and rules given back. On a cloud
     runtime the resume of a person's session, or of a deployment's
-    principal's, is reported to the Operator through Runtimes
-    (`sessions.platform.report`), fire-and-forget.
+    principal's, is reported to the Operator through Runtimes: fire-and-forget
+    for one this runtime holds (`sessions.platform.report`), awaited for one
+    held again from its store (`sessions.platform.resumed_on_platform`),
+    which opens there a session the Operator never heard of (imported here);
+    502 in a sentence when it does not take that opening.
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
         held_from_store,
+        let_go,
         session_app,
         session_of,
         set_request_channel,
         set_request_poster,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
-    from agent_runtimes.sessions.platform import report
+    from agent_runtimes.sessions.platform import (
+        PlatformRefused,
+        report,
+        resumed_on_platform,
+    )
 
     agent_id, _ = _agent_of(agent_uid)
     try:
@@ -4588,9 +4596,14 @@ async def resume_session(
         if opener is not None and opener is not authorized.caller:
             live.joined_by(authorized.caller)
         live.keep_opener_token(authorized.caller, bearer or "")
-        streamed = _stream(live.resume(head=live.session_event()))
-        report(live, bearer or "", state="open")
-        return streamed
+        try:
+            # Told before it runs: one imported here is opened there first.
+            await resumed_on_platform(live, bearer or "")
+        except PlatformRefused as unknown:
+            # Paused in the store still: the next resume holds it again.
+            let_go(live.uid)
+            raise HTTPException(status_code=502, detail=str(unknown)) from None
+        return _stream(live.resume(head=live.session_event()))
     except SessionRefused as refused:
         raise _refused(refused) from None
 
