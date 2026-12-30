@@ -125,13 +125,13 @@ def test_the_tools_tell_the_actor_a_refusal_in_words() -> None:
     assert create("deck", "Brief", {}).startswith("refused:")
 
 
-RUNBOOK = {
+RUNBOOK: Dict[str, Any] = {
     "id": "runbook",
     "kind": "document",
     "title": "Runbook",
     "content": "# Who decides",
 }
-SPEND = {
+SPEND: Dict[str, Any] = {
     "id": "spend",
     "kind": "spreadsheet",
     "title": "Spend",

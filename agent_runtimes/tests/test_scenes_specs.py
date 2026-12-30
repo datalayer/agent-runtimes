@@ -290,6 +290,7 @@ def test_each_market_stage_starts_its_four_tabs_on_an_item_of_its_market() -> No
         nbformat.validate(nbformat.from_dict(notebook["content"]))
         # The generated catalogue carries them as the scene writes them.
         member = next(m for m in SCENE_CATALOGUE[scene_id].cast if m.memory is not None)
+        assert member.memory is not None
         assert [item.id for item in member.memory.initial] == [
             item["id"] for item in initial
         ]
@@ -301,4 +302,6 @@ def test_each_market_stage_starts_its_four_tabs_on_an_item_of_its_market() -> No
         for member in scene.cast
         if member.memory is not None
     ]
-    assert all(member.memory.initial == [] for member in others)
+    assert all(
+        member.memory is not None and member.memory.initial == [] for member in others
+    )
