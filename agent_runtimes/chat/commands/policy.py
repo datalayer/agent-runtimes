@@ -9,7 +9,8 @@ required or disabled, the agent's own rules, the limits, and the gateway's
 tools, a table a server: each tool with its class, its decision (allow, ask
 or deny), the layer that decided and whether its definition changed since it
 was approved; the allowed first, counted in each heading. The denied tools are
-counted and not listed: ``/policy-all`` (:mod:`.policy_all`) lists them too.
+counted and not listed: ``/policy all`` lists them too, and ``/policy`` ends
+by saying so, in grey.
 
 ``/policy rules`` (and ``/policy`` whole) adds, in a session, the rules of
 this session: those a person added to it, and the policies in force above
@@ -39,14 +40,15 @@ NAME = "policy"
 ALIASES: list[str] = []
 DESCRIPTION = (
     "The policy in force: who the agent runs as, its layers, skills, guards, rules "
-    "and the gateway tools allowed or asked about; `/policy tools <server>` narrows"
+    "and the gateway tools allowed or asked about; `/policy tools <server>` narrows, "
+    "`/policy all` lists the denied tools too"
 )
 SHORTCUT = None
 GROUP = "Agents"
 ARGS = (
     CommandArgSpec(
         name="part",
-        description="layers, skills, guards, rules, limits or tools; after tools, a server or a part of a name",
+        description="all for the denied tools too; layers, skills, guards, rules, limits or tools; after tools, a server or a part of a name",
     ),
 )
 
@@ -148,7 +150,7 @@ def rules_of_session(tux: "CliTux", address: str) -> Mapping[str, Any]:
         raise RulesRefused(str(refused)) from None
 
 
-async def draw(tux: "CliTux", argv: str = "", *, denied: bool = False) -> None:
+async def draw(tux: "CliTux", argv: str = "") -> None:
     """Draw the policy in force for this chat's agent, whole or one part.
 
     Parameters
@@ -156,21 +158,21 @@ async def draw(tux: "CliTux", argv: str = "", *, denied: bool = False) -> None:
     tux : CliTux
         The chat.
     argv : str
-        What was typed after the command's name.
-    denied : bool
-        Whether the denied tools are listed too (``/policy-all``): the same
-        reading either way, the denied left out as it is drawn.
+        What was typed after the command's name: ``all`` first lists the
+        denied tools too (the same reading either way, the denied left out
+        as it is drawn).
     """
     from agent_runtimes.commands.policy_view import (
         PolicyRefused,
         draw_policy,
+        MORE_DETAILS,
         draw_rules_of_session,
+        policy_asked,
         policy_of,
-        policy_words,
     )
 
     try:
-        section, only = policy_words(argv, "/policy-all" if denied else "/policy")
+        denied, section, only = policy_asked(argv)
         agent_uid, address = where(tux)
         view = await asyncio.to_thread(policy_of, agent_uid, session=address)
         tux.console.print()
@@ -191,6 +193,11 @@ async def draw(tux: "CliTux", argv: str = "", *, denied: bool = False) -> None:
 
             draw_rules_of_session(tux.console, read)
         tux.console.print()
+        if not denied:
+            tux.console.print(
+                f"  {MORE_DETAILS}", style="rgb(89,89,92)", markup=False, highlight=False
+            )
+            tux.console.print()
     except PolicyRefused as refused:
         tux._failed(str(refused))
         if not getattr(tux, "cloud_runtime", None):

@@ -2600,7 +2600,7 @@ def join(
     messages <address>`. At that prompt, `/collaborators`, `/who`,
     `/channels` and `/policy` show the agent's owner and collaborators and
     who the session is shared with, who is connected to it now and from
-    where, its channels and the policy in force (`/policy-all` lists the
+    where, its channels and the policy in force (`/policy all` lists the
     denied tools too), and post nothing. Who
     comes and leaves is said in a quiet line.
 
@@ -2709,7 +2709,7 @@ def join(
             text = ask("you: ")
             if not text.strip():
                 break
-            # A line of the session's own (/collaborators, /channels, /policy, /policy-all)
+            # A line of the session's own (/collaborators, /channels, /policy)
             # is answered here, never posted.
             if session_command(
                 console, text, address, token, present=lambda: seen.get("people")

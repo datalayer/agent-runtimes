@@ -83,7 +83,6 @@ RUNS_WITHOUT_RUNTIME = frozenset(
         "collaborators",
         "channels",
         "policy",
-        "policy-all",
         # How this terminal writes the answers.
         "output",
     }

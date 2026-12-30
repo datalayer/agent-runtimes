@@ -75,7 +75,10 @@ FOLLOWS = (
 DECIDED_HERE = "Decided here from the layers; the gateway decides at call time."
 
 #: What lists the denied tools too: in a chat and in a session, on the command line.
-MORE_IN_A_CHAT = "/policy-all"
+MORE_IN_A_CHAT = "/policy all"
+
+#: Said in grey under `/policy`: how the whole of it is asked for.
+MORE_DETAILS = "/policy all to show more details"
 MORE_ON_THE_COMMAND_LINE = "--all"
 
 NOT_A_SESSION = (
@@ -817,7 +820,7 @@ def draw_tools(
     denied : bool
         Whether the denied tools are listed too.
     more : str
-        What lists the denied tools, where this is drawn (``/policy-all`` in a
+        What lists the denied tools, where this is drawn (``/policy all`` in a
         chat, ``--all`` on the command line).
     """
     kept = narrowed(rows, only)
@@ -1294,14 +1297,42 @@ SESSION_LINES: Dict[str, str] = {
     "/channels": "the channels this session is part of",
     "/policy": (
         "the policy in force: who the agent runs as, its layers, skills, guards, "
-        "rules and the tools allowed or asked about (`/policy tools <server>` narrows)"
+        "rules and the tools allowed or asked about (`/policy tools <server>` narrows; "
+        "`/policy all` lists the denied tools too)"
     ),
-    "/policy-all": "the same, with the denied tools listed too",
 }
 
 
+def policy_asked(argv: str) -> Tuple[bool, str, str]:
+    """Read what follows ``/policy``: ``all`` first for the denied tools too,
+    then one part, and what narrows its tools.
+
+    Parameters
+    ----------
+    argv : str
+        What was typed after the command's name.
+
+    Returns
+    -------
+    tuple
+        Whether the denied tools are listed too, the part (``""`` for all of
+        them) and the word that narrows the tools.
+
+    Raises
+    ------
+    PolicyRefused
+        The first word after ``all``, or the first, names no part.
+    """
+    words = argv.split()
+    denied = bool(words) and words[0] == "all"
+    section, only = policy_words(
+        " ".join(words[1:] if denied else words), "/policy all" if denied else "/policy"
+    )
+    return denied, section, only
+
+
 def policy_words(argv: str, name: str = "/policy") -> Tuple[str, str]:
-    """Read what follows ``/policy`` or ``/policy-all``: one part, and what narrows its tools.
+    """Read what follows ``/policy`` or ``/policy all``: one part, and what narrows its tools.
 
     Parameters
     ----------
@@ -1403,17 +1434,19 @@ def session_command(
             draw_present(out, people, not_read)
         elif name == "/channels":
             draw_channels(out, read_channels(token, address), address)
-        elif name in ("/policy", "/policy-all"):
-            section, only = policy_words(argv, name)
+        elif name == "/policy":
+            denied, section, only = policy_asked(argv)
             draw_policy(
                 out,
                 policy_of(address.partition(":")[0].upper(), session=address),
                 section=section,
                 only=only,
-                denied=name == "/policy-all",
+                denied=denied,
             )
             if section in ("", "rules"):
                 draw_rules_of_session(out, lambda: _session_rules(token, address))
+            if not denied:
+                _say(out, MORE_DETAILS)
         else:
             _say(out, f"Unknown command: {name}. A session answers:")
             for known, shows in SESSION_LINES.items():
@@ -1424,6 +1457,7 @@ def session_command(
 
 
 __all__ = [
+    "MORE_DETAILS",
     "MORE_IN_A_CHAT",
     "MORE_ON_THE_COMMAND_LINE",
     "PolicyRefused",
