@@ -37,7 +37,7 @@ const HOME_SCENES: Record<string, [string, string[]]> = {
 /** The live market stages: played continuously, five beats each, on the minimal backdrop. */
 const MARKET_SCENES = [
   'ai-accounting-operations',
-  'ai-security-operations',
+  'ai-cloud-operations',
   'collaborative-data-analysis',
 ];
 
@@ -49,15 +49,17 @@ const DEMO_SCENES = [
   ...MARKET_SCENES,
 ];
 
-/** The beats each demo stage plays: four on the home page's, five on a market stage, three at the shop, two for the native agent. */
+/** The beats each demo stage plays: four on the home page's, five on a market stage (nine on the cloud one, in its two episodes), three at the shop, two for the native agent. */
 const beatsOf = (id: string): number =>
   id in HOME_SCENES
     ? 4
-    : MARKET_SCENES.includes(id)
-      ? 5
-      : id === 'buy-from-a-shop'
-        ? 3
-        : 2;
+    : id === 'ai-cloud-operations'
+      ? 9
+      : MARKET_SCENES.includes(id)
+        ? 5
+        : id === 'buy-from-a-shop'
+          ? 3
+          : 2;
 
 describe('the scene catalogue', () => {
   it('holds the four scenes of the home page, each with a face of its own', () => {
@@ -210,6 +212,80 @@ describe('the scene catalogue', () => {
       );
     }
     expect(getSceneRecording('constructor')).toBeUndefined();
+  });
+
+  it('plays AI Cloud Operations in two episodes, security then cost control, and holds what touches the bill', () => {
+    const scene = SCENE_CATALOGUE['ai-cloud-operations'];
+    expect(scene.name).toBe('AI Cloud Operations');
+    const episodes: Record<string, string[]> = {};
+    for (const beat of scene.script) {
+      (episodes[beat.episode ?? ''] ??= []).push(beat.id);
+    }
+    expect(episodes).toEqual({
+      Security: [
+        'recon',
+        'stolen-keys',
+        'escalation',
+        'exfiltration',
+        'briefing',
+      ],
+      'Cost control': [
+        'spend',
+        'idle-workers',
+        'oversized-database',
+        'approval',
+      ],
+    });
+    // Another market stage names no episode: its beats are one.
+    expect(
+      SCENE_CATALOGUE['ai-accounting-operations'].script.every(
+        beat => beat.episode === undefined,
+      ),
+    ).toBe(true);
+    const cast = Object.fromEntries(
+      scene.cast.map(member => [member.member, member]),
+    );
+    expect([cast['soc-lead'].persona.name, cast['soc-lead'].agent]).toEqual([
+      'Cloud Ops Lead',
+      'secops-soc-lead:0.0.1',
+    ]);
+    expect([
+      cast['cost-analyst'].persona.name,
+      cast['cost-analyst'].persona.group,
+      cast['cost-analyst'].agent,
+    ]).toEqual(['Cost Analyst', 'Cost control', 'finops-cost-analyst:0.0.1']);
+    expect(scene.entry).toBe('soc-lead');
+    // The Cost Analyst alone calls in the cost control episode: six reads, then three changes, each held.
+    const calls = scene.script
+      .filter(beat => beat.episode === 'Cost control')
+      .flatMap(beat => beat.moves)
+      .filter(move => move.request);
+    expect(calls.every(move => move.who === 'cost-analyst')).toBe(true);
+    expect(
+      calls.map(move => [move.request?.target, move.expectOutcome]),
+    ).toEqual([
+      ['ce:GetCostAndUsage', 'ok'],
+      ['budgets:DescribeBudgets:monthly', 'ok'],
+      ['ce:GetAnomalies', 'ok'],
+      ['cloudwatch:GetMetricStatistics:batch-fleet', 'ok'],
+      ['ce:GetRightsizingRecommendation', 'ok'],
+      ['cloudwatch:GetMetricStatistics:orders', 'ok'],
+      ['ec2:StopInstances:batch-fleet', 'held'],
+      ['rds:ModifyDBInstance:orders', 'held'],
+      ['budgets:CreateNotification:monthly', 'held'],
+    ]);
+    // Nothing is held in the security episode.
+    expect(
+      scene.script
+        .filter(beat => beat.episode === 'Security')
+        .flatMap(beat => beat.moves)
+        .some(move => move.expectOutcome === 'held'),
+    ).toBe(false);
+    expect((scene.setting.props ?? []).map(prop => prop.id).slice(-3)).toEqual([
+      'batch-fleet',
+      'cost-explorer',
+      'monthly-budget',
+    ]);
   });
 
   it('carries what a scene needs as setup', () => {

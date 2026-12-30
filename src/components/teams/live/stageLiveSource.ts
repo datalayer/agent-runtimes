@@ -113,14 +113,16 @@ export function httpStageSource(stageUrl: string): StageLiveSource {
   };
 }
 
-/** A recorded stage: its snapshot, one episode's events, and its memory's contents. */
+/** A stage written down: its snapshot, its episodes' events, and its memory's contents. */
 export interface StageFixture {
   name: string;
   snapshot: StageSnapshot;
   /**
-   * One episode, played again and again: its `seq` and `episode` are
-   * renumbered as it plays, after the snapshot's, and each event is stamped
-   * with the time it is played (`at`).
+   * The stage's episodes, one after another (each from its `episode` start
+   * to its end), played again and again: one for most stages, two for a
+   * stage of two cases. Their `seq` and `episode` are renumbered as they
+   * play, after the snapshot's, and each event is stamped with the time it
+   * is played (`at`).
    */
   episode: readonly StageUnstampedEvent[];
   /** Each event's wait before it, in milliseconds, by its type. */
@@ -128,9 +130,31 @@ export interface StageFixture {
   memory: Readonly<Record<string, StageMemoryContent>>;
 }
 
+const fixtureStarts = new WeakMap<StageFixture, readonly number[]>();
+
 /**
- * The fixture's `k`-th event after its snapshot: its episode renumbered, its
- * `seq` the next, stamped `at` (epoch milliseconds).
+ * For each event of the fixture, how many of its episodes started before or
+ * at it (one at least): counted once per fixture.
+ */
+function startsOf(fixture: StageFixture): readonly number[] {
+  let starts = fixtureStarts.get(fixture);
+  if (!starts) {
+    let started = 0;
+    starts = fixture.episode.map(event => {
+      if (event.type === 'episode' && event.phase === 'start') {
+        started += 1;
+      }
+      return Math.max(1, started);
+    });
+    fixtureStarts.set(fixture, starts);
+  }
+  return starts;
+}
+
+/**
+ * The fixture's `k`-th event after its snapshot: its episode renumbered
+ * (each `episode` start is the next one), its `seq` the next, stamped `at`
+ * (epoch milliseconds).
  */
 export function fixtureEventAt(
   fixture: StageFixture,
@@ -139,7 +163,11 @@ export function fixtureEventAt(
 ): StageEvent {
   const length = fixture.episode.length;
   const event = fixture.episode[k % length];
-  const episode = fixture.snapshot.episode + 1 + Math.floor(k / length);
+  const starts = startsOf(fixture);
+  const episode =
+    fixture.snapshot.episode +
+    Math.floor(k / length) * starts[length - 1] +
+    starts[k % length];
   return {
     ...event,
     seq: fixture.snapshot.seq + 1 + k,
@@ -152,7 +180,7 @@ export function fixtureEventAt(
   } as StageEvent;
 }
 
-/** A recorded stage, played in the page, its episode back to back. */
+/** A stage written down, played in the page, its episodes back to back. */
 export function fixtureStageSource(
   fixture: StageFixture,
   { speed = 1 }: { speed?: number } = {},

@@ -46,6 +46,48 @@ ACCOUNTING_SKILL_SPEC_0_0_1 = SkillSpec(
     ],
 )
 
+AWS_COST_CONTROL_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-cost-control",
+    version="0.0.1",
+    name="Cost Control",
+    description="Reads a mock account's spend, budget and usage, and asks for the changes that save money: each waits for a person's approval.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:chart-decreasing",
+    emoji="📉",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(over="http", method="POST", target_pattern="ce:GetCostAndUsage*"),
+        SkillEmitSpec(over="http", method="POST", target_pattern="ce:GetAnomalies*"),
+        SkillEmitSpec(
+            over="http",
+            method="POST",
+            target_pattern="ce:GetRightsizingRecommendation*",
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="budgets:DescribeBudgets*"
+        ),
+        SkillEmitSpec(
+            over="http",
+            method="POST",
+            target_pattern="cloudwatch:GetMetricStatistics:*",
+        ),
+        SkillEmitSpec(over="http", method="POST", target_pattern="ec2:StopInstances:*"),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="rds:ModifyDBInstance:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="budgets:CreateNotification:*"
+        ),
+    ],
+)
+
 AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1 = SkillSpec(
     id="aws-credential-stuffing",
     version="0.0.1",
@@ -904,6 +946,7 @@ VIDEO_SKILL_SPEC_0_0_1 = SkillSpec(
 
 SKILLS_CATALOG: Dict[str, SkillSpec] = {
     "accounting": ACCOUNTING_SKILL_SPEC_0_0_1,
+    "aws-cost-control": AWS_COST_CONTROL_SKILL_SPEC_0_0_1,
     "aws-credential-stuffing": AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1,
     "aws-data-exfiltration": AWS_DATA_EXFILTRATION_SKILL_SPEC_0_0_1,
     "aws-incident-response": AWS_INCIDENT_RESPONSE_SKILL_SPEC_0_0_1,

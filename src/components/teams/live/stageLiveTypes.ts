@@ -21,9 +21,12 @@ export const STAGE_AUDIENCE = 'audience';
 /** How a message or an action travels. */
 export type StageProtocol = 'a2a' | 'ucp' | 'mcp' | 'http';
 
-/** What an action did to its target. */
+/**
+ * What an action did to its target. `held`: a change asked and not made,
+ * waiting for a person's approval.
+ */
 export type StageOutcome =
-  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'error';
+  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'held' | 'error';
 
 /** A prop's state: it follows the outcomes of the actions on it. */
 export type StagePropState =

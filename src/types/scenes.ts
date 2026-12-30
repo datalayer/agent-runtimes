@@ -158,9 +158,9 @@ export type ScenePace = 'quick' | 'steady' | 'slow';
 /** What a move is made over: `a2a` to a member, `mcp` to a system, `http` to a prop, `ucp` to a merchant or its storefront. */
 export type SceneMoveProtocol = 'a2a' | 'mcp' | 'acp' | 'http' | 'ucp';
 
-/** What came of an action. */
+/** What came of an action. `held`: a change asked and not made, waiting for a person's approval. */
 export type SceneOutcome =
-  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'error';
+  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'held' | 'error';
 
 /** A request a move makes. */
 export interface SceneRequestSpec {
@@ -206,6 +206,12 @@ export interface SceneBranchSpec {
 export interface SceneBeatSpec {
   id: string;
   cue: SceneCueSpec;
+  /**
+   * Under continuous play, the episode it is played in, by name: the
+   * episodes are played one after another, each afresh. Absent when the
+   * beats are one episode.
+   */
+  episode?: string;
   /** One line for the audience, read in the transcript. */
   narration: string;
   moves: SceneMoveSpec[];

@@ -643,7 +643,9 @@ export function StageLiveGraph({
                     strokeOpacity={chosen ? 1 : 0.5}
                     strokeWidth={chosen ? 3 : 1.4}
                     strokeDasharray={
-                      action.outcome === 'refused' ? '5 4' : undefined
+                      action.outcome === 'refused' || action.outcome === 'held'
+                        ? '5 4'
+                        : undefined
                     }
                   />
                   {/* What the pointer finds: wider than the line. */}

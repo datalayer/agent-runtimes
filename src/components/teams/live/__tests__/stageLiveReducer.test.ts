@@ -26,7 +26,7 @@ import {
 import { newestOf } from '../StageMemory';
 import {
   DATA_STAGE_FIXTURE,
-  SECURITY_STAGE_FIXTURE,
+  CLOUD_STAGE_FIXTURE,
   STAGE_FIXTURES,
 } from '../stageLiveFixtures';
 import { STAGE_AUDIENCE, type StageEvent } from '../stageLiveTypes';
@@ -35,7 +35,9 @@ import { layoutStage } from '../stageLayout';
 /** When the events are made, in epoch milliseconds. */
 const AT = 1_767_016_000_000;
 
-const fixture = SECURITY_STAGE_FIXTURE;
+const fixture = CLOUD_STAGE_FIXTURE;
+/** The events of the fixture's first episode, the security one, with the wait that follows it. */
+const FIRST = fixture.episode.findIndex(event => event.type === 'waiting') + 1;
 const snapshot = (): StageLiveState =>
   stageLiveReducer(INITIAL_STAGE_LIVE_STATE, {
     type: 'snapshot',
@@ -64,16 +66,18 @@ describe('stageLiveReducer', () => {
       'billing-function',
       'public-api',
       'audit-trail',
+      'batch-fleet',
+      'cost-explorer',
+      'monthly-budget',
     ]);
     expect(state.props['deploy-role'].state).toBe('ok');
-    expect(state.castById['soc-lead'].group).toBe('SOC Lead');
+    expect(state.castById['soc-lead'].group).toBe('Cloud Ops Lead');
+    expect(state.castById['cost-analyst'].group).toBe('Cost control');
     expect(state.castById.recon.color).toBe('orange');
   });
 
   it('changes a prop on its prop events, and only on them', () => {
-    const events = fixture.episode.map((_, k) =>
-      fixtureEventAt(fixture, k, AT),
-    );
+    const events = played(FIRST);
     const breachAt = events.findIndex(
       event => event.type === 'action' && event.outcome === 'breached',
     );
@@ -92,19 +96,56 @@ describe('stageLiveReducer', () => {
   });
 
   it('puts the props back and clears the traces when an episode starts', () => {
-    const length = fixture.episode.length;
+    const length = FIRST;
     const first = apply(snapshot(), played(length));
     expect(first.props['customer-data'].state).toBe('protected');
     // Between two episodes the title is empty.
     expect(first.title).toBe('');
     const second = apply(first, [fixtureEventAt(fixture, length, AT)]);
     expect(second.episode).toBe(2);
-    expect(second.title).toBe('Stolen keys and an open bucket');
+    // The stage's second episode is its cost control one.
+    expect(second.title).toBe(
+      'Above budget: idle workers and an oversized database',
+    );
     expect(second.props['customer-data'].state).toBe('ok');
     expect(second.traces).toEqual({});
     expect(second.working).toEqual({});
     // The feed carries on across episodes.
     expect(second.feed.length).toBe(first.feed.length);
+  });
+
+  it('plays the cost control episode after the security one: reads, then changes held for approval', () => {
+    const length = fixture.episode.length;
+    const state = apply(snapshot(), played(length));
+    expect(state.episode).toBe(2);
+    // Its memory is its own: the security episode's was cleared at its start.
+    expect(state.memory.map(item => item.id)).toEqual([
+      'cost-report',
+      'savings',
+    ]);
+    const cost = played(length).slice(FIRST);
+    const actions = cost.filter(event => event.type === 'action');
+    expect(
+      actions.map(event => event.type === 'action' && event.outcome),
+    ).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'held', 'held', 'held']);
+    // Every call is the Cost Analyst's, and none changes a prop: nothing was made.
+    expect(
+      actions.every(
+        event => event.type === 'action' && event.from === 'cost-analyst',
+      ),
+    ).toBe(true);
+    expect(cost.some(event => event.type === 'prop')).toBe(false);
+    for (const id of state.propIds) {
+      expect(state.props[id].state).toBe('ok');
+    }
+    expect(state.traces[traceKey('cost-analyst', 'batch-fleet')].outcome).toBe(
+      'held',
+    );
+    // Then the stage plays its first episode again, as the third.
+    const again = apply(state, [fixtureEventAt(fixture, length, AT)]);
+    expect(again.episode).toBe(3);
+    expect(again.title).toBe('Stolen keys and an open bucket');
+    expect(fixtureEventAt(fixture, 2 * length + FIRST, AT).episode).toBe(6);
   });
 
   it('applies an event once', () => {
@@ -127,7 +168,7 @@ describe('stageLiveReducer', () => {
   });
 
   it('lists the memory as it is written, an update in place', () => {
-    const state = apply(snapshot(), played(fixture.episode.length));
+    const state = apply(snapshot(), played(FIRST));
     expect(state.memory.map(item => item.id)).toEqual([
       'timeline',
       'findings',
@@ -158,7 +199,7 @@ describe('stageLiveReducer', () => {
   });
 
   it('waits past its budget, the last episode kept, and plays again on the next event', () => {
-    const played_ = apply(snapshot(), played(fixture.episode.length - 1));
+    const played_ = apply(snapshot(), played(FIRST - 1));
     const waiting = apply(played_, [
       {
         type: 'waiting',
@@ -192,7 +233,7 @@ describe('stageLiveReducer', () => {
   });
 
   it('starts when idle or warming up, and refuses a reason it does not read', () => {
-    const length = fixture.episode.length;
+    const length = FIRST;
     expect(fixtureEventAt(fixture, length - 1, AT)).toMatchObject({
       type: 'waiting',
       reason: 'warming up',
@@ -379,9 +420,7 @@ describe('the time of a stage event', () => {
   });
 
   it('says the beat a line was said in, from the cue before it', () => {
-    const events = fixture.episode.map((_, k) =>
-      fixtureEventAt(fixture, k, AT),
-    );
+    const events = played(FIRST);
     const state = apply(snapshot(), events);
     const said = state.feed.filter(
       entry => entry.type === 'message' && entry.from !== STAGE_AUDIENCE,

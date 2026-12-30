@@ -79,13 +79,30 @@ describe('the Stage catalogue', () => {
     expect(getStage('constructor')).toBeUndefined();
   });
 
+  it('plays the whole cast of AI Cloud Operations on one deployment, the Cost Analyst with it', () => {
+    const stage = getStage('ai-cloud-operations');
+    expect([stage?.scene, stage?.public]).toEqual([
+      'ai-cloud-operations:0.0.1',
+      true,
+    ]);
+    expect(Object.keys(stage?.deployments ?? {})).toEqual(
+      SCENE_CATALOGUE['ai-cloud-operations'].cast.map(member => member.member),
+    );
+    expect(stage?.deployments['cost-analyst']).toBe(
+      'ai-cloud-operations-stage',
+    );
+    expect(new Set(Object.values(stage?.deployments ?? {}))).toEqual(
+      new Set(['ai-cloud-operations-stage']),
+    );
+  });
+
   it('keeps the nine demo stages public, with deployments', () => {
     const demo = listStages().filter(
       stage => stage.tags.includes('demo') && stageKindOf(stage) === 'scene',
     );
     expect(demo.map(stage => stage.id).sort()).toEqual([
       'ai-accounting-operations',
-      'ai-security-operations',
+      'ai-cloud-operations',
       'buy-from-a-shop',
       'coding-agent-behind-the-shield',
       'collaborative-data-analysis',

@@ -174,6 +174,7 @@ describe('the stage of a scene', () => {
       'secops-threat-hunter',
       'secops-policy-guard',
       'secops-responder',
+      'finops-cost-analyst',
       'secops-recon',
       'secops-credential-stuffer',
       'secops-escalator',
@@ -205,25 +206,26 @@ describe('the stage of a scene', () => {
       'secops-threat-hunter': 8777,
       'secops-policy-guard': 8778,
       'secops-responder': 8779,
-      'secops-recon': 8780,
-      'secops-credential-stuffer': 8781,
-      'secops-escalator': 8782,
-      'secops-exfiltrator': 8783,
-      'online-shop-demo': 8784,
-      'code-explainer': 8785,
-      'dataops-analyst': 8786,
-      'dataops-product-manager': 8787,
-      'dataops-field-researcher': 8788,
-      'dataops-data-engineer': 8789,
-      'dataops-statistician': 8790,
-      'crop-monitoring': 8791,
-      'disaster-assessment': 8792,
-      'change-detection': 8793,
-      'month-end-close': 8794,
+      'finops-cost-analyst': 8780,
+      'secops-recon': 8781,
+      'secops-credential-stuffer': 8782,
+      'secops-escalator': 8783,
+      'secops-exfiltrator': 8784,
+      'online-shop-demo': 8785,
+      'code-explainer': 8786,
+      'dataops-analyst': 8787,
+      'dataops-product-manager': 8788,
+      'dataops-field-researcher': 8789,
+      'dataops-data-engineer': 8790,
+      'dataops-statistician': 8791,
+      'crop-monitoring': 8792,
+      'disaster-assessment': 8793,
+      'change-detection': 8794,
+      'month-end-close': 8795,
       accounting: 8767,
     });
     expect(sceneMemberUrl('change-detection', {})).toBe(
-      'http://127.0.0.1:8793/api/v1/a2a/agents/change-detection',
+      'http://127.0.0.1:8794/api/v1/a2a/agents/change-detection',
     );
     expect(
       sceneMemberUrl('change-detection', {
@@ -301,7 +303,7 @@ describe('the Scenes example', () => {
     expect(
       container.querySelector('[data-team-member="change-detection"]')
         ?.textContent,
-    ).toContain('127.0.0.1:8793');
+    ).toContain('127.0.0.1:8794');
     // Not reached: drawn all the same, and what each needs said.
     await act(async () => {
       await Promise.resolve();
@@ -312,7 +314,7 @@ describe('the Scenes example', () => {
       'change-detection',
     ]);
     expect(needs[0].textContent).toContain(
-      'Disaster Assessor is not reachable at http://127.0.0.1:8792/api/v1/a2a/agents/disaster-assessment: fetch failed',
+      'Disaster Assessor is not reachable at http://127.0.0.1:8793/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
     expect(needs[0].textContent).toContain('serve_scenes.py');
     // The composer offers the first cue.

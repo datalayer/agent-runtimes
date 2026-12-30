@@ -58,10 +58,18 @@ def stage_app(runner: StageRunner) -> Starlette:
     )
 
 
+def scene_of(scene_id: str) -> Any:
+    """The scene a stage plays, as agentspecs' catalogue reads it: its cast resolved, each member in its agent's colour."""
+    from agentspecs.scenes import get_scene
+
+    scene = get_scene(scene_id)
+    if scene is None:
+        raise SystemExit(f"No scene {scene_id} in the catalogue.")
+    return scene
+
+
 def main() -> None:
     import uvicorn
-
-    from agent_runtimes.specs.scenes import get_scene_spec
 
     parser = argparse.ArgumentParser(description="Serve a scene as a live stage.")
     parser.add_argument("scene", help="The scene, by id")
@@ -70,11 +78,9 @@ def main() -> None:
         "--spend-limit", type=float, required=True, help="Credits a day"
     )
     said = parser.parse_args()
-    scene = get_scene_spec(said.scene)
-    if scene is None:
-        raise SystemExit(f"No scene {said.scene} in the catalogue.")
     runner = StageRunner(
-        stage_plan_of(scene), meter=SpendMeter(limit_per_day=said.spend_limit)
+        stage_plan_of(scene_of(said.scene)),
+        meter=SpendMeter(limit_per_day=said.spend_limit),
     )
     uvicorn.run(
         stage_app(runner),

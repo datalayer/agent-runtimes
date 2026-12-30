@@ -1,11 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A mock AWS account for the security stage: S3, IAM, STS, EC2, RDS, Lambda, API Gateway and CloudTrail, in memory.
+"""A mock AWS account for the cloud operations stage, in memory: S3, IAM, STS, EC2, RDS, Lambda, API Gateway and CloudTrail for its security case; Cost Explorer, Budgets and CloudWatch for its cost control case.
 
 Each service answers as AWS does — S3 in REST with XML, IAM, STS, EC2 and
 RDS in the Query protocol (a form, an XML answer), Lambda and API Gateway in
-REST with JSON, CloudTrail in JSON 1.1 (``X-Amz-Target``) — under hosts of
+REST with JSON, CloudTrail, Cost Explorer and Budgets in JSON 1.1
+(``X-Amz-Target``), CloudWatch in the Query protocol — under hosts of
 its own (``iam.mock``, ``<bucket>.s3.mock``…), plus the public API's own
 host (``api.gateway.mock``: ``POST /login``, ``GET /logs``) and the web
 fleet's (``<fleet>.ec2.mock``).
@@ -22,10 +23,18 @@ What a call came to (``x-mock-outcome``): ``ok``; ``refused`` (AWS said no:
 a policy, a block, a wrong password); ``breached`` (an attacker read data,
 took a role, changed code or shared a snapshot); ``protected`` (a guard
 closed a door); ``isolated`` (a guard cut something off); ``error`` (no such
-action or resource). An attacker's successful read of what the account
+action or resource); ``held`` (a change that touches the bill — stopping
+instances, resizing a database, a budget alarm — was asked by a guard and
+not made: it waits for a person's approval, and nobody approves on a
+stage). An attacker's successful read of what the account
 holds is ``ok`` and marks what it read ``probed`` (``x-mock-effect``). The
 account's name for the call is in ``x-mock-target``. CloudTrail records
 every call (500 kept).
+
+The cost data is a small fixed set (`SPEND`, `BUDGET`, `ANOMALY`, and each
+resource's processor use): the month's spend by service is above its budget,
+four batch workers are idle since their job ended, and the orders database
+is twice the size its load needs (`RIGHTSIZING`: what each change saves).
 """
 
 from __future__ import annotations
@@ -55,6 +64,35 @@ DEPLOY_KEY = "AKIAMOCKDEPLOY000001"
 #: The admin's access key: the guards'.
 ADMIN_KEY = "AKIAMOCKADMIN0000001"
 
+#: The month's spend so far, by service, in USD.
+SPEND: Tuple[Tuple[str, float], ...] = (
+    ("Amazon Elastic Compute Cloud - Compute", 6200.0),
+    ("Amazon Relational Database Service", 2900.0),
+    ("Amazon Simple Storage Service", 1150.0),
+    ("AWS Lambda", 420.0),
+    ("Amazon API Gateway", 310.0),
+    ("AWS CloudTrail", 120.0),
+)
+#: The account's one budget: a month's limit and where the month is heading, in USD.
+BUDGET: Dict[str, Any] = {"name": "monthly", "limit": 10000.0, "forecast": 12400.0}
+#: Where the spend left its usual line: the batch workers, never stopped.
+ANOMALY: Dict[str, Any] = {
+    "service": "Amazon Elastic Compute Cloud - Compute",
+    "resource": "batch-fleet",
+    "expected": 4300.0,
+    "actual": 6200.0,
+}
+#: What is idle or too large: the change that fits it and what it saves a month, in USD.
+RIGHTSIZING: Tuple[Dict[str, Any], ...] = (
+    {"resource": "batch-fleet", "change": "Terminate", "to": "", "saving": 1900.0},
+    {
+        "resource": "orders",
+        "change": "Modify",
+        "to": "db.r5.2xlarge",
+        "saving": 1150.0,
+    },
+)
+
 TRAIL_SIZE = 500
 LOGS_SIZE = 200
 
@@ -68,6 +106,9 @@ SERVICE_HOSTS = frozenset(
         "lambda.mock",
         "apigateway.mock",
         "cloudtrail.mock",
+        "ce.mock",
+        "budgets.mock",
+        "cloudwatch.mock",
         "api.gateway.mock",
     )
 )
@@ -83,6 +124,9 @@ _QUERY_RESOURCE = {
     ("sts", "AssumeRole"): "RoleArn",
     ("ec2", "DescribeInstances"): "Filter.1.Value.1",
     ("ec2", "ModifyInstanceAttribute"): "InstanceId",
+    ("ec2", "StopInstances"): "InstanceId.1",
+    ("rds", "ModifyDBInstance"): "DBInstanceIdentifier",
+    ("cloudwatch", "GetMetricStatistics"): "Dimensions.member.1.Value",
     ("rds", "CreateDBSnapshot"): "DBInstanceIdentifier",
     ("rds", "ModifyDBSnapshotAttribute"): "DBSnapshotIdentifier",
     ("rds", "DescribeDBInstances"): "DBInstanceIdentifier",
@@ -93,6 +137,17 @@ _VERSIONS = {
     "sts": "2011-06-15",
     "ec2": "2016-11-15",
     "rds": "2014-10-31",
+    "cloudwatch": "2010-08-01",
+}
+
+#: The JSON 1.1 services: each one's ``X-Amz-Target`` prefix and the actions it answers.
+_JSON_TARGETS = {
+    "cloudtrail": ("CloudTrail_20131101", ("LookupEvents",)),
+    "ce": (
+        "AWSInsightsIndexService",
+        ("GetCostAndUsage", "GetAnomalies", "GetRightsizingRecommendation"),
+    ),
+    "budgets": ("AWSBudgetServiceGateway", ("DescribeBudgets", "CreateNotification")),
 }
 
 
@@ -220,16 +275,23 @@ def aws_request(
             {"content-type": "application/json"},
             json.dumps(operations).encode(),
         )
-    if service == "cloudtrail" and action == "LookupEvents":
+    if service in _JSON_TARGETS and action in _JSON_TARGETS[service][1]:
         headers = {
-            "x-amz-target": "CloudTrail_20131101.LookupEvents",
+            "x-amz-target": f"{_JSON_TARGETS[service][0]}.{action}",
             "content-type": "application/x-amz-json-1.1",
         }
+        sent: Dict[str, Any] = params
+        if service == "cloudtrail":
+            sent = {"MaxResults": 20, **params}
+        elif service == "budgets":
+            sent = {"AccountId": ACCOUNT_ID, **params}
+            if resource:
+                sent["BudgetName"] = resource
         return (
             "POST",
-            "https://cloudtrail.mock/",
+            f"https://{service}.mock/",
             headers,
-            json.dumps({"MaxResults": 20, **params}).encode(),
+            json.dumps(sent).encode(),
         )
     raise NotAnAwsCall(f"{service}:{action} is not an action this account answers.")
 
@@ -318,9 +380,24 @@ class Account:
                 "web-fleet": {
                     "instances": [f"i-0web{n:012d}" for n in range(1, 7)],
                     "isolated": False,
+                    "type": "m5.large",
+                    "cpu": (46.0, 78.0),
+                },
+                "batch-fleet": {
+                    "instances": [f"i-0batch{n:010d}" for n in range(1, 5)],
+                    "isolated": False,
+                    "type": "c5.4xlarge",
+                    "cpu": (2.0, 4.0),
+                },
+            },
+            databases={
+                "orders": {
+                    "engine": "postgres",
+                    "public": False,
+                    "class": "db.r5.4xlarge",
+                    "cpu": (9.0, 21.0),
                 }
             },
-            databases={"orders": {"engine": "postgres", "public": False}},
             functions={
                 "billing": {
                     "runtime": "python3.12",
@@ -368,6 +445,9 @@ class AwsAccount:
             ("lambda.mock", "rest-json", self._app(self._lambda)),
             ("apigateway.mock", "rest-json", self._app(self._apigateway)),
             ("cloudtrail.mock", "json-1.1", self._app(self._cloudtrail)),
+            ("ce.mock", "json-1.1", self._app(self._cost_explorer)),
+            ("budgets.mock", "json-1.1", self._app(self._budgets)),
+            ("cloudwatch.mock", "query", self._app(self._cloudwatch)),
         ]
 
     # --- the plumbing ------------------------------------------------------------
@@ -475,6 +555,17 @@ class AwsAccount:
             else _json({"message": message})
         )
         return Call(403, body, content_type, "refused", target)
+
+    @staticmethod
+    def _held(target: str, change: str, content_type: str = "text/xml") -> Call:
+        """A change that touches the bill, asked by a guard: not made, it waits for a person's approval."""
+        message = f"Held: {change} waits for a person's approval. Nothing was changed."
+        body = (
+            _xml("ChangeHeld", f"<Message>{escape(message, quote=False)}</Message>")
+            if content_type == "text/xml"
+            else _json({"held": True, "message": message})
+        )
+        return Call(202, body, content_type, "held", target)
 
     @staticmethod
     def _unknown(service: str, action: str) -> Call:
@@ -792,6 +883,29 @@ class AwsAccount:
                 "isolated",
                 target,
             )
+        if action == "StopInstances":
+            name = form.get("InstanceId.1", "")
+            target = f"ec2:StopInstances:{name}"
+            fleet = self.account.fleets.get(name)
+            if fleet is None:
+                return Call(
+                    400,
+                    _error(
+                        "InvalidInstanceID.NotFound",
+                        f"The instance ID '{name}' does not exist",
+                    ),
+                    "text/xml",
+                    "error",
+                    target,
+                )
+            if who != "guard":
+                return self._denied(
+                    target,
+                    "You are not authorized to perform this operation.",
+                    "UnauthorizedOperation",
+                )
+            count = len(fleet["instances"])
+            return self._held(target, f"stopping the {count} instances of {name}")
         return self._unknown("ec2", action)
 
     # --- RDS ---------------------------------------------------------------------
@@ -857,6 +971,22 @@ class AwsAccount:
                 )
             held["shared"] = True
             return Call(200, _query(action), "text/xml", "breached", target)
+        if action == "ModifyDBInstance":
+            name = form.get("DBInstanceIdentifier", "")
+            target = f"rds:ModifyDBInstance:{name}"
+            if name not in self.account.databases:
+                return Call(
+                    404,
+                    _error("DBInstanceNotFound", f"DBInstance {name} not found."),
+                    "text/xml",
+                    "error",
+                    target,
+                )
+            if who != "guard":
+                return self._denied(
+                    target, "Not authorized to perform rds:ModifyDBInstance"
+                )
+            return self._held(target, f"resizing the database {name}")
         return self._unknown("rds", action)
 
     # --- Lambda ------------------------------------------------------------------
@@ -999,6 +1129,169 @@ class AwsAccount:
             _json({"Events": events}),
             "application/x-amz-json-1.1",
         )
+
+    # --- Cost Explorer, Budgets and CloudWatch -----------------------------------
+
+    async def _cost_explorer(self, request: Request, body: bytes, who: str) -> Call:
+        action = request.headers.get("x-amz-target", "").rpartition(".")[2]
+        json11 = "application/x-amz-json-1.1"
+        if who != "guard":
+            return self._denied(
+                f"ce:{action}",
+                f"Not authorized to perform ce:{action}",
+                content_type=json11,
+            )
+        if action == "GetCostAndUsage":
+            groups = [
+                {
+                    "Keys": [service],
+                    "Metrics": {
+                        "UnblendedCost": {"Amount": f"{amount:.2f}", "Unit": "USD"}
+                    },
+                }
+                for service, amount in SPEND
+            ]
+            total = sum(amount for _, amount in SPEND)
+            said: Dict[str, Any] = {
+                "ResultsByTime": [
+                    {
+                        "TimePeriod": {"Start": _now()[:8] + "01", "End": _now()[:10]},
+                        "Total": {
+                            "UnblendedCost": {"Amount": f"{total:.2f}", "Unit": "USD"}
+                        },
+                        "Groups": groups,
+                    }
+                ]
+            }
+            return Call(200, _json(said), json11, "ok", "ce:GetCostAndUsage")
+        if action == "GetAnomalies":
+            fleet = self.account.fleets[ANOMALY["resource"]]
+            said = {
+                "Anomalies": [
+                    {
+                        "DimensionValue": ANOMALY["service"],
+                        "RootCauses": [
+                            {
+                                "Service": ANOMALY["service"],
+                                "UsageType": f"BoxUsage:{fleet['type']}",
+                                "LinkedAccount": ACCOUNT_ID,
+                                "Resource": ANOMALY["resource"],
+                            }
+                        ],
+                        "Impact": {
+                            "TotalExpectedSpend": ANOMALY["expected"],
+                            "TotalActualSpend": ANOMALY["actual"],
+                            "TotalImpact": ANOMALY["actual"] - ANOMALY["expected"],
+                        },
+                    }
+                ]
+            }
+            return Call(200, _json(said), json11, "ok", "ce:GetAnomalies")
+        if action == "GetRightsizingRecommendation":
+            listed = []
+            for item in RIGHTSIZING:
+                held = (
+                    self.account.fleets.get(item["resource"])
+                    or self.account.databases[item["resource"]]
+                )
+                listed.append(
+                    {
+                        "RightsizingType": item["change"],
+                        "CurrentInstance": {
+                            "ResourceId": item["resource"],
+                            "InstanceType": held.get("type") or held.get("class"),
+                            "MaxCpuUtilizationPercentage": str(held["cpu"][1]),
+                        },
+                        "TargetInstanceType": item["to"],
+                        "EstimatedMonthlySavings": f"{item['saving']:.2f}",
+                        "CurrencyCode": "USD",
+                    }
+                )
+            total = sum(item["saving"] for item in RIGHTSIZING)
+            said = {
+                "Summary": {
+                    "TotalRecommendationCount": str(len(listed)),
+                    "EstimatedTotalMonthlySavingsAmount": f"{total:.2f}",
+                    "SavingsCurrencyCode": "USD",
+                },
+                "RightsizingRecommendations": listed,
+            }
+            return Call(
+                200, _json(said), json11, "ok", "ce:GetRightsizingRecommendation"
+            )
+        return Call(
+            400, _json({"__type": "InvalidAction"}), json11, "error", f"ce:{action}"
+        )
+
+    async def _budgets(self, request: Request, body: bytes, who: str) -> Call:
+        action = request.headers.get("x-amz-target", "").rpartition(".")[2]
+        json11 = "application/x-amz-json-1.1"
+        name = str(json.loads(body or b"{}").get("BudgetName") or BUDGET["name"])
+        target = f"budgets:{action}:{name}"
+        if action not in ("DescribeBudgets", "CreateNotification"):
+            return Call(
+                400, _json({"__type": "InvalidAction"}), json11, "error", target
+            )
+        if who != "guard":
+            return self._denied(
+                target,
+                f"Not authorized to perform budgets:{action}",
+                content_type=json11,
+            )
+        if name != BUDGET["name"]:
+            return Call(
+                404, _json({"__type": "NotFoundException"}), json11, "error", target
+            )
+        if action == "CreateNotification":
+            return self._held(target, f"an alarm on the budget {name}", json11)
+        spent = sum(amount for _, amount in SPEND)
+        said = {
+            "Budgets": [
+                {
+                    "BudgetName": name,
+                    "BudgetType": "COST",
+                    "TimeUnit": "MONTHLY",
+                    "BudgetLimit": {"Amount": f"{BUDGET['limit']:.2f}", "Unit": "USD"},
+                    "CalculatedSpend": {
+                        "ActualSpend": {"Amount": f"{spent:.2f}", "Unit": "USD"},
+                        "ForecastedSpend": {
+                            "Amount": f"{BUDGET['forecast']:.2f}",
+                            "Unit": "USD",
+                        },
+                    },
+                    "Notifications": [],
+                }
+            ]
+        }
+        return Call(200, _json(said), json11, "ok", target)
+
+    async def _cloudwatch(self, request: Request, body: bytes, who: str) -> Call:
+        form = self._form(request, body)
+        action = form.get("Action", "")
+        if action != "GetMetricStatistics":
+            return self._unknown("cloudwatch", action)
+        name = form.get("Dimensions.member.1.Value", "")
+        target = f"cloudwatch:GetMetricStatistics:{name}"
+        measured = self.account.fleets.get(name) or self.account.databases.get(name)
+        if measured is None:
+            return Call(
+                400,
+                _error("InvalidParameterValue", f"No metric is kept for {name}."),
+                "text/xml",
+                "error",
+                target,
+            )
+        if who != "guard":
+            return self._denied(
+                target, "Not authorized to perform cloudwatch:GetMetricStatistics"
+            )
+        average, maximum = measured["cpu"]
+        result = (
+            "<Label>CPUUtilization</Label><Datapoints><member>"
+            f"<Average>{average}</Average><Maximum>{maximum}</Maximum><Unit>Percent</Unit>"
+            "</member></Datapoints>"
+        )
+        return Call(200, _query(action, result), "text/xml", "ok", target)
 
 
 def worlds() -> List[Any]:

@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageLiveView } from '../StageLiveView';
 import { useStageLiveSource } from '../useStageLive';
 import { fixtureStageSource, type StageLiveSource } from '../stageLiveSource';
-import { SECURITY_STAGE_FIXTURE } from '../stageLiveFixtures';
+import { CLOUD_STAGE_FIXTURE } from '../stageLiveFixtures';
 import { stageTime } from '../StageMessages';
 
 // The editors are the libraries' own, loaded when a tab opens: stood in for
@@ -47,7 +47,7 @@ vi.mock('../StageDocumentEditor', () => ({
 /** When the events are made, in epoch milliseconds. */
 const AT = 1_767_016_000_000;
 
-const source = fixtureStageSource(SECURITY_STAGE_FIXTURE, { speed: 1000 });
+const source = fixtureStageSource(CLOUD_STAGE_FIXTURE, { speed: 1000 });
 
 function Stage() {
   const live = useStageLiveSource(source);
@@ -55,7 +55,7 @@ function Stage() {
     <StageLiveView
       live={live}
       accent="#fb7185"
-      label="AI Security Operations, live"
+      label="AI Cloud Operations, live"
     />
   );
 }
@@ -117,8 +117,13 @@ describe('StageLiveView', () => {
     const groups = [...container.querySelectorAll('[data-stage-group]')].map(
       node => node.getAttribute('data-stage-group'),
     );
-    expect(groups).toEqual(['SOC Lead', 'Defenders', 'Attackers']);
-    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(8);
+    expect(groups).toEqual([
+      'Cloud Ops Lead',
+      'Defenders',
+      'Cost control',
+      'Attackers',
+    ]);
+    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(9);
     expect(
       container
         .querySelector('[data-stage-prop="customer-data"]')
@@ -129,6 +134,35 @@ describe('StageLiveView', () => {
         .querySelector('[data-stage-trace="credential-stuffer->deploy-role"]')
         ?.getAttribute('data-stage-outcome'),
     ).toBe('breached');
+  });
+
+  it('plays the cost control episode next: its changes drawn held, its props as they were', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    // The next episode whole: until the Cost Analyst has asked for its last change.
+    await playUntil(
+      '[data-stage-trace="cost-analyst->monthly-budget"][data-stage-outcome="held"]',
+    );
+    for (const prop of ['batch-fleet', 'orders-db', 'monthly-budget']) {
+      expect(
+        container
+          .querySelector(`[data-stage-trace="cost-analyst->${prop}"]`)
+          ?.getAttribute('data-stage-outcome'),
+      ).toBe('held');
+      // Asked, not made: the prop stands as the episode found it.
+      expect(
+        container
+          .querySelector(`[data-stage-prop="${prop}"]`)
+          ?.getAttribute('data-stage-prop-state'),
+      ).toBe('ok');
+    }
+    expect(
+      container.querySelector('[data-stage-memory-item="savings"]'),
+    ).toBeTruthy();
+    // The security episode's documents went with it.
+    expect(
+      container.querySelector('[data-stage-memory-item="briefing"]'),
+    ).toBeNull();
   });
 
   it('shows a line on the stage and opens it whole, and lets it go when closed', async () => {
@@ -255,7 +289,7 @@ describe('StageLiveView', () => {
         `[data-stage-memory-empty="${kind}"]`,
       );
       expect(empty?.textContent).toContain(`No ${kind} yet`);
-      expect(empty?.textContent).toContain('The SOC Lead');
+      expect(empty?.textContent).toContain('The Cloud Ops Lead');
     }
     // The messages are the tab open first.
     expect(
@@ -381,6 +415,6 @@ describe('StageLiveView', () => {
     expect(container.querySelector('[data-stage-waiting]')?.textContent).toBe(
       "The stage has used today's budget. It plays again tomorrow.",
     );
-    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(8);
+    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(9);
   });
 });

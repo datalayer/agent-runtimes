@@ -7,6 +7,8 @@ A scene stages a team; the generated catalogue carries it with its cast
 resolved, its entry said, what each beat shows, and what it needs set up.
 """
 
+import pytest
+
 from agent_runtimes.specs.scenes import (
     SCENE_CATALOGUE,
     get_scene_spec,
@@ -44,7 +46,7 @@ PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-busine
 MARKET_STAGES = ("security-operations-audit",)
 #: The market stages of the home page: live, shared, played continuously.
 LIVE_STAGES = (
-    "ai-security-operations",
+    "ai-cloud-operations",
     "ai-accounting-operations",
     "collaborative-data-analysis",
 )
@@ -161,6 +163,66 @@ def test_the_live_stages_arrive_with_props_icons_memory_and_episodes() -> None:
                         move.request is not None and move.skill and move.expect_outcome
                     )
         assert scene.setup == [], scene_id
+
+
+def test_ai_cloud_operations_plays_security_then_cost_control_and_holds_what_touches_the_bill() -> (
+    None
+):
+    from agent_runtimes.agent.scenes.live.plan import stage_plan_of
+    from agent_runtimes.agent.scenes.live.serve import scene_of
+
+    scene = SCENE_CATALOGUE["ai-cloud-operations"]
+    assert scene.name == "AI Cloud Operations" and scene.entry == "soc-lead"
+    cast = {member.member: member for member in scene.cast}
+    assert (cast["soc-lead"].persona.name, cast["soc-lead"].agent) == (
+        "Cloud Ops Lead",
+        "secops-soc-lead:0.0.1",
+    )
+    assert (
+        cast["cost-analyst"].persona.name,
+        cast["cost-analyst"].persona.group,
+        cast["cost-analyst"].agent,
+    ) == ("Cost Analyst", "Cost control", "finops-cost-analyst:0.0.1")
+    # The stage plays it as two episodes, in turn, each with its own beats.
+    with pytest.raises(SystemExit, match="No scene nowhere in the catalogue"):
+        scene_of("nowhere")
+    plan = stage_plan_of(scene_of(scene.id))
+    assert [(name, [beat.id for beat in beats]) for name, beats in plan.episodes] == [
+        (
+            "Security",
+            ["recon", "stolen-keys", "escalation", "exfiltration", "briefing"],
+        ),
+        ("Cost control", ["spend", "idle-workers", "oversized-database", "approval"]),
+    ]
+    assert plan.episode_title("Cost control") == "AI Cloud Operations: Cost control"
+    # The Cost Analyst owns its props: it calls with the account's own key, as the defenders do.
+    analyst = plan.actor("cost-analyst")
+    assert analyst.id in plan.guards and analyst.talks_to == ("soc-lead",)
+    assert [skill.id for skill in analyst.skills] == ["aws-cost-control"]
+    # It alone calls in the cost control episode: six reads, then three changes, each held;
+    # every call is one its skill emits and reaches the prop the script names.
+    cost = [move for beat in plan.episodes[1][1] for move in beat.moves if move.method]
+    assert {move.who for move in cost} == {"cost-analyst"}
+    assert [(move.target, move.expect_outcome) for move in cost] == [
+        ("ce:GetCostAndUsage", "ok"),
+        ("budgets:DescribeBudgets:monthly", "ok"),
+        ("ce:GetAnomalies", "ok"),
+        ("cloudwatch:GetMetricStatistics:batch-fleet", "ok"),
+        ("ce:GetRightsizingRecommendation", "ok"),
+        ("cloudwatch:GetMetricStatistics:orders", "ok"),
+        ("ec2:StopInstances:batch-fleet", "held"),
+        ("rds:ModifyDBInstance:orders", "held"),
+        ("budgets:CreateNotification:monthly", "held"),
+    ]
+    for move in cost:
+        assert analyst.skill(move.skill).emit_for(move.method, [move.target])
+        assert [prop.id for prop in plan.props_hit([move.target])] == [move.asks]
+    # Nothing is held in the security episode.
+    assert not any(
+        move.expect_outcome == "held"
+        for beat in plan.episodes[0][1]
+        for move in beat.moves
+    )
 
 
 def test_what_a_scene_needs_arrives_as_setup() -> None:

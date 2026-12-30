@@ -24,12 +24,12 @@ import {
   type StageEventHandlers,
   type StageLiveSource,
 } from '../stageLiveSource';
-import { SECURITY_STAGE_FIXTURE } from '../stageLiveFixtures';
+import { CLOUD_STAGE_FIXTURE } from '../stageLiveFixtures';
 
 /** When the events are made, in epoch milliseconds. */
 const AT = 1_767_016_000_000;
 
-const fixture = SECURITY_STAGE_FIXTURE;
+const fixture = CLOUD_STAGE_FIXTURE;
 
 /** A source the test drives: what it was asked, and the handlers of its open stream. */
 function drivenSource() {

@@ -213,7 +213,7 @@ class TestTheStewardOnAgentCore:
             s.id for s in list_agentspecs() if s.runtime_engine == "agentcore"
         ]
         # Clouder and the agents that extend it; the Security Auditor, a team seat
-        # of AI Security Operations.
+        # of AI Cloud Operations (its security case).
         raw = load_raw_agents()
         assert "clouder" in on_agentcore and "security-auditor" in on_agentcore
         for agent_id in on_agentcore:

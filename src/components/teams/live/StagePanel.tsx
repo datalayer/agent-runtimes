@@ -104,7 +104,7 @@ const StageTabs = memo(function StageTabs({
 export interface StagePanelProps {
   state: StageLiveState;
   source: StageLiveSource;
-  /** Who writes the documents, for their empty tabs: `the SOC Lead`. */
+  /** Who writes the documents, for their empty tabs: `the Cloud Ops Lead`. */
   owner: string;
   /** The line chosen, by its id. */
   selected: string | null;

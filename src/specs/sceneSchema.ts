@@ -122,7 +122,15 @@ export const SCENE_SCHEMA: JsonSchema = {
     },
     Outcome: {
       description: 'What came of an action.',
-      enum: ['ok', 'refused', 'breached', 'protected', 'isolated', 'error'],
+      enum: [
+        'ok',
+        'refused',
+        'breached',
+        'protected',
+        'isolated',
+        'held',
+        'error',
+      ],
       title: 'Outcome',
       type: 'string',
     },
@@ -269,6 +277,13 @@ export const SCENE_SCHEMA: JsonSchema = {
         cue: {
           $ref: '#/$defs/SceneCue',
           description: 'What starts it',
+        },
+        episode: {
+          default: '',
+          description:
+            'Under continuous play, the episode it is played in, by name (*Cost control*): the beats of one episode follow each other, and the episodes are played one after another, each afresh; all the beats are one episode when none names one',
+          title: 'Episode',
+          type: 'string',
         },
         narration: {
           default: '',
@@ -760,7 +775,7 @@ export const SCENE_SCHEMA: JsonSchema = {
           ],
           default: null,
           description:
-            'What should come of the request: `ok`, `refused`, `breached`, `protected`, `isolated` or `error`',
+            'What should come of the request: `ok`, `refused`, `breached`, `protected`, `isolated`, `held` or `error`',
         },
       },
       required: ['who'],

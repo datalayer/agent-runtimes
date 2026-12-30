@@ -22,6 +22,7 @@ export const OUTCOME_COLORS: Readonly<Record<StageOutcome, string>> = {
   breached: '#fb7185',
   protected: '#4ade80',
   isolated: '#c084fc',
+  held: '#fb923c',
   error: '#94a3b8',
 };
 
@@ -31,6 +32,7 @@ export const OUTCOME_WORDS: Readonly<Record<StageOutcome, string>> = {
   breached: 'breached',
   protected: 'protected',
   isolated: 'isolated',
+  held: 'held for approval',
   error: 'error',
 };
 

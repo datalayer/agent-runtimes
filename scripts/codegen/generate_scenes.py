@@ -76,7 +76,7 @@ OPTIONAL_LISTS = (
 )
 
 #: The strings written only when they say something: TypeScript reads them as optional.
-OPTIONAL_STRINGS = ("icon", "skill", "group", "color")
+OPTIONAL_STRINGS = ("icon", "skill", "group", "color", "episode")
 
 
 def _flat(text: Any) -> str:

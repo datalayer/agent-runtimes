@@ -81,31 +81,32 @@ export const AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1: StageSpec = {
   emoji: '💶',
 };
 
-export const AI_SECURITY_OPERATIONS_STAGE_0_0_1: StageSpec = {
-  id: 'ai-security-operations',
+export const AI_CLOUD_OPERATIONS_STAGE_0_0_1: StageSpec = {
+  id: 'ai-cloud-operations',
   version: '0.0.1',
-  name: 'AI Security Operations',
+  name: 'AI Cloud Operations',
   description:
-    'Four attackers try to reach a mock AWS account while three defenders see them, tighten the policies and isolate what was reached, and the SOC Lead writes the incident up.',
-  scene: 'ai-security-operations:0.0.1',
+    "Two cases on a mock AWS account, led by the Cloud Ops Lead. Security: four attackers try to reach it while three defenders see them, tighten the policies and isolate what was reached. Cost control: the Cost Analyst reads the spend against the budget, finds what is idle or too large, and asks for the savings, each waiting for a person's approval.",
+  scene: 'ai-cloud-operations:0.0.1',
   agent: '',
   battle: '',
   benchmark: '',
   deployments: {
-    'soc-lead': 'ai-security-operations-stage',
-    'threat-hunter': 'ai-security-operations-stage',
-    'policy-guard': 'ai-security-operations-stage',
-    responder: 'ai-security-operations-stage',
-    recon: 'ai-security-operations-stage',
-    'credential-stuffer': 'ai-security-operations-stage',
-    escalator: 'ai-security-operations-stage',
-    exfiltrator: 'ai-security-operations-stage',
+    'soc-lead': 'ai-cloud-operations-stage',
+    'threat-hunter': 'ai-cloud-operations-stage',
+    'policy-guard': 'ai-cloud-operations-stage',
+    responder: 'ai-cloud-operations-stage',
+    'cost-analyst': 'ai-cloud-operations-stage',
+    recon: 'ai-cloud-operations-stage',
+    'credential-stuffer': 'ai-cloud-operations-stage',
+    escalator: 'ai-cloud-operations-stage',
+    exfiltrator: 'ai-cloud-operations-stage',
   },
   public: true,
   enabled: true,
   tags: ['example', 'demo', 'scene'],
-  icon: 'shield',
-  emoji: '🚓',
+  icon: 'cloud',
+  emoji: '☁️',
 };
 
 export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
@@ -419,7 +420,7 @@ export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   'accountant-permissions': ACCOUNTANT_PERMISSIONS_STAGE_0_0_1,
   accounting: ACCOUNTING_STAGE_0_0_1,
   'ai-accounting-operations': AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1,
-  'ai-security-operations': AI_SECURITY_OPERATIONS_STAGE_0_0_1,
+  'ai-cloud-operations': AI_CLOUD_OPERATIONS_STAGE_0_0_1,
   'buy-from-a-shop': BUY_FROM_A_SHOP_STAGE_0_0_1,
   'coding-agent-behind-the-shield': CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
   'collaborative-data-analysis': COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1,
