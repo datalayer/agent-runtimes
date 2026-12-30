@@ -29,6 +29,10 @@ holds the session's address and nothing secret:
   With ``--drive codex`` it serves no MCP: it runs ``codex exec`` for each
   mention in the sponsor's folder, resuming the session's Codex
   conversation, and posts Codex's answer (`agent_teams.mentions.drive`).
+  With ``--drive agent --spec <agentspec>`` it runs a local Datalayer agent
+  in this process, built once (`local_agent`): the agentspec's model and
+  instructions and no tool at all, one turn per mention; ``--target
+  agentcore`` runs that turn through AgentCore's contract (`AgentCoreTurns`).
 - ``agent sessions wait`` hands the next mention to a hook, from the bridge
   running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
   exit 2), ``--context`` adds the mentions held to Codex's next prompt.
@@ -51,7 +55,16 @@ import typer
 from agent_teams.mentions.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
 from rich.console import Console
 
-__all__ = ["mention_said", "register"]
+__all__ = [
+    "AgentCoreTurns",
+    "LOCAL_CLIENTS",
+    "LocalTurns",
+    "ToolsRefused",
+    "local_agent",
+    "mention_said",
+    "register",
+    "tool_less",
+]
 
 console = Console(soft_wrap=True)
 errors = Console(stderr=True, soft_wrap=True)
@@ -94,9 +107,358 @@ def on_terminal() -> bool:
 
 
 def _client_name(client: str) -> str:
-    return {"claude-code": "Claude Code", "codex": "Codex", "copilot": "Copilot"}.get(
-        client, "The agent"
+    return {
+        "claude-code": "Claude Code",
+        "codex": "Codex",
+        "copilot": "Copilot",
+        "datalayer": "A local Datalayer agent",
+        "agentcore": "A local AgentCore agent",
+    }.get(client, "The agent")
+
+
+# --- a local Datalayer agent, driven -----------------------------------------------
+
+#: The client a driven local agent attaches as, by its ``--target``.
+LOCAL_CLIENTS = {"": "datalayer", "agentcore": "agentcore"}
+
+#: The messages of its conversation a driven local agent keeps: the last turns.
+LOCAL_HISTORY = 40
+
+#: How long the local AgentCore contract has to say it is healthy, in seconds.
+PING_TIMEOUT_S = 10.0
+
+
+class ToolsRefused(RuntimeError):
+    """A driven local agent's model was offered a tool: the call is not made."""
+
+
+def tool_less(model: Any) -> Any:
+    """
+    A model that is never offered a tool: a request that names one is
+    refused before the provider is called.
+
+    A driven local agent answers mentions other people wrote, on its
+    sponsor's machine: it is built with no tool, and this holds it at the
+    last step, whatever the layers above the model would add to a run.
+
+    Parameters
+    ----------
+    model : pydantic_ai.models.Model or str
+        The model, or its name.
+
+    Returns
+    -------
+    pydantic_ai.models.Model
+        The same model, refusing (`ToolsRefused`) a request with a function
+        tool, a provider's native tool or an output tool.
+    """
+    from contextlib import asynccontextmanager
+
+    from pydantic_ai.models.wrapper import WrapperModel
+
+    def checked(parameters: Any) -> None:
+        offered = [
+            *parameters.function_tools,
+            *parameters.native_tools,
+            *parameters.output_tools,
+        ]
+        if offered:
+            raise ToolsRefused(
+                "A local agent attached to a session answers in text: its model was "
+                f"offered {len(offered)} tool(s), and was not called."
+            )
+
+    class ToolLess(WrapperModel):
+        async def request(
+            self, messages: Any, model_settings: Any, model_request_parameters: Any
+        ) -> Any:
+            checked(model_request_parameters)
+            return await super().request(
+                messages, model_settings, model_request_parameters
+            )
+
+        @asynccontextmanager
+        async def request_stream(
+            self,
+            messages: Any,
+            model_settings: Any,
+            model_request_parameters: Any,
+            run_context: Any = None,
+        ) -> Any:
+            checked(model_request_parameters)
+            async with super().request_stream(
+                messages, model_settings, model_request_parameters, run_context
+            ) as stream:
+                yield stream
+
+    return ToolLess(model)
+
+
+class LocalTurns:
+    """
+    A local Datalayer agent answering mentions, one turn each
+    (`agent_teams.mentions.drive.Local`).
+
+    Parameters
+    ----------
+    agent : pydantic_ai.Agent
+        The agent, built once (`local_agent`).
+
+    Attributes
+    ----------
+    thread : str
+        Its conversation, named at its first answer: held here, for this
+        object's life, its last `LOCAL_HISTORY` messages.
+    """
+
+    def __init__(self, agent: Any) -> None:
+        self.agent = agent
+        self.thread = ""
+        self._messages: list[Any] = []
+
+    async def turn(self, prompt: str) -> str:
+        """
+        One turn of the agent in its conversation.
+
+        Parameters
+        ----------
+        prompt : str
+            The mention, as the driver says it.
+
+        Returns
+        -------
+        str
+            The agent's text.
+        """
+        from pydantic_ai.messages import ModelRequest
+
+        from agent_runtimes.utils.ulid import new_ulid
+
+        result = await self.agent.run(prompt, message_history=self._messages or None)
+        kept = list(result.all_messages())[-LOCAL_HISTORY:]
+        while kept and not isinstance(kept[0], ModelRequest):
+            kept.pop(0)
+        self._messages = kept
+        self.thread = self.thread or new_ulid()
+        return str(result.output or "")
+
+
+class AgentCoreTurns:
+    """
+    The same agent behind AgentCore Runtime's contract, in this process
+    (`agent_teams.mentions.drive.Local`).
+
+    Each mention is one ``POST /invocations`` (``{"prompt": ...}``, answered
+    as JSON) of `agent_runtimes.agentcore.contract`'s own routes, the ones
+    ``agent run local: --target agentcore`` serves, in one AgentCore session
+    for this object's life (the contract keeps its conversation). The routes
+    are called in memory (ASGI): no port is opened on the sponsor's machine,
+    where the served target listens on every interface for whoever reaches it.
+
+    Parameters
+    ----------
+    agent : pydantic_ai.Agent
+        The agent, built once (`local_agent`).
+    """
+
+    def __init__(self, agent: Any) -> None:
+        import httpx
+        from fastapi import FastAPI
+
+        from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
+        from agent_runtimes.agentcore import contract
+        from agent_runtimes.agentcore.session_ids import session_uid_to_agentcore
+        from agent_runtimes.agentcore.settings import AGENT_ID
+        from agent_runtimes.routes.agui import register_agui_agent
+        from agent_runtimes.transports import AGUITransport
+        from agent_runtimes.utils.ulid import new_ulid
+
+        register_agui_agent(
+            AGENT_ID,
+            AGUITransport(
+                PydanticAIAdapter(agent, agent_id=AGENT_ID), agent_id=AGENT_ID
+            ),
+        )
+        app = FastAPI()
+        app.include_router(contract.router)
+        self.thread = ""
+        self._uid = new_ulid()
+        self._headers = {
+            contract.SESSION_HEADER: session_uid_to_agentcore(self._uid),
+            "Accept": "application/json",
+        }
+        # No timeout of its own: each turn is bounded by its mention's deadline.
+        self._http = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://agentcore.invalid",
+            timeout=None,
+        )
+
+    async def ready(self) -> None:
+        """
+        Ask the contract's ``/ping`` once, before any mention is taken.
+
+        Raises
+        ------
+        RuntimeError
+            When it does not say it is healthy within `PING_TIMEOUT_S`.
+        """
+        try:
+            answered = await asyncio.wait_for(self._http.get("/ping"), PING_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            raise RuntimeError(
+                "The local AgentCore contract did not answer /ping."
+            ) from None
+        said = answered.json() if answered.status_code == 200 else {}
+        if not str(said.get("status") or "").startswith("Healthy"):
+            raise RuntimeError(
+                f"The local AgentCore contract is not healthy: /ping answered {answered.status_code}."
+            )
+
+    async def turn(self, prompt: str) -> str:
+        """
+        One invocation of the agent in its AgentCore session.
+
+        Parameters
+        ----------
+        prompt : str
+            The mention, as the driver says it.
+
+        Returns
+        -------
+        str
+            The invocation's ``response``.
+
+        Raises
+        ------
+        RuntimeError
+            When the invocation is refused or its run failed, in its sentence.
+        """
+        answered = await self._http.post(
+            "/invocations", headers=self._headers, json={"prompt": prompt}
+        )
+        try:
+            said = answered.json()
+        except ValueError:
+            said = {}
+        if answered.status_code != 200 or said.get("status") != "success":
+            raise RuntimeError(
+                str(
+                    said.get("error")
+                    or said.get("detail")
+                    or f"/invocations answered {answered.status_code}."
+                )
+            )
+        self.thread = self._uid
+        return str(said.get("response") or "")
+
+    async def aclose(self) -> None:
+        """Close the client, and take the agent out of this process's AG-UI apps."""
+        from agent_runtimes.agentcore.settings import AGENT_ID
+        from agent_runtimes.routes.agui import unregister_agui_agent
+
+        await self._http.aclose()
+        unregister_agui_agent(AGENT_ID)
+
+
+def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
+    """
+    Build the local Datalayer agent ``--drive agent`` runs, once.
+
+    The agentspec gives its model and its instructions, and nothing else:
+    its MCP servers, skills and tools are left out, the agent has no tool,
+    no sandbox and no folder, and its model refuses a request that offers
+    one (`tool_less`). The model is called as ``agent run local:`` calls it
+    (`resolve_model_for_inference_provider`): at its provider with this
+    machine's own credentials, or through ai-inference where this machine
+    is set to.
+
+    Parameters
+    ----------
+    spec_id : str
+        A library agentspec, ``id`` or ``id:version``.
+    target : str
+        ``""``, or ``agentcore`` for the agent behind AgentCore's contract.
+
+    Returns
+    -------
+    tuple
+        The agent as the driver runs it (`LocalTurns` or `AgentCoreTurns`),
+        and a sentence saying what it is and what of its spec it goes without.
+
+    Raises
+    ------
+    ValueError
+        No such agentspec or target, a spec that runs another harness or
+        says no model, or an environment that names an AgentCore
+        deployment: in a sentence.
+    """
+    import os
+
+    if target not in LOCAL_CLIENTS:
+        raise ValueError(f"--target is agentcore, not {target}.")
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    spec = get_library_agent_spec(spec_id)
+    if spec is None:
+        raise ValueError(
+            f"The library has no agentspec {spec_id!r}: `agent specs list` says them."
+        )
+    harness = str(getattr(spec, "harness", "") or "pydantic-ai")
+    if harness != "pydantic-ai":
+        raise ValueError(
+            f"--drive agent runs an agentspec's model and instructions; {spec.id} "
+            f"runs the {harness} harness, which is not driven here."
+        )
+    model = str(getattr(spec, "model", "") or "")
+    if not model:
+        raise ValueError(f"The agentspec {spec.id} says no model.")
+    if target:
+        from agent_runtimes.agentcore.exchange import RUNTIME_ARN_VARIABLE
+        from agent_runtimes.agentcore.settings import (
+            DEPLOYMENT_VARIABLE,
+            PROTOCOL_VARIABLE,
+        )
+
+        for variable in (DEPLOYMENT_VARIABLE, RUNTIME_ARN_VARIABLE, PROTOCOL_VARIABLE):
+            if (os.environ.get(variable) or "").strip():
+                raise ValueError(
+                    f"--target agentcore runs a local agent: {variable} names an "
+                    "AgentCore deployment in this environment. Unset it."
+                )
+    from pydantic_ai import Agent
+
+    from agent_runtimes.capabilities.content_filter import with_refusal
+    from agent_runtimes.guardrails.credentials import credentials_withheld
+    from agent_runtimes.models.models import resolve_model_for_inference_provider
+
+    agent: Any = Agent(
+        tool_less(
+            resolve_model_for_inference_provider(
+                model, getattr(spec, "inference_provider", None)
+            )
+        ),
+        instructions=str(getattr(spec, "system_prompt", "") or "") or None,
+        capabilities=credentials_withheld(with_refusal([])),
     )
+    without = [
+        said
+        for said, held in (
+            ("MCP servers", getattr(spec, "mcp_servers", None)),
+            ("skills", getattr(spec, "skills", None)),
+            ("tools", getattr(spec, "backend_tools", None)),
+            ("frontend tools", getattr(spec, "frontend_tools", None)),
+        )
+        if held
+    ]
+    said = (
+        f"The local agent runs {spec.id} ({model})"
+        + (" behind AgentCore's contract, in this process" if target else "")
+        + ": its model and its instructions, no tool, no folder"
+        + (f"; its {', '.join(without)} are left out" if without else "")
+        + "."
+    )
+    return (AgentCoreTurns(agent) if target else LocalTurns(agent)), said
 
 
 def approval_asked(asked: Dict[str, Any]) -> str:
@@ -374,7 +736,9 @@ def invite(
 
     Prints the config to paste into the agent: the `claude mcp add` command
     for Claude Code (and how to start it with the session's mentions pushed
-    in), the `config.toml` block for Codex, the `mcp.json` entry for VS Code.
+    in), the `config.toml` block for Codex, the `mcp.json` entry for VS Code;
+    for a local Datalayer agent (--client datalayer or agentcore), the
+    command that runs it (`agent sessions attach --drive agent`).
     It holds the session's address and nothing secret. The agent starts
     `agent sessions attach <address>`, which joins with a key made on its
     machine once its sponsor approved that key (`agent sessions setup`, or
@@ -486,6 +850,17 @@ def invite(
         highlight=False,
     )
     undo = f"Revoke: agent sessions invite {address.upper()} --revoke {kept.get('uid')}"
+    if client in LOCAL_CLIENTS.values():
+        # A local Datalayer agent is run by the bridge itself: no config to paste.
+        target = " --target agentcore" if client == "agentcore" else ""
+        console.print(
+            "On its sponsor's machine, signed in to approve that machine: agent sessions "
+            f"attach {address.upper()} --drive agent --spec <agentspec>{target}",
+            markup=False,
+            highlight=False,
+        )
+        console.print(undo, markup=False, highlight=False)
+        return
     if set_up:
         from agent_teams.mentions.client_setup import SetupRefused
 
@@ -596,7 +971,10 @@ def attach(
         "",
         "--client",
         "-c",
-        help="The agent that attaches: claude-code, codex, copilot or other. With --drive, the one driven.",
+        help=(
+            f"The agent that attaches: {', '.join(CLIENTS)}. With --drive, the one "
+            "driven (--drive agent: datalayer, or agentcore with --target agentcore)."
+        ),
     ),
     server: Optional[str] = typer.Option(
         None,
@@ -607,19 +985,41 @@ def attach(
     drive: str = typer.Option(
         "",
         "--drive",
-        help="Answer the mentions by running your agent here, without MCP: codex or claude-code.",
+        help=(
+            "Answer the mentions by running your agent here, without MCP: codex, "
+            "claude-code, or agent (a local Datalayer agent, with --spec)."
+        ),
+    ),
+    spec: str = typer.Option(
+        "",
+        "--spec",
+        help=(
+            "With --drive agent, the agentspec the local agent runs: its model "
+            "and its instructions, no tool."
+        ),
+    ),
+    target: str = typer.Option(
+        "",
+        "--target",
+        help=(
+            "With --drive agent, agentcore: each turn goes through AgentCore "
+            "Runtime's contract (/invocations), served in this process."
+        ),
     ),
     cwd: Optional[Path] = typer.Option(
         None,
         "--cwd",
-        help="With --drive, where the agent runs: the current directory unsaid.",
+        help=(
+            "With --drive codex or claude-code, where the agent runs: the current "
+            "directory unsaid."
+        ),
     ),
     sandbox: str = typer.Option(
         "read-only",
         "--sandbox",
         help=(
-            "With --drive, the agent's sandbox: read-only or workspace-write "
-            "(Claude Code: its default permission mode, or acceptEdits)."
+            "With --drive codex or claude-code, the agent's sandbox: read-only or "
+            "workspace-write (Claude Code: its default permission mode, or acceptEdits)."
         ),
     ),
     wait_approval: bool = typer.Option(
@@ -651,6 +1051,16 @@ def attach(
     mention's deadline is stopped and says so. Codex gets no Datalayer token.
     --drive claude-code does the same with `claude -p` (`--resume` its
     session), asking nothing: read-only refuses what needs approval.
+
+    --drive agent --spec <agentspec> runs a local Datalayer agent in this
+    process, built once: the agentspec's model and instructions, and no tool
+    (its MCP servers, skills and tools are left out; no file is read, no
+    command run, nothing fetched), whoever wrote the mention. Its model is
+    called as `agent run local:` calls it, with this machine's own
+    credentials. It attaches as --client datalayer. --target agentcore runs
+    each turn through AgentCore Runtime's contract (/invocations), served in
+    this process with no port opened, and attaches as --client agentcore.
+    Its conversation lasts while this runs.
     """
     from agent_teams.mentions import drive as driving
     from agent_teams.mentions import invites
@@ -666,21 +1076,50 @@ def attach(
             _refused(
                 ValueError(f"--drive runs {', '.join(driving.DRIVERS)}, not {drive}.")
             )
-        if client and client != drive:
-            _refused(
-                ValueError(f"--drive {drive} attaches {drive}, not --client {client}.")
-            )
         if sandbox not in driving.SANDBOXES:
             _refused(
                 ValueError(
                     f"--sandbox is {' or '.join(driving.SANDBOXES)}, not {sandbox}."
                 )
             )
-        if not shutil.which(driving.PROGRAMS[drive]):
-            _refused(ValueError(driving.not_installed(drive)))
-        if not where.is_dir():
-            _refused(ValueError(f"{where} is no directory."))
-    who = drive or client
+    local_driven = drive == driving.LOCAL
+    if local_driven:
+        if not spec:
+            _refused(
+                ValueError(
+                    "--drive agent runs an agentspec: say which, --spec <agentspec>."
+                )
+            )
+        if target not in LOCAL_CLIENTS:
+            _refused(ValueError(f"--target is agentcore, not {target}."))
+        if sandbox != "read-only" or cwd is not None:
+            # Nothing weaker is run in its place: a local agent has no tool
+            # to write with, and no folder.
+            _refused(
+                ValueError(
+                    "--drive agent answers in text: it has no tool and no folder, so "
+                    "--sandbox workspace-write and --cwd are for codex or claude-code."
+                )
+            )
+    else:
+        if spec or target:
+            _refused(
+                ValueError("--spec and --target go with --drive agent, and only it.")
+            )
+        if drive:
+            if not shutil.which(driving.PROGRAMS[drive]):
+                _refused(ValueError(driving.not_installed(drive)))
+            if not where.is_dir():
+                _refused(ValueError(f"{where} is no directory."))
+    attaches = LOCAL_CLIENTS.get(target, "") if local_driven else drive
+    if drive and client and client != attaches:
+        _refused(
+            ValueError(
+                f"--drive {drive}{f' --target {target}' if target else ''} attaches "
+                f"{attaches}, not --client {client}."
+            )
+        )
+    who = attaches or client
     if who not in CLIENTS:
         _refused(
             ValueError(
@@ -688,6 +1127,15 @@ def attach(
                 + (f", not {who}." if who else ".")
             )
         )
+    local: Any = None
+    if local_driven:
+        # Before anything is asked of ai-agents: a spec that cannot be run
+        # leaves no request to join behind.
+        try:
+            local, runs = local_agent(spec, target)
+        except Exception as refused:  # noqa: BLE001 - said in a sentence
+            _refused(refused)
+            return
     try:
         key = invites.machine_key(who)
         grant = joined(address, who, wait=wait_approval)
@@ -731,6 +1179,8 @@ def attach(
         await serve_stdio(bridge, waits)
 
     async def driven() -> None:
+        if isinstance(local, AgentCoreTurns):
+            await local.ready()
         bridge = bridge_of()
         held = asyncio.ensure_future(bridge.run())
         try:
@@ -740,23 +1190,28 @@ def attach(
                 sandbox=sandbox,
                 tell=lambda said: errors.print(said, markup=False, highlight=False),
                 driver=drive,
+                local=local,
             )
         finally:
             held.cancel()
             await bridge.aclose()
+            if isinstance(local, AgentCoreTurns):
+                await local.aclose()
 
     if not drive:
         asyncio.run(serve())
         return
     errors.print(
-        f"{driving.NAMES[drive]} answers each mention in {where} ({sandbox}), "
+        f"{runs} It answers each mention, one at a time. Ctrl-C detaches."
+        if local_driven
+        else f"{driving.NAMES[drive]} answers each mention in {where} ({sandbox}), "
         "one at a time. Ctrl-C detaches.",
         markup=False,
         highlight=False,
     )
     try:
         asyncio.run(driven())
-    except AttachRefused as refused:
+    except (AttachRefused, RuntimeError) as refused:
         _refused(refused)
     except KeyboardInterrupt:
         errors.print("Detached.", markup=False)

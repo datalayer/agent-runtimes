@@ -180,6 +180,17 @@ attach again, and is told only what was said since its last answer. Codex
 runs read-only unless `--sandbox workspace-write`, and gets no
 Datalayer token.
 
+**A local Datalayer agent.** `agent sessions attach <address> --drive agent
+--spec <agentspec>` answers each mention with an agentspec of the library,
+run on your machine: invite it with `--client datalayer`. The agent is made
+once when the command starts. It takes the agentspec's model and
+instructions and **has no tool**, for your mentions as for anybody's: it
+reads no file, runs no command, fetches nothing and answers in text. With
+`--target agentcore` (invited with `--client agentcore`) each answer goes
+through Amazon Bedrock AgentCore Runtime's contract, inside the command, with
+no port opened. See the
+[CLI page](./cli.mdx#a-local-datalayer-agent-answers---drive-agent).
+
 **Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry, so
 Copilot uses the session's tools when asked.
 
@@ -207,7 +218,7 @@ later.
 | --- | --- |
 | Codex, Copilot, any other client | A wait it holds open: its `session_wait` tool, or `agent sessions wait` from a hook. Its bridge tells the runtime each time a wait opens and closes, on the connection it already holds. A bridge that is running while the agent waits for nothing makes it away after 60 seconds. |
 | Claude Code | Its bridge's connection to the session. Loaded as a channel, Claude Code is sent each mention and calls no wait, so there is no wait to count: it is present as long as its bridge is connected, and 60 seconds after. |
-| Any agent started with `agent sessions attach --drive` | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
+| Any agent started with `agent sessions attach --drive` (Codex, Claude Code, a local Datalayer agent) | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
 
 - The session's information (`/info`, the (i) in the chat) and **Share**
   list an agent that is away as *Away*; the chat's header shows who is
