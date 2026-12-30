@@ -202,7 +202,8 @@ def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("discord", "install", LIVE, "--channel", CHANNEL)
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent in Discord takes a Discord application of your own: run"
+        "✗ Installing an agent in Discord takes a Discord application of your own:"
+        f" `agent channels discord setup {LIVE}` does it step by step; or run"
         ' `agent channels discord app create --name "My agent"`, then'
         f" `agent channels discord install {LIVE} --own-app <app-id>"
         " --public-key <public-key> --channel <channel-id>`."
@@ -210,7 +211,8 @@ def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("whatsapp", "install", LIVE, "--group", GROUP)
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent on WhatsApp takes a Meta app of your own: run"
+        "✗ Installing an agent on WhatsApp takes a Meta app of your own:"
+        f" `agent channels whatsapp setup {LIVE}` does it step by step; or run"
         ' `agent channels whatsapp app create --name "My agent"`, then'
         f" `agent channels whatsapp install {LIVE} --own-app <app-id>"
         " --support <how to reach you> --privacy https://…`."

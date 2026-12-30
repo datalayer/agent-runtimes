@@ -247,7 +247,8 @@ def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("install", LIVE, "--channel", "C0GENERAL1")
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent in Slack takes a Slack app of your own: run"
+        "✗ Installing an agent in Slack takes a Slack app of your own:"
+        f" `agent channels slack setup {LIVE}` does it step by step; or run"
         ' `agent channels slack app create --name "My agent"`, then'
         f" `agent channels slack install {LIVE} --own-app <app-id> --channel C…`."
     )
