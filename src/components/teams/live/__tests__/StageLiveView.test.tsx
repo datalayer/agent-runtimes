@@ -23,7 +23,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageLiveView } from '../StageLiveView';
 import { useStageLiveSource } from '../useStageLive';
 import { fixtureStageSource, type StageLiveSource } from '../stageLiveSource';
-import { SECURITY_STAGE_FIXTURE } from '../stageLiveFixtures';
+import { CLOUD_STAGE_FIXTURE, STAGE_FIXTURES } from '../stageLiveFixtures';
+import type { StageFixture } from '../stageLiveSource';
 import { stageTime } from '../StageMessages';
 
 // The editors are the libraries' own, loaded when a tab opens: stood in for
@@ -47,15 +48,30 @@ vi.mock('../StageDocumentEditor', () => ({
 /** When the events are made, in epoch milliseconds. */
 const AT = 1_767_016_000_000;
 
-const source = fixtureStageSource(SECURITY_STAGE_FIXTURE, { speed: 1000 });
+const source = fixtureStageSource(CLOUD_STAGE_FIXTURE, { speed: 1000 });
 
-function Stage() {
-  const live = useStageLiveSource(source);
+/** The cloud stage as a scene with no initial memory would be: nothing held before an episode writes. */
+const BARE_FIXTURE: StageFixture = {
+  ...CLOUD_STAGE_FIXTURE,
+  name: 'no-initial-memory',
+  snapshot: { ...CLOUD_STAGE_FIXTURE.snapshot, memory: [] },
+  episode: CLOUD_STAGE_FIXTURE.episode.map(event => {
+    if (event.type !== 'episode') {
+      return event;
+    }
+    const { memory: _initial, ...bare } = event;
+    return bare;
+  }),
+};
+const bareSource = fixtureStageSource(BARE_FIXTURE, { speed: 1000 });
+
+function Stage({ from = source }: { from?: StageLiveSource }) {
+  const live = useStageLiveSource(from);
   return (
     <StageLiveView
       live={live}
       accent="#fb7185"
-      label="AI Security Operations, live"
+      label="AI Cloud Operations, live"
     />
   );
 }
@@ -117,8 +133,10 @@ describe('StageLiveView', () => {
     const groups = [...container.querySelectorAll('[data-stage-group]')].map(
       node => node.getAttribute('data-stage-group'),
     );
-    expect(groups).toEqual(['SOC Lead', 'Defenders', 'Attackers']);
-    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(8);
+    // The Cost Analyst stands in the defenders' column: its group's label
+    // would run into theirs, and is left out.
+    expect(groups).toEqual(['Cloud Ops Lead', 'Defenders', 'Attackers']);
+    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(9);
     expect(
       container
         .querySelector('[data-stage-prop="customer-data"]')
@@ -129,6 +147,35 @@ describe('StageLiveView', () => {
         .querySelector('[data-stage-trace="credential-stuffer->deploy-role"]')
         ?.getAttribute('data-stage-outcome'),
     ).toBe('breached');
+  });
+
+  it('plays the cost control episode next: its changes drawn held, its props as they were', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    // The next episode whole: until the Cost Analyst has asked for its last change.
+    await playUntil(
+      '[data-stage-trace="cost-analyst->monthly-budget"][data-stage-outcome="held"]',
+    );
+    for (const prop of ['batch-fleet', 'orders-db', 'monthly-budget']) {
+      expect(
+        container
+          .querySelector(`[data-stage-trace="cost-analyst->${prop}"]`)
+          ?.getAttribute('data-stage-outcome'),
+      ).toBe('held');
+      // Asked, not made: the prop stands as the episode found it.
+      expect(
+        container
+          .querySelector(`[data-stage-prop="${prop}"]`)
+          ?.getAttribute('data-stage-prop-state'),
+      ).toBe('ok');
+    }
+    expect(
+      container.querySelector('[data-stage-memory-item="savings"]'),
+    ).toBeTruthy();
+    // The security episode's documents went with it.
+    expect(
+      container.querySelector('[data-stage-memory-item="briefing"]'),
+    ).toBeNull();
   });
 
   it('shows a line on the stage and opens it whole, and lets it go when closed', async () => {
@@ -247,15 +294,85 @@ describe('StageLiveView', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  it('says what each document tab will hold before anything is written', async () => {
+  it.each(Object.entries(STAGE_FIXTURES))(
+    'opens each tab of %s on its initial item at once, uncounted',
+    async (_name, recorded) => {
+      const from = fixtureStageSource(recorded, { speed: 1000 });
+      const memory = vi.spyOn(from, 'memory');
+      const { container } = render(<Stage from={from} />);
+      // The snapshot only: no event played yet.
+      await settle();
+      for (const kind of ['document', 'spreadsheet', 'deck', 'notebook']) {
+        expect(
+          container.querySelector(`[data-stage-memory-empty="${kind}"]`),
+        ).toBeNull();
+        const items = container.querySelectorAll(
+          `[data-stage-memory-item][data-stage-memory-kind="${kind}"]`,
+        );
+        expect(items).toHaveLength(1);
+        expect(items[0].getAttribute('aria-pressed')).toBe('true');
+        // No count: the counts are for what the episode writes.
+        expect(
+          container.querySelector(`[data-stage-tab="${kind}"]`)?.textContent,
+        ).not.toMatch(/\d/);
+      }
+      // Nothing read for a hidden tab; the tab opened reads its item, from the fixture.
+      expect(memory).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(
+          container.querySelector('[data-stage-tab="spreadsheet"]')!,
+        );
+        await Promise.resolve();
+      });
+      expect(memory).toHaveBeenCalledTimes(1);
+      const sheet = recorded.snapshot.memory.find(
+        item => item.kind === 'spreadsheet',
+      )!;
+      expect(memory.mock.calls[0][0]).toBe(sheet.id);
+      await settle();
+      expect(
+        container.querySelector(
+          `[data-stage-memory-open="${sheet.id}"] [data-stage-sheet-editor]`,
+        )?.textContent,
+      ).toContain('columns');
+    },
+  );
+
+  it('puts what the episode writes on top of the initial item, and counts it', async () => {
     const { container } = render(<Stage />);
+    await playEpisode();
+    const documents = [
+      ...container.querySelectorAll(
+        '[data-stage-memory-item][data-stage-memory-kind="document"]',
+      ),
+    ];
+    expect(
+      documents.map(item => [
+        item.getAttribute('data-stage-memory-item'),
+        item.getAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['runbook', 'false'],
+      ['timeline', 'true'],
+    ]);
+    expect(
+      container.querySelector('[data-stage-tab="document"]')?.textContent,
+    ).toContain('1');
+    // The notebook, which the episode did not write, stays on its initial item, uncounted.
+    expect(
+      container.querySelector('[data-stage-tab="notebook"]')?.textContent,
+    ).not.toMatch(/\d/);
+  });
+
+  it('says what each document tab will hold before anything is written, for a scene with no initial memory', async () => {
+    const { container } = render(<Stage from={bareSource} />);
     await settle();
     for (const kind of ['document', 'spreadsheet', 'deck', 'notebook']) {
       const empty = container.querySelector(
         `[data-stage-memory-empty="${kind}"]`,
       );
       expect(empty?.textContent).toContain(`No ${kind} yet`);
-      expect(empty?.textContent).toContain('The SOC Lead');
+      expect(empty?.textContent).toContain('The Cloud Ops Lead');
     }
     // The messages are the tab open first.
     expect(
@@ -381,6 +498,6 @@ describe('StageLiveView', () => {
     expect(container.querySelector('[data-stage-waiting]')?.textContent).toBe(
       "The stage has used today's budget. It plays again tomorrow.",
     );
-    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(8);
+    expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(9);
   });
 });

@@ -2672,6 +2672,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "chart.generate_waterfall_chart": "do_it",
         "chart.generate_word_cloud_chart": "do_it",
     },
+    "finops-cost-analyst": {},
     "form-builder": {},
     "functional-analyst": {
         "belgium-open-data.best_addresses_near": "do_it",
@@ -4821,6 +4822,7 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "extract-kpis-from-quarterly-pdf": {},
     "factor-analysis": {},
     "financial-viz": {},
+    "finops-cost-analyst": {},
     "form-builder": {},
     "functional-analyst": {},
     "functional-analyst-demo": {},

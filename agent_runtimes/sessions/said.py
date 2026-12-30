@@ -26,7 +26,18 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Mapping, Optional
+from typing import (
+    Any,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Dict,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from agent_teams.mentions.contract import (
     AGENT,
@@ -244,6 +255,76 @@ def working_line(body: Any) -> Optional[str]:
         return None
     said = agent_lead({**working, "kind": AGENT})
     return f"… {said} is working"
+
+
+class MentionsFollowed:
+    """What becomes of the agents one posted message names, as the session's
+    socket tells it: each is at work, then answers, or the poster is told
+    why it was not run (a frame for them alone, `ONLY_FOR`).
+
+    Parameters
+    ----------
+    mentioned : sequence of Mentionable
+        The agents the message names (`agent_teams.mentions.names.mentions_of`).
+    me : str
+        The poster's uid (`uid_of_token`).
+    """
+
+    def __init__(self, mentioned: Sequence[Mapping[str, Any]], me: str) -> None:
+        from agent_teams.mentions.names import mention_key
+
+        self.me = me
+        #: Each agent no word came of yet: its uid, and its name as mentioned.
+        self.waited: Dict[str, str] = {
+            str(agent["agent_uid"]).upper(): mention_key(str(agent["mention"]))
+            for agent in mentioned
+        }
+        self._mentioned = frozenset(self.waited)
+        #: The mentioned agents at work now.
+        self.working: Set[str] = set()
+
+    @property
+    def settled(self) -> bool:
+        """Whether every agent named answered or was refused, none at work."""
+        return not self.waited and not self.working
+
+    def heard(self, body: Any) -> Tuple[Optional[str], bool]:
+        """Take one body the socket yields (`listen`).
+
+        Returns
+        -------
+        tuple
+            The line to print (``None`` for nothing), and whether it is a
+            quiet one (an agent at work).
+        """
+        from agent_teams.mentions.names import named_in
+
+        if not isinstance(body, Mapping):
+            return None, False
+        if WORKING_OP in body:
+            working = body[WORKING_OP]
+            if isinstance(working, Mapping):
+                uid = str(working.get("uid") or "").upper()
+                if uid in self._mentioned:
+                    self.working.add(uid)
+                return (None if body.get("replayed") else working_line(body)), True
+            self.working.discard(str(body.get("uid") or "").upper())
+            return None, True
+        said = body.get(SAID_KEY)
+        if not isinstance(said, Mapping):
+            return None, False
+        if body.get(ONLY_FOR):
+            # Why a mention was not run, told to the poster alone: each agent
+            # it names has its outcome; one that names none speaks of them all.
+            named = named_in(str(said.get("content") or ""))
+            refused = [uid for uid, key in self.waited.items() if key in named]
+            for uid in refused or list(self.waited):
+                self.waited.pop(uid, None)
+        else:
+            author = said.get("author")
+            if isinstance(author, Mapping) and author.get("kind") == AGENT:
+                self.waited.pop(str(author.get("uid") or "").upper(), None)
+        return said_line(body, self.me), False
 
 
 def said_record(body: Mapping[str, Any]) -> Dict[str, Any]:

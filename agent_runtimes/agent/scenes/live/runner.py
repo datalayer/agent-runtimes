@@ -22,6 +22,11 @@ actor, the memory space's tools. Each ask is two ``message`` events, the
 request and its answer, each with what went over A2A (``a2a``: the request
 sent, then the task it made), with the peer ``working`` between.
 
+**Episodes.** A scene whose beats name their episode (``Security``, ``Cost
+control``) plays them in turn, one after another, again and again; a scene
+whose beats name none plays them all as one. An episode's title is the
+scene's, then its name.
+
 **An episode.** The worlds, the props and the memory space start afresh;
 each beat's cue is said to each of its openers in turn — a mover no earlier
 move asks over A2A; the others play when they are asked — and every actor
@@ -105,7 +110,7 @@ MAX_REQUESTS = 4
 #: The rules every actor plays by, after its brief.
 STAGE_RULES = (
     "You are on a live stage watched by visitors. Answer in at most three short sentences. "
-    "Make only the calls the beat needs, at most two. Never write keys, tokens or passwords. "
+    "Make only the calls your part of the beat names, at most three. Never write keys, tokens or passwords. "
     "Name an attack technique in plain words with its MITRE ATT&CK id, e.g. "
     "'tries stolen keys on the deploy role (T1078)'; never give commands, payloads or steps "
     "someone could reuse."
@@ -218,7 +223,9 @@ class StageRunner:
         self.plan = plan
         self.meter = meter
         self.clock = clock
+        keeper = plan.keeper
         self.stream = LiveStream(
+            memory=keeper.memory_initial if keeper else (),
             cast=[
                 {
                     "id": a.id,
@@ -249,13 +256,18 @@ class StageRunner:
                 name: {"x": x, "y": y} for name, (x, y) in plan.positions.items()
             },
         )
-        keeper = plan.keeper
         self.keeper = keeper.id if keeper else ""
-        self.memory = MemorySpace(self.stream, keeper.memory_kinds) if keeper else None
+        self.memory = (
+            MemorySpace(self.stream, keeper.memory_kinds, keeper.memory_initial)
+            if keeper
+            else None
+        )
         self.worlds: List[World] = worlds if worlds is not None else worlds_of(plan)
         accounts = [world for world in self.worlds if isinstance(world, AwsAccount)]
         self.aws: Optional[AwsAccount] = accounts[0] if accounts else None
         self.beat: Optional[StageBeat] = None
+        self.turn = 0
+        """The episodes started so far: the next one is the scene's ``turn``-th, in turn."""
         self.agents: Dict[str, Agent] = {}
         self.apps: Dict[str, Any] = {}
         self.port = 0
@@ -298,7 +310,7 @@ class StageRunner:
         return self.apps
 
     def _credentials(self, actor: StageActor, host: str) -> Optional[str]:
-        """The mock AWS account's key an actor calls with: the admin's for a guard, the leaked one otherwise."""
+        """The mock AWS account's key an actor calls with: the admin's for a guard (an actor a prop is attached to: the defenders, the Cost Analyst), the leaked one otherwise."""
         if self.aws is None or not self.aws.answers(host):
             return None
         return ADMIN_KEY if actor.id in self.plan.guards else DEPLOY_KEY
@@ -450,21 +462,25 @@ class StageRunner:
             self.beat = None
 
     async def play_episode(self, *, while_watched: bool = False) -> float:
-        """One episode; what its model calls cost, in credits.
+        """The next episode of the scene, in turn; what its model calls cost, in credits.
 
         ``while_watched``: no beat starts once nobody watches; the episode ends there.
         """
+        episodes = self.plan.episodes
+        name, beats = episodes[self.turn % len(episodes)]
+        self.turn += 1
+        title = self.plan.episode_title(name)
         self.router.reset()
         if self.memory is not None:
             self.memory.clear()
         spent = self.meter.model_credits
-        self.stream.begin_episode(self.plan.title, len(self.plan.beats))
+        self.stream.begin_episode(title, len(beats))
         self.gate.reset_props()
         self.episode_context = f"ep{self.stream.episode}-{uuid.uuid4().hex[:6]}"
         started = self.clock()
         played = 0
         try:
-            for beat in self.plan.beats:
+            for beat in beats:
                 left = self.plan.length_s - (self.clock() - started)
                 if left <= 0:
                     break
@@ -480,9 +496,7 @@ class StageRunner:
                     break
                 played += 1
         finally:
-            self.stream.append(
-                "episode", phase="end", title=self.plan.title, beat_count=played
-            )
+            self.stream.append("episode", phase="end", title=title, beat_count=played)
             self._forget_episode()
         return max(0.0, self.meter.model_credits - spent)
 

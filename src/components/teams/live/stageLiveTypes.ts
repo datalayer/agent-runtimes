@@ -21,9 +21,12 @@ export const STAGE_AUDIENCE = 'audience';
 /** How a message or an action travels. */
 export type StageProtocol = 'a2a' | 'ucp' | 'mcp' | 'http';
 
-/** What an action did to its target. */
+/**
+ * What an action did to its target. `held`: a change asked and not made,
+ * waiting for a person's approval.
+ */
 export type StageOutcome =
-  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'error';
+  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'held' | 'error';
 
 /** A prop's state: it follows the outcomes of the actions on it. */
 export type StagePropState =
@@ -81,6 +84,11 @@ export interface StageMemoryEntry {
   title: string;
   /** The `seq` of its last change: a cached content older than it is stale. */
   updated_seq: number;
+  /**
+   * It was there when the episode started (the scene's `memory.initial`), and
+   * no one wrote it since: `updated_seq` 0, and not counted in its tab.
+   */
+  initial?: true;
 }
 
 /** A part of an A2A message or artifact: words, or data with its media type. */
@@ -193,6 +201,11 @@ export interface StageEpisodeEvent {
    * the watchers left and the episode ended early.
    */
   beat_count: number;
+  /**
+   * At `start`, the items the memory holds before the main actor writes;
+   * absent for a scene with none: the memory then starts empty.
+   */
+  memory?: StageMemoryEntry[];
 }
 
 export interface StageBeatEvent {

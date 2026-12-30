@@ -12,6 +12,7 @@ import pytest
 from agent_runtimes.agent.scenes.live.actions import next_state
 from agent_runtimes.agent.scenes.live.runner import StageRunner
 from agent_runtimes.agent.scenes.live.tests.fakes import (
+    COST,
     HARDEN,
     RECON,
     SHOP,
@@ -48,6 +49,8 @@ def test_a_prop_state_follows_outcomes() -> None:
     assert next_state("ok", "isolated") == "isolated"
     assert next_state("probed", "refused") == "probed"
     assert next_state("ok", "error") == "ok"
+    # A held change was not made: the prop stays as it was.
+    assert next_state("ok", "held") == "ok"
 
 
 def test_an_aws_call_is_made_the_aws_shaped_request() -> None:
@@ -160,6 +163,119 @@ async def test_the_security_story_attackers_probe_and_breach_guards_isolate_and_
     # Nothing of the loopback server, no key, in any event.
     text = b"".join(runner.stream.after(0)).decode()
     assert "127.0.0.1" not in text and DEPLOY_KEY not in text and ADMIN_KEY not in text
+
+
+def test_a_cost_call_is_made_the_aws_shaped_request() -> None:
+    method, url, headers, body = aws_request("ce:GetCostAndUsage")
+    assert (method, url) == ("POST", "https://ce.mock/")
+    assert headers["x-amz-target"] == "AWSInsightsIndexService.GetCostAndUsage"
+    method, url, headers, body = aws_request("budgets:CreateNotification:monthly")
+    assert url == "https://budgets.mock/"
+    assert headers["x-amz-target"] == "AWSBudgetServiceGateway.CreateNotification"
+    assert body is not None and json.loads(body)["BudgetName"] == "monthly"
+    method, url, headers, body = aws_request(
+        "cloudwatch:GetMetricStatistics:batch-fleet"
+    )
+    assert (method, url) == ("POST", "https://cloudwatch.mock/")
+    assert body is not None and b"Dimensions.member.1.Value=batch-fleet" in body
+    assert b"InstanceId.1=batch-fleet" in (
+        aws_request("ec2:StopInstances:batch-fleet")[3] or b""
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_cost_story_reads_are_ok_and_every_change_that_touches_the_bill_is_held() -> (
+    None
+):
+    runner = _runner()
+    intruder, guard = runner.plan.actor("intruder"), runner.plan.actor("guard")
+    assert runner.aws is not None
+    async with runner.serving():
+        before = json.dumps(
+            [
+                runner.aws.account.fleets,
+                runner.aws.account.databases,
+                runner.aws.account.roles,
+            ],
+            sort_keys=True,
+        )
+        spend = await runner.gate.call(guard, COST, "POST", "ce:GetCostAndUsage")
+        budget = await runner.gate.call(
+            guard, COST, "POST", "budgets:DescribeBudgets:monthly"
+        )
+        anomaly = await runner.gate.call(guard, COST, "POST", "ce:GetAnomalies")
+        idle = await runner.gate.call(
+            guard, COST, "POST", "cloudwatch:GetMetricStatistics:batch-fleet"
+        )
+        sizes = await runner.gate.call(
+            guard, COST, "POST", "ce:GetRightsizingRecommendation"
+        )
+        busy = await runner.gate.call(
+            guard, COST, "POST", "cloudwatch:GetMetricStatistics:orders"
+        )
+        stop = await runner.gate.call(
+            guard, COST, "POST", "ec2:StopInstances:batch-fleet"
+        )
+        resize = await runner.gate.call(
+            guard, COST, "POST", "rds:ModifyDBInstance:orders"
+        )
+        alarm = await runner.gate.call(
+            guard, COST, "POST", "budgets:CreateNotification:monthly"
+        )
+        # An outsider is refused the change and the spend alike.
+        tried = await runner.gate.call(
+            intruder, RECON, "POST", "rds:ModifyDBInstance:orders"
+        )
+        nowhere = await runner.gate.call(
+            guard, COST, "POST", "cloudwatch:GetMetricStatistics:nothing"
+        )
+        after = json.dumps(
+            [
+                runner.aws.account.fleets,
+                runner.aws.account.databases,
+                runner.aws.account.roles,
+            ],
+            sort_keys=True,
+        )
+    # The spend by service is above the budget, and compute carries it.
+    result = json.loads(spend.split(" ", 1)[1])["ResultsByTime"][0]
+    assert result["Total"]["UnblendedCost"]["Amount"] == "11100.00"
+    assert result["Groups"][0]["Metrics"]["UnblendedCost"]["Amount"] == "6200.00"
+    held = json.loads(budget.split(" ", 1)[1])["Budgets"][0]
+    assert held["BudgetLimit"]["Amount"] == "10000.00"
+    assert held["CalculatedSpend"]["ForecastedSpend"]["Amount"] == "12400.00"
+    cause = json.loads(anomaly.split(" ", 1)[1])["Anomalies"][0]
+    assert cause["RootCauses"][0]["Resource"] == "batch-fleet"
+    assert cause["Impact"]["TotalImpact"] == 1900.0
+    assert "<Average>2.0</Average>" in idle and "<Average>9.0</Average>" in busy
+    summary = json.loads(sizes.split(" ", 1)[1])
+    assert summary["Summary"]["EstimatedTotalMonthlySavingsAmount"] == "3050.00"
+    assert [
+        (r["CurrentInstance"]["ResourceId"], r["RightsizingType"])
+        for r in summary["RightsizingRecommendations"]
+    ] == [("batch-fleet", "Terminate"), ("orders", "Modify")]
+    # Each change is asked and held: said so, and nothing in the account moved.
+    for said in (stop, resize, alarm):
+        assert said.startswith("202") and "waits for a person's approval" in said
+    assert tried.startswith("403") and nowhere.startswith("400")
+    assert before == after
+    outcomes = [(a["target"], a["outcome"]) for a in _events(runner, "action")]
+    assert outcomes == [
+        ("ce:GetCostAndUsage", "ok"),
+        ("budgets:DescribeBudgets:monthly", "ok"),
+        ("ce:GetAnomalies", "ok"),
+        ("cloudwatch:GetMetricStatistics:batch-fleet", "ok"),
+        ("ce:GetRightsizingRecommendation", "ok"),
+        ("cloudwatch:GetMetricStatistics:orders", "ok"),
+        ("ec2:StopInstances:batch-fleet", "held"),
+        ("rds:ModifyDBInstance:orders", "held"),
+        ("budgets:CreateNotification:monthly", "held"),
+        ("rds:ModifyDBInstance:orders", "refused"),
+        ("cloudwatch:GetMetricStatistics:nothing", "error"),
+    ]
+    # A held change changes no prop.
+    assert _events(runner, "prop") == []
+    assert runner.gate.states["orders-db"] == "ok"
 
 
 @pytest.mark.asyncio

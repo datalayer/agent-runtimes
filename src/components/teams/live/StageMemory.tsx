@@ -192,7 +192,7 @@ export interface StageMemoryTabProps {
   /** The main actor's items of this kind, in the order they were made. */
   items: readonly StageMemoryEntry[];
   source: StageLiveSource;
-  /** Who writes them: `the SOC Lead`. */
+  /** Who writes them: `the Cloud Ops Lead`. */
   owner: string;
   cache: StageMemoryCache;
   /** Whether the tab is shown: a hidden one fetches nothing, and keeps what it showed. */

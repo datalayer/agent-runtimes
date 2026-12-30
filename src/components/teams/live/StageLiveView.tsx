@@ -38,7 +38,7 @@ export interface StageLiveViewProps {
   live: StageLive;
   /** The market's colour. */
   accent: string;
-  /** What the stage is called, for a screen reader: `AI Security Operations, live`. */
+  /** What the stage is called, for a screen reader: `AI Cloud Operations, live`. */
   label: string;
   /** The stage's height, in pixels; the panel beside it takes the same. */
   height?: number;

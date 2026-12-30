@@ -27,6 +27,11 @@ is written to ``sceneRecordings.ts`` beside the catalogue, apart from it, so
 that a page that never plays one never loads one: ``SCENE_RECORDINGS``, read
 by ``useSceneRecording`` at the recorded pace.
 
+What a scene's memory holds when an episode starts (``memory.initial``) is
+written, as a stage serves it, to ``stageInitialMemory.generated.ts`` beside
+the live stage's components: the recorded stage opens its tabs on the same
+items as the live one, from the one definition.
+
 Usage:
     python generate_scenes.py \\
       --specs-dir agentspecs/agentspecs/scenes \\
@@ -63,6 +68,7 @@ CAMEL = {
 
 #: The lists written only when they hold something: TypeScript reads them as optional.
 OPTIONAL_LISTS = (
+    "initial",
     "talks_to",
     "frames",
     "contents",
@@ -76,7 +82,7 @@ OPTIONAL_LISTS = (
 )
 
 #: The strings written only when they say something: TypeScript reads them as optional.
-OPTIONAL_STRINGS = ("icon", "skill", "group", "color")
+OPTIONAL_STRINGS = ("icon", "skill", "group", "color", "episode")
 
 
 def _flat(text: Any) -> str:
@@ -503,6 +509,62 @@ def generate_icon_loaders_typescript_code(specs: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+#: Where the stages' initial memory is written, from `src/`: beside the live stage's components.
+INITIAL_MEMORY_PATH = Path("components/teams/live/stageInitialMemory.generated.ts")
+
+
+def load_initial_memory(specs_dir: Path) -> dict[str, list[dict[str, Any]]]:
+    """Each scene's initial memory items as a stage serves them, for the scenes that have some."""
+    scenes = import_from_clone(specs_dir, "scenes").load_scenes(specs_dir)
+    initial: dict[str, list[dict[str, Any]]] = {}
+    for identity in sorted(scenes):
+        scene = scenes[identity]
+        if getattr(scene.kind, "value", scene.kind) == "scripted":
+            continue
+        items = [
+            item.served()
+            for member in scene.cast_of()
+            if member.memory is not None
+            for item in member.memory.initial
+        ]
+        if items:
+            initial[identity] = items
+    return initial
+
+
+def generate_initial_memory_typescript_code(
+    initial: dict[str, list[dict[str, Any]]],
+) -> str:
+    """What each stage's memory holds when an episode starts, as the stage serves it."""
+    lines = [
+        "/*",
+        " * Copyright (c) 2025-2026 Datalayer, Inc.",
+        " * Distributed under the terms of the Modified BSD License.",
+        " */",
+        "",
+        "/**",
+        " * What a stage's memory holds when an episode starts, by scene: the",
+        " * scene's `memory.initial`, each item as the stage serves it",
+        " * (`/live/memory/<id>`), a notebook as nbformat 4. A recorded stage",
+        " * opens its tabs on them with no network; the scenes with none are",
+        " * left out.",
+        " *",
+        *[f" * {line}" for line in HEADER],
+        " *",
+        " * @module components/teams/live/stageInitialMemory.generated",
+        " */",
+        "",
+        "import type { StageMemoryContent } from './stageLiveTypes';",
+        "",
+        "/** Each stage's initial memory items, by scene id. */",
+        "export const STAGE_INITIAL_MEMORY: Readonly<",
+        "  Record<string, readonly StageMemoryContent[]>",
+        f"> = {json.dumps(initial, indent=2, ensure_ascii=False)};",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def main() -> None:
     """Generate the scene catalogue, and the scene spec's JSON Schema."""
     parser = argparse.ArgumentParser(
@@ -527,6 +589,12 @@ def main() -> None:
         (
             args.typescript_output.parent.parent / ICON_LOADERS_PATH,
             generate_icon_loaders_typescript_code(specs),
+        ),
+        (
+            args.typescript_output.parent.parent / INITIAL_MEMORY_PATH,
+            generate_initial_memory_typescript_code(
+                load_initial_memory(args.specs_dir)
+            ),
         ),
         (
             args.typescript_output.with_name("sceneRecordings.ts"),

@@ -62,6 +62,22 @@ HARDEN = StageSkill(
         Emit(over="http", method="POST", target_pattern="cloudtrail:LookupEvents*"),
     ),
 )
+COST = StageSkill(
+    id="aws-cost-control",
+    description="Read the spend and ask for savings.",
+    module=AWS,
+    emits=(
+        Emit(over="http", method="POST", target_pattern="ce:Get*"),
+        Emit(over="http", method="POST", target_pattern="budgets:*"),
+        Emit(
+            over="http",
+            method="POST",
+            target_pattern="cloudwatch:GetMetricStatistics:*",
+        ),
+        Emit(over="http", method="POST", target_pattern="ec2:StopInstances:*"),
+        Emit(over="http", method="POST", target_pattern="rds:ModifyDBInstance:*"),
+    ),
+)
 SHOP = StageSkill(
     id="ucp-buying",
     description="Compare sellers.",
@@ -75,12 +91,12 @@ def security_plan(
 ) -> StagePlan:
     return StagePlan(
         scene_id="security-operations",
-        title="AI Security Operations",
+        title="AI Cloud Operations",
         entry="lead",
         actors=(
             StageActor(
                 id="lead",
-                name="SOC Lead",
+                name="Cloud Ops Lead",
                 model="test",
                 icon="ShieldIcon",
                 talks_to=("guard",),

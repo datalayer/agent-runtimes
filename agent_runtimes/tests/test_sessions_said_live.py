@@ -232,6 +232,126 @@ def test_join_prints_what_the_others_say_as_they_say_it(
     assert printed == ["🦊 ada: Ada joins in", "agent: Hello Ada"]
 
 
+CODEX = {
+    "agent_uid": "01CODEX",
+    "name": "team-codex",
+    "mention": "@team-codex",
+    "emoji": "",
+}
+LOCAL = {
+    "agent_uid": "01LOCAL",
+    "name": "team-local",
+    "mention": "@team-local",
+    "emoji": "",
+}
+
+
+def _agent_said(uid: str, name: str, content: str) -> Dict:
+    return _said(
+        f"m-{uid}",
+        "user",
+        content,
+        uid,
+        author={"kind": "agent", "uid": uid, "name": name, "emoji": ""},
+    )
+
+
+def test_a_post_that_names_agents_hears_each_work_answer_or_be_refused(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`agent sessions join --say "@a @b …"`: an agent at work is said in a
+    quiet line, its answer printed, and why another was not run — told to
+    the poster alone — printed too; then it ends."""
+    import queue
+
+    from agent_runtimes.commands import sessions as command
+    from agent_runtimes.sessions.said import MentionsFollowed
+
+    heard: Any = queue.Queue()
+    for body in [
+        # Still at work on an earlier mention as the socket connected: waited for, not said again.
+        {"agent_working": {"uid": "01OTHER", "name": "other"}, "replayed": True},
+        _said(
+            "u1",
+            "user",
+            "@team-codex @team-local hi",
+            "bob",
+            author={**ADA, "uid": "bob"},
+        ),
+        _said("a1", "assistant", "The session's own answer", "bob"),
+        {"agent_working": {"uid": "01CODEX", "name": "team-codex"}, "uid": ""},
+        {
+            **_said(
+                "n1",
+                "assistant",
+                "@team-local is not attached now: it was not run.",
+                "bob",
+            ),
+            "only_for": "bob",
+        },
+        {"agent_working": None, "uid": "01CODEX"},
+        _agent_said("01CODEX", "team-codex", "Hi from Codex."),
+        _said("late", "user", "Never read", "ada", author=ADA),
+    ]:
+        heard.put(body)
+    followed = MentionsFollowed([CODEX, LOCAL], "bob")
+    started = time.monotonic()
+    command.await_mentions(heard, followed, "A1:S1", quiet_s=30)
+    assert time.monotonic() - started < 5, "it ends with the last outcome, no wait"
+    said = capsys.readouterr()
+    assert said.out.splitlines() == [
+        "… team-codex (agent) is working",
+        "agent: @team-local is not attached now: it was not run.",
+        "team-codex (agent) › Hi from Codex.",
+    ]
+    assert said.err == ""
+    assert followed.settled and heard.qsize() == 1
+
+
+def test_an_agent_named_that_says_nothing_is_said_so_after_a_bounded_wait(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import queue
+
+    from agent_runtimes.commands import sessions as command
+    from agent_runtimes.sessions.said import MentionsFollowed
+
+    heard: Any = queue.Queue()
+    heard.put(_agent_said("01CODEX", "team-codex", "Hi from Codex."))
+    followed = MentionsFollowed([CODEX, LOCAL], "bob")
+    started = time.monotonic()
+    command.await_mentions(heard, followed, "A1:S1", quiet_s=0.3)
+    assert time.monotonic() - started < 3
+    said = capsys.readouterr()
+    assert said.out.splitlines() == ["team-codex (agent) › Hi from Codex."]
+    assert (
+        "No word of @team-local yet" in said.err
+        and "agent sessions messages A1:S1" in said.err
+    )
+
+    # One at work is waited for past the quiet time, up to the limit.
+    heard.put({"agent_working": {"uid": "01LOCAL", "name": "team-local"}, "uid": ""})
+    followed = MentionsFollowed([LOCAL], "bob")
+    started = time.monotonic()
+    command.await_mentions(heard, followed, "A1:S1", quiet_s=0.2, limit_s=1.0)
+    assert 1.0 <= time.monotonic() - started < 3
+    assert followed.working == {"01LOCAL"}
+
+
+def test_a_refusal_that_names_no_agent_speaks_of_them_all() -> None:
+    from agent_runtimes.sessions.said import MentionsFollowed
+
+    followed = MentionsFollowed([CODEX, LOCAL], "bob")
+    line, quiet = followed.heard(
+        {
+            **_said("n", "assistant", "Mentions are off in this session.", "bob"),
+            "only_for": "bob",
+        }
+    )
+    assert (line, quiet) == ("agent: Mentions are off in this session.", False)
+    assert followed.settled
+
+
 def test_a_threads_authors_lead_with_their_emoji() -> None:
     from agent_runtimes.commands.sessions import author_said
 

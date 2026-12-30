@@ -1287,10 +1287,11 @@ def _prompt_session(
     where it lives, and the runtime on Datalayer it is gone on with on (open
     there, joined; paused with it, resumed first: `_session_runtime`), or
     ``""`` for a new one. What ``--prompt`` cannot go on with is refused in one
-    sentence (exit 2): ``--resume`` with no uid (the picker asks), and an
-    agent's session or a team run's seat (their agent or run is
+    sentence (exit 2): ``--resume`` with no uid (the picker asks), and a
+    deployed agent's session or a team run's seat (their agent or run is
     started by ``agent --connect <uid>`` or ``agent --resume <uid>`` without
-    ``--prompt``).
+    ``--prompt``; a person posts in a deployed agent's session with ``agent
+    sessions join <address> --say``, which the sentence names).
     """
     from agent_runtimes.agent.paused import go_on_command, resume_plan
 
@@ -1311,10 +1312,21 @@ def _prompt_session(
     )
     plan = resume_plan(row)
     if plan.team_run or plan.agentspec_uid:
-        what = "a team run's seat" if plan.team_run else "an agent's session"
+        go_on = go_on_command(row.state, row.session_address)
+        if plan.team_run:
+            said = f"`{go_on}` without --prompt starts its run."
+        else:
+            # A deployed agent's: a person posts in it, as themselves, with a join.
+            post = f'`agent sessions join {row.session_address} --say "…"`'
+            said = (
+                f"post in it with {post}, or open it with `{go_on}` without --prompt."
+                if go_on.startswith("agent --connect")
+                else f"resume it with `{go_on}` without --prompt, then post in it with {post}."
+            )
+        what = "a team run's seat" if plan.team_run else "a deployed agent's session"
         _say(
-            f"Session {plan.uid} is {what}: --prompt goes on with an agent's session only; "
-            f"`{go_on_command(row.state, row.session_address)}` without --prompt starts what it is a session of."
+            f"Session {plan.uid} is {what}: --prompt goes on with a session of an agent "
+            f"`agent` started itself only; {said}"
         )
         raise typer.Exit(2)
     if runtime and not plan.cloud:

@@ -4807,10 +4807,29 @@ class ScenePersonaSpec(BaseModel):
     )
 
 
+class SceneMemoryItemSpec(BaseModel):
+    """An item the memory holds when an episode starts, as the scene writes it."""
+
+    id: str = Field(..., description="Its id in the memory")
+    kind: Literal["document", "spreadsheet", "notebook", "deck"] = Field(...)
+    title: str = Field(..., description="Its title, as its tab shows it")
+    content: Any = Field(
+        ...,
+        description=(
+            "By kind: markdown text, `{columns, rows}`, "
+            "`{cells: [{cell_type, source, output}]}`, `{slides: [{title, body}]}`"
+        ),
+    )
+
+
 class SceneMemorySpec(BaseModel):
     """The main actor's memory on stage, in memory only: what it writes."""
 
     kinds: List[Literal["document", "spreadsheet", "notebook", "deck"]] = Field(...)
+    initial: List[SceneMemoryItemSpec] = Field(
+        default_factory=list,
+        description="What it holds when an episode starts, before the main actor writes",
+    )
 
 
 class SceneCastMemberSpec(BaseModel):
@@ -4945,7 +4964,7 @@ class SceneMoveSpec(BaseModel):
     )
     skill: str = Field(default="", description="The skill whose tool makes the request")
     expect_outcome: Optional[
-        Literal["ok", "refused", "breached", "protected", "isolated", "error"]
+        Literal["ok", "refused", "breached", "protected", "isolated", "held", "error"]
     ] = Field(
         default=None,
         alias="expectOutcome",
@@ -4967,6 +4986,10 @@ class SceneBeatSpec(BaseModel):
 
     id: str = Field(...)
     cue: SceneCueSpec = Field(...)
+    episode: str = Field(
+        default="",
+        description="Under continuous play, the episode it is played in, by name; empty when the beats are one episode",
+    )
     narration: str = Field(default="", description="One line for the audience")
     moves: List[SceneMoveSpec] = Field(default_factory=list)
     expect: str = Field(..., description="What should happen, in words")

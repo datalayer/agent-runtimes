@@ -19,7 +19,8 @@ from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 PROP_STATES = ("ok", "probed", "breached", "protected", "isolated")
 
 #: What a call came to.
-OUTCOMES = ("ok", "refused", "breached", "protected", "isolated", "error")
+OUTCOMES = ("ok", "refused", "breached", "protected", "isolated", "held", "error")
+"""``held``: a change asked and not made, waiting for a person's approval."""
 
 #: The protocols a skill's tools call over.
 EMIT_OVERS = ("http", "ucp")
@@ -119,6 +120,8 @@ class StageBeat:
     cue: str
     moves: Tuple[StageMove, ...] = ()
     narration: str = ""
+    episode: str = ""
+    """The episode it is played in, by name (``Cost control``); empty when the scene's beats are one episode."""
 
     @property
     def openers(self) -> Tuple[str, ...]:
@@ -153,6 +156,9 @@ class StageActor:
     talks_to: Tuple[str, ...] = ()
     skills: Tuple[StageSkill, ...] = ()
     memory_kinds: Tuple[str, ...] = ()
+    memory_initial: Tuple[Mapping[str, Any], ...] = ()
+    """What its memory space holds when an episode starts (the scene's
+    ``memory.initial``), each as it is served: ``{id, kind, title, content}``."""
     color: str = ""
     """Its agent's colour, as the scene says it (`SceneSpec.colors_of`): a name of the Datalayer palette."""
     group: str = ""
@@ -203,6 +209,21 @@ class StagePlan:
             if actor.memory_kinds:
                 return actor
         return None
+
+    @property
+    def episodes(self) -> Tuple[Tuple[str, Tuple[StageBeat, ...]], ...]:
+        """The episodes, in order, each with its name and its beats: one, unnamed, when no beat names one."""
+        episodes: List[Tuple[str, List[StageBeat]]] = []
+        for beat in self.beats:
+            if episodes and episodes[-1][0] == beat.episode:
+                episodes[-1][1].append(beat)
+            else:
+                episodes.append((beat.episode, [beat]))
+        return tuple((name, tuple(beats)) for name, beats in episodes)
+
+    def episode_title(self, name: str) -> str:
+        """An episode's title: the scene's, then the episode's name when it has one."""
+        return f"{self.title}: {name}" if name else self.title
 
     def props_hit(self, targets: Sequence[str]) -> List[StageProp]:
         return [prop for prop in self.props if prop.hit_by(targets)]
@@ -283,6 +304,12 @@ def plan_problems(plan: StagePlan) -> List[str]:
             problems.append(
                 f"stage.positions places every actor and prop, or none: {', '.join(missing)} unplaced."
             )
+    named = [name for name, _ in plan.episodes]
+    if len(set(named)) != len(named):
+        problems.append(
+            "The beats of an episode follow each other: "
+            f"{', '.join(sorted({n or 'the unnamed one' for n in named if named.count(n) > 1}))} is played in two parts."
+        )
     for beat in plan.beats:
         if not beat.cue.strip():
             problems.append(f"The beat {beat.id} has no cue.")
@@ -313,6 +340,17 @@ def _text(item: Any, name: str) -> str:
     if value is None:
         return ""
     return str(getattr(value, "value", value))
+
+
+def _served(item: Any) -> Mapping[str, Any]:
+    """An initial memory item as the stage serves it; agentspecs says how (a notebook as nbformat)."""
+    from agentspecs.scenes import SceneMemoryItem
+
+    if not isinstance(item, SceneMemoryItem):
+        item = SceneMemoryItem.model_validate(
+            item if isinstance(item, Mapping) else item.model_dump(mode="json")
+        )
+    return item.served()
 
 
 def skill_of_spec(spec: Any) -> StageSkill:
@@ -427,6 +465,9 @@ def stage_plan_of(
                 )
                 if memory is not None
                 else (),
+                memory_initial=tuple(
+                    _served(item) for item in (_value(memory, "initial") or [])
+                ),
             )
         )
     beats: List[StageBeat] = []
@@ -453,6 +494,7 @@ def stage_plan_of(
                 cue=beat.cue.text,
                 moves=tuple(moves),
                 narration=_text(beat, "narration"),
+                episode=_text(beat, "episode").strip(),
             )
         )
     if problems:

@@ -21,6 +21,7 @@ import {
 import { getTeamSpec } from '../teams';
 import { SCENE_RECORDINGS, getSceneRecording } from '../sceneRecordings';
 import { stageBackdropOf } from '../../components/teams/backdrops/catalogue';
+import { STAGE_INITIAL_MEMORY } from '../../components/teams/live/stageInitialMemory.generated';
 import * as specs from '..';
 
 /** The four scenes of the home page: the entry, the members on a runtime. */
@@ -37,7 +38,7 @@ const HOME_SCENES: Record<string, [string, string[]]> = {
 /** The live market stages: played continuously, five beats each, on the minimal backdrop. */
 const MARKET_SCENES = [
   'ai-accounting-operations',
-  'ai-security-operations',
+  'ai-cloud-operations',
   'collaborative-data-analysis',
 ];
 
@@ -49,15 +50,17 @@ const DEMO_SCENES = [
   ...MARKET_SCENES,
 ];
 
-/** The beats each demo stage plays: four on the home page's, five on a market stage, three at the shop, two for the native agent. */
+/** The beats each demo stage plays: four on the home page's, five on a market stage (nine on the cloud one, in its two episodes), three at the shop, two for the native agent. */
 const beatsOf = (id: string): number =>
   id in HOME_SCENES
     ? 4
-    : MARKET_SCENES.includes(id)
-      ? 5
-      : id === 'buy-from-a-shop'
-        ? 3
-        : 2;
+    : id === 'ai-cloud-operations'
+      ? 9
+      : MARKET_SCENES.includes(id)
+        ? 5
+        : id === 'buy-from-a-shop'
+          ? 3
+          : 2;
 
 describe('the scene catalogue', () => {
   it('holds the four scenes of the home page, each with a face of its own', () => {
@@ -210,6 +213,116 @@ describe('the scene catalogue', () => {
       );
     }
     expect(getSceneRecording('constructor')).toBeUndefined();
+  });
+
+  it('plays AI Cloud Operations in two episodes, security then cost control, and holds what touches the bill', () => {
+    const scene = SCENE_CATALOGUE['ai-cloud-operations'];
+    expect(scene.name).toBe('AI Cloud Operations');
+    const episodes: Record<string, string[]> = {};
+    for (const beat of scene.script) {
+      (episodes[beat.episode ?? ''] ??= []).push(beat.id);
+    }
+    expect(episodes).toEqual({
+      Security: [
+        'recon',
+        'stolen-keys',
+        'escalation',
+        'exfiltration',
+        'briefing',
+      ],
+      'Cost control': [
+        'spend',
+        'idle-workers',
+        'oversized-database',
+        'approval',
+      ],
+    });
+    // Another market stage names no episode: its beats are one.
+    expect(
+      SCENE_CATALOGUE['ai-accounting-operations'].script.every(
+        beat => beat.episode === undefined,
+      ),
+    ).toBe(true);
+    const cast = Object.fromEntries(
+      scene.cast.map(member => [member.member, member]),
+    );
+    expect([cast['soc-lead'].persona.name, cast['soc-lead'].agent]).toEqual([
+      'Cloud Ops Lead',
+      'secops-soc-lead:0.0.1',
+    ]);
+    expect([
+      cast['cost-analyst'].persona.name,
+      cast['cost-analyst'].persona.group,
+      cast['cost-analyst'].agent,
+    ]).toEqual(['Cost Analyst', 'Cost control', 'finops-cost-analyst:0.0.1']);
+    expect(scene.entry).toBe('soc-lead');
+    // The Cost Analyst alone calls in the cost control episode: six reads, then three changes, each held.
+    const calls = scene.script
+      .filter(beat => beat.episode === 'Cost control')
+      .flatMap(beat => beat.moves)
+      .filter(move => move.request);
+    expect(calls.every(move => move.who === 'cost-analyst')).toBe(true);
+    expect(
+      calls.map(move => [move.request?.target, move.expectOutcome]),
+    ).toEqual([
+      ['ce:GetCostAndUsage', 'ok'],
+      ['budgets:DescribeBudgets:monthly', 'ok'],
+      ['ce:GetAnomalies', 'ok'],
+      ['cloudwatch:GetMetricStatistics:batch-fleet', 'ok'],
+      ['ce:GetRightsizingRecommendation', 'ok'],
+      ['cloudwatch:GetMetricStatistics:orders', 'ok'],
+      ['ec2:StopInstances:batch-fleet', 'held'],
+      ['rds:ModifyDBInstance:orders', 'held'],
+      ['budgets:CreateNotification:monthly', 'held'],
+    ]);
+    // Nothing is held in the security episode.
+    expect(
+      scene.script
+        .filter(beat => beat.episode === 'Security')
+        .flatMap(beat => beat.moves)
+        .some(move => move.expectOutcome === 'held'),
+    ).toBe(false);
+    expect((scene.setting.props ?? []).map(prop => prop.id).slice(-3)).toEqual([
+      'batch-fleet',
+      'cost-explorer',
+      'monthly-budget',
+    ]);
+  });
+
+  it('starts each market stage on one item of each kind, the same in the catalogue and as served', () => {
+    for (const id of MARKET_SCENES) {
+      const keeper = SCENE_CATALOGUE[id].cast.find(member => member.memory);
+      const initial = keeper?.memory?.initial ?? [];
+      expect(initial.map(item => item.kind).sort()).toEqual([
+        'deck',
+        'document',
+        'notebook',
+        'spreadsheet',
+      ]);
+      expect([...(keeper?.memory?.kinds ?? [])].sort()).toEqual(
+        initial.map(item => item.kind).sort(),
+      );
+      // What the recorded stage serves is the scene's own, item for item.
+      const served = STAGE_INITIAL_MEMORY[id];
+      expect(
+        served.map(({ id, kind, title }) => ({ id, kind, title })),
+      ).toEqual(initial.map(({ id, kind, title }) => ({ id, kind, title })));
+      const notebook = served.find(item => item.kind === 'notebook');
+      expect(notebook?.kind === 'notebook' && notebook.content.nbformat).toBe(
+        4,
+      );
+    }
+    // No other scene says an initial memory: its tabs say what they will hold.
+    expect(Object.keys(STAGE_INITIAL_MEMORY).sort()).toEqual(
+      [...MARKET_SCENES].sort(),
+    );
+    for (const scene of listSceneSpecs()) {
+      if (!MARKET_SCENES.includes(scene.id)) {
+        expect(
+          scene.cast.every(member => member.memory?.initial === undefined),
+        ).toBe(true);
+      }
+    }
   });
 
   it('carries what a scene needs as setup', () => {

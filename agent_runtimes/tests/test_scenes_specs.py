@@ -7,6 +7,8 @@ A scene stages a team; the generated catalogue carries it with its cast
 resolved, its entry said, what each beat shows, and what it needs set up.
 """
 
+import pytest
+
 from agent_runtimes.specs.scenes import (
     SCENE_CATALOGUE,
     get_scene_spec,
@@ -44,7 +46,7 @@ PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-busine
 MARKET_STAGES = ("security-operations-audit",)
 #: The market stages of the home page: live, shared, played continuously.
 LIVE_STAGES = (
-    "ai-security-operations",
+    "ai-cloud-operations",
     "ai-accounting-operations",
     "collaborative-data-analysis",
 )
@@ -163,6 +165,66 @@ def test_the_live_stages_arrive_with_props_icons_memory_and_episodes() -> None:
         assert scene.setup == [], scene_id
 
 
+def test_ai_cloud_operations_plays_security_then_cost_control_and_holds_what_touches_the_bill() -> (
+    None
+):
+    from agent_runtimes.agent.scenes.live.plan import stage_plan_of
+    from agent_runtimes.agent.scenes.live.serve import scene_of
+
+    scene = SCENE_CATALOGUE["ai-cloud-operations"]
+    assert scene.name == "AI Cloud Operations" and scene.entry == "soc-lead"
+    cast = {member.member: member for member in scene.cast}
+    assert (cast["soc-lead"].persona.name, cast["soc-lead"].agent) == (
+        "Cloud Ops Lead",
+        "secops-soc-lead:0.0.1",
+    )
+    assert (
+        cast["cost-analyst"].persona.name,
+        cast["cost-analyst"].persona.group,
+        cast["cost-analyst"].agent,
+    ) == ("Cost Analyst", "Cost control", "finops-cost-analyst:0.0.1")
+    # The stage plays it as two episodes, in turn, each with its own beats.
+    with pytest.raises(SystemExit, match="No scene nowhere in the catalogue"):
+        scene_of("nowhere")
+    plan = stage_plan_of(scene_of(scene.id))
+    assert [(name, [beat.id for beat in beats]) for name, beats in plan.episodes] == [
+        (
+            "Security",
+            ["recon", "stolen-keys", "escalation", "exfiltration", "briefing"],
+        ),
+        ("Cost control", ["spend", "idle-workers", "oversized-database", "approval"]),
+    ]
+    assert plan.episode_title("Cost control") == "AI Cloud Operations: Cost control"
+    # The Cost Analyst owns its props: it calls with the account's own key, as the defenders do.
+    analyst = plan.actor("cost-analyst")
+    assert analyst.id in plan.guards and analyst.talks_to == ("soc-lead",)
+    assert [skill.id for skill in analyst.skills] == ["aws-cost-control"]
+    # It alone calls in the cost control episode: six reads, then three changes, each held;
+    # every call is one its skill emits and reaches the prop the script names.
+    cost = [move for beat in plan.episodes[1][1] for move in beat.moves if move.method]
+    assert {move.who for move in cost} == {"cost-analyst"}
+    assert [(move.target, move.expect_outcome) for move in cost] == [
+        ("ce:GetCostAndUsage", "ok"),
+        ("budgets:DescribeBudgets:monthly", "ok"),
+        ("ce:GetAnomalies", "ok"),
+        ("cloudwatch:GetMetricStatistics:batch-fleet", "ok"),
+        ("ce:GetRightsizingRecommendation", "ok"),
+        ("cloudwatch:GetMetricStatistics:orders", "ok"),
+        ("ec2:StopInstances:batch-fleet", "held"),
+        ("rds:ModifyDBInstance:orders", "held"),
+        ("budgets:CreateNotification:monthly", "held"),
+    ]
+    for move in cost:
+        assert analyst.skill(move.skill).emit_for(move.method, [move.target])
+        assert [prop.id for prop in plan.props_hit([move.target])] == [move.asks]
+    # Nothing is held in the security episode.
+    assert not any(
+        move.expect_outcome == "held"
+        for beat in plan.episodes[0][1]
+        for move in beat.moves
+    )
+
+
 def test_what_a_scene_needs_arrives_as_setup() -> None:
     # Folded into its agent, which is enabled.
     assert SCENE_CATALOGUE["crop-monitoring"].setup == []
@@ -192,3 +254,54 @@ def test_every_icon_a_scene_draws_has_a_loader_unless_it_is_pending() -> None:
     # The ones icons-react does not export yet (`PENDING_ICONS` of the codegen) are left out.
     pending = {"AwsAmazonApiGatewayIcon", "AwsAwsCloudtrailIcon"}
     assert loaded <= drawn and drawn - loaded <= pending
+
+
+def test_each_market_stage_starts_its_four_tabs_on_an_item_of_its_market() -> None:
+    """One definition, the scene's `memory.initial`: the plan serves it, the catalogue carries it."""
+    import json
+
+    import nbformat
+
+    from agent_runtimes.agent.scenes.live.plan import stage_plan_of
+    from agent_runtimes.agent.scenes.live.serve import scene_of
+
+    said = {
+        "ai-cloud-operations": ("11,100 USD", "111122223333"),
+        "ai-accounting-operations": ("25,000 EUR", "1,000 EUR"),
+        "collaborative-data-analysis": ("new onboarding", "activation"),
+    }
+    for scene_id, words in said.items():
+        keeper = stage_plan_of(scene_of(scene_id)).keeper
+        assert keeper is not None
+        initial = keeper.memory_initial
+        assert sorted(item["kind"] for item in initial) == [
+            "deck",
+            "document",
+            "notebook",
+            "spreadsheet",
+        ], scene_id
+        assert set(keeper.memory_kinds) == {item["kind"] for item in initial}
+        text = json.dumps(list(initial))
+        # Small: the four together are read in one glance, and weigh a few kilobytes.
+        assert len(text) < 8192, scene_id
+        for word in words:
+            assert word in text, (scene_id, word)
+        notebook = next(item for item in initial if item["kind"] == "notebook")
+        nbformat.validate(nbformat.from_dict(notebook["content"]))
+        # The generated catalogue carries them as the scene writes them.
+        member = next(m for m in SCENE_CATALOGUE[scene_id].cast if m.memory is not None)
+        assert member.memory is not None
+        assert [item.id for item in member.memory.initial] == [
+            item["id"] for item in initial
+        ]
+    # A scene that says none starts on an empty memory.
+    others = [
+        member
+        for scene_id, scene in SCENE_CATALOGUE.items()
+        if scene_id not in said
+        for member in scene.cast
+        if member.memory is not None
+    ]
+    assert all(
+        member.memory is not None and member.memory.initial == [] for member in others
+    )

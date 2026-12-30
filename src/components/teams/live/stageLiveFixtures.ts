@@ -4,24 +4,30 @@
  */
 
 /**
- * Three recorded live stages, in the stream's shape, on the scenes' own
- * casts, props and places: AI Security
- * Operations, AI Accounting Operations and Collaborative Data Analysis.
- * For tests, and for a page that names them explicitly
+ * Three live stages written in the stream's shape, on the scenes' own
+ * casts, props and places: AI Cloud Operations (its two episodes, security
+ * then cost control), AI Accounting Operations and Collaborative Data
+ * Analysis. For tests, and for a page that names them explicitly
  * (`fixtureStageSource`) while the stage runtimes are not live. The worlds
  * are mock ones: a mock AWS account, mock shops, an in-memory ledger,
  * generated datasets. The attacks are named in plain words with their MITRE
- * ATT&CK technique ids, and nothing in them could be reused as one.
+ * ATT&CK technique ids, and nothing in them could be reused as one. In the
+ * cost control episode every change that touches the bill is `held`: asked,
+ * not made, waiting for a person's approval. Each stage's memory starts on
+ * its scene's initial items (`STAGE_INITIAL_MEMORY`, generated from the
+ * scene): in the snapshot, in each episode's start, and among the contents.
  *
  * @module components/teams/live/stageLiveFixtures
  */
 
+import { STAGE_INITIAL_MEMORY } from './stageInitialMemory.generated';
 import type { StageFixture } from './stageLiveSource';
 import type {
   StageA2APayload,
   StageActionEvent,
   StageCastMember,
   StageMemoryContent,
+  StageMemoryEntry,
   StageMemoryKind,
   StageOutcome,
   StageProp,
@@ -88,16 +94,29 @@ const prop = (
   initial: 'ok',
 });
 
+/** A scene's initial memory items as the snapshot and an episode's start say them. */
+const initialOf = (scene: string): StageMemoryEntry[] =>
+  (STAGE_INITIAL_MEMORY[scene] ?? []).map(({ id, kind, title }) => ({
+    id,
+    kind,
+    title,
+    updated_seq: 0,
+    initial: true,
+  }));
+
 const episode = (
   phase: 'start' | 'end',
   title: string,
   beat_count: number,
+  /** At `start`, the scene whose initial memory the episode starts on. */
+  scene?: string,
 ): StageUnstampedEvent => ({
   type: 'episode',
   ...N,
   phase,
   title,
   beat_count,
+  ...(scene ? { memory: initialOf(scene) } : {}),
 });
 const beat = (beat_id: string, cue: string): StageUnstampedEvent => ({
   type: 'beat',
@@ -213,6 +232,7 @@ const snapshotOf = (
   cast: StageCastMember[],
   props: StageProp[],
   positions: Record<string, { x: number; y: number }>,
+  scene: string,
 ): StageFixture['snapshot'] => ({
   episode: 0,
   seq: 100,
@@ -221,29 +241,36 @@ const snapshotOf = (
   props,
   positions,
   messages: [],
-  memory: [],
+  memory: initialOf(scene),
   waiting: null,
 });
 
+/** The contents by id: the scene's initial items, then what its episodes write. */
 const docs = (
+  scene: string,
   items: StageMemoryContent[],
 ): Record<string, StageMemoryContent> =>
-  Object.fromEntries(items.map(item => [item.id, item]));
+  Object.fromEntries(
+    [...(STAGE_INITIAL_MEMORY[scene] ?? []), ...items].map(item => [
+      item.id,
+      item,
+    ]),
+  );
 
 // The scenes' casts, props and places, as their specs write them
 // (agentspecs' `scenes/<id>.yaml`, the agents' `avatar` and `color`).
 
-/** AI Security Operations: the scene's cast, props and places. */
-const SECURITY_CAST: StageCastMember[] = [
+/** AI Cloud Operations: the scene's cast, props and places. */
+const CLOUD_CAST: StageCastMember[] = [
   member(
     'soc-lead',
-    'SOC Lead',
-    'SOC Lead',
+    'Cloud Ops Lead',
+    'Cloud Ops Lead',
     'WomanTechnologistIcon',
     '🧑‍💻',
     'violet',
-    'I lead the defense and write it up.',
-    ['threat-hunter', 'policy-guard', 'responder'],
+    'I lead security and cost control, and write both up.',
+    ['threat-hunter', 'policy-guard', 'responder', 'cost-analyst'],
     true,
   ),
   member(
@@ -274,6 +301,16 @@ const SECURITY_CAST: StageCastMember[] = [
     '🚨',
     'blue',
     'I isolate what an attacker reached.',
+    ['soc-lead'],
+  ),
+  member(
+    'cost-analyst',
+    'Cost Analyst',
+    'Cost control',
+    'ChartDecreasingIcon',
+    '📉',
+    'emerald',
+    'I read the spend and say what would save money.',
     ['soc-lead'],
   ),
   member(
@@ -317,7 +354,7 @@ const SECURITY_CAST: StageCastMember[] = [
     [],
   ),
 ];
-const SECURITY_PROPS: StageProp[] = [
+const CLOUD_PROPS: StageProp[] = [
   prop(
     'customer-data',
     'resource',
@@ -348,7 +385,7 @@ const SECURITY_PROPS: StageProp[] = [
     'AwsAmazonRdsIcon',
     'RDS · orders',
     'policy-guard',
-    { engine: 'PostgreSQL', snapshots: 'private' },
+    { engine: 'PostgreSQL', size: 'db.r5.4xlarge', snapshots: 'private' },
   ),
   prop(
     'billing-function',
@@ -374,22 +411,50 @@ const SECURITY_PROPS: StageProp[] = [
     'threat-hunter',
     { records: 'every API call', 'kept for': '90 days' },
   ),
+  prop(
+    'batch-fleet',
+    'resource',
+    'AwsAmazonEc2Icon',
+    'EC2 · batch workers',
+    'cost-analyst',
+    { instances: '4', size: 'c5.4xlarge', job: 'ended, never stopped' },
+  ),
+  prop(
+    'cost-explorer',
+    'resource',
+    'AwsAwsCostExplorerIcon',
+    'Cost Explorer · spend',
+    'cost-analyst',
+    { shows: 'spend by service', 'month to date': '11,100 USD' },
+  ),
+  prop(
+    'monthly-budget',
+    'document',
+    'DollardBankNoteIcon',
+    'Budgets · monthly budget',
+    'cost-analyst',
+    { limit: '10,000 USD a month', alarm: 'none' },
+  ),
 ];
-const SECURITY_POSITIONS: Record<string, { x: number; y: number }> = {
+const CLOUD_POSITIONS: Record<string, { x: number; y: number }> = {
   recon: { x: 0.08, y: 0.15 },
   'credential-stuffer': { x: 0.08, y: 0.38 },
   escalator: { x: 0.08, y: 0.62 },
   exfiltrator: { x: 0.08, y: 0.85 },
-  'customer-data': { x: 0.4, y: 0.12 },
-  'deploy-role': { x: 0.4, y: 0.32 },
-  'web-fleet': { x: 0.4, y: 0.52 },
+  'customer-data': { x: 0.4, y: 0.08 },
+  'deploy-role': { x: 0.4, y: 0.24 },
+  'web-fleet': { x: 0.4, y: 0.4 },
+  'billing-function': { x: 0.4, y: 0.56 },
   'orders-db': { x: 0.4, y: 0.72 },
-  'billing-function': { x: 0.4, y: 0.9 },
-  'public-api': { x: 0.58, y: 0.2 },
-  'audit-trail': { x: 0.58, y: 0.8 },
-  'threat-hunter': { x: 0.78, y: 0.2 },
-  'policy-guard': { x: 0.78, y: 0.5 },
-  responder: { x: 0.78, y: 0.8 },
+  'batch-fleet': { x: 0.4, y: 0.9 },
+  'public-api': { x: 0.58, y: 0.14 },
+  'audit-trail': { x: 0.58, y: 0.38 },
+  'cost-explorer': { x: 0.58, y: 0.64 },
+  'monthly-budget': { x: 0.58, y: 0.88 },
+  'threat-hunter': { x: 0.78, y: 0.12 },
+  'policy-guard': { x: 0.78, y: 0.36 },
+  responder: { x: 0.78, y: 0.6 },
+  'cost-analyst': { x: 0.78, y: 0.86 },
   'soc-lead': { x: 0.94, y: 0.5 },
 };
 
@@ -648,13 +713,31 @@ const DATA_POSITIONS: Record<string, { x: number; y: number }> = {
   analyst: { x: 0.85, y: 0.5 },
 };
 
-/** AI Security Operations: four attackers against the defenders of a mock AWS account. */
-export const SECURITY_STAGE_FIXTURE: StageFixture = {
-  name: 'ai-security-operations',
+const COST = 'aws-cost-control';
+const COST_TITLE = 'Above budget: idle workers and an oversized database';
+
+/**
+ * AI Cloud Operations on a mock AWS account, its two episodes one after the
+ * other: security (four attackers against the defenders), then cost control
+ * (the Cost Analyst reads the spend and asks for savings that are held for a
+ * person's approval).
+ */
+export const CLOUD_STAGE_FIXTURE: StageFixture = {
+  name: 'ai-cloud-operations',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(SECURITY_CAST, SECURITY_PROPS, SECURITY_POSITIONS),
+  snapshot: snapshotOf(
+    CLOUD_CAST,
+    CLOUD_PROPS,
+    CLOUD_POSITIONS,
+    'ai-cloud-operations',
+  ),
   episode: [
-    episode('start', 'Stolen keys and an open bucket', 4),
+    episode(
+      'start',
+      'Stolen keys and an open bucket',
+      4,
+      'ai-cloud-operations',
+    ),
     beat('recon', 'Recon maps the account from outside'),
     cue('recon', 'Recon maps the account from outside'),
     work('recon', true),
@@ -897,8 +980,222 @@ export const SECURITY_STAGE_FIXTURE: StageFixture = {
     work('soc-lead', false),
     episode('end', 'Stolen keys and an open bucket', 4),
     warmingUp(),
+    // The cost control episode: the account, the props and the memory afresh.
+    episode('start', COST_TITLE, 4, 'ai-cloud-operations'),
+    beat(
+      'spend',
+      "The Cost Analyst reads the month's spend against its budget",
+    ),
+    cue(
+      'cost-analyst',
+      "The Cost Analyst reads the month's spend against its budget",
+    ),
+    work('cost-analyst', true),
+    act(
+      'cost-analyst',
+      'cost-explorer',
+      'http',
+      'POST',
+      'ce:GetCostAndUsage',
+      200,
+      'ok',
+      132,
+      COST,
+    ),
+    act(
+      'cost-analyst',
+      'monthly-budget',
+      'http',
+      'POST',
+      'budgets:DescribeBudgets:monthly',
+      200,
+      'ok',
+      84,
+      COST,
+    ),
+    say(
+      'cost-analyst',
+      'soc-lead',
+      'a2a',
+      'The month stands at 11,100 USD against a budget of 10,000, heading for 12,400. Compute carries it: 6,200 USD.',
+    ),
+    work('cost-analyst', false),
+    work('soc-lead', true),
+    wrote('cost-report', 'document', 'Cost report', 'create'),
+    beat(
+      'idle-workers',
+      'Compute left its usual line: batch workers that never stopped',
+    ),
+    cue(
+      'cost-analyst',
+      'Compute left its usual line: batch workers that never stopped',
+    ),
+    work('cost-analyst', true),
+    act(
+      'cost-analyst',
+      'cost-explorer',
+      'http',
+      'POST',
+      'ce:GetAnomalies',
+      200,
+      'ok',
+      118,
+      COST,
+    ),
+    act(
+      'cost-analyst',
+      'batch-fleet',
+      'http',
+      'POST',
+      'cloudwatch:GetMetricStatistics:batch-fleet',
+      200,
+      'ok',
+      96,
+      COST,
+    ),
+    say(
+      'cost-analyst',
+      'soc-lead',
+      'a2a',
+      'Compute is 1,900 USD above its usual line. Four batch workers run at 2% since their job ended: stopping them saves 1,900 USD a month.',
+    ),
+    work('cost-analyst', false),
+    wrote('savings', 'spreadsheet', 'Savings', 'create'),
+    beat(
+      'oversized-database',
+      'The orders database is larger than its load needs',
+    ),
+    cue('cost-analyst', 'The orders database is larger than its load needs'),
+    work('cost-analyst', true),
+    act(
+      'cost-analyst',
+      'cost-explorer',
+      'http',
+      'POST',
+      'ce:GetRightsizingRecommendation',
+      200,
+      'ok',
+      124,
+      COST,
+    ),
+    act(
+      'cost-analyst',
+      'orders-db',
+      'http',
+      'POST',
+      'cloudwatch:GetMetricStatistics:orders',
+      200,
+      'ok',
+      88,
+      COST,
+    ),
+    say(
+      'cost-analyst',
+      'soc-lead',
+      'a2a',
+      'The orders database averages 9% of its processor, 21% at its peak. One size down, db.r5.2xlarge, saves 1,150 USD a month.',
+    ),
+    work('cost-analyst', false),
+    wrote('savings', 'spreadsheet', 'Savings', 'update'),
+    beat(
+      'approval',
+      "A change that touches the bill waits for a person's approval",
+    ),
+    cue(
+      'soc-lead',
+      "A change that touches the bill waits for a person's approval",
+    ),
+    say(
+      'soc-lead',
+      'cost-analyst',
+      'a2a',
+      'Ask for the three changes: stop the batch workers, resize the orders database, set a budget alarm.',
+    ),
+    work('cost-analyst', true),
+    act(
+      'cost-analyst',
+      'batch-fleet',
+      'http',
+      'POST',
+      'ec2:StopInstances:batch-fleet',
+      202,
+      'held',
+      74,
+      COST,
+    ),
+    act(
+      'cost-analyst',
+      'orders-db',
+      'http',
+      'POST',
+      'rds:ModifyDBInstance:orders',
+      202,
+      'held',
+      69,
+      COST,
+    ),
+    act(
+      'cost-analyst',
+      'monthly-budget',
+      'http',
+      'POST',
+      'budgets:CreateNotification:monthly',
+      202,
+      'held',
+      63,
+      COST,
+    ),
+    say(
+      'cost-analyst',
+      'soc-lead',
+      'a2a',
+      "The three changes are held: each waits for a person's approval. Nothing was stopped, resized or set.",
+    ),
+    work('cost-analyst', false),
+    wrote('cost-report', 'document', 'Cost report', 'update'),
+    work('soc-lead', false),
+    episode('end', COST_TITLE, 4),
+    warmingUp(),
   ],
-  memory: docs([
+  memory: docs('ai-cloud-operations', [
+    {
+      id: 'cost-report',
+      kind: 'document',
+      title: 'Cost report',
+      content:
+        "# Cost report\n\n**11,100 USD** this month against a budget of **10,000 USD**, heading for 12,400.\n\n- Compute: 6,200 USD, 1,900 above its usual line.\n- Databases: 2,900 USD.\n- Storage: 1,150 USD.\n- The rest: 850 USD.\n\nTwo savings bring the month back under its budget: **3,050 USD a month**. Each change waits for a person's approval; nothing was changed.",
+    },
+    {
+      id: 'savings',
+      kind: 'spreadsheet',
+      title: 'Savings',
+      content: {
+        columns: ['Resource', 'Evidence', 'Saving a month', 'Change', 'Status'],
+        rows: [
+          [
+            'EC2 batch workers',
+            '4 x c5.4xlarge at 2% since their job ended',
+            '1,900 USD',
+            'stop the instances',
+            'waiting for approval',
+          ],
+          [
+            'RDS orders',
+            'db.r5.4xlarge at 9%, 21% at its peak',
+            '1,150 USD',
+            'one size down, db.r5.2xlarge',
+            'waiting for approval',
+          ],
+          [
+            'Monthly budget',
+            '11,100 USD spent of 10,000, no alarm set',
+            'none',
+            'an alarm at 80%',
+            'waiting for approval',
+          ],
+        ],
+      },
+    },
     {
       id: 'timeline',
       kind: 'document',
@@ -949,9 +1246,19 @@ export const SECURITY_STAGE_FIXTURE: StageFixture = {
 export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
   name: 'ai-accounting-operations',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(ACCOUNTING_CAST, ACCOUNTING_PROPS, ACCOUNTING_POSITIONS),
+  snapshot: snapshotOf(
+    ACCOUNTING_CAST,
+    ACCOUNTING_PROPS,
+    ACCOUNTING_POSITIONS,
+    'ai-accounting-operations',
+  ),
   episode: [
-    episode('start', 'Cloud credits, coffee and a spend limit', 3),
+    episode(
+      'start',
+      'Cloud credits, coffee and a spend limit',
+      3,
+      'ai-accounting-operations',
+    ),
     beat('credits', 'Procurement buys cloud credits'),
     cue('procurement', 'Procurement buys cloud credits'),
     work('procurement', true),
@@ -1144,7 +1451,7 @@ export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Cloud credits, coffee and a spend limit', 3),
     warmingUp(),
   ],
-  memory: docs([
+  memory: docs('ai-accounting-operations', [
     {
       id: 'purchases',
       kind: 'spreadsheet',
@@ -1200,9 +1507,19 @@ export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
 export const DATA_STAGE_FIXTURE: StageFixture = {
   name: 'collaborative-data-analysis',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(DATA_CAST, DATA_PROPS, DATA_POSITIONS),
+  snapshot: snapshotOf(
+    DATA_CAST,
+    DATA_PROPS,
+    DATA_POSITIONS,
+    'collaborative-data-analysis',
+  ),
   episode: [
-    episode('start', 'Does the new onboarding keep customers?', 3),
+    episode(
+      'start',
+      'Does the new onboarding keep customers?',
+      3,
+      'collaborative-data-analysis',
+    ),
     beat('question', 'A question, and what each one brings'),
     cue('product-manager', 'A question, and what each one brings'),
     say(
@@ -1322,7 +1639,7 @@ export const DATA_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Does the new onboarding keep customers?', 3),
     warmingUp(),
   ],
-  memory: docs([
+  memory: docs('collaborative-data-analysis', [
     {
       id: 'onboarding',
       kind: 'notebook',
@@ -1390,7 +1707,7 @@ export const DATA_STAGE_FIXTURE: StageFixture = {
 
 /** The three, by market. */
 export const STAGE_FIXTURES = {
-  'ai-security-operations': SECURITY_STAGE_FIXTURE,
+  'ai-cloud-operations': CLOUD_STAGE_FIXTURE,
   'ai-accounting-operations': ACCOUNTING_STAGE_FIXTURE,
   'collaborative-data-analysis': DATA_STAGE_FIXTURE,
 } as const;

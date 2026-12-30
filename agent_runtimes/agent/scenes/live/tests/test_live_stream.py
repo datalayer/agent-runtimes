@@ -128,6 +128,38 @@ def test_the_snapshot_keeps_the_last_200_messages_props_and_memory_and_is_encode
     stream.begin_episode("Stage", 1)
     snapshot = json.loads(stream.snapshot())
     assert snapshot["messages"] == [] and snapshot["memory"] == []
+    assert "memory" not in _frames(stream.after(stream.seq - 1))[0]
+
+
+def test_the_initial_memory_is_in_the_snapshot_from_the_first_second_and_in_each_start() -> (
+    None
+):
+    stream = LiveStream(
+        cast=[],
+        props=[],
+        memory=[
+            {"id": "runbook", "kind": "document", "title": "Runbook", "content": "#"}
+        ],
+    )
+    entry = {
+        "id": "runbook",
+        "kind": "document",
+        "title": "Runbook",
+        "updated_seq": 0,
+        "initial": True,
+    }
+    # Its entry only: the content is read by its id, never sent in the stream.
+    assert json.loads(stream.snapshot())["memory"] == [entry]
+    stream.begin_episode("Stage", 1)
+    stream.append("memory", id="runbook", kind="document", title="Runbook", op="update")
+    stream.append("memory", id="d1", kind="document", title="Report", op="create")
+    assert json.loads(stream.snapshot())["memory"] == [
+        {"id": "runbook", "kind": "document", "title": "Runbook", "updated_seq": 2},
+        {"id": "d1", "kind": "document", "title": "Report", "updated_seq": 3},
+    ]
+    stream.begin_episode("Stage", 1)
+    assert json.loads(stream.snapshot())["memory"] == [entry]
+    assert _frames(stream.after(stream.seq - 1))[0]["memory"] == [entry]
 
 
 def test_a_cursor_behind_the_ring_or_ahead_of_it_is_gone() -> None:
@@ -206,7 +238,7 @@ def test_the_snapshot_carries_the_title_full_props_positions_and_the_feed_of_mes
         positions={"guard": {"x": 0.5, "y": 0.5}, "bucket": {"x": 0.2, "y": 0.2}},
     )
     assert json.loads(stream.snapshot())["title"] == ""
-    stream.begin_episode("AI Security Operations", 5)
+    stream.begin_episode("AI Cloud Operations", 5)
     stream.append(
         "message",
         id="m1",
@@ -242,7 +274,7 @@ def test_the_snapshot_carries_the_title_full_props_positions_and_the_feed_of_mes
         "memory",
         "waiting",
     }
-    assert snapshot["title"] == "AI Security Operations"
+    assert snapshot["title"] == "AI Cloud Operations"
     assert snapshot["cast"] == [member]
     assert snapshot["props"] == [{**prop, "state": "protected", "initial": "ok"}]
     assert snapshot["positions"] == {
@@ -258,7 +290,7 @@ def test_the_snapshot_carries_the_title_full_props_positions_and_the_feed_of_mes
         snapshot["messages"][1]["duration_ms"] == 3
         and snapshot["props"][0]["attached_to"] == "guard"
     )
-    stream.append("episode", phase="end", title="AI Security Operations", beat_count=5)
+    stream.append("episode", phase="end", title="AI Cloud Operations", beat_count=5)
     assert json.loads(stream.snapshot())["title"] == ""
     assert "positions" not in json.loads(LiveStream(cast=[], props=[]).snapshot())
 

@@ -2233,6 +2233,12 @@ async def _held_by(
             raise HTTPException(status_code=403, detail=SHARED_TO_READ)
         # Somebody else's is not said to exist.
         raise _not_kept(agent_uid, uid)
+    if authorized.caller.kind == "attached":
+        # Let in by its invite alone, as its read is (`_held_for_reading`):
+        # its post runs no turn, so the session is not taken in hand — whom
+        # it acts as stays its person's, and ai-agents, which takes an
+        # attached token at no door of a deployment, is asked nothing.
+        return live, _bearer(request), authorized.caller
     return await _driven_by(live, authorized, request)
 
 

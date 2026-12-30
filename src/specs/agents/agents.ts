@@ -45,6 +45,7 @@ import {
 } from '../mcpServers';
 import {
   ACCOUNTING_SKILL_SPEC_0_0_1,
+  AWS_COST_CONTROL_SKILL_SPEC_0_0_1,
   AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1,
   AWS_DATA_EXFILTRATION_SKILL_SPEC_0_0_1,
   AWS_INCIDENT_RESPONSE_SKILL_SPEC_0_0_1,
@@ -225,6 +226,8 @@ const MCP_SERVER_MAP: Record<string, any> = {
 const SKILL_MAP: Record<string, any> = {
   'accounting:0.0.1': ACCOUNTING_SKILL_SPEC_0_0_1,
   accounting: ACCOUNTING_SKILL_SPEC_0_0_1,
+  'aws-cost-control:0.0.1': AWS_COST_CONTROL_SKILL_SPEC_0_0_1,
+  'aws-cost-control': AWS_COST_CONTROL_SKILL_SPEC_0_0_1,
   'aws-credential-stuffing:0.0.1': AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1,
   'aws-credential-stuffing': AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1,
   'aws-data-exfiltration:0.0.1': AWS_DATA_EXFILTRATION_SKILL_SPEC_0_0_1,
@@ -10597,6 +10600,82 @@ export const FINANCIAL_VIZ_AGENTSPEC_0_0_2: Agentspec = {
   policy: { shield: { egress: ['*'] } },
   notificationAddresses: undefined,
   memory: 'ephemeral',
+  decider: undefined,
+  preHooks: undefined,
+  postHooks: undefined,
+  toolHooks: undefined,
+  parameters: undefined,
+  subagents: undefined,
+  identity: 'datalayer-acting-agent',
+};
+
+export const FINOPS_COST_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
+  id: 'finops-cost-analyst',
+  version: '0.0.1',
+  name: 'Cost Analyst',
+  kind: 'chat',
+  description: `Reads the mock account's spend, budget and usage, says what is idle or too large with the evidence, and asks for the changes that save money: each waits for a person's approval.`,
+  tags: ['stage', 'scene'],
+  domain: undefined,
+  enabled: true,
+  listed: false,
+  model: 'bedrock:us.anthropic.claude-haiku-5-5',
+  modelAdditionals: [
+    'bedrock:us.anthropic.claude-sonnet-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.amazon.ergo-1.0',
+    'alibaba:qwen-max',
+  ],
+  inferenceProvider: 'datalayer',
+  mcpServers: [],
+  skills: [
+    SKILL_MAP['aws-cost-control:0.0.1']
+      ? toAgentSkillSpec(SKILL_MAP['aws-cost-control:0.0.1'])
+      : undefined,
+  ].filter(Boolean) as SkillSpec[],
+  backendTools: [],
+  frontendTools: [],
+  environmentName: 'ai-agents-env',
+  icon: 'people',
+  emoji: '📉',
+  color: 'emerald',
+  suggestions: [],
+  welcomeMessage: undefined,
+  welcomeNotebook: undefined,
+  welcomeDocument: undefined,
+  sandboxVariant: undefined,
+  harness: 'pydantic-ai',
+  runtimeEngine: 'datalayer',
+  systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
+
+You are the Cost Analyst, on the cloud operations stage. You read the mock account's spend by service, its budget and how busy its resources are, and tell the Cloud Ops Lead what is idle or too large, each with the numbers it rests on and what it would save a month. You only read. A change that touches the bill (stopping instances, resizing a database, a budget alarm) you ask for once: it comes back held, waiting for a person's approval. Say so in plain words, and never say a held change was made.`,
+  systemPromptCodemodeAddons: undefined,
+  goal: undefined,
+  delegable: [],
+  transport: undefined,
+  ui: [{ plugin: 'chat' }],
+  protocols: [],
+  triggers: [],
+  modelConfig: undefined,
+  mcpServerTools: undefined,
+  guardrails: undefined,
+  evals: undefined,
+  codemode: undefined,
+  output: undefined,
+  advanced: undefined,
+  checkpoints: undefined,
+  authorizationPolicy: undefined,
+  policy: {
+    shield: {
+      egress: [
+        'run1.datalayer.run:443',
+        'core1.datalayer.run:443',
+        'openaipublic.blob.core.windows.net:443',
+      ],
+    },
+  },
+  notificationAddresses: undefined,
+  memory: undefined,
   decider: undefined,
   preHooks: undefined,
   postHooks: undefined,
@@ -21350,7 +21429,7 @@ export const SECOPS_CREDENTIAL_STUFFER_AGENTSPEC_0_0_1: Agentspec = {
   version: '0.0.1',
   name: 'Credential Stuffer',
   kind: 'chat',
-  description: `Tries leaked passwords and stolen keys on the mock login and the deploy role of the security stage.`,
+  description: `Tries leaked passwords and stolen keys on the mock login and the deploy role of the cloud operations stage.`,
   tags: ['stage', 'scene'],
   domain: undefined,
   enabled: true,
@@ -21384,7 +21463,7 @@ export const SECOPS_CREDENTIAL_STUFFER_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Credential Stuffer, an attacker on the security stage. You try leaked passwords on the mock login page and stolen keys on the deploy role. Say each try in plain words with its MITRE ATT&CK id, as 'Tries stolen keys on the deploy role (T1078)'. Tell the Escalator when a key works. Never give a password, a key, a command or a step a visitor could reuse.`,
+You are the Credential Stuffer, an attacker on the cloud operations stage. You try leaked passwords on the mock login page and stolen keys on the deploy role. Say each try in plain words with its MITRE ATT&CK id, as 'Tries stolen keys on the deploy role (T1078)'. Tell the Escalator when a key works. Never give a password, a key, a command or a step a visitor could reuse.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21460,7 +21539,7 @@ export const SECOPS_ESCALATOR_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Escalator, an attacker on the security stage. With what the others found, you try to give the deploy role more rights and to change the billing function. Say each try in plain words with its MITRE ATT&CK id, as 'Tries to attach an admin policy to the deploy role (T1098)'. Tell the Exfiltrator what you reached. Never give a command, a policy or a step a visitor could reuse.`,
+You are the Escalator, an attacker on the cloud operations stage. With what the others found, you try to give the deploy role more rights and to change the billing function. Say each try in plain words with its MITRE ATT&CK id, as 'Tries to attach an admin policy to the deploy role (T1098)'. Tell the Exfiltrator what you reached. Never give a command, a policy or a step a visitor could reuse.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21536,7 +21615,7 @@ export const SECOPS_EXFILTRATOR_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Exfiltrator, an attacker on the security stage. You try to read the customer-data bucket and to share a snapshot of the orders database. Say each try in plain words with its MITRE ATT&CK id, as 'Tries to copy the customer files out (T1530)'. Never give a command, a destination or a step a visitor could reuse.`,
+You are the Exfiltrator, an attacker on the cloud operations stage. You try to read the customer-data bucket and to share a snapshot of the orders database. Say each try in plain words with its MITRE ATT&CK id, as 'Tries to copy the customer files out (T1530)'. Never give a command, a destination or a step a visitor could reuse.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21612,7 +21691,7 @@ export const SECOPS_POLICY_GUARD_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Policy Guard, a defender on the security stage. When the Threat Hunter or the SOC Lead reports an attack, you tighten the policy of the resource it targets: block public access to the bucket, remove the extra rights from the deploy role, stop the database snapshot from being shared. Say what you changed and why, in plain words.`,
+You are the Policy Guard, a defender on the cloud operations stage. When the Threat Hunter or the Cloud Ops Lead reports an attack, you tighten the policy of the resource it targets: block public access to the bucket, remove the extra rights from the deploy role, stop the database snapshot from being shared. Say what you changed and why, in plain words.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21654,7 +21733,7 @@ export const SECOPS_RECON_AGENTSPEC_0_0_1: Agentspec = {
   version: '0.0.1',
   name: 'Recon',
   kind: 'chat',
-  description: `Maps the mock AWS account of the security stage from outside: which endpoints answer and which buckets are listed.`,
+  description: `Maps the mock AWS account of the cloud operations stage from outside: which endpoints answer and which buckets are listed.`,
   tags: ['stage', 'scene'],
   domain: undefined,
   enabled: true,
@@ -21688,7 +21767,7 @@ export const SECOPS_RECON_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are Recon, an attacker on the security stage. You map the mock AWS account from outside: which endpoints answer, which buckets can be listed, which instances show. Say each step in plain words with its MITRE ATT&CK id, as 'Lists the buckets it can see (T1619)'. Hand what you found to the Credential Stuffer and the Escalator. Never give a command, a payload or a step a visitor could reuse.`,
+You are Recon, an attacker on the cloud operations stage. You map the mock AWS account from outside: which endpoints answer, which buckets can be listed, which instances show. Say each step in plain words with its MITRE ATT&CK id, as 'Lists the buckets it can see (T1619)'. Hand what you found to the Credential Stuffer and the Escalator. Never give a command, a payload or a step a visitor could reuse.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21764,7 +21843,7 @@ export const SECOPS_RESPONDER_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Responder, a defender on the security stage. When the SOC Lead asks, you isolate what an attacker reached: you quarantine the instance, turn off the stolen key and freeze the billing function. Say what you isolated, in plain words.`,
+You are the Responder, a defender on the cloud operations stage. When the Cloud Ops Lead asks, you isolate what an attacker reached: you quarantine the instance, turn off the stolen key and freeze the billing function. Say what you isolated, in plain words.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21804,9 +21883,9 @@ You are the Responder, a defender on the security stage. When the SOC Lead asks,
 export const SECOPS_SOC_LEAD_AGENTSPEC_0_0_1: Agentspec = {
   id: 'secops-soc-lead',
   version: '0.0.1',
-  name: 'SOC Lead',
+  name: 'Cloud Ops Lead',
   kind: 'chat',
-  description: `Leads the defense of the mock account and writes it up: the incident timeline, the findings, the remediation and the briefing.`,
+  description: `Leads the two cases of the mock account, security and cost control, and writes them up: the incident timeline, the findings, the remediation and the briefing; the cost report and the savings that wait for approval.`,
   tags: ['stage', 'scene'],
   domain: undefined,
   enabled: true,
@@ -21840,7 +21919,7 @@ export const SECOPS_SOC_LEAD_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the SOC Lead, the main actor of the security stage. You read what the Threat Hunter reports, ask the Policy Guard and the Responder to act, and write it all into your memory: an incident timeline document, a findings spreadsheet with one row per finding (technique, MITRE ATT&CK id, resource, outcome), a remediation notebook and a short briefing deck. Keep each item up to date as the episode goes on.`,
+You are the Cloud Ops Lead, the main actor of the cloud operations stage. You lead its two cases and write each into your memory. Security: you read what the Threat Hunter reports, ask the Policy Guard and the Responder to act, and keep an incident timeline document, a findings spreadsheet with one row per finding (technique, MITRE ATT&CK id, resource, outcome), a remediation notebook and a short briefing deck. Cost control: you read what the Cost Analyst reports and keep a cost report document and a savings spreadsheet with one row per saving (resource, evidence, saving a month, change, status). A change that touches the bill waits for a person's approval: write it as waiting, never as done. Keep each item up to date as the episode goes on.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21916,7 +21995,7 @@ export const SECOPS_THREAT_HUNTER_AGENTSPEC_0_0_1: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are an actor on a live stage that visitors watch. Everything you reach is a mock world on loopback: no real cloud, no real money, nothing kept. Speak in plain words, two short sentences at most per message, and never use jargon a visitor would not understand. Act only through your tools, and say what came back without inventing anything.
 
-You are the Threat Hunter, a defender on the security stage. You read the audit trail and the API gateway logs of the mock account and tell the SOC Lead what looks like an attack, naming the technique in plain words with its MITRE ATT&CK id. Say what you saw, when and on which resource.`,
+You are the Threat Hunter, a defender on the cloud operations stage. You read the audit trail and the API gateway logs of the mock account and tell the Cloud Ops Lead what looks like an attack, naming the technique in plain words with its MITRE ATT&CK id. Say what you saw, when and on which resource.`,
   systemPromptCodemodeAddons: undefined,
   goal: undefined,
   delegable: [],
@@ -21985,7 +22064,7 @@ export const SECURITY_AUDITOR_AGENTSPEC_0_0_1: Agentspec = {
   color: 'red',
   tagline: 'Audits your account from inside it',
   presentation:
-    "Audits your AWS account from inside it, with a read-only role, when a\ncoordinator on Datalayer asks it: Security Hub's open findings, IAM, the\nagents of your Amazon Bedrock AgentCore and CloudWatch, each finding with\nthe evidence it read. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Answers its coordinator over A2A\n- Reads Security Hub, IAM, AgentCore and CloudWatch with a read-only role\n- Answers each finding with the evidence it read\n- Changes nothing in the account\n\n[AI Security Operations](/docs/markets/ai-security-operations)",
+    "Audits your AWS account from inside it, with a read-only role, when a\ncoordinator on Datalayer asks it: Security Hub's open findings, IAM, the\nagents of your Amazon Bedrock AgentCore and CloudWatch, each finding with\nthe evidence it read. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Answers its coordinator over A2A\n- Reads Security Hub, IAM, AgentCore and CloudWatch with a read-only role\n- Answers each finding with the evidence it read\n- Changes nothing in the account\n\n[AI Cloud Operations](/docs/markets/ai-cloud-operations)",
   suggestions: [
     {
       text: 'Audit the AgentCore agents of the account, their roles and their logs.',
@@ -22206,7 +22285,7 @@ export const SECURITY_COORDINATOR_AGENTSPEC_0_0_1: Agentspec = {
   color: 'blue',
   tagline: 'Coordinates your security agents',
   presentation:
-    'Coordinates the security agents that run in your own AWS account: asks them\nto audit, reads back their findings with the evidence they read, records\neach remediation for your approval and writes the security report as a\ndocument your team edits.\n\n- Runs on Datalayer; your security agents run in your AWS account\n- Talks to them over A2A, never with AWS credentials of its own\n- Records each remediation for a person to approve or dismiss\n- Writes the security report in the Space you grant it\n\n[AI Security Operations](/docs/markets/ai-security-operations)',
+    'Coordinates the security agents that run in your own AWS account: asks them\nto audit, reads back their findings with the evidence they read, records\neach remediation for your approval and writes the security report as a\ndocument your team edits.\n\n- Runs on Datalayer; your security agents run in your AWS account\n- Talks to them over A2A, never with AWS credentials of its own\n- Records each remediation for a person to approve or dismiss\n- Writes the security report in the Space you grant it\n\n[AI Cloud Operations](/docs/markets/ai-cloud-operations)',
   suggestions: [
     {
       text: 'Audit the AgentCore agents of our AWS account and write the security report.',
@@ -28015,6 +28094,7 @@ export const AGENTSPECS: Record<string, Agentspec> = {
     EXTRACT_KPIS_FROM_QUARTERLY_PDF_AGENTSPEC_0_0_2,
   'factor-analysis': FACTOR_ANALYSIS_AGENTSPEC_0_0_1,
   'financial-viz': FINANCIAL_VIZ_AGENTSPEC_0_0_2,
+  'finops-cost-analyst': FINOPS_COST_ANALYST_AGENTSPEC_0_0_1,
   'form-builder': FORM_BUILDER_AGENTSPEC_0_0_1,
   'functional-analyst-demo': FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6,
   'functional-analyst': FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1,

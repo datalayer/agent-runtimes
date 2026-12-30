@@ -104,7 +104,7 @@ const StageTabs = memo(function StageTabs({
 export interface StagePanelProps {
   state: StageLiveState;
   source: StageLiveSource;
-  /** Who writes the documents, for their empty tabs: `the SOC Lead`. */
+  /** Who writes the documents, for their empty tabs: `the Cloud Ops Lead`. */
   owner: string;
   /** The line chosen, by its id. */
   selected: string | null;
@@ -143,10 +143,12 @@ export function StagePanel({
     }
     return kinds;
   }, [state.memory]);
-  // The same counts, the same object: an item updated draws no tab again.
-  const countsKey = MEMORY_KIND_ORDER.map(kind => byKind[kind].length).join(
-    ',',
-  );
+  // What the episode wrote: an item that was there when it started is not
+  // counted. The same counts, the same object: an item updated again draws no
+  // tab again.
+  const countsKey = MEMORY_KIND_ORDER.map(
+    kind => byKind[kind].filter(item => !item.initial).length,
+  ).join(',');
   const counts = useMemo<Counts>(() => {
     const [document, spreadsheet, deck, notebook] = countsKey
       .split(',')

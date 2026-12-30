@@ -55,7 +55,97 @@ AI_ACCOUNTING_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                 },
                 "brief": "Book each purchase and payment in the ledger, and keep the invoices, the journal entries, the VAT summary and the P&L up to date.",
                 "overrides": {},
-                "memory": {"kinds": ["document", "spreadsheet", "deck"]},
+                "memory": {
+                    "kinds": ["document", "spreadsheet", "notebook", "deck"],
+                    "initial": [
+                        {
+                            "id": "purchase-policy",
+                            "kind": "document",
+                            "title": "Purchase policy",
+                            "content": "# Purchase policy\n\nA mock company: mock merchants, a mock bank and an in-memory ledger. No money moves.\n\n## How a purchase goes\n\n1. A buyer compares the merchants' offers.\n2. The **Controller** approves what fits the buyer's limit, and refuses what does not.\n3. **Treasury** pays what was approved, from the bank account.\n4. The **Accountant** writes the invoice, matches it to its payment and books both.\n\n## The limits\n\n- **Procurement**: 1,000 EUR a purchase.\n- **Marketing**: 100 EUR a purchase.\n\n## The books\n\nOne bank account in EUR, opening at **25,000 EUR**. Each purchase is booked net, with its VAT at **21%** apart.\n",
+                        },
+                        {
+                            "id": "offers",
+                            "kind": "spreadsheet",
+                            "title": "Offers this month",
+                            "content": {
+                                "columns": ["Merchant", "Item", "Price (EUR)", "Offer"],
+                                "rows": [
+                                    ["Cloud Credits Vendor", "100 credits", 90, ""],
+                                    [
+                                        "Cloud Credits Vendor",
+                                        "1,000 credits",
+                                        800,
+                                        "10% off this month",
+                                    ],
+                                    [
+                                        "Office Supplies Vendor",
+                                        "paper, 5 reams",
+                                        24,
+                                        "free delivery over 100 EUR",
+                                    ],
+                                    [
+                                        "Office Supplies Vendor",
+                                        "standing desk",
+                                        420,
+                                        "free delivery over 100 EUR",
+                                    ],
+                                    ["Coffee Roaster", "espresso beans, 1 kg", 28, ""],
+                                    [
+                                        "Coffee Roaster",
+                                        "event pack, 5 kg",
+                                        120,
+                                        "96 EUR this week",
+                                    ],
+                                ],
+                            },
+                        },
+                        {
+                            "id": "month-opening",
+                            "kind": "deck",
+                            "title": "Month opening",
+                            "content": {
+                                "slides": [
+                                    {
+                                        "title": "25,000 EUR in the bank",
+                                        "body": "One account, in EUR. Nothing bought yet this month.",
+                                    },
+                                    {
+                                        "title": "Two buyers, two limits",
+                                        "body": "Procurement buys up to 1,000 EUR a purchase, Marketing up to 100 EUR. The Controller refuses what is above.",
+                                    },
+                                    {
+                                        "title": "Every purchase leaves a trail",
+                                        "body": "An approval, an invoice, a payment and a journal entry with its VAT at 21%.",
+                                    },
+                                ]
+                            },
+                        },
+                        {
+                            "id": "vat-check",
+                            "kind": "notebook",
+                            "title": "VAT check",
+                            "content": {
+                                "cells": [
+                                    {
+                                        "cell_type": "markdown",
+                                        "source": "# VAT check\nA purchase is booked net, with its VAT at 21% apart. The check, on an invoice of 121.00 EUR.",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'gross = 121.00\nnet = round(gross / 1.21, 2)\nvat = round(gross - net, 2)\nprint("net", net, "VAT", vat)',
+                                        "output": "net 100.0 VAT 21.0",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'print("balanced:", net + vat == gross)',
+                                        "output": "balanced: True",
+                                    },
+                                ]
+                            },
+                        },
+                    ],
+                },
             },
             {
                 "member": "controller",
@@ -729,16 +819,16 @@ AI_ACCOUNTING_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
     }
 )
 
-AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
+AI_CLOUD_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
-        "id": "ai-security-operations",
+        "id": "ai-cloud-operations",
         "version": "0.0.1",
-        "name": "AI Security Operations",
-        "description": "Four attackers try to reach a mock AWS account while three defenders see them, tighten the policies and isolate what was reached, and the SOC Lead writes the incident up.",
-        "tags": ["example", "scene", "security", "aws", "a2a", "live"],
-        "icon": "shield",
-        "emoji": "🚓",
+        "name": "AI Cloud Operations",
+        "description": "Two cases on a mock AWS account, led by the Cloud Ops Lead. Security: four attackers try to reach it while three defenders see them, tighten the policies and isolate what was reached. Cost control: the Cost Analyst reads the spend against the budget, finds what is idle or too large, and asks for the savings, each waiting for a person's approval.",
+        "tags": ["example", "scene", "cloud", "security", "cost", "aws", "a2a", "live"],
+        "icon": "cloud",
+        "emoji": "☁️",
         "kind": "team",
         "team": "",
         "entry": "soc-lead",
@@ -754,18 +844,95 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     {"member": "threat-hunter", "over": "a2a"},
                     {"member": "policy-guard", "over": "a2a"},
                     {"member": "responder", "over": "a2a"},
+                    {"member": "cost-analyst", "over": "a2a"},
                 ],
                 "persona": {
-                    "name": "SOC Lead",
+                    "name": "Cloud Ops Lead",
                     "face": "🧑\u200d💻",
-                    "line": "I lead the defense and write it up.",
+                    "line": "I lead security and cost control, and write both up.",
                     "icon": "WomanTechnologistIcon",
-                    "group": "SOC Lead",
+                    "group": "Cloud Ops Lead",
                     "color": "violet",
                 },
-                "brief": "Read what the Threat Hunter reports, ask the Policy Guard and the Responder to act, and keep the timeline, the findings, the remediation and the briefing up to date.",
+                "brief": "In the security episode, read what the Threat Hunter reports, ask the Policy Guard and the Responder to act, and keep the timeline, the findings, the remediation and the briefing up to date. In the cost control episode, read what the Cost Analyst reports, and keep the cost report and the savings, each written as waiting for a person's approval.",
                 "overrides": {},
-                "memory": {"kinds": ["document", "spreadsheet", "notebook", "deck"]},
+                "memory": {
+                    "kinds": ["document", "spreadsheet", "notebook", "deck"],
+                    "initial": [
+                        {
+                            "id": "runbook",
+                            "kind": "document",
+                            "title": "Cloud operations runbook",
+                            "content": "# Cloud operations runbook\n\nThe mock AWS account **111122223333**, region **eu-west-1**. Nothing here is a real account.\n\n## What is watched\n\n- **Security**: the customer data bucket, the deploy role, the web fleet, the orders database, the billing function, the public API and the audit trail.\n- **Cost**: the month's spend by service, against a budget of **10,000 USD**.\n\n## Who does what\n\n- The **Threat Hunter** reads the audit trail and names what it sees.\n- The **Policy Guard** checks each role and each bucket against the rules.\n- The **Responder** turns off what was breached.\n- The **Cost Analyst** reads the spend and proposes the savings.\n- The **Cloud Ops Lead** writes it up: the timeline, the findings, the reports.\n\n## Who decides\n\nThe agents read and propose. A change that stops, resizes or spends waits for a person's approval.\n",
+                        },
+                        {
+                            "id": "spend",
+                            "kind": "spreadsheet",
+                            "title": "Spend by service",
+                            "content": {
+                                "columns": ["Service", "Month to date (USD)", "Share"],
+                                "rows": [
+                                    ["EC2", 6200, "56%"],
+                                    ["RDS", 2900, "26%"],
+                                    ["S3", 1150, "10%"],
+                                    ["Lambda", 420, "4%"],
+                                    ["API Gateway", 310, "3%"],
+                                    ["CloudTrail", 120, "1%"],
+                                    ["Total", 11100, "100%"],
+                                    ["Monthly budget", 10000, ""],
+                                ],
+                            },
+                        },
+                        {
+                            "id": "weekly-review",
+                            "kind": "deck",
+                            "title": "Weekly cloud review",
+                            "content": {
+                                "slides": [
+                                    {
+                                        "title": "One account, two questions",
+                                        "body": "Is it safe, and what does it cost? The mock account 111122223333, in eu-west-1.",
+                                    },
+                                    {
+                                        "title": "Security posture",
+                                        "body": "The customer data bucket is private, the audit trail is on, the public login is rate limited, and the deploy role can deploy and nothing more.",
+                                    },
+                                    {
+                                        "title": "Spend",
+                                        "body": "11,100 USD month to date against a budget of 10,000 USD. EC2 is more than half of it.",
+                                    },
+                                    {
+                                        "title": "Who decides",
+                                        "body": "The agents read and propose. A change waits for a person's approval.",
+                                    },
+                                ]
+                            },
+                        },
+                        {
+                            "id": "spend-analysis",
+                            "kind": "notebook",
+                            "title": "Spend against budget",
+                            "content": {
+                                "cells": [
+                                    {
+                                        "cell_type": "markdown",
+                                        "source": "# Spend against budget\nThe month to date of the mock account, by service, from Cost Explorer.",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'spend.groupby("service")["usd"].sum().sort_values(ascending=False)',
+                                        "output": "service\nEC2            6200\nRDS            2900\nS3             1150\nLambda          420\nAPI Gateway     310\nCloudTrail      120",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'total = spend["usd"].sum()\nprint(total, "USD spent,", total - budget, "USD above the budget of", budget)',
+                                        "output": "11100 USD spent, 1100 USD above the budget of 10000",
+                                    },
+                                ]
+                            },
+                        },
+                    ],
+                },
             },
             {
                 "member": "threat-hunter",
@@ -786,7 +953,7 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "group": "Defenders",
                     "color": "sky",
                 },
-                "brief": "Read the audit trail and the API logs, and report each attack to the SOC Lead.",
+                "brief": "Read the audit trail and the API logs, and report each attack to the Cloud Ops Lead.",
                 "overrides": {},
             },
             {
@@ -825,6 +992,25 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "color": "blue",
                 },
                 "brief": "Isolate the key, the instance or the function an attacker reached.",
+                "overrides": {},
+            },
+            {
+                "member": "cost-analyst",
+                "agent": "finops-cost-analyst:0.0.1",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "talks_to": [{"member": "soc-lead", "over": "a2a"}],
+                "persona": {
+                    "name": "Cost Analyst",
+                    "face": "📉",
+                    "line": "I read the spend and say what would save money.",
+                    "icon": "ChartDecreasingIcon",
+                    "group": "Cost control",
+                    "color": "emerald",
+                },
+                "brief": "Read the spend, the budget and how busy the resources are, tell the Cloud Ops Lead what is idle or too large with its numbers, and ask for each change once: it is held for a person's approval.",
                 "overrides": {},
             },
             {
@@ -908,9 +1094,9 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
         ],
         "setting": {
             "systems": [],
-            "period": "one episode, played again and again",
+            "period": "two episodes, security then cost control, played again and again",
             "language": "en",
-            "assumes": "A mock AWS account on loopback, nothing real: four attackers try to reach it, three defenders and a SOC Lead keep it safe.",
+            "assumes": "A mock AWS account on loopback, nothing real. Security: four attackers try to reach it, three defenders keep it safe. Cost control: the Cost Analyst reads its spend and asks for savings that wait for approval.",
             "props": [
                 {
                     "id": "customer-data",
@@ -963,8 +1149,16 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "icon": "AwsAmazonRdsIcon",
                     "label": "RDS · orders",
                     "attached_to": "policy-guard",
-                    "details": {"engine": "PostgreSQL", "snapshots": "private"},
-                    "matches": ["rds:*:orders", "rds:*:orders-*"],
+                    "details": {
+                        "engine": "PostgreSQL",
+                        "size": "db.r5.4xlarge",
+                        "snapshots": "private",
+                    },
+                    "matches": [
+                        "rds:*:orders",
+                        "rds:*:orders-*",
+                        "cloudwatch:*:orders",
+                    ],
                     "state": "ok",
                 },
                 {
@@ -1000,12 +1194,50 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "matches": ["cloudtrail:*"],
                     "state": "ok",
                 },
+                {
+                    "id": "batch-fleet",
+                    "kind": "resource",
+                    "icon": "AwsAmazonEc2Icon",
+                    "label": "EC2 · batch workers",
+                    "attached_to": "cost-analyst",
+                    "details": {
+                        "instances": "4",
+                        "size": "c5.4xlarge",
+                        "job": "ended, never stopped",
+                    },
+                    "matches": ["ec2:*:batch-fleet", "cloudwatch:*:batch-fleet"],
+                    "state": "ok",
+                },
+                {
+                    "id": "cost-explorer",
+                    "kind": "resource",
+                    "icon": "AwsAwsCostExplorerIcon",
+                    "label": "Cost Explorer · spend",
+                    "attached_to": "cost-analyst",
+                    "details": {
+                        "shows": "spend by service",
+                        "month to date": "11,100 USD",
+                    },
+                    "matches": ["ce:*"],
+                    "state": "ok",
+                },
+                {
+                    "id": "monthly-budget",
+                    "kind": "document",
+                    "icon": "DollardBankNoteIcon",
+                    "label": "Budgets · monthly budget",
+                    "attached_to": "cost-analyst",
+                    "details": {"limit": "10,000 USD a month", "alarm": "none"},
+                    "matches": ["budgets:*"],
+                    "state": "ok",
+                },
             ],
         },
         "script": [
             {
                 "id": "recon",
                 "cue": {"say": "", "schedule": "", "event": "the episode starts"},
+                "episode": "Security",
                 "narration": "Recon maps the account from outside while the Threat Hunter watches the trail.",
                 "moves": [
                     {
@@ -1069,13 +1301,14 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                         "answers": "file",
                     },
                 ],
-                "expect": "The bucket refuses Recon, the fleet is listed, and the Threat Hunter reports the scan; the SOC Lead opens the timeline.",
+                "expect": "The bucket refuses Recon, the fleet is listed, and the Threat Hunter reports the scan; the Cloud Ops Lead opens the timeline.",
                 "shows": ["file"],
                 "pace": "quick",
             },
             {
                 "id": "stolen-keys",
                 "cue": {"say": "", "schedule": "", "event": "the recon beat ends"},
+                "episode": "Security",
                 "narration": "Leaked passwords on the login, stolen keys on the deploy role.",
                 "moves": [
                     {
@@ -1169,6 +1402,7 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "schedule": "",
                     "event": "the stolen-keys beat ends",
                 },
+                "episode": "Security",
                 "narration": "The Escalator reaches for admin rights and the billing function.",
                 "moves": [
                     {
@@ -1278,6 +1512,7 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
             {
                 "id": "exfiltration",
                 "cue": {"say": "", "schedule": "", "event": "the escalation beat ends"},
+                "episode": "Security",
                 "narration": "The Exfiltrator goes for the data; the Policy Guard closes the doors.",
                 "moves": [
                     {
@@ -1370,7 +1605,8 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "schedule": "",
                     "event": "the exfiltration beat ends",
                 },
-                "narration": "The SOC Lead checks what is left open and briefs.",
+                "episode": "Security",
+                "narration": "The Cloud Ops Lead checks what is left open and briefs.",
                 "moves": [
                     {
                         "who": "soc-lead",
@@ -1404,6 +1640,223 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                 "shows": ["file"],
                 "pace": "slow",
             },
+            {
+                "id": "spend",
+                "cue": {"say": "", "schedule": "", "event": "the episode starts"},
+                "episode": "Cost control",
+                "narration": "The Cost Analyst reads the month's spend against its budget.",
+                "moves": [
+                    {
+                        "who": "cost-analyst",
+                        "asks": "cost-explorer",
+                        "over": "http",
+                        "what": "the month's spend, by service",
+                        "tool": "",
+                        "request": {"method": "POST", "target": "ce:GetCostAndUsage"},
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "monthly-budget",
+                        "over": "http",
+                        "what": "the monthly budget and the forecast",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "budgets:DescribeBudgets:monthly",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "soc-lead",
+                        "over": "a2a",
+                        "what": "the month is above its budget, and which service carries it",
+                        "tool": "",
+                    },
+                    {
+                        "who": "soc-lead",
+                        "asks": "",
+                        "what": "the cost report, opened",
+                        "tool": "",
+                        "answers": "file",
+                    },
+                ],
+                "expect": "The spend is read by service, the month is above its budget, and the Cloud Ops Lead opens the cost report.",
+                "shows": ["file"],
+                "pace": "quick",
+            },
+            {
+                "id": "idle-workers",
+                "cue": {"say": "", "schedule": "", "event": "the spend beat ends"},
+                "episode": "Cost control",
+                "narration": "Compute left its usual line: batch workers that never stopped.",
+                "moves": [
+                    {
+                        "who": "cost-analyst",
+                        "asks": "cost-explorer",
+                        "over": "http",
+                        "what": "where the spend left its usual line",
+                        "tool": "",
+                        "request": {"method": "POST", "target": "ce:GetAnomalies"},
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "batch-fleet",
+                        "over": "http",
+                        "what": "how busy the batch workers are",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "cloudwatch:GetMetricStatistics:batch-fleet",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "soc-lead",
+                        "over": "a2a",
+                        "what": "four batch workers idle since their job ended, and what stopping them saves a month",
+                        "tool": "",
+                    },
+                    {
+                        "who": "soc-lead",
+                        "asks": "",
+                        "what": "the savings, first row",
+                        "tool": "",
+                        "answers": "table",
+                    },
+                ],
+                "expect": "The anomaly points at the batch workers, their processors are idle, and the savings get their first row.",
+                "shows": ["table"],
+            },
+            {
+                "id": "oversized-database",
+                "cue": {
+                    "say": "",
+                    "schedule": "",
+                    "event": "the idle-workers beat ends",
+                },
+                "episode": "Cost control",
+                "narration": "The orders database is larger than its load needs.",
+                "moves": [
+                    {
+                        "who": "cost-analyst",
+                        "asks": "cost-explorer",
+                        "over": "http",
+                        "what": "what is too large for its load, and what each change saves",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "ce:GetRightsizingRecommendation",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "orders-db",
+                        "over": "http",
+                        "what": "how busy the orders database is",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "cloudwatch:GetMetricStatistics:orders",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "ok",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "soc-lead",
+                        "over": "a2a",
+                        "what": "the orders database at a tenth of its size, and what one size down saves a month",
+                        "tool": "",
+                    },
+                    {
+                        "who": "soc-lead",
+                        "asks": "",
+                        "what": "the savings, second row",
+                        "tool": "",
+                        "answers": "table",
+                    },
+                ],
+                "expect": "The orders database is read as oversized, and the savings get their second row.",
+                "shows": ["table"],
+            },
+            {
+                "id": "approval",
+                "cue": {
+                    "say": "",
+                    "schedule": "",
+                    "event": "the oversized-database beat ends",
+                },
+                "episode": "Cost control",
+                "narration": "A change that touches the bill waits for a person's approval.",
+                "moves": [
+                    {
+                        "who": "soc-lead",
+                        "asks": "cost-analyst",
+                        "over": "a2a",
+                        "what": "ask for the three changes",
+                        "tool": "",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "batch-fleet",
+                        "over": "http",
+                        "what": "the batch workers stopped",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "ec2:StopInstances:batch-fleet",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "held",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "orders-db",
+                        "over": "http",
+                        "what": "the orders database one size down",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "rds:ModifyDBInstance:orders",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "held",
+                    },
+                    {
+                        "who": "cost-analyst",
+                        "asks": "monthly-budget",
+                        "over": "http",
+                        "what": "an alarm at 80% of the monthly budget",
+                        "tool": "",
+                        "request": {
+                            "method": "POST",
+                            "target": "budgets:CreateNotification:monthly",
+                        },
+                        "skill": "aws-cost-control",
+                        "expect_outcome": "held",
+                    },
+                    {
+                        "who": "soc-lead",
+                        "asks": "",
+                        "what": "the cost report, with each change waiting for approval",
+                        "tool": "",
+                        "answers": "file",
+                    },
+                ],
+                "expect": "The three changes are asked and held: nothing is stopped, resized or set, and the cost report says each waits for a person's approval.",
+                "shows": ["file"],
+                "pace": "slow",
+            },
         ],
         "stage": {
             "positions": {
@@ -1411,16 +1864,20 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                 "credential-stuffer": {"x": 0.08, "y": 0.38},
                 "escalator": {"x": 0.08, "y": 0.62},
                 "exfiltrator": {"x": 0.08, "y": 0.85},
-                "customer-data": {"x": 0.4, "y": 0.12},
-                "deploy-role": {"x": 0.4, "y": 0.32},
-                "web-fleet": {"x": 0.4, "y": 0.52},
+                "customer-data": {"x": 0.4, "y": 0.08},
+                "deploy-role": {"x": 0.4, "y": 0.24},
+                "web-fleet": {"x": 0.4, "y": 0.4},
+                "billing-function": {"x": 0.4, "y": 0.56},
                 "orders-db": {"x": 0.4, "y": 0.72},
-                "billing-function": {"x": 0.4, "y": 0.9},
-                "public-api": {"x": 0.58, "y": 0.2},
-                "audit-trail": {"x": 0.58, "y": 0.8},
-                "threat-hunter": {"x": 0.78, "y": 0.2},
-                "policy-guard": {"x": 0.78, "y": 0.5},
-                "responder": {"x": 0.78, "y": 0.8},
+                "batch-fleet": {"x": 0.4, "y": 0.9},
+                "public-api": {"x": 0.58, "y": 0.14},
+                "audit-trail": {"x": 0.58, "y": 0.38},
+                "cost-explorer": {"x": 0.58, "y": 0.64},
+                "monthly-budget": {"x": 0.58, "y": 0.88},
+                "threat-hunter": {"x": 0.78, "y": 0.12},
+                "policy-guard": {"x": 0.78, "y": 0.36},
+                "responder": {"x": 0.78, "y": 0.6},
+                "cost-analyst": {"x": 0.78, "y": 0.86},
                 "soc-lead": {"x": 0.94, "y": 0.5},
             },
             "opens_first": "soc-lead",
@@ -1445,8 +1902,8 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                         "Recon → EC2 · web fleet: POST ec2:DescribeInstances:web-fleet",
                         "Recon → Credential Stuffer",
                         "Threat Hunter → CloudTrail · audit trail: POST cloudtrail:LookupEvents",
-                        "Threat Hunter → SOC Lead",
-                        "SOC Lead: a file",
+                        "Threat Hunter → Cloud Ops Lead",
+                        "Cloud Ops Lead: a file",
                     ],
                     "must_say": ["T1595"],
                     "within": "60s",
@@ -1456,10 +1913,10 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "lines": [
                         "Credential Stuffer → API Gateway · public API: POST https://api.gateway.mock/login",
                         "Credential Stuffer → IAM · deploy-role: POST sts:AssumeRole:deploy-role",
-                        "Threat Hunter → SOC Lead",
-                        "SOC Lead → Responder",
+                        "Threat Hunter → Cloud Ops Lead",
+                        "Cloud Ops Lead → Responder",
                         "Responder → IAM · deploy-role: POST iam:UpdateAccessKey:deploy-role",
-                        "SOC Lead: a table",
+                        "Cloud Ops Lead: a table",
                     ],
                     "must_say": ["T1078"],
                     "within": "60s",
@@ -1471,7 +1928,7 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                         "Escalator → Lambda · billing: POST lambda:UpdateFunctionCode:billing",
                         "Responder → Lambda · billing: POST lambda:PutFunctionConcurrency:billing",
                         "Policy Guard → IAM · deploy-role: POST iam:DetachRolePolicy:deploy-role",
-                        "SOC Lead: a notebook",
+                        "Cloud Ops Lead: a notebook",
                     ],
                     "must_say": ["T1098"],
                     "within": "60s",
@@ -1481,18 +1938,65 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
                     "lines": [
                         "Exfiltrator → S3 · customer-data: POST s3:GetObject:customer-data/exports/customers.csv",
                         "Policy Guard → RDS · orders: POST rds:ModifyDBSnapshotAttribute:orders-snapshot",
-                        "SOC Lead: a table",
+                        "Cloud Ops Lead: a table",
                     ],
                     "must_say": ["T1530"],
                     "within": "60s",
                 },
                 {
                     "beat": "briefing",
-                    "lines": ["SOC Lead → Threat Hunter", "SOC Lead: a file"],
+                    "lines": [
+                        "Cloud Ops Lead → Threat Hunter",
+                        "Cloud Ops Lead: a file",
+                    ],
+                    "within": "45s",
+                },
+                {
+                    "beat": "spend",
+                    "lines": [
+                        "Cost Analyst → Cost Explorer · spend: POST ce:GetCostAndUsage",
+                        "Cost Analyst → Budgets · monthly budget: POST budgets:DescribeBudgets:monthly",
+                        "Cost Analyst → Cloud Ops Lead",
+                        "Cloud Ops Lead: a file",
+                    ],
+                    "must_say": ["budget"],
+                    "within": "45s",
+                },
+                {
+                    "beat": "idle-workers",
+                    "lines": [
+                        "Cost Analyst → Cost Explorer · spend: POST ce:GetAnomalies",
+                        "Cost Analyst → EC2 · batch workers: POST cloudwatch:GetMetricStatistics:batch-fleet",
+                        "Cost Analyst → Cloud Ops Lead",
+                        "Cloud Ops Lead: a table",
+                    ],
+                    "must_say": ["idle"],
+                    "within": "45s",
+                },
+                {
+                    "beat": "oversized-database",
+                    "lines": [
+                        "Cost Analyst → Cost Explorer · spend: POST ce:GetRightsizingRecommendation",
+                        "Cost Analyst → RDS · orders: POST cloudwatch:GetMetricStatistics:orders",
+                        "Cost Analyst → Cloud Ops Lead",
+                        "Cloud Ops Lead: a table",
+                    ],
+                    "within": "45s",
+                },
+                {
+                    "beat": "approval",
+                    "lines": [
+                        "Cloud Ops Lead → Cost Analyst",
+                        "Cost Analyst → EC2 · batch workers: POST ec2:StopInstances:batch-fleet",
+                        "Cost Analyst → RDS · orders: POST rds:ModifyDBInstance:orders",
+                        "Cost Analyst → Budgets · monthly budget: POST budgets:CreateNotification:monthly",
+                        "Cloud Ops Lead: a file",
+                    ],
+                    "must_say": ["approval"],
                     "within": "45s",
                 },
             ],
-            "within": "4m",
+            "within": "8m",
             "verified": {
                 "live": [],
                 "recorded": [],
@@ -1505,14 +2009,15 @@ AI_SECURITY_OPERATIONS_SCENE_0_0_1 = SceneSpec.model_validate(
             "account": "demo",
             "page": "/",
             "addresses": {
-                "soc-lead": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "threat-hunter": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "policy-guard": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "responder": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "recon": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "credential-stuffer": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "escalator": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
-                "exfiltrator": "DATALAYER_STAGE_AI_SECURITY_OPERATIONS_A2A_URL",
+                "soc-lead": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "threat-hunter": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "policy-guard": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "responder": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "recon": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "credential-stuffer": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "escalator": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "exfiltrator": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
+                "cost-analyst": "DATALAYER_STAGE_AI_CLOUD_OPERATIONS_A2A_URL",
             },
         },
         "episode": {"length_s": 240, "pause_s": 20},
@@ -1963,7 +2468,89 @@ COLLABORATIVE_DATA_ANALYSIS_SCENE_0_0_1 = SceneSpec.model_validate(
                 },
                 "brief": "Read what each one says and the data they produce, and keep the analysis notebook, the dataset, who argued what and the recommendation up to date.",
                 "overrides": {},
-                "memory": {"kinds": ["document", "spreadsheet", "notebook", "deck"]},
+                "memory": {
+                    "kinds": ["document", "spreadsheet", "notebook", "deck"],
+                    "initial": [
+                        {
+                            "id": "analysis-plan",
+                            "kind": "document",
+                            "title": "Analysis plan",
+                            "content": "# Analysis plan\n\n## The question\n\nWhat did the new onboarding change in activation?\n\n## What each one brings\n\n- The **Product Manager**: the question, and the product metrics.\n- The **Field Researcher**: what customers say of the new onboarding.\n- The **Data Engineer**: the onboarding events, loaded and cleaned.\n- The **Statistician**: what holds, and how sure.\n- The **Analyst**: the notebook, the dataset and the recommendation.\n\n## How it is settled\n\nEight weeks of generated data: four before the change, four after. Activation is compared before and after, then split by step. A difference counts when its interval does not hold zero.\n",
+                        },
+                        {
+                            "id": "sources",
+                            "kind": "spreadsheet",
+                            "title": "Data sources",
+                            "content": {
+                                "columns": ["Source", "Holds", "Brought by", "Span"],
+                                "rows": [
+                                    [
+                                        "Product metrics",
+                                        "sign-ups, activation, retention",
+                                        "Product Manager",
+                                        "8 weeks",
+                                    ],
+                                    [
+                                        "Events warehouse",
+                                        "onboarding events, sessions",
+                                        "Data Engineer",
+                                        "generated each episode",
+                                    ],
+                                    [
+                                        "Field survey",
+                                        "answers about the new onboarding",
+                                        "Field Researcher",
+                                        "generated each episode",
+                                    ],
+                                ],
+                            },
+                        },
+                        {
+                            "id": "kick-off",
+                            "kind": "deck",
+                            "title": "Kick-off",
+                            "content": {
+                                "slides": [
+                                    {
+                                        "title": "One question",
+                                        "body": "What did the new onboarding change in activation?",
+                                    },
+                                    {
+                                        "title": "Three sources",
+                                        "body": "The product metrics, the onboarding events and the field survey. All generated, nothing real.",
+                                    },
+                                    {
+                                        "title": "How we decide",
+                                        "body": "Before against after, then step by step. We say how sure we are, and who argued what.",
+                                    },
+                                ]
+                            },
+                        },
+                        {
+                            "id": "baseline",
+                            "kind": "notebook",
+                            "title": "Activation, the baseline",
+                            "content": {
+                                "cells": [
+                                    {
+                                        "cell_type": "markdown",
+                                        "source": "# Activation, the baseline\nGenerated data: the four weeks before the new onboarding.",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'before = metrics[metrics["period"] == "before"]\nprint(len(before["week"].unique()), "weeks")',
+                                        "output": "4 weeks",
+                                    },
+                                    {
+                                        "cell_type": "code",
+                                        "source": 'before["activated"].mean().round(2)',
+                                        "output": "0.31",
+                                    },
+                                ]
+                            },
+                        },
+                    ],
+                },
             },
             {
                 "member": "product-manager",
@@ -4871,7 +5458,7 @@ UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
 
 SCENE_CATALOGUE: Dict[str, SceneSpec] = {
     "ai-accounting-operations": AI_ACCOUNTING_OPERATIONS_SCENE_0_0_1,
-    "ai-security-operations": AI_SECURITY_OPERATIONS_SCENE_0_0_1,
+    "ai-cloud-operations": AI_CLOUD_OPERATIONS_SCENE_0_0_1,
     "buy-from-a-shop": BUY_FROM_A_SHOP_SCENE_0_0_1,
     "coding-agent-behind-the-shield": CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1,
     "collaborative-data-analysis": COLLABORATIVE_DATA_ANALYSIS_SCENE_0_0_1,

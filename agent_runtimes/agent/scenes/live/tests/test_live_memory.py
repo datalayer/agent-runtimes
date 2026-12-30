@@ -123,3 +123,66 @@ def test_the_tools_tell_the_actor_a_refusal_in_words() -> None:
     assert listed() == [{"id": made, "kind": "document", "title": "Note"}]
     assert update("nope", "x").startswith("refused:")
     assert create("deck", "Brief", {}).startswith("refused:")
+
+
+RUNBOOK: Dict[str, Any] = {
+    "id": "runbook",
+    "kind": "document",
+    "title": "Runbook",
+    "content": "# Who decides",
+}
+SPEND: Dict[str, Any] = {
+    "id": "spend",
+    "kind": "spreadsheet",
+    "title": "Spend",
+    "content": {"columns": ["Service", "USD"], "rows": [["EC2", 6200]]},
+}
+
+
+def test_the_initial_items_are_there_before_anything_is_written_and_again_at_each_start() -> (
+    None
+):
+    initial = [RUNBOOK, SPEND]
+    space = MemorySpace(
+        LiveStream(cast=[], props=[], memory=initial),
+        ("document", "spreadsheet"),
+        initial,
+    )
+    entries = [
+        {
+            "id": i["id"],
+            "kind": i["kind"],
+            "title": i["title"],
+            "updated_seq": 0,
+            "initial": True,
+        }
+        for i in initial
+    ]
+    # Read by their own ids at once, in the snapshot, and no event told them.
+    assert space.read("runbook") == RUNBOOK and space.read("spend") == SPEND
+    assert json.loads(space.stream.snapshot())["memory"] == entries
+    assert _events(space) == []
+    # What the actor writes comes after them; a new version of one is no longer initial.
+    report = space.create("document", "Report", "draft")
+    space.update("runbook", "# Who decides\nA person.")
+    assert json.loads(space.stream.snapshot())["memory"] == [
+        {"id": "runbook", "kind": "document", "title": "Runbook", "updated_seq": 2},
+        entries[1],
+        {"id": report.id, "kind": "document", "title": "Report", "updated_seq": 1},
+    ]
+    assert [i["id"] for i in space.tools()[2]()] == ["runbook", "spend", report.id]
+    # The next episode: the initial items as the scene wrote them, nothing else.
+    space.clear()
+    space.stream.begin_episode("Stage", 1)
+    assert space.read("runbook") == RUNBOOK and space.read(report.id) is None
+    assert json.loads(space.stream.snapshot())["memory"] == entries
+    assert _events(space)[-1]["memory"] == entries
+
+
+def test_a_scene_without_initial_items_starts_on_an_empty_memory() -> None:
+    space = _space()
+    space.create("document", "Report", "draft")
+    space.clear()
+    start = space.stream.begin_episode("Stage", 1)
+    assert space.items == {} and json.loads(space.stream.snapshot())["memory"] == []
+    assert "memory" not in _events(space)[start - 1]
