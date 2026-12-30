@@ -23,6 +23,7 @@ import {
   XIcon,
 } from '@primer/octicons-react';
 import { useChatWords } from '../ChatLanguage';
+import { standsOf } from '../../portable/approvals';
 
 /**
  * A single pending approval item.
@@ -170,6 +171,13 @@ export function ToolApprovalBanner({
               {approval.toolDescription && (
                 <Text sx={{ color: 'fg.muted', fontSize: 0, ml: 2 }}>
                   {approval.toolDescription}
+                </Text>
+              )}
+              {standsOf({ tool_args: approval.args }) && (
+                <Text sx={{ color: 'fg.muted', fontSize: 0, display: 'block' }}>
+                  {chatText.approvalStands(
+                    standsOf({ tool_args: approval.args }),
+                  )}
                 </Text>
               )}
             </Box>

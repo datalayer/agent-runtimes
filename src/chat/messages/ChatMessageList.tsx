@@ -65,6 +65,7 @@ import { MessageAuthorAvatar, MessageAuthorName } from './MessageAuthorFace';
 import { isToolCallMessage, getMessageText } from '../../utils';
 import { a2aAgentDetails } from '../tools/a2aAgentDetails';
 import { SUBAGENT_STOPPED } from '../../types/stream';
+import { standsOf } from '../../portable/approvals';
 import {
   useAgentRuntimeStore,
   useAgentRuntimeSubagentActivity,
@@ -761,6 +762,7 @@ function DefaultToolCallRenderer({
         approvalRequired={hasApproval}
         approvalState={approvalState}
         approvalDecisionSource={approvalDecisionSource}
+        approvalStands={matchedApproval ? standsOf(matchedApproval) : ''}
         onApprove={
           effectiveApprovalId && !decision && !externalDecision
             ? () => makeDecision('approve')

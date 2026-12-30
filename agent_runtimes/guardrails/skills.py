@@ -186,16 +186,28 @@ class SkillsGuardrailCapability(AbstractCapability[Any]):
         if self._is_skill_approved_id(skill_id):
             return
 
+        from agent_runtimes.agents.switches import (
+            STANDS,
+            stand_in_conversation,
+            standing_of,
+        )
+
+        # What the approval stands for, said on the call asked: this skill,
+        # in this conversation.
+        stands = standing_of(self.agent_id, f"skill:{skill_id}")
+        tool_args: dict[str, Any] = {
+            "skill": requested_skill_name or skill_id,
+            "skill_id": skill_id,
+            "source_tool": source_tool,
+            "args": {k: str(v)[:500] for k, v in args.items()},
+        }
+        if stands:
+            tool_args[STANDS] = stands
         manager = self._get_approval_manager()
         await manager.request_and_wait(
-            tool_name=f"skill:{skill_id}",
-            tool_args={
-                "skill": requested_skill_name or skill_id,
-                "skill_id": skill_id,
-                "source_tool": source_tool,
-                "args": {k: str(v)[:500] for k, v in args.items()},
-            },
+            tool_name=f"skill:{skill_id}", tool_args=tool_args
         )
+        stand_in_conversation(self.agent_id, stands)
 
     async def _enforce_execute_code_payload(self, args: dict[str, Any]) -> None:
         code = args.get("code")

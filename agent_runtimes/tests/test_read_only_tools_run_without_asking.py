@@ -19,7 +19,9 @@ from typing import Any, Dict, Iterator, List, cast
 import pytest
 from pydantic_ai.messages import ToolCallPart
 
+from agent_runtimes.agents import switches
 from agent_runtimes.agents.switches import (
+    STANDS,
     ConversationSwitches,
     Offered,
     conversation_switches,
@@ -56,12 +58,15 @@ def _configs() -> Dict[str, Any]:
 class _Manager:
     def __init__(self) -> None:
         self.asked: List[str] = []
+        #: What each approval asked said it would stand for, or "".
+        self.stands: List[str] = []
 
     async def request_and_wait(
         self, tool_name: str, tool_args: Dict[str, Any], tool_call_id: Any = None
     ) -> Dict[str, str]:
-        del tool_args, tool_call_id
+        del tool_call_id
         self.asked.append(tool_name)
+        self.stands.append(str(tool_args.get(STANDS, "")))
         return {"status": "approved", "uid": "a-1", "tool_name": tool_name}
 
 
@@ -104,6 +109,10 @@ def _guardrail(
     cast(Any, capability)._known_mcp_tool_names = lambda: names
     cast(Any, capability)._enabled_tool_names = lambda: names
     return capability, manager
+
+
+def _offered(runtime: Dict[str, Any]) -> Offered:
+    return Offered(servers={k: frozenset(v) for k, v in runtime["enabled"].items()})
 
 
 async def _call(capability: MCPToolsGuardrailCapability, tool: str) -> None:
@@ -226,8 +235,14 @@ async def test_the_persons_toggle_wins_both_ways(
     await _call(capability, "send_gmail_message")
     await _call(capability, "overture_place_details")
     assert manager.asked == ["overture_search_places"]
-    # An approval given inline does not undo the person's word in the menu.
-    pubsub.mark_agent_mcp_tool_approved(AGENT, "overture_search_places")
+    # An approval given inline does not undo the person's word in the menu:
+    # it stands for nothing, in a conversation as outside one.
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    with conversation_switches(AGENT, ConversationSwitches()):
+        assert switches.standing_of(AGENT, "overture_search_places") == ""
+        await _call(capability, "overture_search_places")
+        await _call(capability, "overture_search_places")
+    assert manager.asked == ["overture_search_places"] * 3
     assert "overture_search_places" not in pubsub.get_agent_approved_mcp_tool_names(
         AGENT
     )
@@ -236,6 +251,84 @@ async def test_the_persons_toggle_wins_both_ways(
         "overture", "overture_search_places", True, AGENT, None, None
     )
     assert "overture_search_places" in pubsub.get_agent_approved_mcp_tool_names(AGENT)
+
+
+# --- an approval stands for its tool, in its conversation ------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_approval_stands_for_that_tool_of_that_server_in_that_conversation(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    capability, manager = _guardrail(runtime["enabled"])
+    first, second = ConversationSwitches(), ConversationSwitches()
+    with conversation_switches(AGENT, first):
+        await _call(capability, "send_gmail_message")
+        # Approved once: it runs without asking for the rest of the conversation.
+        await _call(capability, "send_gmail_message")
+    assert manager.asked == ["send_gmail_message"]
+    # Said on the call asked, by its full name: its server, then the tool.
+    assert manager.stands == ["google-workspace__send_gmail_message"]
+    # Kept by the conversation, by server and tool; nothing of the agent's.
+    assert first.as_dict()["mcp_approved"] == {
+        "google-workspace": ["send_gmail_message"]
+    }
+    assert pubsub._MCP_APPROVED_TOOLS_BY_AGENT.get(AGENT, {}) == {}
+    # Another conversation with the same agent asks again.
+    with conversation_switches(AGENT, second):
+        await _call(capability, "send_gmail_message")
+    assert manager.asked == ["send_gmail_message"] * 2
+    assert second.as_dict()["mcp_approved"] == {
+        "google-workspace": ["send_gmail_message"]
+    }
+    # Its server's other tools, and another server's, still ask.
+    with conversation_switches(AGENT, first):
+        await _call(capability, "lookup")
+    assert manager.asked[-1] == "lookup"
+    assert manager.stands[-1] == "my-server__lookup"
+
+
+@pytest.mark.asyncio
+async def test_an_approval_with_no_conversation_covers_that_call_alone(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    capability, manager = _guardrail(runtime["enabled"])
+    await _call(capability, "send_gmail_message")
+    await _call(capability, "send_gmail_message")
+    assert manager.asked == ["send_gmail_message"] * 2
+    assert manager.stands == ["", ""]
+    assert pubsub._MCP_APPROVED_TOOLS_BY_AGENT.get(AGENT, {}) == {}
+
+
+@pytest.mark.asyncio
+async def test_an_approval_stands_for_nothing_it_cannot_name(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A name two servers list names no one tool.
+    runtime["enabled"]["my-server"] = ["lookup", "send_gmail_message"]
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    with conversation_switches(AGENT, ConversationSwitches()) as switched:
+        assert switches.standing_of(AGENT, "send_gmail_message") == ""
+        # Said with its server, it is that server's tool.
+        assert (
+            switches.standing_of(AGENT, "my-server__send_gmail_message")
+            == "my-server__send_gmail_message"
+        )
+        # A tool no running server lists, a skill the runtime does not offer.
+        assert switches.standing_of(AGENT, "github__delete_repository") == ""
+        assert switches.standing_of(AGENT, "skill:pdf") == ""
+        assert not switches.stand_in_conversation(AGENT, "github__delete_repository")
+        assert not switches.stand_in_conversation(AGENT, "")
+        assert switched.as_dict()["mcp_approved"] == {}
+    # A tool the agent spec makes ask asks on each call.
+    capability, manager = _guardrail(runtime["enabled"], requiring=["lookup"])
+    with conversation_switches(AGENT, ConversationSwitches()):
+        await _call(capability, "lookup")
+        await _call(capability, "lookup")
+    assert manager.asked == ["lookup", "lookup"]
+    assert manager.stands == ["", ""]
 
 
 def test_a_conversation_turns_approval_on_for_a_read_tool(

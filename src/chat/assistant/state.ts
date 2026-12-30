@@ -109,6 +109,8 @@ export interface BalloonApproval {
   asks: string;
   /** The rule or check it was asked under, when the runtime said. */
   why?: string;
+  /** What approving stands for in this conversation: the tool's full name, or `skill:<id>`; unsaid, this call alone. */
+  stands?: string;
   /** How many more wait after this one. */
   others: number;
   /** An answer is being sent. */

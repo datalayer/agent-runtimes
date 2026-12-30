@@ -207,7 +207,8 @@ def test_a_person_at_the_terminal_is_asked_and_the_decision_goes_to_ai_agents(
     tux.scripted = False
     monkeypatch.setattr(tux, "_can_ask", lambda: True)
 
-    async def refuse() -> bool:
+    async def refuse(*, for_conversation: bool = False) -> bool:
+        del for_conversation
         return False
 
     monkeypatch.setattr(tux, "_ask_approve", refuse)

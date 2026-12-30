@@ -999,18 +999,16 @@ class CliTux:
             f"  🔒 Tool '{tool_name}' requires your approval",
             style=STYLE_WARNING,
         )
-        if isinstance(tool_args, dict) and tool_args:
-            preview_parts: list[str] = []
-            for key, value in tool_args.items():
-                text = str(value)
-                if len(text) > 50:
-                    text = text[:50] + "…"
-                preview_parts.append(f"{key}={text}")
-            preview = ", ".join(preview_parts)
-            if preview:
-                self.console.print(f"    ({preview})", style=STYLE_MUTED)
+        from agent_runtimes.commands.tool_approvals import stands_line
 
-        approved = await self._ask_approve()
+        preview = self._approval_preview(tool_args)
+        if preview:
+            self.console.print(f"    ({preview})", style=STYLE_MUTED)
+        standing = stands_line(tool_args)
+        if standing:
+            self.console.print(f"    {standing}", style=STYLE_MUTED, markup=False)
+
+        approved = await self._ask_approve(for_conversation=bool(standing))
         if approved:
             self.console.print("    ✓ Approved", style=STYLE_ACCENT)
         else:
@@ -1028,8 +1026,13 @@ class CliTux:
     def _approval_preview(tool_args: Any, width: int = 50) -> str:
         if not isinstance(tool_args, dict) or not tool_args:
             return ""
+        from agent_runtimes.commands.tool_approvals import STANDS
+
         parts: list[str] = []
         for key, value in tool_args.items():
+            if key == STANDS:
+                # Said apart, in a sentence (`stands_line`).
+                continue
             text = str(value)
             if len(text) > width:
                 text = text[:width] + "…"
@@ -1054,6 +1057,11 @@ class CliTux:
         )
         if preview:
             out.print(f"    ({preview})", style=STYLE_MUTED, markup=False)
+        from agent_runtimes.commands.tool_approvals import stands_line
+
+        standing = stands_line(approval.get("tool_args") or approval.get("toolArgs"))
+        if standing:
+            out.print(f"    {standing}", style=STYLE_MUTED, markup=False)
         out.print(f"    {decide_with}", style=STYLE_MUTED, markup=False)
         out.print("    Waiting for your decision…", style=STYLE_MUTED)
 
@@ -1306,6 +1314,7 @@ class CliTux:
             APPROVAL_SOURCE,
             ApprovalsError,
             Became,
+            stands_of,
         )
 
         client = self._approvals_client
@@ -1348,7 +1357,9 @@ class CliTux:
             if not asks:
                 continue
             self._approvals_asked.add(entry.uid)
-            approved = await self._ask_approve()
+            approved = await self._ask_approve(
+                for_conversation=bool(stands_of(entry.args))
+            )
             try:
                 status = await asyncio.to_thread(
                     client.settle, entry, approve=approved, note=None
@@ -1615,8 +1626,12 @@ class CliTux:
             self._decided(entry, place, became)
             await self._say_now(self._approval_decided_lines(entry, place, became))
 
-    async def _ask_approve(self) -> bool:
+    async def _ask_approve(self, *, for_conversation: bool = False) -> bool:
         """Ask whether to approve the tool call, ``No`` by default.
+
+        ``for_conversation`` says the approval stands for its tool in this
+        conversation (`commands.tool_approvals.stands_of`): the question
+        says so.
 
         Read on the event loop (prompt_toolkit's ``prompt_async``), not in a
         thread: when Ctrl+C stops the turn, cancelling it closes the question,
@@ -1625,7 +1640,11 @@ class CliTux:
         from prompt_toolkit import PromptSession
 
         try:
-            answer = await PromptSession().prompt_async("  Approve? [y/N] ")
+            answer = await PromptSession().prompt_async(
+                "  Approve for this conversation? [y/N] "
+                if for_conversation
+                else "  Approve? [y/N] "
+            )
         except (KeyboardInterrupt, EOFError):
             # Ctrl+C or Ctrl+D at the question: a key to prompt_toolkit, not a
             # signal; the call is refused, as No.

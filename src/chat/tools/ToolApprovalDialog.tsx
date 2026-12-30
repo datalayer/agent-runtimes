@@ -10,12 +10,13 @@
  * @module chat/tools/ToolApprovalDialog
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Box, Card } from '@datalayer/primer-addons';
-import { Button, Text, Heading, FormControl, Checkbox } from '@primer/react';
+import { Button, Text, Heading } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { AlertIcon, ToolsIcon, CheckIcon, XIcon } from '@primer/octicons-react';
 import { useChatWords } from '../ChatLanguage';
+import { standsOf } from '../../portable/approvals';
 
 /**
  * ToolApprovalDialog props
@@ -34,16 +35,13 @@ export interface ToolApprovalDialogProps {
   args: Record<string, unknown>;
 
   /** Callback when approved */
-  onApprove: (rememberChoice?: boolean) => void;
+  onApprove: () => void;
 
   /** Callback when denied */
-  onDeny: (rememberChoice?: boolean) => void;
+  onDeny: () => void;
 
   /** Callback when dialog closed */
   onClose: () => void;
-
-  /** Show "remember my choice" option */
-  showRememberChoice?: boolean;
 }
 
 /**
@@ -57,18 +55,18 @@ export function ToolApprovalDialog({
   onApprove,
   onDeny,
   onClose,
-  showRememberChoice = true,
 }: ToolApprovalDialogProps) {
   const chatText = useChatWords();
-  const [rememberChoice, setRememberChoice] = useState(false);
-
-  const handleApprove = useCallback(() => {
-    onApprove(rememberChoice);
-  }, [onApprove, rememberChoice]);
-
-  const handleDeny = useCallback(() => {
-    onDeny(rememberChoice);
-  }, [onDeny, rememberChoice]);
+  // What approving stands for in this conversation, as the call asked says
+  // it; never shown among its arguments.
+  const stands = standsOf({ tool_args: args });
+  const shown = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(args).filter(([name]) => !name.startsWith('_')),
+      ),
+    [args],
+  );
 
   if (!isOpen) {
     return null;
@@ -123,7 +121,7 @@ export function ToolApprovalDialog({
             maxHeight={200}
             fontSize={0}
           >
-            {JSON.stringify(args, null, 2)}
+            {JSON.stringify(shown, null, 2)}
           </Card>
         </Box>
 
@@ -132,28 +130,26 @@ export function ToolApprovalDialog({
           <Text sx={{ fontSize: 1 }}>{chatText.approvalWarning}</Text>
         </Card>
 
-        {/* Remember choice */}
-        {showRememberChoice && (
-          <FormControl sx={{ mb: 3 }}>
-            <Checkbox
-              checked={rememberChoice}
-              onChange={e => setRememberChoice(e.target.checked)}
-            />
-            <FormControl.Label>{chatText.rememberChoice}</FormControl.Label>
-          </FormControl>
+        {/* What approving does beyond this call */}
+        {stands && (
+          <Text
+            sx={{ fontSize: 1, color: 'fg.muted', display: 'block', mb: 3 }}
+          >
+            {chatText.approvalStands(stands)}
+          </Text>
         )}
 
         {/* Actions */}
         <Box display="flex" justifyContent="flex-end" gap={2}>
-          <Button variant="danger" onClick={handleDeny} leadingVisual={XIcon}>
+          <Button variant="danger" onClick={onDeny} leadingVisual={XIcon}>
             {chatText.deny}
           </Button>
           <Button
             variant="primary"
-            onClick={handleApprove}
+            onClick={onApprove}
             leadingVisual={CheckIcon}
           >
-            {chatText.approve}
+            {stands ? chatText.approveForConversation : chatText.approve}
           </Button>
         </Box>
       </Box>
@@ -170,7 +166,7 @@ export function useToolApprovalDialog() {
     toolName: string;
     toolDescription?: string;
     args: Record<string, unknown>;
-    resolve?: (approved: boolean, rememberChoice?: boolean) => void;
+    resolve?: (approved: boolean) => void;
   }>({
     isOpen: false,
     toolName: '',
@@ -182,36 +178,29 @@ export function useToolApprovalDialog() {
       toolName: string,
       args: Record<string, unknown>,
       toolDescription?: string,
-    ): Promise<{ approved: boolean; rememberChoice?: boolean }> => {
+    ): Promise<{ approved: boolean }> => {
       return new Promise(resolve => {
         setState({
           isOpen: true,
           toolName,
           toolDescription,
           args,
-          resolve: (approved, rememberChoice) =>
-            resolve({ approved, rememberChoice }),
+          resolve: approved => resolve({ approved }),
         });
       });
     },
     [],
   );
 
-  const handleApprove = useCallback(
-    (rememberChoice?: boolean) => {
-      state.resolve?.(true, rememberChoice);
-      setState(prev => ({ ...prev, isOpen: false }));
-    },
-    [state],
-  );
+  const handleApprove = useCallback(() => {
+    state.resolve?.(true);
+    setState(prev => ({ ...prev, isOpen: false }));
+  }, [state]);
 
-  const handleDeny = useCallback(
-    (rememberChoice?: boolean) => {
-      state.resolve?.(false, rememberChoice);
-      setState(prev => ({ ...prev, isOpen: false }));
-    },
-    [state],
-  );
+  const handleDeny = useCallback(() => {
+    state.resolve?.(false);
+    setState(prev => ({ ...prev, isOpen: false }));
+  }, [state]);
 
   const handleClose = useCallback(() => {
     state.resolve?.(false);

@@ -189,6 +189,11 @@ export function BalloonApprovalMessage({
             {approval.why}
           </Text>
         ) : null}
+        {approval.stands ? (
+          <Text as="p" sx={{ m: 0, color: 'fg.muted', fontSize: 0 }}>
+            {chatText.approvalStands(approval.stands)}
+          </Text>
+        ) : null}
         <Box display="flex" gap={2} mt={2} alignItems="center">
           <Button
             size="small"
@@ -196,7 +201,9 @@ export function BalloonApprovalMessage({
             disabled={approval.deciding}
             onClick={approval.onApprove}
           >
-            {chatText.approve}
+            {approval.stands
+              ? chatText.approveForConversation
+              : chatText.approve}
           </Button>
           <Button
             size="small"

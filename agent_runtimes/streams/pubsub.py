@@ -673,41 +673,6 @@ def _build_all_mcp_tools_by_server() -> dict[str, set[str]]:
     return result
 
 
-def mark_agent_mcp_tool_approved(
-    agent_id: str | None,
-    tool_name: str,
-) -> bool:
-    """Mark an MCP tool as approved for an agent.
-
-    Looks up which MCP server hosts the tool and adds it to the agent's
-    approved set so the dropdown reflects the new state. Returns True if the
-    tool was matched to a known MCP server.
-
-    Accepts both bare tool names (``tavily_extract``) and qualified names
-    (``tavily__tavily_extract``).
-    """
-    if not isinstance(tool_name, str):
-        return False
-    raw = tool_name.strip()
-    if not raw:
-        return False
-    normalized = raw.split("__", 1)[1] if "__" in raw else raw
-
-    all_by_server = _build_all_mcp_tools_by_server()
-    matched_server: str | None = None
-    for server_id, server_tools in all_by_server.items():
-        if normalized in server_tools or raw in server_tools:
-            matched_server = server_id
-            break
-    if matched_server is None:
-        return False
-
-    key = _stream_key(agent_id)
-    approved_map = _MCP_APPROVED_TOOLS_BY_AGENT.setdefault(key, {})
-    approved_map.setdefault(matched_server, set()).add(normalized)
-    return True
-
-
 def set_agent_enabled_mcp_tool_names(
     agent_id: str | None,
     tool_names: list[str],

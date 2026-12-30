@@ -298,6 +298,118 @@ def approved_tools_in_force(
     return result
 
 
+#: The private argument an approval carries when it would stand: the tool's
+#: full name, its server first (``github__create_issue``), or ``skill:<id>``.
+STANDS = "_stands"
+
+#: What starts a standing approval that names a skill.
+SKILL_PREFIX = "skill:"
+
+
+def standing_of(agent_id: Optional[str], tool_name: str) -> str:
+    """
+    What an approval of a call would stand for, in the conversation under way.
+
+    An approval stands for one tool of one server, or one skill, in the one
+    conversation that asked: the answer is that tool's full name, its server
+    first (``github__create_issue``), or ``skill:<id>``.
+
+    Parameters
+    ----------
+    agent_id : str or None
+        The agent whose turn asks.
+    tool_name : str
+        The tool as the agent calls it, with its server or bare, or
+        ``skill:<id>``.
+
+    Returns
+    -------
+    str
+        The full name; ``""`` when the approval covers that call alone: no
+        conversation is under way, the runtime does not offer the tool or
+        the skill, a bare name is a tool of several servers, or a person
+        said the tool asks before it runs.
+    """
+    switched = in_force(agent_id)
+    if switched is None or not agent_id:
+        return ""
+    try:
+        offered = offered_of(agent_id)
+    except SwitchRefused:
+        return ""
+    name = str(tool_name or "").strip()
+    if name.startswith(SKILL_PREFIX):
+        skill = _bare(name[len(SKILL_PREFIX) :])
+        return f"{SKILL_PREFIX}{skill}" if skill in offered.skills else ""
+    if "__" in name:
+        server, tool = name.split("__", 1)
+        if tool not in offered.servers.get(server, frozenset()):
+            return ""
+    else:
+        hosts = [each for each, tools in offered.servers.items() if name in tools]
+        if len(hosts) != 1:
+            return ""
+        server, tool = hosts[0], name
+    if tool in switched.mcp_asked.get(server, set()) or _asked_of_agent(
+        agent_id, server, tool
+    ):
+        # The person's word, in the conversation or in the agent's menu.
+        return ""
+    return f"{server}__{tool}"
+
+
+def _asked_of_agent(agent_id: str, server: str, tool: str) -> bool:
+    from agent_runtimes.streams.pubsub import is_mcp_tool_asked
+
+    return is_mcp_tool_asked(agent_id, f"{server}__{tool}")
+
+
+def stand_in_conversation(agent_id: Optional[str], stands: str) -> bool:
+    """
+    Make an approval stand in the conversation under way, and nowhere else.
+
+    Written to that conversation's switches, by server and tool (or by
+    skill): never to the agent's state, which every conversation with the
+    agent shares.
+
+    Parameters
+    ----------
+    agent_id : str or None
+        The agent whose turn was approved.
+    stands : str
+        What `standing_of` answered for the call approved.
+
+    Returns
+    -------
+    bool
+        Whether it stands: ``False`` with nothing to stand for, no
+        conversation under way, or a switch the runtime refuses.
+    """
+    switched = in_force(agent_id)
+    if switched is None or not stands or not agent_id:
+        return False
+    said: Dict[str, Any]
+    if stands.startswith(SKILL_PREFIX):
+        said = {
+            "kind": "skill_approval",
+            "skill": stands[len(SKILL_PREFIX) :],
+            "approved": True,
+        }
+    else:
+        server, _, tool = stands.partition("__")
+        said = {
+            "kind": "tool_approval",
+            "server": server,
+            "tool": tool,
+            "approved": True,
+        }
+    try:
+        switched.switch(said, offered_of(agent_id))
+    except SwitchRefused:
+        return False
+    return True
+
+
 def read_only_of(offered: Offered) -> Dict[str, List[str]]:
     """
     The tools of what a conversation may switch that run without asking by default.

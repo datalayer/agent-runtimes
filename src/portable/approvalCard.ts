@@ -15,9 +15,12 @@
  */
 
 import {
+  approveHint,
+  approveLabel,
   messageOfApproval,
   seatOfApproval,
   seatSaid,
+  standsOf,
   whyAsked,
   type ApprovalArgs,
   type MessageAsked,
@@ -56,6 +59,12 @@ export type ApprovalCard = {
   message: MessageAsked | null;
   /** Every non-private argument, complete, when it is not a message. */
   raw: string;
+  /** What an approval stands for in its conversation: the tool's full name, its server first, or `skill:<id>`; `''` when it covers this call alone. */
+  stands: string;
+  /** The label of the answer that approves: *Approve for this conversation* when it stands. */
+  approve: string;
+  /** What approving does beyond this call, naming the tool; `''` when nothing. */
+  approveHint: string;
   /** One line for a list row: the seat that asked, then a message's recipients and subject (never its body), else why. */
   summary: string;
 };
@@ -95,6 +104,7 @@ export function approvalCardOf(approval: ApprovalCardSource): ApprovalCard {
   const why = whyAsked(approval);
   const asker = seatOfApproval(approval);
   const seat = asker ? seatSaid(asker) : '';
+  const stands = standsOf(approval);
   const said = message
     ? message.subject
       ? `${message.to} · ${message.subject}`
@@ -106,6 +116,9 @@ export function approvalCardOf(approval: ApprovalCardSource): ApprovalCard {
     seat,
     message,
     raw: message ? '' : argumentsShown(approval),
+    stands,
+    approve: approveLabel(stands),
+    approveHint: approveHint(stands),
     summary: [seat, said].filter(Boolean).join(' · '),
   };
 }

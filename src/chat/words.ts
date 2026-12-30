@@ -92,6 +92,10 @@ export type ChatWords = {
   toolFailedLine: AroundName;
   // Approvals.
   approve: string;
+  /** *Approve*, when the approval stands for its tool in the conversation. */
+  approveForConversation: string;
+  /** What approving does beyond the call, naming the tool. */
+  approvalStands: (tool: string) => string;
   deny: string;
   approveAll: string;
   approvalNeeded: string;
@@ -107,7 +111,6 @@ export type ChatWords = {
   approvalTitle: string;
   arguments: string;
   approvalWarning: string;
-  rememberChoice: string;
   // A third party's grant a tool waits for.
   connectToContinue: (provider: string) => string;
   connectAsks: (agent: string, scopes: string) => string;
@@ -200,6 +203,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Done: ', after: '' },
     toolFailedLine: { before: '', after: ' failed' },
     approve: 'Approve',
+    approveForConversation: 'Approve for this conversation',
+    approvalStands: tool =>
+      `${tool} runs without asking again in this conversation.`,
     deny: 'Deny',
     approveAll: 'Approve all',
     approvalNeeded: 'This tool requires your approval to run.',
@@ -217,7 +223,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Arguments:',
     approvalWarning:
       'This tool will perform an action on your behalf. Please review the arguments before approving.',
-    rememberChoice: 'Remember my choice for this tool',
     connectToContinue: provider => `Connect ${provider} to continue`,
     connectAsks: (agent, scopes) => `${agent} asks for access to ${scopes}.`,
     connect: 'Connect',
@@ -292,6 +297,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Terminé : ', after: '' },
     toolFailedLine: { before: '', after: ' a échoué' },
     approve: 'Approuver',
+    approveForConversation: 'Approuver pour cette conversation',
+    approvalStands: tool =>
+      `${tool} s’exécute sans redemander dans cette conversation.`,
     deny: 'Refuser',
     approveAll: 'Tout approuver',
     approvalNeeded: 'Cet outil a besoin de votre approbation pour s’exécuter.',
@@ -311,7 +319,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Arguments :',
     approvalWarning:
       'Cet outil va agir en votre nom. Vérifiez ses arguments avant de l’approuver.',
-    rememberChoice: 'Mémoriser mon choix pour cet outil',
     connectToContinue: provider => `Connectez ${provider} pour continuer`,
     connectAsks: (agent, scopes) => `${agent} demande l’accès à ${scopes}.`,
     connect: 'Connecter',
@@ -387,6 +394,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Hecho: ', after: '' },
     toolFailedLine: { before: '', after: ' falló' },
     approve: 'Aprobar',
+    approveForConversation: 'Aprobar para esta conversación',
+    approvalStands: tool =>
+      `${tool} se ejecuta sin volver a preguntar en esta conversación.`,
     deny: 'Rechazar',
     approveAll: 'Aprobar todo',
     approvalNeeded: 'Esta herramienta necesita tu aprobación para ejecutarse.',
@@ -406,7 +416,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Argumentos:',
     approvalWarning:
       'Esta herramienta actuará en tu nombre. Revisa sus argumentos antes de aprobarla.',
-    rememberChoice: 'Recordar mi elección para esta herramienta',
     connectToContinue: provider => `Conecta ${provider} para continuar`,
     connectAsks: (agent, scopes) => `${agent} pide acceso a ${scopes}.`,
     connect: 'Conectar',
@@ -482,6 +491,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Fertig: ', after: '' },
     toolFailedLine: { before: '', after: ' fehlgeschlagen' },
     approve: 'Freigeben',
+    approveForConversation: 'Für diese Unterhaltung freigeben',
+    approvalStands: tool =>
+      `${tool} läuft in dieser Unterhaltung ohne weitere Nachfrage.`,
     deny: 'Ablehnen',
     approveAll: 'Alle freigeben',
     approvalNeeded: 'Dieses Werkzeug braucht deine Freigabe, um zu laufen.',
@@ -501,7 +513,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Argumente:',
     approvalWarning:
       'Dieses Werkzeug handelt in deinem Namen. Prüfe seine Argumente, bevor du es freigibst.',
-    rememberChoice: 'Meine Wahl für dieses Werkzeug merken',
     connectToContinue: provider => `${provider} verbinden, um fortzufahren`,
     connectAsks: (agent, scopes) => `${agent} bittet um Zugriff auf ${scopes}.`,
     connect: 'Verbinden',
@@ -577,6 +588,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Fatto: ', after: '' },
     toolFailedLine: { before: '', after: ' non riuscito' },
     approve: 'Approva',
+    approveForConversation: 'Approva per questa conversazione',
+    approvalStands: tool =>
+      `${tool} viene eseguito senza chiedere di nuovo in questa conversazione.`,
     deny: 'Rifiuta',
     approveAll: 'Approva tutto',
     approvalNeeded:
@@ -597,7 +611,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Argomenti:',
     approvalWarning:
       'Questo strumento agirà per tuo conto. Controlla i suoi argomenti prima di approvarlo.',
-    rememberChoice: 'Ricorda la mia scelta per questo strumento',
     connectToContinue: provider => `Collega ${provider} per continuare`,
     connectAsks: (agent, scopes) => `${agent} chiede l’accesso a ${scopes}.`,
     connect: 'Collega',
@@ -673,6 +686,9 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     toolDone: { before: 'Concluído: ', after: '' },
     toolFailedLine: { before: '', after: ' falhou' },
     approve: 'Aprovar',
+    approveForConversation: 'Aprovar para esta conversa',
+    approvalStands: tool =>
+      `${tool} é executada sem perguntar de novo nesta conversa.`,
     deny: 'Recusar',
     approveAll: 'Aprovar tudo',
     approvalNeeded:
@@ -693,7 +709,6 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     arguments: 'Argumentos:',
     approvalWarning:
       'Esta ferramenta vai agir em seu nome. Revise os argumentos antes de aprovar.',
-    rememberChoice: 'Lembrar minha escolha para esta ferramenta',
     connectToContinue: provider => `Conecte ${provider} para continuar`,
     connectAsks: (agent, scopes) => `${agent} pede acesso a ${scopes}.`,
     connect: 'Conectar',
