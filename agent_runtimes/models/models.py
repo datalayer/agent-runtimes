@@ -646,7 +646,7 @@ def ai_inference_model(
     model : str
         The model, by the catalogue's id (``bedrock:…``).
     base_url : str
-        ai-inference's address; its v1 root is derived from it.
+        The address of ai-inference; its v1 root is derived from it.
     api_key : str or callable
         The token each call is made with, or an async function that says it
         as each call is made.
