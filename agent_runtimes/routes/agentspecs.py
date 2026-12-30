@@ -4530,11 +4530,17 @@ async def resume_session(
     held again from its store (`sessions.platform.resumed_on_platform`),
     which opens there a session the Operator never heard of (imported here);
     502 in a sentence when it does not take that opening.
+
+    One resume from the store at a time, per session (`sessions.resuming`):
+    the session is held, and found by any request, only once the Operator
+    was told, so a second resume of it meanwhile waits, then resumes the
+    session the first holds, or goes through the store itself when the first
+    was refused. A session this runtime holds waits for nothing.
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
         held_from_store,
-        let_go,
+        resuming,
         session_app,
         session_of,
         set_request_channel,
@@ -4548,13 +4554,18 @@ async def resume_session(
     )
 
     agent_id, _ = _agent_of(agent_uid)
-    try:
+
+    def held() -> bool:
         live = session_of(session_uid)
-        if live is not None and live.agent_id == agent_id:
-            live, bearer, _ = await _held_by(agent_uid, session_uid, request)
-            streamed = _stream(live.resume(head=live.session_event()))
-            report(live, bearer, state="open")
-            return streamed
+        return live is not None and live.agent_id == agent_id
+
+    async def from_held() -> Any:
+        live, bearer, _ = await _held_by(agent_uid, session_uid, request)
+        streamed = _stream(live.resume(head=live.session_event()))
+        report(live, bearer, state="open")
+        return streamed
+
+    async def from_store() -> Any:
         app, instance = session_app(agent_id)
         authorized = await _authorize(
             request, False, app, str(instance.get("agentspec_uid") or "")
@@ -4584,26 +4595,38 @@ async def resume_session(
             agent_id, session_uid, authorized, instance, bearer or ""
         )
         _prune()
-        live = await held_from_store(
-            agent_id=agent_id,
-            app=app,
-            instance=instance,
-            opened_by=opener or authorized.caller,
-            acts_as=acts_as,
-            uid=session_uid,
-            user=user,
-        )
-        if opener is not None and opener is not authorized.caller:
-            live.joined_by(authorized.caller)
-        live.keep_opener_token(authorized.caller, bearer or "")
-        try:
-            # Told before it runs: one imported here is opened there first.
+
+        async def told(live: Any) -> None:
+            if opener is not None and opener is not authorized.caller:
+                live.joined_by(authorized.caller)
+            live.keep_opener_token(authorized.caller, bearer or "")
+            # Told before it is held: one imported here is opened there first.
             await resumed_on_platform(live, bearer or "")
+
+        try:
+            live = await held_from_store(
+                agent_id=agent_id,
+                app=app,
+                instance=instance,
+                opened_by=opener or authorized.caller,
+                acts_as=acts_as,
+                uid=session_uid,
+                user=user,
+                before_held=told,
+            )
         except PlatformRefused as unknown:
-            # Paused in the store still: the next resume holds it again.
-            let_go(live.uid)
+            # Never held: paused in the store still, the next resume retries.
             raise HTTPException(status_code=502, detail=str(unknown)) from None
         return _stream(live.resume(head=live.session_event()))
+
+    try:
+        if held():
+            return await from_held()
+        async with resuming(session_uid):
+            if not held():
+                return await from_store()
+        # Held meanwhile by the resume waited for.
+        return await from_held()
     except SessionRefused as refused:
         raise _refused(refused) from None
 

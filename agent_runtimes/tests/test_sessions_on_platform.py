@@ -11,14 +11,19 @@ deletes here and is answered the export; a local runtime does nothing. A
 session that came through a deployment — its principal's, a host's (a
 channel) — goes the same way with the runtime's proof of that deployment in
 place of a bearer (its opening, its pause and resume, its end); without that
-proof it is one warning and nothing is sent.
+proof it is one warning and nothing is sent. A session resumed from the
+store is held only once the Operator was told: two resumes of it at once
+make one opening, and one the Operator refuses leaves it in the store, held
+for neither.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Iterator, List, Optional, Set
 
 import httpx
@@ -54,6 +59,14 @@ class Runtimes:
         #: any other is a 404, a POST adds one (refused with `refuses`).
         self.known: Optional[Set[str]] = None
         self.refuses = False
+        #: How long the Operator takes to answer an opening.
+        self.opening_takes = 0.0
+
+    async def answer(self, request: httpx.Request) -> httpx.Response:
+        answered = self.handler(request)
+        if request.method == "POST" and self.opening_takes:
+            await asyncio.sleep(self.opening_takes)
+        return answered
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
@@ -98,7 +111,7 @@ def cloud(monkeypatch: pytest.MonkeyPatch, remote: TestClient) -> Iterator[Runti
     monkeypatch.setenv(platform.RUNTIME_ID_VARIABLE, RUNTIME)
     monkeypatch.setenv(platform.RUNTIMES_URL_VARIABLE, "https://runtimes.test/")
     fake = Runtimes()
-    platform.use_platform_transport(httpx.MockTransport(fake.handler))
+    platform.use_platform_transport(httpx.MockTransport(fake.answer))
     try:
         yield fake
     finally:
@@ -346,6 +359,77 @@ def test_an_opening_the_platform_refuses_stops_the_resume_in_a_sentence(
     events_of(remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={}))
     assert [call["body"]["session_uid"] for call in cloud.of("POST")][-1] == target
     assert target in cloud.known
+
+
+def _resumed_at_once(
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+    target: str,
+) -> List[Any]:
+    """Two resumes of a session, the second sent while the first's opening is awaited."""
+    cloud.opening_takes = 0.4
+
+    def resume() -> Any:
+        return remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(resume)
+        _soon(lambda: len(cloud.of("POST")) == 1)
+        # Awaited still: nobody finds the session held.
+        assert sessions.session_of(target) is None
+        second = pool.submit(resume)
+        return [first.result(timeout=20), second.result(timeout=20)]
+
+
+def test_two_resumes_at_once_of_an_imported_session_open_it_once(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-0024"))
+    target = uid("cloud-0025")
+    _imported(remote, uid("cloud-0024"), target)
+    cloud.known = {uid("cloud-0024")}
+    cloud.calls.clear()
+    first, second = _resumed_at_once(remote, cloud, target)
+    assert any(e["type"] == "MESSAGES_SNAPSHOT" for e in events_of(first))
+    # One opening: the second waited, then found the session the first holds
+    # open, and is answered as any resume of an open session is.
+    assert second.status_code == 409
+    assert second.json()["detail"] == f"Session {target} is open, not paused."
+    assert [call["body"]["session_uid"] for call in cloud.of("POST")] == [target]
+    live = sessions.session_of(target)
+    assert live is not None and live.state == "open"
+    assert sessions._RESUMING == {}
+
+
+def test_a_refused_opening_with_a_resume_waiting_runs_neither(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-0026"))
+    target = uid("cloud-0027")
+    _imported(remote, uid("cloud-0026"), target)
+    cloud.known, cloud.refuses = set(), True
+    for answered in _resumed_at_once(remote, cloud, target):
+        assert answered.status_code == 502
+        assert "did not take its opening" in answered.json()["detail"]
+    # Held by neither, paused in the store still: the next resume retries.
+    assert sessions.session_of(target) is None
+    assert sessions._RESUMING == {}
+    listed = remote.get(S(), headers=as_("ada")).json()["sessions"]
+    assert [s["held"] for s in listed if s["session_uid"] == target] == [False]
+    # Each asked for itself: the one that waited went through the store too.
+    openings = [c["body"]["session_uid"] for c in cloud.of("POST")]
+    assert openings.count(target) == 2
+    cloud.refuses, cloud.opening_takes = False, 0.0
+    events_of(remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={}))
+    assert target in cloud.known
+    live = sessions.session_of(target)
+    assert live is not None and live.state == "open"
 
 
 def test_a_local_runtime_tells_the_platform_nothing(
