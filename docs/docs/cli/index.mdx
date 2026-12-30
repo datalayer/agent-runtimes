@@ -1171,6 +1171,29 @@ agent channels slack app create --name "Datalayer Exercise"
 agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
 ```
 
+Once connected, `install` says where the agent answers and what is left to
+you, numbered. On a terminal the headline is green, the address underlined and
+each command green; in a pipe the same words are plain. `install` on Discord
+and on WhatsApp is drawn the same way.
+
+```text
+● Connected  Desk  A0123456789  in Acme
+  answers in   C0123456789
+  request URL  https://slack.datalayer.run/slack/apps/A0123456789/events
+  bot events   agent_session_stopped, app_home_opened, app_mention, app_uninstalled, assistant_thread_started, message.im, tokens_revoked
+
+Left to you
+
+ 1  Verify its Request URL
+    open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (the request URL above is the one in its Event Subscriptions and Interactivity).
+
+ 2  Invite it to the channel, in Slack
+    /invite @Datalayer Exercise
+
+ 3  Ask it, in that channel
+    @Datalayer Exercise what can you do?
+```
+
 `install` without `--own-app` is refused at once, before anything is asked of
 Datalayer or of Slack, and says the two commands:
 

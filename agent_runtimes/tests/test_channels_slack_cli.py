@@ -290,11 +290,22 @@ def test_your_own_app_s_secrets_come_from_the_environment_and_are_never_said(
     monkeypatch.setenv(command.BOT_TOKEN_ENV, BOT_TOKEN)
     said = _run("install", LIVE, "--own-app", APP, "--anywhere")
     assert said.exit_code == 0, said.output
-    assert f"Connected: Desk answers through your app {APP} in Acme." in said.output
-    assert (
-        f"Request URL (Event Subscriptions and Interactivity): https://slack.datalayer.run/slack/apps/{APP}/events"
-        in said.output
-    )
+    lines = said.output.splitlines()
+    assert lines[0] == f"● Connected  Desk  {APP}  in Acme"
+    assert lines[1:4] == [
+        "  answers in   any channel your app is invited to",
+        f"  request URL  https://slack.datalayer.run/slack/apps/{APP}/events",
+        "  bot events   app_mention",
+    ]
+    assert "Left to you" in lines
+    steps = _steps(said.output)
+    assert [step.splitlines()[0] for step in steps] == [
+        " 1  Verify its Request URL",
+        " 2  Invite it to a channel, in Slack",
+        " 3  Ask it, in that channel",
+    ]
+    assert f"https://api.slack.com/apps/{APP}/app-manifest" in steps[0]
+    assert "\x1b[" not in said.output
     assert SIGNING not in said.output and BOT_TOKEN not in said.output
     posted = [
         body
@@ -608,6 +619,10 @@ def test_install_reads_the_signing_secret_app_create_kept(world, monkeypatch):
         body for _, url, body in world["asked"] if url.endswith("/slack/apps/install")
     ]
     assert posted[0]["signing_secret"] == SIGNING and posted[0]["app_id"] == NEW_APP
+    # The app is invited and asked by the name `app create` kept of it.
+    assert "  answers in   C0GENERAL1" in said.output.splitlines()
+    assert f"/invite @{NAME}" in said.output
+    assert f"@{NAME} what can you do?" in said.output
     assert SIGNING not in said.output
 
 

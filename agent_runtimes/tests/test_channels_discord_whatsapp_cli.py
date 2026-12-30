@@ -317,10 +317,17 @@ def test_your_own_discord_application_s_token_comes_from_the_environment_and_is_
         GUILD,
     )
     assert said.exit_code == 0, said.output
+    lines = said.output.splitlines()
+    assert f"● Connected  Desk  {APP}  in Acme" in lines
     assert (
-        f"Interactions Endpoint URL (General Information): https://discord.datalayer.run/discord/interactions/{APP}"
-        in said.output
+        f"  interactions URL  https://discord.datalayer.run/discord/interactions/{APP}"
+        in lines
     )
+    assert " 1  Set its Interactions Endpoint URL" in lines
+    assert f"https://discord.com/developers/applications/{APP}/information" in (
+        said.output
+    )
+    assert "/datalayer link" in said.output
     assert f"client_id={APP}" in said.output and DISCORD_TOKEN not in said.output
     posted = [
         body for _, url, body in world["asked"] if url.endswith("/discord/apps/install")
@@ -362,7 +369,10 @@ def test_whatsapp_install_prints_the_webhook_then_connects_with_the_key(
     monkeypatch.setenv(command.WHATSAPP_TOKEN_ENV, META_TOKEN)
     said = _run(*common, "--webhook-key", KEY, "--group", GROUP)
     assert said.exit_code == 0, said.output
-    assert f"in its 1:1 chats and in the group {GROUP}" in said.output
+    lines = said.output.splitlines()
+    assert lines[0] == "● Connected  Desk  999  on Acme Pharmacy"
+    assert lines[1] == f"  answers in  its 1:1 chats and the group {GROUP}"
+    assert " 1  Link your Datalayer account, from your phone" in lines
     assert META_SECRET not in said.output and META_TOKEN not in said.output
     posted = [
         body for _, url, body in world["asked"] if url.endswith("/whatsapp/install")

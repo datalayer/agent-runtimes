@@ -1563,6 +1563,43 @@ def _by_hand(kind: Kind, name: str, why: str, steps: Sequence[str]) -> None:
     )
 
 
+def _connected(
+    label: str,
+    app_id: str,
+    where: str,
+    rows: Sequence[Tuple[str, str, str]],
+    steps: Sequence[str],
+) -> None:
+    """An install that connected, as it is drawn: a green dot and *Connected*,
+    the agent in bold, the app's id and where it answers; a dim-labelled row
+    for each thing to know (its value styled as given); then what is left to
+    the person, numbered. Colours on a terminal, plain words in a pipe.
+    """
+    from rich.text import Text
+
+    width = max((len(name) for name, _, _ in rows), default=0)
+    _show(
+        [
+            Text.assemble(
+                ("● Connected", "green"),
+                ("  ", ""),
+                (label, "bold"),
+                ("  ", ""),
+                (app_id, "cyan"),
+                (f"  {where}", ""),
+            ),
+            *(
+                Text.assemble((f"  {name:<{width}}  ", "dim"), (value, style))
+                for name, value, style in rows
+            ),
+            "",
+            Text("Left to you", style="bold"),
+            "",
+            steps_shown(steps),
+        ]
+    )
+
+
 def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
     """What Slack leaves to a person once the app exists, each with its address or command."""
     page = f"{SLACK_APPS}/{app_id}"
@@ -1886,12 +1923,23 @@ def install_command(
     except ChannelsRefused as refused:
         _refused(refused)
         return
-    _say(
+    name = str(_kept_app(own_app).get("name") or "<your app's name>")
+    _connected(
+        label,
+        own_app,
+        f"in {connected.get('name') or 'your workspace'}",
         [
-            f"Connected: {label} answers through your app {own_app} in {connected.get('name') or 'your workspace'}.",
-            f"Request URL (Event Subscriptions and Interactivity): {connected.get('request_url')}",
-            f"Bot events: {', '.join(connected.get('bot_events') or [])}",
-        ]
+            ("answers in", channel or SLACK.anywhere_said, ""),
+            ("request URL", str(connected.get("request_url") or ""), "underline blue"),
+            ("bot events", ", ".join(connected.get("bot_events") or []), ""),
+        ],
+        [
+            f"Verify its Request URL: open {SLACK_APPS}/{own_app}/app-manifest and choose to"
+            " verify the URL (the request URL above is the one in its Event Subscriptions and"
+            " Interactivity).",
+            f"Invite it to {'the channel' if channel else 'a channel'}, in Slack: `/invite @{name}`",
+            f"Ask it, in that channel: `@{name} what can you do?`",
+        ],
     )
 
 
@@ -2115,11 +2163,24 @@ def discord_install_command(
     except ChannelsRefused as refused:
         _refused(refused)
         return
-    _say(
+    _connected(
+        label,
+        own_app,
+        f"in {connected.get('name') or 'your server'}",
         [
-            f"Connected: {label} answers through your application {own_app} in {connected.get('name') or 'your server'}.",
-            f"Interactions Endpoint URL (General Information): {connected.get('interactions_url')}",
-        ]
+            ("answers in", channel or DISCORD.anywhere_said, ""),
+            (
+                "interactions URL",
+                str(connected.get("interactions_url") or ""),
+                "underline blue",
+            ),
+        ],
+        [
+            f"Set its Interactions Endpoint URL: open {DISCORD_APPS}/{own_app}/information ,"
+            " paste the interactions URL above and save (Discord verifies it at once).",
+            "Link your Datalayer account, in Discord: `/datalayer link`",
+            "Ask it, in Discord: `/ask question:What can you do?`",
+        ],
     )
 
 
@@ -2356,11 +2417,22 @@ def whatsapp_install_command(
     except ChannelsRefused as refused:
         _refused(refused)
         return
-    where = f"the group {group}" if group else WHATSAPP.anywhere_said
-    _say(
+    number = str(connected.get("name") or "your number")
+    _connected(
+        label,
+        app_id,
+        f"on {number}",
         [
-            f"Connected: {label} answers on {connected.get('name') or 'your number'}, in its 1:1 chats and in {where}."
-        ]
+            (
+                "answers in",
+                f"its 1:1 chats and {f'the group {group}' if group else WHATSAPP.anywhere_said}",
+                "",
+            )
+        ],
+        [
+            f"Link your Datalayer account, from your phone: write `link` to {number}.",
+            f"Ask it: write to {number}, or name it in {'the group' if group else 'a group'}.",
+        ],
     )
 
 
