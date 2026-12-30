@@ -287,11 +287,11 @@ class AgentCoreTurns:
             contract.SESSION_HEADER: session_uid_to_agentcore(self._uid),
             "Accept": "application/json",
         }
-        # No timeout of its own: each turn is bounded by its mention's deadline.
+        # Each turn is bounded by its mention's deadline; this bound is AgentCore's own, above any deadline.
         self._http = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://agentcore.invalid",
-            timeout=None,
+            timeout=httpx.Timeout(900.0),
         )
 
     async def ready(self) -> None:
