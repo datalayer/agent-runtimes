@@ -666,7 +666,7 @@ class CliTux:
         """Draw the welcome banner, and how to sign in under it when signed out."""
         from agent_runtimes.agent.launch import key_source
 
-        from .welcome import SIGN_IN_NOTE, draw, resuming_of
+        from .welcome import SIGN_IN_NOTE, draw, resumes, resuming_of
 
         draw(
             self.preamble_console,
@@ -674,6 +674,7 @@ class CliTux:
             self._get_cwd(),
             "" if key_source() is not None else SIGN_IN_NOTE,
             resuming_of(sys.argv[1:]),
+            resumes(sys.argv[1:]),
         )
 
     async def _show_foreign_turns(self) -> None:

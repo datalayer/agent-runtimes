@@ -81,11 +81,8 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         described = ask(tux, "GET", f"/{uid}").json()
         # A paused session is resumed; an open one — left by `/sessions <n>`
         # as it was — is simply gone on with.
-        replay = (
-            ask(tux, "POST", f"/{uid}/resume", json={}).text
-            if described.get("state") == "paused" or not described.get("held")
-            else ""
-        )
+        resumed = described.get("state") == "paused" or not described.get("held")
+        replay = ask(tux, "POST", f"/{uid}/resume", json={}).text if resumed else ""
         thread = ask(tux, "GET", f"/{uid}/messages").json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
@@ -130,7 +127,8 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     # turn, sent with the conversation so far.
     await load_conversation(tux, uid, thread.get("messages") or [])
     tux.console.print(
-        f"Resumed {described.get('address') or uid} ({agent}, {described.get('locality', 'local')}): "
+        f"{'Resumed' if resumed else 'Connected'} "
+        f"{described.get('address') or uid} ({agent}, {described.get('locality', 'local')}): "
         f"{replayed} turn{'s' if replayed != 1 else ''} replayed. "
         "Your next message goes on with it; /pause, /swap and the /sessions family act on it.",
         markup=False,

@@ -145,7 +145,14 @@ class TestWordmark:
             "01MAEJFMZ6YVEHK2002G189BVZ:01MAEJVXP47T85SPFMJAQX1EM3",
         )
         resumed = out.getvalue().splitlines()
-        assert resumed[6].strip() == "↻ Resuming session …QX1EM3 of agent …189BVZ"
+        # A session that runs is connected to; only a paused one is resumed.
+        assert resumed[6].strip() == "↻ Connecting session …QX1EM3 of agent …189BVZ"
+        from agent_runtimes.chat.welcome import resumes, resuming_words
+
+        assert resuming_words("A:B", paused=True)[0] == "Resuming"
+        assert resuming_words("A:B")[0] == "Connecting"
+        assert resumes(["--resume", "A:B"]) and resumes(["--resume=A:B"])
+        assert not resumes(["--connect", "A:B"]) and not resumes(["--local"])
         assert "Collaborative AI agents" not in out.getvalue()
         out = StringIO()
         draw(
