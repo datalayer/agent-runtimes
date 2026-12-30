@@ -1047,8 +1047,13 @@ def _agent(
     """Your deployments, and the name of the one shipped: refused when it is not yours."""
     names = datalayer.deployments()
     if agent not in names:
+        yours = ", ".join(
+            f"{uid} ({one.get('slug') or one.get('agentspec_name') or 'unnamed'})"
+            for uid, one in names.items()
+        )
         raise ChannelsRefused(
-            f"{agent} is not one of your deployments: `{kind.command} ls` names them."
+            f"{agent} is not one of your deployments, which are named by their uid: "
+            f"{yours or 'you have none (`agent specs deploy` makes one)'}."
         )
     return names, str(names[agent].get("agentspec_name") or agent)
 
