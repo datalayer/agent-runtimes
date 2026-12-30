@@ -60,3 +60,40 @@ def test_a_model_made_here_still_runs_deterministically() -> None:
     from agent_runtimes.models.models import _deterministic_settings
 
     assert _deterministic_settings() == {"parallel_tool_calls": False, "temperature": 0}
+
+
+def test_the_session_commands_helpers_load_without_the_recorder_or_the_sandboxes() -> (
+    None
+):
+    """`agent sessions …` imports `agent.cloud_sessions`, `agent.paused` and
+    `agent.launch` on every call. They took `session_kind` from
+    `agents.record` (the recorder: pydantic_ai and the MCP client, 1.2 s) and
+    `unmetered_launch` at the top of `agent.launch` (the runtimes client:
+    the sandboxes and a kernel client, 0.5 s) — 1.5 s of every session
+    command of a Team Sessions drill, before its first request."""
+    probe = (
+        "import sys\n"
+        "import agent_runtimes.agent.cloud_sessions\n"
+        "import agent_runtimes.agent.paused\n"
+        "import agent_runtimes.agent.launch\n"
+        "print(sorted(m for m in ('pydantic_ai', 'fastmcp', 'mcp', 'code_sandboxes', "
+        "'jupyter_kernel_client') if m in sys.modules))"
+    )
+    answer = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=180,
+    )
+    assert answer.stdout.strip().splitlines()[-1] == "[]"
+
+
+def test_the_recorder_says_the_session_kinds_of_the_light_module() -> None:
+    from agent_runtimes.agents import record, session_kinds
+
+    assert record.session_kind is session_kinds.session_kind
+    assert record.RUNTIME_AGENT_PREFIX == session_kinds.RUNTIME_AGENT_PREFIX == "agent:"
+    assert record.agentspec_uid_of_runtime_agent("blank") == "agent:blank"
+    assert session_kinds.session_kind("agent:blank") == "runtime-agent"
+    assert session_kinds.session_kind("01MB385N7BNM779BWB3PG2PWT4") == "agent"

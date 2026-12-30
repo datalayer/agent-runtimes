@@ -37,7 +37,6 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Optional
 
 from agent_runtimes.chat.spinners import spinning
-from agent_runtimes.runtimes.client import unmetered_launch
 
 LOCAL = "local"
 CLOUD = "cloud"
@@ -2096,6 +2095,10 @@ def launch_cloud(
     chosen = choose_environment(
         offer.environments, environment=environment, can_ask=asking, agent_name=name
     )
+    # Imported here: the runtimes client loads the sandboxes and a kernel client
+    # (half a second), which no other command of this module needs.
+    from agent_runtimes.runtimes.client import unmetered_launch
+
     unmetered = unmetered_launch()
     if unmetered:
         # DATALAYER_MAGIC_API_KEY is set: the runtime is sent it, consumes no

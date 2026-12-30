@@ -611,7 +611,7 @@ def agentspec_uid_of(agent: str, token: str) -> str:
     SessionsRefused
         For no agent named, or your agents not listed.
     """
-    from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent
+    from agent_runtimes.agents.session_kinds import agentspec_uid_of_runtime_agent
     from agent_runtimes.utils.ulid import is_ulid
 
     said = str(agent or "").strip()

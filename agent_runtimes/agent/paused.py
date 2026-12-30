@@ -57,7 +57,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.agents.record import session_kind
+from agent_runtimes.agents.session_kinds import session_kind
 
 #: How many are read to say how many more there are.
 READ = 50
