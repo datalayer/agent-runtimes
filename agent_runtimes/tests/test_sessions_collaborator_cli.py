@@ -168,10 +168,100 @@ def test_a_runtime_not_read_is_refused_once_with_nothing_logged(
 
     monkeypatch.setattr(agent_client, "AgentClient", Client)
     with caplog.at_level(logging.DEBUG):
-        with pytest.raises(command.SessionsRefused, match="No runtime"):
+        with pytest.raises(command.RuntimeGone, match="is not running now") as gone:
             command._runtime_base_of("token", RUNTIME_UID)
+    assert "404" not in str(gone.value)
     assert not [r for r in caplog.records if "Unexpected error" in r.getMessage()]
     assert logging.getLogger("agent_runtimes.runtimes.client").level == logging.NOTSET
+
+
+# --- a session whose agent is not running now ----------------------------------------
+
+RAW_404 = (
+    f"Unexpected error getting runtime {RUNTIME_UID}: Failed to get runtime "
+    '(status=404, body={"success":false,"message":"No runtime"})'
+)
+
+
+@pytest.fixture()
+def not_running(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
+    """Signed in as the agent's owner: another person's open session of it is
+    listed on a runtime Runtimes has no more (its client raises the raw 404),
+    Datalayer keeps no conversation of it, and the agent's deployment says
+    why it does not run (``record``, changed by a test).
+    """
+    from agent_runtimes.client import agent_client
+    from agent_runtimes.commands import agent_list
+
+    state: Dict[str, Any] = {
+        "record": {
+            "state": "waiting",
+            "why": "It has spent 100 of its 100 credits for today.",
+        }
+    }
+
+    class Runtimes:
+        def get(self, uid: str) -> Dict[str, Any]:
+            raise RuntimeError(RAW_404)
+
+    class Client:
+        def __init__(self, api_key: str) -> None:
+            self.runtimes = Runtimes()
+
+    class Hosted:
+        def records(self) -> List[Dict[str, Any]]:
+            return [{"agent_uid": AGENT_UID, "always_on_record": state["record"]}]
+
+    def nowhere(address: str, **said: Any) -> Any:
+        raise command.SessionNotLive(
+            f"No session {SESSION_UID} of yours is on Datalayer."
+        )
+
+    async def nothing_kept(token: str, address: str) -> None:
+        return None
+
+    monkeypatch.setattr(agent_client, "AgentClient", Client)
+    monkeypatch.setattr(agent_list, "_hosted_by", lambda client: Hosted())
+    monkeypatch.setattr(command, "_token", lambda: "owner-token")
+    monkeypatch.setattr(command, "place_of_address", nowhere)
+    monkeypatch.setattr(cloud_sessions, "kept_conversation", nothing_kept)
+    monkeypatch.setattr(
+        command,
+        "others_session",
+        lambda token, address, agent="": {
+            "address": ADDRESS,
+            "state": "open",
+            "runs_on": {"kind": "runtime", "uid": RUNTIME_UID},
+        },
+    )
+    return state
+
+
+def test_join_says_the_agent_is_not_running_and_why(
+    not_running: Dict[str, Any],
+) -> None:
+    """One sentence, with what its always-on record says; nothing of Runtimes' raw answer."""
+    result = runner.invoke(command.app, ["join", ADDRESS, "--say", "@x are you there?"])
+    assert result.exit_code == 1
+    said = " ".join(result.output.split())
+    assert (
+        f"The agent of session {ADDRESS} is not running now (waiting: It has spent "
+        "100 of its 100 credits for today): nothing is posted in it until it runs "
+        f"again (`agent get {AGENT_UID}` says its state)." in said
+    )
+    assert "status=404" not in said and "body=" not in said
+    assert "could not be read" not in said and "Unexpected error" not in said
+
+
+def test_join_says_the_agent_is_not_running_when_why_is_not_known(
+    not_running: Dict[str, Any],
+) -> None:
+    not_running["record"] = {}
+    result = runner.invoke(command.app, ["join", ADDRESS, "--say", "Hello"])
+    assert result.exit_code == 1
+    said = " ".join(result.output.split())
+    assert f"The agent of session {ADDRESS} is not running now: nothing is" in said
+    assert "status=404" not in said
 
 
 # --- `agent ask` at an address not routed yet --------------------------------------

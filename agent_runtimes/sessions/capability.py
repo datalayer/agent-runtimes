@@ -61,6 +61,7 @@ from agent_runtimes.sessions.addresses import (
     parse_address,
     ulid_of,
 )
+from agent_runtimes.sessions.refused import SessionsRefused
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
 _USAGE = TypeAdapter(RunUsage)
@@ -86,15 +87,6 @@ def saving_elsewhere() -> Iterator[None]:
         yield
     finally:
         _SAVING_ELSEWHERE.reset(token)
-
-
-class SessionsRefused(Exception):
-    """Why a session operation did not happen, in a sentence, with the HTTP status to say it with."""
-
-    def __init__(self, status: int, reason: str):
-        super().__init__(reason)
-        self.status = status
-        self.reason = reason
 
 
 def turns_of(messages: Sequence[ModelMessage]) -> int:

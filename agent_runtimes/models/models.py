@@ -590,14 +590,8 @@ def resolve_model_for_inference_provider(
         )
         return create_model_with_provider(provider_id, name, timeout=timeout)
 
-    import httpx
-    from openai import AsyncOpenAI
-    from pydantic_ai.models.openai import OpenAIChatModel
-    from pydantic_ai.providers.openai import OpenAIProvider
-
     from agent_runtimes.models.offered import inference_api_key
 
-    http_timeout = httpx.Timeout(timeout, connect=30.0)
     base_url = _normalize_ai_inference_base_url(os.getenv("DATALAYER_AI_INFERENCE_URL"))
 
     # The token is read as each call is made, not now: a pooled runtime builds
@@ -621,13 +615,63 @@ def resolve_model_for_inference_provider(
     # visitor's included: its owner pays for whoever they let reach it, within
     # the budget they keep it always on with, and it answers no visitor once
     # that is spent for the day.
-    api_key = api_key_for(deployment) if deployment else inference_api_key
+    return ai_inference_model(
+        model,
+        base_url=base_url,
+        api_key=api_key_for(deployment) if deployment else inference_api_key,
+        agentspec_instance=agentspec_instance,
+        timeout=timeout,
+    )
+
+
+def ai_inference_model(
+    model: str,
+    *,
+    base_url: str,
+    api_key: Any,
+    agentspec_instance: Mapping[str, Any] | None = None,
+    timeout: float = 60.0,
+) -> Any:
+    """
+    A model called through datalayer-ai-inference, and nowhere else.
+
+    What `resolve_model_for_inference_provider` returns on Datalayer, and
+    what a caller that must never reach a provider itself builds outright (a
+    local agent driven in a session, on its sponsor's sign-in): an
+    OpenAI-compatible client of the service's v1 root, built once, with no
+    provider key and no environment variable read.
+
+    Parameters
+    ----------
+    model : str
+        The model, by the catalogue's id (``bedrock:…``).
+    base_url : str
+        The address of ai-inference; its v1 root is derived from it.
+    api_key : str or callable
+        The token each call is made with, or an async function that says it
+        as each call is made.
+    agentspec_instance : Mapping, optional
+        The agent and deployment the calls are metered under.
+    timeout : float
+        Seconds a call may take.
+
+    Returns
+    -------
+    pydantic_ai.models.openai.OpenAIChatModel
+        The model.
+    """
+    import httpx
+    from openai import AsyncOpenAI
+    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+
+    root = _normalize_ai_inference_base_url(base_url)
     provider = OpenAIProvider(
         openai_client=AsyncOpenAI(
-            base_url=base_url,
+            base_url=root,
             api_key=api_key,
             http_client=_create_inference_http_client(
-                http_timeout,
+                httpx.Timeout(timeout, connect=30.0),
                 source="datalayer-ai-inference",
                 headers=inference_usage_headers(agentspec_instance),
             ),
@@ -636,7 +680,7 @@ def resolve_model_for_inference_provider(
     logger.info(
         "Routing model '%s' through datalayer-ai-inference at %s",
         model,
-        base_url,
+        root,
     )
     return OpenAIChatModel(
         model,

@@ -57,7 +57,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.agents.record import session_kind
+from agent_runtimes.agents.session_kinds import session_kind
 
 #: How many are read to say how many more there are.
 READ = 50
@@ -415,7 +415,7 @@ async def _local_described(root: Optional[Path]) -> List[Dict[str, Any]]:
     """
     from agent_runtimes.sessions import SessionsCapability, local_store
     from agent_runtimes.sessions.agents import local_agent_uids
-    from agent_runtimes.sessions.stores import sessions_root
+    from agent_runtimes.sessions.roots import sessions_root
 
     folder = root or sessions_root()
     by_spec = local_agent_uids(folder)

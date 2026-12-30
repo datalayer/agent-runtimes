@@ -428,6 +428,13 @@
           "type": "CUSTOM",
           "name": "voice.interrupted",
           "value": {}
+        },
+        {
+          "type": "CUSTOM",
+          "name": "team.for_others",
+          "value": {
+            "message_id": "m9"
+          }
         }
       ],
       "semantic": []

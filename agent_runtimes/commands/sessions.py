@@ -75,6 +75,10 @@ class RuntimeNotRunning(SessionsRefused):
     """A runtime of yours that is not running: it has no address to reach."""
 
 
+class RuntimeGone(SessionsRefused):
+    """A session's runtime that Datalayer has no more: nothing to resume."""
+
+
 class SessionNotLive(SessionsRefused):
     """A session the Operator holds no more (ended, or never yours): no runtime answers for it."""
 
@@ -205,14 +209,55 @@ def _runtime_of_cloud_session(
     return str(runs_on.get("uid") or ""), found
 
 
+def _says_404(said: str) -> bool:
+    """Whether what the runtimes client said of a read is Runtimes' 404."""
+    return "status=404" in said or "HTTP 404" in said
+
+
+def _gone(runtime_uid: str) -> str:
+    return (
+        f"Runtime {runtime_uid} is not running now: Datalayer has no runtime "
+        "of that uid any more."
+    )
+
+
+def _why_not_running(token: str, agent_uid: str) -> str:
+    """Why an agent of yours does not run now, as its always-on record says
+    it (``waiting: It has spent 100 of its 100 credits for today``), or
+    ``""`` when it is not known: read from your deployments, once, when a
+    session's runtime was not reached.
+    """
+    from agent_runtimes.client.agent_client import AgentClient
+    from agent_runtimes.commands.agent_list import _hosted_by
+
+    try:
+        records = _hosted_by(AgentClient(api_key=token)).records()
+    except Exception:  # noqa: BLE001 - unknown is said as unknown
+        return ""
+    for deployment in records:
+        if str(deployment.get("agent_uid") or "").upper() != agent_uid.upper():
+            continue
+        record = deployment.get("always_on_record") or {}
+        state = str(record.get("state") or "").strip()
+        why = " ".join(str(record.get("why") or "").split()).rstrip(".")
+        if state and state != "running":
+            return f"{state}: {why}" if why else state
+    return ""
+
+
 def _runtime_base_of(token: str, runtime_uid: str) -> str:
     """Where a runtime on Datalayer serves its own routes, read from Runtimes
     (``GET /api/runtimes/v1/runtimes/{uid}``, its ingress) with the person's token.
 
     Raises
     ------
+    RuntimeNotRunning
+        It has no address (not running).
+    RuntimeGone
+        Runtimes has no such runtime (it answered 404): said in a sentence,
+        without the answer's body.
     SessionsRefused
-        When Runtimes does not answer it, or it has no address (not running).
+        When Runtimes does not answer it.
     """
     import logging
 
@@ -228,12 +273,16 @@ def _runtime_base_of(token: str, runtime_uid: str) -> str:
     try:
         answer = AgentClient(api_key=token).runtimes.get(runtime_uid)
     except Exception as error:  # noqa: BLE001 - said in a sentence
+        if _says_404(str(error)):
+            raise RuntimeGone(_gone(runtime_uid)) from None
         raise SessionsRefused(
             f"Runtime {runtime_uid} could not be read: {error}"
         ) from None
     finally:
         said_by_client.setLevel(level)
     if not answer.get("success", True) or not isinstance(answer.get("runtime"), dict):
+        if _says_404(str(answer.get("message") or "")):
+            raise RuntimeGone(_gone(runtime_uid))
         raise SessionsRefused(
             f"Runtime {runtime_uid} could not be read: {answer.get('message') or 'no answer'}."
         )
@@ -559,7 +608,7 @@ def runtime_agent_uid(server: Optional[str], agent: str, token: str) -> str:
 
 
 def _run(coro: Any) -> Any:
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     try:
         return asyncio.run(coro)
@@ -611,7 +660,7 @@ def agentspec_uid_of(agent: str, token: str) -> str:
     SessionsRefused
         For no agent named, or your agents not listed.
     """
-    from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent
+    from agent_runtimes.agents.session_kinds import agentspec_uid_of_runtime_agent
     from agent_runtimes.utils.ulid import is_ulid
 
     said = str(agent or "").strip()
@@ -741,7 +790,7 @@ def everyones_rows(agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
         Not the agent's owner (the server's sentence), signed out, or no answer.
     """
     from agent_runtimes.agent.cloud_sessions import everyones_sessions
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     if not agent:
         raise SessionsRefused(
@@ -939,6 +988,7 @@ def reached_session(
         if _on_a_runtime(server) or not token:
             raise
         why = refused
+    not_running: List[SessionsRefused] = []
 
     def kept() -> Tuple[Any, Optional[Dict[str, Any]]]:
         conversation = _cloud(kept_conversation(token, str(parsed)))
@@ -961,7 +1011,17 @@ def reached_session(
             else:
                 try:
                     base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
-                except RuntimeNotRunning:
+                except (RuntimeNotRunning, RuntimeGone):
+                    # Said in a sentence when Datalayer keeps nothing of it to read.
+                    reason = _why_not_running(token, parsed.agent_uid)
+                    not_running.append(
+                        SessionsRefused(
+                            f"The agent of session {parsed} is not running now"
+                            + (f" ({reason})" if reason else "")
+                            + ": nothing is posted in it until it runs again "
+                            f"(`agent get {parsed.agent_uid}` says its state)."
+                        )
+                    )
                     return None, None
             return runtime_place(base, parsed.agent_uid, token), None
         return None, None
@@ -970,7 +1030,7 @@ def reached_session(
         place, conversation = step()
         if place is not None or conversation is not None:
             return place, conversation
-    raise why
+    raise not_running[0] if not_running else why
 
 
 def said_text(content: Any) -> str:
@@ -1267,6 +1327,52 @@ def await_mentions(
             markup=False,
             highlight=False,
         )
+
+
+#: How long `agent sessions join --say` waits, after the agent's answer, for
+#: why a name on no list was not run: the runtime tells it at once.
+UNLISTED_QUIET_S = 1.5
+
+
+def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
+    """The names a text says with an ``@`` that are on no list of who may be
+    mentioned: an attached agent that is away is one, and its poster is told
+    at once, on the session's socket, that it was not run.
+    """
+    from agent_teams.mentions.names import mention_key, named_in
+
+    listed = {mention_key(str(agent.get("mention") or "")) for agent in agents}
+    return [name for name in named_in(text) if name not in listed]
+
+
+def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> None:
+    """Print why a name on no list was not run (`unlisted_names`): the
+    sentences told to the poster alone on the session's socket, heard since
+    the post. Waits ``quiet_s`` for one at most, and says nothing else of
+    what the socket yields.
+    """
+    import queue
+    import time
+
+    from agent_teams.mentions.contract import ONLY_FOR
+
+    from agent_runtimes.sessions.said import said_line
+
+    last = time.monotonic()
+    while time.monotonic() - last <= quiet_s:
+        try:
+            body = heard.get(timeout=0.1)
+        except queue.Empty:
+            continue
+        if isinstance(body, Exception):
+            errors.print(str(body), markup=False, highlight=False)
+            return
+        if not (isinstance(body, Mapping) and body.get(ONLY_FOR)):
+            continue
+        line = said_line(dict(body), me)
+        if line:
+            last = time.monotonic()
+            console.print(line, markup=False, highlight=False)
 
 
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
@@ -2260,8 +2366,8 @@ async def _resumed_where_kept(
         CloudSessionsRefused,
         kept_conversation,
     )
-    from agent_runtimes.sessions.capability import SessionsRefused as Refused
     from agent_runtimes.sessions.places import RuntimePlace
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
 
     try:
         return dict(await place.resume(session_uid))
@@ -2774,28 +2880,41 @@ def join(
     # the post so nothing of it is missed.
     session_uid = address.rpartition(":")[2]
     named: List[List[Any]] = [[] for _ in say]
+    # A name on no list (an attached agent that is away): why it was not run
+    # is told on the same socket, at once.
+    unlisted: List[List[str]] = [[] for _ in say]
     if say and mentionable is not None:
         agents = _mentionable_of(mentionable)
         own = address.partition(":")[0]
         named = [mentions_of(text, agents, own=own) for text in say]
+        unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
-    if any(named):
+    if any(named) or any(unlisted):
         heard, ready = hear_said(place.base, token, session_uid)
         ready.wait(5)
 
-    def post(text: str, mentioned: Sequence[Any] = ()) -> None:
+    def post(
+        text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()
+    ) -> None:
         answered = _run(place.say(text, session_uid=session_uid))
         if answered["status"] == "failed":
             raise SessionsRefused(
                 f"The turn failed: {answered['failure_cause'] or 'unsaid'}."
             )
-        console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
+        if not answered.get("for_others"):
+            # For other agents alone, the session's own agent says nothing:
+            # what becomes of each one named is printed below.
+            console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
         if mentioned and heard is not None:
             from agent_runtimes.sessions.said import MentionsFollowed, uid_of_token
 
             await_mentions(
                 heard, MentionsFollowed(mentioned, uid_of_token(token)), address
             )
+        elif away and heard is not None:
+            from agent_runtimes.sessions.said import uid_of_token
+
+            told_refusals(heard, uid_of_token(token))
         if answered.get("goes_without"):
             # The turn's stream said it: the runtime left them out of this turn.
             from agent_runtimes.commands.ask import _without
@@ -2814,7 +2933,7 @@ def join(
         if in_my_name:
             let_act_in_session(place, address.rpartition(":")[2], token)
         for at, text in enumerate(say):
-            post(text, named[at])
+            post(text, named[at], unlisted[at])
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
         ask = None

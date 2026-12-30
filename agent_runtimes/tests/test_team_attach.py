@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import shutil
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -553,40 +556,43 @@ def test_a_hook_waits_on_the_local_socket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A hook waits on the local socket."""
-    monkeypatch.setattr(attach_module, "waits_dir", lambda: tmp_path)
 
     async def run() -> None:
         bridge = _bridge([Proved(0, [])], Runtime())
-        server = await bridge.serve_waits()
+        server = await bridge.serve_waits(tmp_path)
         assert (tmp_path / f"{SESSION}.sock").stat().st_mode & 0o777 == 0o600
-        asked = asyncio.ensure_future(ask_waits(wait=2.0))
+        asked = asyncio.ensure_future(ask_waits(tmp_path, wait=2.0))
         await asyncio.sleep(0.05)
         bridge.heard(_mention("m3"))
         said = await asked
         assert [m["uid"] for m in said["mentions"]] == ["m3"]
         bridge.heard(_mention("m4"))
         bridge.heard(_mention("m5"))
-        drained = await ask_waits(ADDRESS, drain=True)
+        drained = await ask_waits(tmp_path, ADDRESS, drain=True)
         assert [m["uid"] for m in drained["mentions"]] == ["m4", "m5"]
         server.close()
 
     asyncio.run(run())
     with pytest.raises(AttachRefused, match="No agent is attached"):
-        asyncio.run(ask_waits("01JNOBODY00000000000000000"))
+        asyncio.run(ask_waits(tmp_path, "01JNOBODY00000000000000000"))
 
 
 def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
+    short: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Wait hook wakes claude with exit 2 and context prints all."""
     from agent_runtimes.commands.sessions import app
 
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
+
     held: Dict[str, Any] = {"mentions": [_mention("m6")]}
 
     async def asked(
-        session: str = "", *, drain: bool = False, wait: float = 0
+        folder: Path, session: str = "", *, drain: bool = False, wait: float = 0
     ) -> Dict[str, Any]:
-        """Asked."""
+        """Asked, in the folder the bridges serve in."""
+        assert folder == short / "datalayer" / "attached"
         return dict(held)
 
     monkeypatch.setattr(attach_module, "ask_waits", asked)
@@ -667,6 +673,11 @@ class Cli:
         #: What ai-agents answers each ask for a token, in turn; the last one again.
         self.tokens: List[Any] = []
         self.base: Any = None
+        #: Where the command had the bridge serve `agent sessions wait`.
+        self.waits_in: Any = None
+        #: The user's runtime folder: short, as a system gives it.
+        self.runtime_dir = Path(tempfile.mkdtemp(prefix="dl-", dir="/tmp"))
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(self.runtime_dir))
         self.signed_in = "tok"
         self.terminal = False
         cli = self
@@ -719,8 +730,9 @@ class Cli:
             def __init__(self, base: str, grant: Grant, renew: Any, key: Any) -> None:
                 cli.base = base
 
-            async def serve_waits(self) -> None:
-                """Serve no waits."""
+            async def serve_waits(self, folder: Path) -> None:
+                """Serve no waits, in the folder the command says."""
+                cli.waits_in = folder
 
         async def serve(bridge: Any, waits: Any) -> None:
             """Serve nothing."""
@@ -752,9 +764,186 @@ class Cli:
 
 
 @pytest.fixture
-def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Cli:
+def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Cli]:
     """`agent sessions attach`, with ai-agents and the bridge stood in for."""
-    return Cli(monkeypatch, tmp_path)
+    made = Cli(monkeypatch, tmp_path)
+    try:
+        yield made
+    finally:
+        shutil.rmtree(made.runtime_dir, ignore_errors=True)
+
+
+@pytest.fixture
+def short(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A short folder of the user's own, and no runtime folder said by the system."""
+    folder = Path(tempfile.mkdtemp(prefix="dl-", dir="/tmp"))
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# --- the invites listed -------------------------------------------------------------------
+
+
+def test_the_list_says_an_invite_past_its_time_has_expired(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`until` is for an invite that stands: one whose time passed is said expired."""
+    from agent_runtimes.commands import session_attach
+    from agent_runtimes.commands import sessions as sessions_module
+
+    row = {
+        "uid": "01JINVITE00000000000000000",
+        "client": "codex",
+        "sponsor": {"uid": "ann", "name": "Ann"},
+        "approved": False,
+    }
+    at = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc).timestamp()
+    state = session_attach.invite_state
+    assert state({"expires": "2027-01-02T11:59:59+00:00"}, at) == (
+        "expired 2027-01-02T11:59:59+00:00"
+    )
+    assert state({"expires": "2027-01-02T11:00:00Z"}, at) == (
+        "expired 2027-01-02T11:00:00Z"
+    )
+    assert state({"expires": "2027-01-02T18:00:00+00:00"}, at) == (
+        "until 2027-01-02T18:00:00+00:00"
+    )
+    # What ended it first is what is said.
+    assert state({"expires": "2027-01-02T11:00:00Z", "revoked": True}, at) == "revoked"
+    assert state({"expires": "2027-01-02T11:00:00Z", "ended": True}, at) == (
+        "session ended"
+    )
+    assert state({"expires": "soon"}, at) == "until soon"
+
+    async def listed(token: str, address: str) -> List[Dict[str, Any]]:
+        return [
+            {**row, "expires": "2020-01-02T18:00:00+00:00"},
+            {
+                **row,
+                "uid": "01JINVITE00000000000000001",
+                "expires": "2999-01-02T18:00:00+00:00",
+            },
+        ]
+
+    monkeypatch.setattr(invites, "invites", listed)
+    monkeypatch.setattr(sessions_module, "_token", lambda: "tok")
+    said = CliRunner().invoke(sessions_module.app, ["invite", ADDRESS, "--list"])
+    assert said.exit_code == 0, said.stderr
+    past, standing = said.stdout.splitlines()
+    assert past.endswith("expired 2020-01-02T18:00:00+00:00") and "until" not in past
+    assert standing.endswith("until 2999-01-02T18:00:00+00:00")
+
+
+# --- the bridge's local socket, in a short folder of the user's own ---------------------
+
+
+def test_the_sockets_are_in_the_user_s_runtime_folder(
+    short: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """$XDG_RUNTIME_DIR when the system says one, made for the user alone."""
+    from agent_runtimes.commands.session_attach import sockets_dir
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
+    where = sockets_dir()
+    assert where == short / "datalayer" / "attached"
+    assert where.stat().st_mode & 0o777 == 0o700
+    assert where.parent.stat().st_mode & 0o777 == 0o700
+    assert sockets_dir() == where
+
+
+def test_without_a_runtime_folder_they_are_in_a_folder_of_the_user_s_own(
+    short: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under the temporary folder, by the user's id, mode 0700: never the shared folder itself."""
+    from agent_runtimes.commands.session_attach import sockets_dir
+
+    monkeypatch.setattr(tempfile, "tempdir", str(short))
+    own = short / f"datalayer-{os.getuid()}"
+    where = sockets_dir()
+    assert where == own / "attached" and where.parent != short
+    assert own.stat().st_mode & 0o777 == 0o700
+    assert where.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_folder_open_to_others_or_linked_is_refused(
+    short: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Somebody who made the folder first, open or as a link, gets no socket in it."""
+    from agent_runtimes.commands.session_attach import sockets_dir
+
+    monkeypatch.setattr(tempfile, "tempdir", str(short))
+    own = short / f"datalayer-{os.getuid()}"
+    own.mkdir(mode=0o700)
+    own.chmod(0o777)
+    with pytest.raises(ValueError, match="not a folder of your own"):
+        sockets_dir()
+    own.rmdir()
+    elsewhere = short / "elsewhere"
+    elsewhere.mkdir(mode=0o700)
+    own.symlink_to(elsewhere)
+    with pytest.raises(ValueError, match="not a folder of your own"):
+        sockets_dir()
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_a_bridge_under_a_long_home_folder_serves_and_is_asked(
+    short: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A home folder too long for a socket: the bridge serves in the short folder, and `wait` asks it there."""
+    from agent_runtimes.commands.session_attach import sockets_dir
+    from agent_runtimes.commands.sessions import app
+
+    home = tmp_path / ("a-long-home-folder-" * 8)
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
+    # A socket under the home folder would be too long for the system.
+    assert len(str(attach_module.waits_path(home / ".datalayer", SESSION))) > 108
+
+    async def run() -> Any:
+        bridge = _bridge([Proved(0, [])], Runtime())
+        at = attach_module.waits_path(sockets_dir(), SESSION)
+        server = await bridge.serve_waits(sockets_dir())
+        assert at.stat().st_mode & 0o777 == 0o600
+        bridge.heard(_mention("m7"))
+        try:
+            return await asyncio.to_thread(
+                CliRunner().invoke, app, ["wait", "--session", ADDRESS, "--context"]
+            )
+        finally:
+            server.close()
+
+    said = asyncio.run(run())
+    assert said.exit_code == 0, said.stderr
+    assert "Mention m7" in said.stdout
+
+
+def test_attach_serves_its_socket_in_the_short_folder(cli: Cli) -> None:
+    """The command says the folder the bridge serves in: the user's runtime folder."""
+    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 0, done.stderr
+    assert cli.waits_in == cli.runtime_dir / "datalayer" / "attached"
+
+
+def test_a_runtime_folder_too_long_is_refused_in_a_sentence(
+    cli: Cli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No traceback: the sentence says what to set."""
+    far = cli.runtime_dir / ("a-long-runtime-folder-" * 5)
+    far.mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(far))
+    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 1 and cli.waits_in is None
+    said = " ".join(done.stderr.split())
+    assert "is too long for a local socket" in said and "XDG_RUNTIME_DIR" in said
+    assert "Traceback" not in said
+    waited = cli.run("wait")
+    assert waited.exit_code == 1 and "is too long for a local socket" in waited.stderr
 
 
 NOT_APPROVED = invites.InvitesRefused("No key of this machine is approved.", 404)

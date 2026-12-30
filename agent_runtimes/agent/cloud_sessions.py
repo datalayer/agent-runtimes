@@ -28,7 +28,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
-from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent, session_kind
+from agent_runtimes.agents.session_kinds import (
+    agentspec_uid_of_runtime_agent,
+    session_kind,
+)
 
 #: Where Runtimes serves the Operator's sessions API.
 SESSIONS_PATH = "/api/runtimes/v1/sessions"

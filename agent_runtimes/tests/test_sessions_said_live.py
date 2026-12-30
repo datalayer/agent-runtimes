@@ -425,3 +425,63 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
     assert heard == [("http://rt", "tok", "S1")]
     assert printed == ["🦊 ada: Ada joins in", "agent: Hello Ada"]
     assert mentionable == ["S1"]
+
+
+def test_a_name_on_no_list_is_what_an_away_attached_agent_is_named() -> None:
+    """`agent sessions join --say "@team-local …"` while team-local is away:
+    it is on no list of who may be mentioned, so it is no agent the post
+    waits an answer of; it is a name whose refusal is listened for."""
+    from agent_runtimes.commands import sessions as command
+
+    assert command.unlisted_names("@team-codex and @Team-Local, hi", [CODEX]) == [
+        "team-local"
+    ]
+    assert command.unlisted_names("@team-codex hi", [CODEX, LOCAL]) == []
+    assert command.unlisted_names("no name here", [CODEX]) == []
+
+
+def test_a_post_naming_an_away_attached_agent_prints_why_it_was_not_run(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The runtime tells the poster alone, at once, that an attached agent
+    that is away was not run: `join --say` prints that sentence, nothing
+    else of what the socket yields, and waits no longer than its quiet."""
+    import queue
+
+    from agent_runtimes.commands import sessions as command
+
+    heard: Any = queue.Queue()
+    for body in [
+        _said("u1", "user", "@team-local hi", "bob", author={**ADA, "uid": "bob"}),
+        {
+            **_said(
+                "n1",
+                "assistant",
+                "@team-local is not attached now: it was not run.",
+                "bob",
+            ),
+            "only_for": "bob",
+        },
+        _said("o1", "user", "Another person's words", "ada", author=ADA),
+    ]:
+        heard.put(body)
+    started = time.monotonic()
+    command.told_refusals(heard, "bob", quiet_s=0.3)
+    assert time.monotonic() - started < 3
+    assert capsys.readouterr().out.splitlines() == [
+        "agent: @team-local is not attached now: it was not run."
+    ]
+
+
+def test_a_post_naming_nobody_known_waits_its_quiet_and_says_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A plain `@word` is refused by nobody: the wait ends by itself."""
+    import queue
+
+    from agent_runtimes.commands import sessions as command
+
+    started = time.monotonic()
+    command.told_refusals(queue.Queue(), "bob", quiet_s=0.2)
+    assert 0.2 <= time.monotonic() - started < 2
+    assert capsys.readouterr().out == ""
