@@ -58,9 +58,10 @@ describe('quota rules', () => {
           scope: 'installation',
         },
         'this server',
+        '@Books',
       ),
     ).toBe(
-      'This agent has answered 600 questions this hour for this server, its limit. Ask again after 11:00 UTC.',
+      '@Books has answered 600 questions this hour for this server, its limit. Ask again after 11:00 UTC.',
     );
   });
 });

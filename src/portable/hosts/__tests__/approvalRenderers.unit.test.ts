@@ -38,10 +38,35 @@ const of = (
   ...example,
   ...overrides,
 });
+/** Shown by an app a person brought, under its own name. */
+const shownBy = (presentation: ApprovalPresentation) =>
+  renderApproval(presentation, '@Books');
 
 describe('typed approval renderers', () => {
+  it('names the app that shows it, never a shared one', () => {
+    const unknown = renderApproval(
+      of({ tool_name: 'launch_rocket', action_class: 'unknown' }),
+      '@Books',
+    );
+    expect(unknown.reasons).toEqual([
+      '@Books does not know this action: it is decided in Datalayer.',
+    ]);
+    const extra = renderApproval(
+      of({
+        tool_name: 'send_email',
+        action_class: 'send',
+        arguments: { secret_door: 1 },
+      }),
+      'Datalayer Exercise',
+    );
+    expect(extra.reasons.join(' ')).toContain(
+      'Datalayer Exercise does not know how to show secret_door of this action',
+    );
+    expect(JSON.stringify([unknown, extra])).not.toContain('@Datalayer');
+  });
+
   it('shows a mail whole: every recipient, the subject, the whole body', () => {
-    const shown = renderApproval(
+    const shown = shownBy(
       of({
         arguments: {
           bcc: ['audit@example.com'],
@@ -70,7 +95,7 @@ describe('typed approval renderers', () => {
       { body: 'x', to: 'a@example.com' },
       { subject: 's', to: 'a@example.com' },
     ]) {
-      expect([args, renderApproval(of({ arguments: args })).complete]).toEqual([
+      expect([args, shownBy(of({ arguments: args })).complete]).toEqual([
         args,
         false,
       ]);
@@ -78,7 +103,7 @@ describe('typed approval renderers', () => {
   });
 
   it('fails closed on an argument the renderer does not know', () => {
-    const shown = renderApproval(
+    const shown = shownBy(
       of({ arguments: { ...example.arguments, forward_to: 'x@example.com' } }),
     );
     expect(shown.complete).toBe(false);
@@ -97,7 +122,7 @@ describe('typed approval renderers', () => {
     'keeps a %s action to Datalayer, even when the server would let a host decide',
     actionClass => {
       expect(
-        renderApproval(
+        shownBy(
           of({ action_class: actionClass, tool_name: `${actionClass}_thing` }),
         ),
       ).toMatchObject({ complete: false, renderer: 'datalayer-only' });
@@ -106,7 +131,7 @@ describe('typed approval renderers', () => {
 
   it('decides mail only: a send that is not mail fails closed', () => {
     expect(
-      renderApproval(
+      shownBy(
         of({
           action_class: 'send',
           arguments: { channel: '#x', text: 'hi' },
@@ -114,12 +139,8 @@ describe('typed approval renderers', () => {
         }),
       ),
     ).toMatchObject({ complete: false, renderer: 'none' });
-    expect(renderApproval(of({ tool_name: 'send_message' })).renderer).toBe(
-      'none',
-    );
-    expect(renderApproval(of({ tool_name: 'gmailSend' })).renderer).toBe(
-      'mail',
-    );
+    expect(shownBy(of({ tool_name: 'send_message' })).renderer).toBe('none');
+    expect(shownBy(of({ tool_name: 'gmailSend' })).renderer).toBe('mail');
   });
 
   it('holds the mail words to contracts.json', () => {
@@ -154,7 +175,7 @@ describe('typed approval renderers', () => {
       });
 
     it('shows the company, its words, every term and the exact revision', () => {
-      const shown = renderApproval(pap({}));
+      const shown = shownBy(pap({}));
       expect(shown.renderer).toBe('pap-confirm');
       expect(shown.complete).toBe(true);
       expect(shown.fields).toEqual([
@@ -170,12 +191,12 @@ describe('typed approval renderers', () => {
         { label: 'What it does', value: 'write' },
       ]);
       expect(
-        renderApproval(pap({ was: { revision: 'rev_2', terms: {} } })).fields,
+        shownBy(pap({ was: { revision: 'rev_2', terms: {} } })).fields,
       ).toContainEqual({ label: 'Replaces revision', value: 'rev_2' });
     });
 
     it('knows the retry and never shows it: it holds the request body', () => {
-      const shown = renderApproval(pap({}));
+      const shown = shownBy(pap({}));
       expect(shown.complete).toBe(true);
       expect(JSON.stringify(shown)).not.toContain('held-in-the-request');
       expect(JSON.stringify(shown)).not.toContain('openapi');
@@ -192,15 +213,13 @@ describe('typed approval renderers', () => {
         'digest',
         'differences',
       ]) {
-        const shown = renderApproval(pap({ [missing]: undefined }));
+        const shown = shownBy(pap({ [missing]: undefined }));
         expect(shown.complete).toBe(false);
       }
-      expect(renderApproval(pap({ revision: 3 })).complete).toBe(false);
-      expect(renderApproval(pap({ only_the_person: true })).complete).toBe(
-        false,
-      );
-      expect(renderApproval(pap({ terms: ['a'] })).complete).toBe(false);
-      expect(renderApproval(pap({ secret_door: 1 })).complete).toBe(false);
+      expect(shownBy(pap({ revision: 3 })).complete).toBe(false);
+      expect(shownBy(pap({ only_the_person: true })).complete).toBe(false);
+      expect(shownBy(pap({ terms: ['a'] })).complete).toBe(false);
+      expect(shownBy(pap({ secret_door: 1 })).complete).toBe(false);
     });
 
     it("knows the gateway names, with or without a prefix, and the contract's keys", () => {

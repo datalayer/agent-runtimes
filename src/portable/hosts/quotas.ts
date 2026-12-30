@@ -103,10 +103,13 @@ export function quotaEntries(
 /**
  * Words for a refusal, said privately. `installation` names the host's
  * installation as its people say it: "this workspace", "this server".
+ * `self` is how the host names the app that says it: every app is one a
+ * person brought, under its own name (a mention of its bot, its name).
  */
 export function quotaWords(
   taken: Extract<QuotaTaken, { ok: false }>,
   installation: string,
+  self: string,
 ): string {
   const whose: Record<QuotaScope, string> = {
     application: 'this application',
@@ -115,7 +118,7 @@ export function quotaWords(
     user: 'you',
   };
   const at = taken.resetsAt.toISOString().slice(11, 16);
-  return `This agent has answered ${taken.limit} questions this hour for ${whose[taken.scope]}, its limit. Ask again after ${at} UTC.`;
+  return `${self} has answered ${taken.limit} questions this hour for ${whose[taken.scope]}, its limit. Ask again after ${at} UTC.`;
 }
 
 export type QuotaTake =

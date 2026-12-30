@@ -50,22 +50,25 @@ export function readPapPurchase(
   toolName: string,
   args: Record<string, unknown>,
 ): RenderedAction {
-  return renderApproval({
-    version: 1,
-    approval_id: 'chat',
-    status: 'pending',
-    owner_uid: '',
-    tool_name: toolName,
-    action_class: 'financial',
-    session_uid: '',
-    fields: [],
-    arguments: args,
-    secret_fields: [],
-    complete: false,
-    host_may_decide: false,
-    reasons: [],
-    digest: '0'.repeat(64),
-  });
+  return renderApproval(
+    {
+      version: 1,
+      approval_id: 'chat',
+      status: 'pending',
+      owner_uid: '',
+      tool_name: toolName,
+      action_class: 'financial',
+      session_uid: '',
+      fields: [],
+      arguments: args,
+      secret_fields: [],
+      complete: false,
+      host_may_decide: false,
+      reasons: [],
+      digest: '0'.repeat(64),
+    },
+    'Datalayer',
+  );
 }
 
 /** The lists of products an operation's terms or result may carry, by their usual names. */
