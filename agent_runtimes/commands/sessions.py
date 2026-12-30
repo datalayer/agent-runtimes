@@ -75,6 +75,10 @@ class RuntimeNotRunning(SessionsRefused):
     """A runtime of yours that is not running: it has no address to reach."""
 
 
+class RuntimeGone(SessionsRefused):
+    """A session's runtime that Datalayer has no more: nothing to resume."""
+
+
 class SessionNotLive(SessionsRefused):
     """A session the Operator holds no more (ended, or never yours): no runtime answers for it."""
 
@@ -205,14 +209,55 @@ def _runtime_of_cloud_session(
     return str(runs_on.get("uid") or ""), found
 
 
+def _says_404(said: str) -> bool:
+    """Whether what the runtimes client said of a read is Runtimes' 404."""
+    return "status=404" in said or "HTTP 404" in said
+
+
+def _gone(runtime_uid: str) -> str:
+    return (
+        f"Runtime {runtime_uid} is not running now: Datalayer has no runtime "
+        "of that uid any more."
+    )
+
+
+def _why_not_running(token: str, agent_uid: str) -> str:
+    """Why an agent of yours does not run now, as its always-on record says
+    it (``waiting: It has spent 100 of its 100 credits for today``), or
+    ``""`` when it is not known: read from your deployments, once, when a
+    session's runtime was not reached.
+    """
+    from agent_runtimes.client.agent_client import AgentClient
+    from agent_runtimes.commands.agent_list import _hosted_by
+
+    try:
+        records = _hosted_by(AgentClient(api_key=token)).records()
+    except Exception:  # noqa: BLE001 - unknown is said as unknown
+        return ""
+    for deployment in records:
+        if str(deployment.get("agent_uid") or "").upper() != agent_uid.upper():
+            continue
+        record = deployment.get("always_on_record") or {}
+        state = str(record.get("state") or "").strip()
+        why = " ".join(str(record.get("why") or "").split()).rstrip(".")
+        if state and state != "running":
+            return f"{state}: {why}" if why else state
+    return ""
+
+
 def _runtime_base_of(token: str, runtime_uid: str) -> str:
     """Where a runtime on Datalayer serves its own routes, read from Runtimes
     (``GET /api/runtimes/v1/runtimes/{uid}``, its ingress) with the person's token.
 
     Raises
     ------
+    RuntimeNotRunning
+        It has no address (not running).
+    RuntimeGone
+        Runtimes has no such runtime (it answered 404): said in a sentence,
+        without the answer's body.
     SessionsRefused
-        When Runtimes does not answer it, or it has no address (not running).
+        When Runtimes does not answer it.
     """
     import logging
 
@@ -228,12 +273,16 @@ def _runtime_base_of(token: str, runtime_uid: str) -> str:
     try:
         answer = AgentClient(api_key=token).runtimes.get(runtime_uid)
     except Exception as error:  # noqa: BLE001 - said in a sentence
+        if _says_404(str(error)):
+            raise RuntimeGone(_gone(runtime_uid)) from None
         raise SessionsRefused(
             f"Runtime {runtime_uid} could not be read: {error}"
         ) from None
     finally:
         said_by_client.setLevel(level)
     if not answer.get("success", True) or not isinstance(answer.get("runtime"), dict):
+        if _says_404(str(answer.get("message") or "")):
+            raise RuntimeGone(_gone(runtime_uid))
         raise SessionsRefused(
             f"Runtime {runtime_uid} could not be read: {answer.get('message') or 'no answer'}."
         )
@@ -939,6 +988,7 @@ def reached_session(
         if _on_a_runtime(server) or not token:
             raise
         why = refused
+    not_running: List[SessionsRefused] = []
 
     def kept() -> Tuple[Any, Optional[Dict[str, Any]]]:
         conversation = _cloud(kept_conversation(token, str(parsed)))
@@ -961,7 +1011,17 @@ def reached_session(
             else:
                 try:
                     base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
-                except RuntimeNotRunning:
+                except (RuntimeNotRunning, RuntimeGone):
+                    # Said in a sentence when Datalayer keeps nothing of it to read.
+                    reason = _why_not_running(token, parsed.agent_uid)
+                    not_running.append(
+                        SessionsRefused(
+                            f"The agent of session {parsed} is not running now"
+                            + (f" ({reason})" if reason else "")
+                            + ": nothing is posted in it until it runs again "
+                            f"(`agent get {parsed.agent_uid}` says its state)."
+                        )
+                    )
                     return None, None
             return runtime_place(base, parsed.agent_uid, token), None
         return None, None
@@ -970,7 +1030,7 @@ def reached_session(
         place, conversation = step()
         if place is not None or conversation is not None:
             return place, conversation
-    raise why
+    raise not_running[0] if not_running else why
 
 
 def said_text(content: Any) -> str:
