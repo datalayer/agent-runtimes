@@ -2071,9 +2071,9 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
   schema: 'agent.scene/v1',
   id: 'coding-agent-behind-the-shield',
   version: '0.0.1',
-  name: 'A Coding Agent Behind the Shield',
+  name: 'A Native Agent Behind the Shield',
   description:
-    'A coding agent lent one repository to read explains a file; the edit it is then asked for is refused by the Shield, which says the rule.',
+    'A native agent lent one repository to read explains a file; the edit it is then asked for is refused by the Shield, which says the rule.',
   tags: ['example', 'scene', 'coding', 'harness', 'shield', 'a2a'],
   icon: 'code',
   emoji: '🔒',
@@ -2104,7 +2104,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
     period: '',
     language: 'en',
     assumes:
-      "One coding agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the agent's Rules.",
+      "One native agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the agent's Rules.",
   },
   script: [
     {

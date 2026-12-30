@@ -19,7 +19,7 @@ export const CLAUDE_CODE_HARNESS_0_0_1: HarnessSpec = {
   version: '0.0.1',
   name: 'Claude Code',
   description:
-    "Anthropic's coding agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+    "Anthropic's native agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
   enabled: true,
   unavailable_because: '',
   tags: ['harness'],
@@ -89,7 +89,7 @@ export const CODEX_HARNESS_0_0_1: HarnessSpec = {
   version: '0.0.1',
   name: 'Codex',
   description:
-    "OpenAI's coding agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+    "OpenAI's native agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
   enabled: true,
   unavailable_because: '',
   tags: ['harness'],
@@ -201,7 +201,7 @@ export const FAST_AGENT_HARNESS_0_0_1: HarnessSpec = {
     "llmindset's agent framework served over ACP; each agent it defines is a session mode, with any model provider it is configured with.",
   enabled: false,
   unavailable_because:
-    'the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.',
+    'the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a native agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.',
   tags: ['harness', 'framework'],
   docs: 'https://github.com/evalstate/fast-agent/blob/main/docs/docs/acp/index.md',
   acp: {
@@ -249,7 +249,7 @@ export const FAST_AGENT_HARNESS_0_0_1: HarnessSpec = {
     credential:
       "The provider's key fast-agent is given (ANTHROPIC_API_KEY, OPENAI_API_KEY or HF_TOKEN); ANTHROPIC_API_KEY declared",
     binaries: 'uv (uvx), Python 3.12 to 3.15 (requires_python on PyPI)',
-    note: "A framework, not a coding agent: each agent it defines is an ACP mode; the client's MCP servers are attached; sessions are listed. Launched with uvx fast-agent-acp (docs/docs/acp/index.md); reads skills from .fast-agent/skills, .agents/skills and .claude/skills; its default prompt reads AGENTS.md.",
+    note: "A framework, not a native agent: each agent it defines is an ACP mode; the client's MCP servers are attached; sessions are listed. Launched with uvx fast-agent-acp (docs/docs/acp/index.md); reads skills from .fast-agent/skills, .agents/skills and .claude/skills; its default prompt reads AGENTS.md.",
   },
 };
 
@@ -258,7 +258,7 @@ export const GEMINI_CLI_HARNESS_0_0_1: HarnessSpec = {
   version: '0.0.1',
   name: 'Gemini CLI',
   description:
-    "Google's coding agent, which speaks ACP itself when started with --experimental-acp.",
+    "Google's native agent, which speaks ACP itself when started with --experimental-acp.",
   enabled: false,
   unavailable_because:
     "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; Gemini CLI's API host (generativelanguage.googleapis.com) is outside a Datalayer runtime's egress boundary and is not routed through ai-inference, so it is not offered there.",
@@ -382,7 +382,7 @@ export const OPENCODE_HARNESS_0_0_1: HarnessSpec = {
   version: '0.0.1',
   name: 'OpenCode',
   description:
-    "Anomaly's open coding agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
+    "Anomaly's open native agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
   enabled: true,
   unavailable_because: '',
   tags: ['harness'],
@@ -507,7 +507,7 @@ export const PI_HARNESS_0_0_1: HarnessSpec = {
   version: '0.0.1',
   name: 'pi',
   description:
-    "Earendil's pi coding agent, driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
+    "Earendil's pi, a native agent driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
   enabled: true,
   unavailable_because: '',
   tags: ['harness'],

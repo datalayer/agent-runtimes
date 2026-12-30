@@ -669,7 +669,7 @@ BUY_FROM_A_SHOP_TEAM_SPEC_0_0_1 = TeamSpec(
 CODING_AGENTS_TEAM_SPEC_0_0_1 = TeamSpec(
     id="coding-agents",
     version="0.0.1",
-    name="Coding Agents",
+    name="Native Agents",
     description="Claude Code writes the change and OpenCode reviews it, each behind the Shield: a supervisor delegates to them over ACP with a budget, a deadline and the files it may touch, and reads back their plans and their diffs.",
     tags=["coding", "harness", "review"],
     enabled=True,
@@ -684,7 +684,7 @@ CODING_AGENTS_TEAM_SPEC_0_0_1 = TeamSpec(
         ref="",
         model="bedrock:us.anthropic.claude-sonnet-5-5",
         goal="Split the request into a change and its review: hand the change to the Coder with the files it may touch, then the diff to the Reviewer, and answer with the change and what the review found.",
-        instructions="You lead two coding agents. Hand the change to the Coder with the files it may touch and a deadline, wait for its diff, hand the diff to the Reviewer, and answer with the change and the review. Never edit a file yourself.",
+        instructions="You lead two native agents. Hand the change to the Coder with the files it may touch and a deadline, wait for its diff, hand the diff to the Reviewer, and answer with the change and the review. Never edit a file yourself.",
         approval="auto",
         can_terminate=True,
     ),
