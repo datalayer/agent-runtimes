@@ -36,6 +36,11 @@ import type { ToolDefinition, ToolExecutionResult } from '../types/tools';
 import { generateMessageId, createAssistantMessage } from '../types/messages';
 import { runtimeSocketUrl } from '../hooks/ownRoutes';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
+import {
+  decisionOfToolResult,
+  permissionOutcome,
+  type PermissionDecision,
+} from './acpPermission';
 
 /**
  * Session update type discriminator
@@ -305,6 +310,10 @@ export class ACPAdapter extends BaseProtocolAdapter {
         return;
       }
 
+      // A permission request waiting is answered cancelled first, as ACP
+      // asks of a client that cancels a prompt turn.
+      this.cancelPermission();
+
       // A notification, as the ACP schema makes session/cancel: no id and no
       // answer. The running prompt answers with stopReason "cancelled".
       const cancelNotification = {
@@ -420,45 +429,52 @@ export class ACPAdapter extends BaseProtocolAdapter {
       timestamp: new Date(),
     });
 
-    // ACP handles tool results through the permission response flow
-    // If there's a pending permission, respond to it
-    if (this.pendingPermission) {
-      this.grantPermission();
+    // The answer to the permission request of this call, and of no other:
+    // an approval only when the result says so.
+    if (this.pendingPermission?.toolCall.toolCallId === toolCallId) {
+      this.answerPermission(decisionOfToolResult(result));
     }
   }
 
   /**
-   * Grant permission (respond to session/request_permission)
+   * Grant permission (respond to session/request_permission): the option
+   * named, or the one that allows the call once.
    */
   grantPermission(optionId?: string): void {
-    if (this.pendingPermission) {
-      const selectedOptionId =
-        optionId || this.pendingPermission.options[0]?.optionId || 'allow';
-
-      this.sendResponse(this.pendingPermission.requestId, {
-        outcome: {
-          outcome: 'selected',
-          optionId: selectedOptionId,
-        },
-      });
-
-      this.pendingPermission = null;
-    }
+    this.answerPermission('approve', optionId);
   }
 
   /**
-   * Deny permission (respond with cancelled)
+   * Reject permission: the option that rejects the call once.
    */
-  denyPermission(): void {
-    if (this.pendingPermission) {
-      this.sendResponse(this.pendingPermission.requestId, {
-        outcome: {
-          outcome: 'cancelled',
-        },
-      });
+  rejectPermission(): void {
+    this.answerPermission('reject');
+  }
 
-      this.pendingPermission = null;
+  /**
+   * Cancel the permission request (respond with cancelled).
+   */
+  cancelPermission(): void {
+    this.answerPermission('cancel');
+  }
+
+  /**
+   * Answer the pending permission request with the person's decision.
+   */
+  private answerPermission(
+    decision: PermissionDecision,
+    optionId?: string,
+  ): void {
+    if (!this.pendingPermission) {
+      return;
     }
+    const outcome = permissionOutcome(
+      this.pendingPermission.options,
+      decision,
+      optionId,
+    );
+    this.sendResponse(this.pendingPermission.requestId, { outcome });
+    this.pendingPermission = null;
   }
 
   /**

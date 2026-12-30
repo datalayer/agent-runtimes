@@ -383,8 +383,9 @@ function ACPChat() {
     isStreaming,
     streamingContent,
     pendingPermission, // A tool call waiting for the person's choice
-    grantPermission,
-    denyPermission,
+    grantPermission,   // The option named, or the one that allows the call once
+    rejectPermission,  // The option that rejects the call once
+    cancelPermission,  // The request is cancelled
     connect,
     disconnect,
   } = useAcp({

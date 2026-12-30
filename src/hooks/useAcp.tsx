@@ -28,6 +28,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runtimeSocketUrl } from './ownRoutes';
 import { useLatestRef } from './runtimeAuth';
+import {
+  permissionOutcome,
+  type PermissionDecision,
+} from '../protocols/acpPermission';
 
 // Import from official ACP SDK
 import {
@@ -157,7 +161,8 @@ export interface UseAcpReturn {
   // Permissions
   pendingPermission: PendingPermission | null;
   grantPermission: (optionId?: string) => void;
-  denyPermission: () => void;
+  rejectPermission: () => void;
+  cancelPermission: () => void;
 
   // Utilities
   clearMessages: () => void;
@@ -677,19 +682,15 @@ export function useAcp(options: UseAcpOptions): UseAcpReturn {
     [session, sendRequest],
   );
 
-  // Grant permission (respond to session/request_permission with selected option)
-  const grantPermission = useCallback(
-    (optionId?: string) => {
+  const answerPermission = useCallback(
+    (decision: PermissionDecision, optionId?: string) => {
       if (pendingPermission) {
-        // Per ACP spec, respond with RequestPermissionResponse
-        // Use the first option if no optionId specified
-        const selectedOptionId =
-          optionId || pendingPermission.options[0]?.optionId || 'allow';
         sendResponse(pendingPermission.requestId, {
-          outcome: {
-            outcome: 'selected',
-            optionId: selectedOptionId,
-          },
+          outcome: permissionOutcome(
+            pendingPermission.options,
+            decision,
+            optionId,
+          ),
         });
         setPendingPermission(null);
       }
@@ -697,18 +698,23 @@ export function useAcp(options: UseAcpOptions): UseAcpReturn {
     [pendingPermission, sendResponse],
   );
 
-  // Deny permission (respond to session/request_permission with cancelled outcome)
-  const denyPermission = useCallback(() => {
-    if (pendingPermission) {
-      // Per ACP spec, respond with cancelled outcome
-      sendResponse(pendingPermission.requestId, {
-        outcome: {
-          outcome: 'cancelled',
-        },
-      });
-      setPendingPermission(null);
-    }
-  }, [pendingPermission, sendResponse]);
+  // Grant permission: the option named, or the one that allows the call once.
+  const grantPermission = useCallback(
+    (optionId?: string) => answerPermission('approve', optionId),
+    [answerPermission],
+  );
+
+  // Reject permission: the option that rejects the call once.
+  const rejectPermission = useCallback(
+    () => answerPermission('reject'),
+    [answerPermission],
+  );
+
+  // Cancel the permission request (respond with the cancelled outcome).
+  const cancelPermission = useCallback(
+    () => answerPermission('cancel'),
+    [answerPermission],
+  );
 
   // Clear messages
   const clearMessages = useCallback(() => {
@@ -779,7 +785,8 @@ export function useAcp(options: UseAcpOptions): UseAcpReturn {
     // Permissions
     pendingPermission,
     grantPermission,
-    denyPermission,
+    rejectPermission,
+    cancelPermission,
 
     // Utilities
     clearMessages,
