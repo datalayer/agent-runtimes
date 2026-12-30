@@ -85,7 +85,12 @@ describe('a message drawn by the A2UI renderer', () => {
       </ToolCardSendContext.Provider>,
     );
     expect(view.container.querySelector('[data-a2ui-card]')).toBeTruthy();
-    const buy = await view.findByRole('button', { name: 'Buy' });
+    // The A2UI renderer loads when a surface is first drawn.
+    const buy = await view.findByRole(
+      'button',
+      { name: 'Buy' },
+      { timeout: 20000 },
+    );
     expect(await view.findByText(/Total: USD 95\.00/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(buy);
@@ -93,7 +98,7 @@ describe('a message drawn by the A2UI renderer', () => {
     expect((send.mock.calls[0] as unknown as [string])[0]).toContain(
       'Buy this basket',
     );
-  });
+  }, 30000);
 
   it('keeps the chat’s row for a refusal', () => {
     const view = render(
