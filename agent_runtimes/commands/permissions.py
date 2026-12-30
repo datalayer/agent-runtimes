@@ -8,7 +8,7 @@ an agent may load (``skills``) and which guards must run or are turned off
 (``guards``), in IAM; agent-runtimes applies the strictest of them
 (:mod:`agent_runtimes.guardrails.agent_permissions`). ``show`` reads them
 with your credentials and says each, with the level that said it; with
-``--harness``, what applies to an agent on a coding-agent harness through
+``--harness``, what applies to an agent on a native agent harness through
 the Shield's proxy, and what of that harness's steps the Shield does not see;
 with ``--agent``, what applies to one agent: the layers of the one entity it
 runs as, then its own, and the Shield's documents in force for it.
@@ -69,7 +69,7 @@ def _levels(levels: list[str]) -> str:
 
 
 def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
-    """What applies to an agent on a coding-agent harness, through the Shield's proxy.
+    """What applies to an agent on a native agent harness, through the Shield's proxy.
 
     Its skills and guards rules become documents of the policy the proxy
     enforces (:mod:`agent_runtimes.guardrails.harness_permissions`); what

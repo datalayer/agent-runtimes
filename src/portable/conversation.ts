@@ -307,7 +307,7 @@ function noted(state: ConversationState, event: AgUiEvent): ConversationState {
 }
 
 /**
- * A coding agent's row said again while it runs (the runtime's AG-UI
+ * A native agent's row said again while it runs (the runtime's AG-UI
  * stream, `agent_runtimes.transports.agui_stream`): a terminal's output so
  * far rides it in `_meta["reactor.ui/display"]`.
  */

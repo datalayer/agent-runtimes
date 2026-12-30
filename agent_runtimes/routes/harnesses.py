@@ -10,7 +10,7 @@ out — with its terms, its register entry (the adapter pinned, the
 credential it takes, the binaries it needs), its capabilities table and its
 ACP launch. ``GET /api/v1/harnesses/{id}`` answers one; a harness of the
 register's listed tier, or none at all, is refused in a sentence (404).
-An editor reads it before it starts a coding agent on a local runtime,
+An editor reads it before it starts a native agent on a local runtime,
 instead of parsing the command's table.
 """
 

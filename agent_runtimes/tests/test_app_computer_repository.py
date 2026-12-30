@@ -8,7 +8,7 @@ repository's URL and pinned revision, the workspace's HEAD and the lines of
 ``git status --porcelain`` — never a file's contents — to whoever may see the
 agent's computer: a deployment's owner and its agent's editors,
 as ai-agents answers; nobody it acts for. What a nightly rehearsal reads to
-know that the coding agent left the repository as it was lent.
+know that the native agent left the repository as it was lent.
 """
 
 import subprocess

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A coding agent attached to a session: invite, attach, wait.
+"""An agent attached to a session: invite, attach, wait.
 
 ai-agents and the runtime are mocked: the invites' routes answer as
 ai-agents does, the session's socket hands mentions, and its messages route

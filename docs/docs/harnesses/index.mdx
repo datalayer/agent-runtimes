@@ -6,7 +6,7 @@ title: Harnesses
 # Harnesses
 
 A **harness** is an agent program driven over the
-[Agent Client Protocol](https://agentclientprotocol.com) (ACP): a coding agent
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP): a native agent
 you already know. **Four are offered today**: **Claude
 Code**, **Codex**, **OpenCode** and **pi**. Four more are described in the
 catalogue and not offered — Gemini CLI, fast-agent, goose, OpenHands — each
@@ -140,7 +140,7 @@ unknown is not in the catalogue. The entries, in short:
 | Gemini CLI | no | `@google/gemini-cli` 0.64.0 `--experimental-acp`, Apache-2.0, Node 20+ | `GEMINI_API_KEY`, or a Google login on Code Assist Standard or Enterprise | API key only | The individuals tier [stopped being served on 18 June 2026](https://developers.google.com/gemini-code-assist/resources/privacy-notice-gemini-code-assist-individuals). Not offered: its API host is outside a runtime pod's boundary, not routed through ai-inference, unfunded |
 | goose | no | `goose acp`, goose 1.54.0, Apache-2.0 | the provider's key (`GOOSE_PROVIDER`) | permitted | Open source, no vendor terms of its own. Not offered: a binary of its own release, not in the runtime image, not drilled |
 | OpenHands | no | `openhands` 1.16.0 `acp --override-with-envs`, MIT | `LLM_API_KEY` | permitted | Open source. Not offered: a Python tool the runtime image does not carry, not drilled |
-| fast-agent | no | `fast-agent-acp` 0.10.45 (uvx), Apache-2.0 | the provider's key | permitted | Open source; a framework, not a coding agent. Not offered: a Python tool the runtime image does not carry, not drilled |
+| fast-agent | no | `fast-agent-acp` 0.10.45 (uvx), Apache-2.0 | the provider's key | permitted | Open source; a framework, not a native agent. Not offered: a Python tool the runtime image does not carry, not drilled |
 | custom | no | the organization's own | the organization's own | the organization's own | Not launchable from the shared catalogue |
 
 Claude Code's and Codex's *API key only* entries were written for a person's own

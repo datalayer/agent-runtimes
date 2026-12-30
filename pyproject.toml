@@ -68,7 +68,7 @@ dependencies = [
     # process holds it (`held_by`), which the local sessions rule reads.
     # 1.1.10: a team in one session (`agent_teams.mentions`): who may be
     # named, a mention routed and quoted, its answer posted back, the A2A
-    # extension, and a coding agent invited into a session. This runtime
+    # extension, and a native agent invited into a session. This runtime
     # is its host (`sessions.team_host`).
     # 1.1.11: a mention is handed over with a mention token ai-agents
     # signs, verified here with its published keys (the `mentions` extra:

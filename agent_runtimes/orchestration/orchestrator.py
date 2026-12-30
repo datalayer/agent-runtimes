@@ -3,7 +3,7 @@
 
 """The orchestrator as one agent, with a tree of executions behind it.
 
-It is registered on the ACP route as any agent is, so an IDE or a coding
+It is registered on the ACP route as any agent is, so an IDE or a native
 agent sees one agent. Each turn is a root execution: the prompt is delegated,
 as the person the connection is, to the agent this orchestrator was
 registered with, and that agent's worker asks the control plane for its

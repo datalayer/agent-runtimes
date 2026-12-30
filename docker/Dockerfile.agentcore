@@ -15,7 +15,7 @@
 # the build instead of being compiled, so the image needs no compiler.
 #
 # Kept lean compared with Dockerfile.agent-runtime: no Node.js (so neither the
-# npm MCP servers nor the ACP adapters of the coding-agent harnesses), no
+# npm MCP servers nor the ACP adapters of the native agent harnesses), no
 # Chromium, no memory extra. Those agentspecs are not served by this image.
 
 ARG PYTHON_VERSION=3.11

@@ -55,7 +55,7 @@ These examples demonstrate the Datalayer Client and runtime workflows.
 
 ## The Shield
 
-- 🛡️ [A coding agent behind the Shield](./shield/README.md): on the local runtime (`agent --harness`), the proxy driven from Python (`agent-shield run`), a rule tightened on a running session, the audit read back from the record, an orchestrator delegating to a coding agent over A2A and reading the diff — each on a fake agent with no key, Claude Code the same with one.
+- 🛡️ [A native agent behind the Shield](./shield/README.md): on the local runtime (`agent --harness`), the proxy driven from Python (`agent-shield run`), a rule tightened on a running session, the audit read back from the record, an orchestrator delegating to a native agent over A2A and reading the diff — each on a fake agent with no key, Claude Code the same with one.
 
 ## Additional Examples
 

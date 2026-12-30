@@ -5,7 +5,7 @@
 
 Anybody who may post in a session gets, in one bounded read, the agents
 ai-agents says they may open a session of (asked with their own token, held
-a while), and the coding agents attached to the session. Somebody the
+a while), and the agents attached to the session. Somebody the
 session is shared with to read gets a 403, anybody else a 404.
 """
 
@@ -167,7 +167,7 @@ def test_ai_agents_is_asked_once_with_the_posters_own_token(
 def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_same_answer(
     ai_agents: AiAgents,
 ) -> None:
-    """ai-agents lists a coding agent invited into S (``reach: invited``): never
+    """ai-agents lists a native agent invited into S (``reach: invited``): never
     offered to mention, read for the relay from the answer already read, and
     left out once the session's ledger holds it reached."""
 
@@ -296,7 +296,7 @@ def test_the_route_answers_who_may_post_and_refuses_a_reader(
 
 
 def _attached_row(name: str, mention: str, sponsor: str, tail: str) -> Dict[str, Any]:
-    """Say an attached coding agent as the session's ledger offers it."""
+    """Say an attached agent as the session's ledger offers it."""
     return {
         "agent_uid": f"01JATTACHED000000000000{tail}",
         "name": name,

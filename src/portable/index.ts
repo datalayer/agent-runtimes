@@ -199,7 +199,7 @@ export {
   replyAuthor,
   type ActionClass,
   type ProtocolDisplay,
-  // A coding agent's diff and terminal.
+  // A native agent's diff and terminal.
   DIFF_LINES_LIMIT,
   SHIELD_DIFF_TYPE,
   SHIELD_TERMINAL_TYPE,

@@ -1,6 +1,6 @@
 # The Shield, from Python and in the browser
 
-Examples of a coding agent — Claude Code, Codex, any agent speaking the
+Examples of a native agent — Claude Code, Codex, any agent speaking the
 [Agent Client Protocol](https://agentclientprotocol.com) — run behind the
 Shield. Each runs on a **fake
 agent** first: the ACP SDK agent the tests drill every harness on
@@ -25,7 +25,7 @@ Each script is run by `agent_runtimes/tests/test_the_shield_examples.py`,
 which asserts what it prints, and `docs/scripts/check_examples.py` checks
 that every script is named here and that what they import exists.
 
-## A coding agent on the local runtime
+## A native agent on the local runtime
 
 `harness_on_the_runtime.py` starts what `agent --harness <id>` starts: the
 runtime's server on this machine, the harness made at startup through the
@@ -224,7 +224,7 @@ The record of app-example: 21 entries
 The key appears nowhere in the record.
 ```
 
-## An orchestrator delegating to a coding agent over A2A
+## An orchestrator delegating to a native agent over A2A
 
 `delegate_to_a_harness.py` serves the fake agent behind the Shield as an A2A
 worker and delegates one objective to it with the orchestration adapter a

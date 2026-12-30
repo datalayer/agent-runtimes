@@ -4,7 +4,7 @@
  */
 
 /**
- * A coding agent behind the Shield, in the web chat.
+ * A native agent behind the Shield, in the web chat.
  *
  * The chat talks AG-UI to a local runtime whose agent is a harness: what the
  * agent changed is drawn as a **diff** in the file's language, what it ran
@@ -71,7 +71,7 @@ const ShieldHarnessExample: React.FC = () => {
             protocol="ag-ui"
             baseUrl={baseUrl}
             agentId={SHIELD_HARNESS_AGENT}
-            title="A coding agent behind the Shield"
+            title="A native agent behind the Shield"
             description="Its changes as diffs, its commands as terminals, what a rule asks first in the banner."
             showToolApprovalBanner
             suggestions={SHIELD_HARNESS_OPENERS}

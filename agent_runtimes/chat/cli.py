@@ -3042,7 +3042,7 @@ def _valued(label: str, value: object) -> str:
 def harness(as_json: bool = False) -> None:
     """List the harnesses of the catalogue, each with its terms.
 
-    A harness is a coding agent — Claude Code, Codex, OpenCode, pi
+    A harness is a native agent — Claude Code, Codex, OpenCode, pi
     — or any program speaking the Agent Client Protocol, run with
     `agent --harness <id>` in the directory you run from. A harness the
     catalogue describes and does not offer is listed last, with why.

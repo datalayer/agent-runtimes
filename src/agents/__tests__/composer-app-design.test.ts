@@ -465,7 +465,7 @@ describe('a UI part: a plugin, then a renderer per plugin', () => {
   });
 });
 
-describe('the Agents of the toolbox: a coding agent behind the Shield', () => {
+describe('the Agents of the toolbox: a native agent behind the Shield', () => {
   it('offers the catalogue’s harnesses first, Claude Code by the agent that runs on it', () => {
     expect(TOOLBOX_GROUPS[0]).toEqual({ kind: 'agent', label: 'Agents' });
     const agents = OFFERED.filter(part => part.kind === 'agent');

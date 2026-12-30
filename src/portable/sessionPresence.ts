@@ -53,9 +53,9 @@ export type PresentPerson = {
   lastSeen: string;
   /** How many connections they hold. */
   connections: number;
-  /** For an attached agent (a person's own coding agent): `agent`. */
+  /** For an attached agent (a person's own agent): `agent`. */
   kind?: 'agent';
-  /** For an attached agent: the coding agent it is. */
+  /** For an attached agent: the native agent it is. */
   client?: AttachedClient;
   /** For an attached agent: the person it is the agent of. */
   sponsor?: Sponsor;

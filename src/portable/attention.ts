@@ -48,7 +48,7 @@ export const ACTION_CLASSES: readonly ActionClass[] = [
 ];
 
 /**
- * A coding agent's ACP `kind`, as a class: `read`, `search`, `fetch` read;
+ * A native agent's ACP `kind`, as a class: `read`, `search`, `fetch` read;
  * `edit`, `move` write; `delete` deletes; `execute` executes; `other` is a
  * write (fail closed), as the Shield maps them.
  */

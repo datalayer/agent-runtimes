@@ -5,7 +5,7 @@
 
 `agent` holds some thirty command groups, and importing all of them before
 anything runs cost a second and a half: `agent sessions attach`, started by a
-coding agent as its MCP server, waited that long before it answered. Each
+native agent as its MCP server, waited that long before it answered. Each
 group (and each root command of a heavy module: `ls`, `get`, `ask`, …) is
 named here with the module that holds it and the line `agent --help` lists
 it with, so that:

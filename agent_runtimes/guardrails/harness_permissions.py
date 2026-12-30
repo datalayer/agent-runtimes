@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The skills and guards rules for a coding-agent harness, through the Shield's proxy.
+"""The skills and guards rules for a native agent harness, through the Shield's proxy.
 
 An organization, its teams and a person withhold skills and require or turn
 off guards (:mod:`agent_runtimes.guardrails.agent_permissions`). A pydantic-ai

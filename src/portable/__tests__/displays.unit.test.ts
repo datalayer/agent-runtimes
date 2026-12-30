@@ -296,7 +296,7 @@ describe('protocol displays', () => {
     );
   });
 
-  it('reads a coding agent’s diff and draws it as a unified diff in the file’s language', () => {
+  it('reads a native agent’s diff and draws it as a unified diff in the file’s language', () => {
     const { diff } = shieldDisplayFixtures();
     const read = protocolDisplayOf(diff);
     expect(read).toEqual({
@@ -346,7 +346,7 @@ describe('protocol displays', () => {
     ).toMatchObject({ kind: 'unknown' });
   });
 
-  it('reads a coding agent’s terminal with the output kept after release', () => {
+  it('reads a native agent’s terminal with the output kept after release', () => {
     const { terminal } = shieldDisplayFixtures();
     const read = protocolDisplayOf(terminal);
     expect(read).toEqual({
@@ -384,7 +384,7 @@ describe('protocol displays', () => {
     });
   });
 
-  it('keeps a coding agent’s diff on its tool row from the stream', () => {
+  it('keeps a native agent’s diff on its tool row from the stream', () => {
     const { diff } = shieldDisplayFixtures();
     const events: AgUiEvent[] = [
       { type: 'RUN_STARTED' },

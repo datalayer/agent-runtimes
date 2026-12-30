@@ -132,7 +132,7 @@ describe('the mentionable route', () => {
         label: 'Claude Code',
         emoji: '',
         description:
-          'runs as @ann · a coding agent attached to this session · reads the whole session',
+          'runs as @ann · an agent attached to this session · reads the whole session',
       },
     ]);
   });

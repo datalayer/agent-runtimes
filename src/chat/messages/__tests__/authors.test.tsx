@@ -292,7 +292,7 @@ describe('a message’s author', () => {
       await act(async () => root.unmount());
     });
 
-    it('says a person’s attached coding agent with its sponsor', async () => {
+    it('says a person’s attached agent with its sponsor', async () => {
       const attached = messageAuthorOf({
         kind: 'agent',
         uid: '01JCLAUDECODE0000000000000',

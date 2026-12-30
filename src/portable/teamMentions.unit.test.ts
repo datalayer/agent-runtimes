@@ -85,7 +85,7 @@ describe('team mentions contract', () => {
     );
   });
 
-  it('draws each coding agent’s mark, none for another', () => {
+  it('draws each native agent’s mark, none for another', () => {
     for (const client of ['claude-code', 'codex', 'copilot']) {
       expect(attachedClientAvatarUrl(client)).toMatch(/^data:image\/svg\+xml,/);
     }

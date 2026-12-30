@@ -90,7 +90,7 @@ function Tables({
       />
 
       <Heading as="h2" sx={{ fontSize: 2, mb: 2 }}>
-        A coding agent's tool kinds
+        A native agent's tool kinds
       </Heading>
       <Table
         head={['ACP kind', 'Decided as']}

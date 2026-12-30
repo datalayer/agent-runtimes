@@ -150,7 +150,7 @@ export interface MessageAuthor {
   session?: string;
   /** For an `agent` author: the account it runs as. */
   runs_as?: RunsAs;
-  /** For an attached agent: the coding agent it is. */
+  /** For an attached agent: the native agent it is. */
   client?: AttachedClient;
   /** For an attached agent: the person it is the agent of. */
   sponsor?: Sponsor;

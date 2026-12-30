@@ -72,7 +72,7 @@ describe('the drop rule: a part goes on the node of its kind, nowhere else', () 
 
   it('has a node for every kind the toolbox offers: no part is left without a place', () => {
     // An avatar's place is the agent itself, whose face it is.
-    // A coding agent's place too: dropped on the agent, it is the agent's base agent.
+    // A native agent's place too: dropped on the agent, it is the agent's base agent.
     expect(
       [
         ...TOOLBOX_GROUPS.map(group => group.kind).filter(

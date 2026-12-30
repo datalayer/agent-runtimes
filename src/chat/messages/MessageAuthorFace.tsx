@@ -17,7 +17,7 @@
  * network asked. A message that came through a session's channel reads
  * "<name> in Slack channel #<channel>": its author is no Datalayer person.
  * An agent a person mentioned reads "Researcher (agent)" — a person's
- * attached coding agent "Claude Code (agent), with Ann" — with the account
+ * attached agent "Claude Code (agent), with Ann" — with the account
  * it runs as and, where the host can open it, a link to its own session.
  *
  * @module chat/messages/MessageAuthorFace
@@ -199,7 +199,7 @@ export function MessageAuthorName({
 
 /**
  * An agent's name: "Researcher", an *agent* badge, "with Ann" for a person's
- * attached coding agent, the account it runs as, and a link to the session
+ * attached agent, the account it runs as, and a link to the session
  * its answer came from when the host can open one. Never hydrated: an agent
  * is no person.
  */

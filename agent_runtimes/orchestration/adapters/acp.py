@@ -3,7 +3,7 @@
 
 """The ACP binding, client side.
 
-Datalayer is the client here and the coding agent is the worker, which is
+Datalayer is the client here and the native agent is the worker, which is
 the opposite of the ACP route this repository already serves. The mapping is
 the mapping table: create or attach is ``session/new`` or ``session/load``, a
 delegation and a steer are ``session/prompt``, progress is session updates,
