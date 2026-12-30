@@ -1093,6 +1093,65 @@ tool acts outside the platform, so both are reading to its rules. A visitor
 without an account proposes nothing, and an agent run from its
 file learns nothing.
 
+## Posting to its channels
+
+An agent that runs as a deployment on Datalayer is given two tools on the
+runtime (`agents.channel_posts.AgentChannelsCapability`), for the channels
+its owner installed it in — Slack, Discord, WhatsApp:
+
+| Tool | Arguments | What it does to the world |
+| --- | --- | --- |
+| `channel_places()` | none | **read**: lists each installation (its kind, its uid, its name), the places Datalayer can name there, whether it answers in any channel, whether a WhatsApp person's own chat is open, and the limits. One request. |
+| `channel_post(kind, place, text, installation?, notify_everyone?, direct?)` | `kind`: `slack`, `discord` or `whatsapp`; `place`: the channel's, the group's or the person's id; `text`: at most 2,000 characters; `installation`: the installation's uid, when the agent is installed several times for that kind; `notify_everyone`: `true` to let mentions of a whole channel through; `direct`: `true` for a person's own chat, on WhatsApp only | **send**; with `notify_everyone: true`, **publish** besides. Posts one new message of the channel (never a reply in a thread), shown with the agent's name. One request. |
+
+The call is decided like every tool call, by the agent's rules:
+
+- **No rule on sending**: the person in the session is asked first. The
+  approval shows the place as Datalayer names it (*#general in Acme (Slack)*;
+  a Slack channel Datalayer cannot name is shown by its ID), never as the
+  model wrote it, and the whole text. A place or an installation that is
+  not an ID (it has a space, or a parenthesis) is refused, and nothing of it
+  is shown. Approved, it posts; rejected, or unanswered in time, it does not.
+- **A rule that says *do it* for sending**: it posts, and nobody is asked.
+- **A rule that says *leave it to me***: it never posts.
+- **`notify_everyone: true`** is decided as publishing too: a rule on
+  sending, or on the tool by name, does not cover it. Only then are
+  `@channel`, `@here`, `@everyone`, a role or a group, or more than five
+  people let through; without it Datalayer refuses a text that mentions them.
+- **A visitor without an account**: never, whatever the rules say.
+- **A turn written from a session's channel**: only when a rule says *do
+  it*; nobody is asked for somebody who has no Datalayer account.
+- **Nobody present** (a run woken by a schedule or an event): with no rule
+  on sending it does not post and nothing waits; the run is told *Nobody is
+  here to ask, so nothing was posted: for the agent to post on its own, one
+  of its rules must say “do it” for sending.* With a rule that says *ask
+  first*, the approval waits for the agent's owner, for the time an approval
+  waits, and is a refusal after that.
+
+```yaml
+rules:
+  - action: Tell the team when the close is done
+    applies_to: [send]
+    behaviour: do_it
+```
+
+What the tool answers the model is one sentence: *Posted in slack channel
+C0123456789: message 1700000000.000100.*, or the sentence of the refusal — a
+channel bound to another agent or turned off, a paused installation, an app
+that is not in the channel, a WhatsApp chat outside its 24 hours, a text too
+long — and, at the limit of posts an hour, how many seconds to wait. The
+tool sends its request once; the same tool call, held for an approval and
+resumed, posts once (its key is made from the call's id, never chosen by the
+model).
+
+The runtime sends nothing but the proof that it was launched for its
+deployment: no token of a person, and no secret of Slack, Discord or Meta is
+ever on the runtime. An agent run from its file, or on your own machine, is
+not given the tools. In the session, the post is the tool call
+`channel_post` with what the rules decided and how it ended, like any other
+call. Its owner makes the same post by hand with
+[`agent channels … say`](../cli/index.mdx#your-agents-in-slack-agent-channels-slack).
+
 ## With nobody present
 
 A session nobody opened — woken by one of its schedules (`woken_by`) — has

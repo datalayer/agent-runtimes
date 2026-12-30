@@ -102,7 +102,7 @@ export type MessageAuthorKind = 'person' | 'local' | 'channel' | 'agent';
 
 /**
  * Where a channel's author wrote: a place of another service that a session
- * declared as part of itself (a Slack channel).
+ * declared as part of itself (a Slack or a Discord channel).
  */
 export interface MessageAuthorChannel {
   /** The channel's kind: `slack`. */

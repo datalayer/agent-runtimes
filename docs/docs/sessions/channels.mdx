@@ -7,20 +7,23 @@ title: Session channels
 
 A session on Datalayer can be reached from more than Datalayer. A **channel**
 is a place of another service that a session declares as part of itself.
-Slack is the first kind: when a session declares a Slack channel, what
-somebody asks the agent in that channel is a turn of the session, and the
-agent answers in the channel.
+There are two kinds, Slack and Discord: when a session declares a Slack
+channel or a Discord channel, what somebody asks the agent in that channel
+is a turn of the session, and the agent answers in the channel.
 
 This page says what a channel is, how an agent is installed in a Slack
-workspace, how a Slack channel is linked to a session, how each message is
-attributed, what somebody writing from the channel can and cannot do, and
-every command that does it from a terminal.
+workspace or a Discord server, how a channel is linked to a session, how
+each message is attributed, what somebody writing from the channel can and
+cannot do, and every command that does it from a terminal. Slack is shown
+first; [a Discord channel](#link-a-discord-channel-to-a-session) is linked
+the same way.
 
 ## What a channel is
 
 - A channel belongs to **one session**. A Slack channel is part of one
-  session at a time, and a session has one Slack channel. Declaring another
-  one for the same session replaces the first.
+  session at a time, and a session has one Slack channel and one Discord
+  channel at most. Declaring another one of the same kind for the same
+  session replaces the first.
 - A channel is declared by a session of a **deployed agent**: an agent
   running on Datalayer. A session on your own machine declares none.
 - Only messages that **mention @Datalayer** in the Slack channel enter the
@@ -87,6 +90,33 @@ It is refused, in a sentence, when:
 - the Slack channel is already part of another session: remove it there
   first;
 - the session ended, or runs on your own machine.
+
+## Link a Discord channel to a session
+
+The agent must be installed in the Discord server first: in Datalayer, open
+**Settings**, then **Discord**, add @Datalayer to your server, and choose
+the agents it answers as (or `agent channels discord install`). The agent's
+owner then names the session by its address, the server by its name (or its
+Discord server ID, or the installation's uid), and the channel by its
+**ID**: in Discord, turn on Developer Mode, right-click the channel and
+choose *Copy Channel ID*. The ID is 15 to 22 digits.
+
+```bash
+agent sessions channels add 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN \
+  --discord "Acme Guild" --channel 323456789012345678 --name ops
+```
+
+```text
+Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is now part of Discord channel #ops (323456789012345678), of discord Acme Guild (01M8Q4T8B2C6D0F4H8K2N6R0VX).
+```
+
+Say exactly one of `--slack` and `--discord`. From then on a mention of
+@Datalayer in that Discord channel is a turn of the session, said by
+`<name> in Discord channel <channel id>`, and the agent answers in a thread
+on the message. Everything else on this page holds for Discord as for
+Slack: who links and removes it, what its author can and cannot do, and
+when it is removed. It is removed with
+`agent sessions channels rm <address> discord`.
 
 ## Attribution
 
@@ -205,9 +235,10 @@ to direct messages there.
 | Command | What it does |
 | --- | --- |
 | `agent sessions channels <address> [--json]` | The channels the session is part of. Same as `agent sessions channels ls <address>`. |
-| `agent sessions channels <address> --installations [--json]` | The Slack workspaces the session's agent is installed in: what `add` chooses from. Shown to the agent's owner. |
+| `agent sessions channels <address> --installations [--json]` | The Slack workspaces and the Discord servers the session's agent is installed in: what `add` chooses from. Shown to the agent's owner. |
 | `agent sessions channels add <address> --slack <workspace> --channel <channel id> [--name <label>] [--json]` | Make a Slack channel part of the session. By the agent's owner. `<workspace>` is the installation's name, its Slack team id or its uid; `<channel id>` is the channel's ID in Slack (`C…` or `G…`); `<label>` names it in the session's list. |
-| `agent sessions channels rm <address> <channel> [--json]` | Remove a channel from the session. By the agent's owner. `<channel>` is its kind (`slack`), its ID or its label. |
+| `agent sessions channels add <address> --discord <server> --channel <channel id> [--name <label>] [--json]` | Make a Discord channel part of the session. By the agent's owner. `<server>` is the installation's name, its Discord server ID or its uid; `<channel id>` is the channel's ID in Discord (15 to 22 digits); `<label>` names it in the session's list. Exactly one of `--slack` and `--discord` is given. |
+| `agent sessions channels rm <address> <channel> [--json]` | Remove a channel from the session. By the agent's owner. `<channel>` is its kind (`slack`, `discord`), its ID or its label. |
 
 With `--json` each prints what it read or changed:
 

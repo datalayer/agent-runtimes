@@ -1084,7 +1084,7 @@ not; who is connected now is the runtime's to say.
 | --- | --- |
 | `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
 | `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
-| `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
+| `/channels` | The channels this session is part of (a Slack or a Discord channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
 | `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. The tool tables list the tools allowed or asked about; the denied are counted in each heading, and one line says how many are not shown. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
 | `/policy all` | The same, with the denied tools listed too, as `agent permissions policy --all` draws it. It takes the same parts and the same narrowing: `/policy all tools <server>`. `/policy` ends with a grey line that says so: `/policy all to show more details`. |
 
@@ -1188,6 +1188,10 @@ agent channels slack channel Acme C0123456789 --clear
 agent channels slack pause Acme
 agent channels slack resume Acme
 
+# Post as the agent, not as you: a new message of the channel, shown with its name
+agent channels slack say "The close is done." --channel C0123456789 --agent 01KLIVE0000000000000000000
+agent channels slack say "<!here> the close is done." --channel C0123456789 --notify-everyone --json
+
 # Prove it: post as you (your Slack user token, xoxp-…) the very message a person
 # types, and print the agent's answer from its thread
 export SLACK_USER_TOKEN=xoxp-…
@@ -1207,11 +1211,87 @@ only you see it: `post` then says it had no answer in time. Your user token
 needs `chat:write` and the history scope of where you ask (`channels:history`,
 `groups:history`, or `im:history` with `im:write` for `--direct`), and `users:read` to find the bot.
 
+#### `say`: post as the agent
+
+`post` asks the agent a question, as you. `say` is the other way round: it
+posts **as the agent**, by your hand. The message is a new message of the
+channel (never a reply in a thread), shown with the agent's name. Nothing is
+asked of the agent: no turn runs and no session opens. You own the
+installation, so nobody is asked to approve it; Datalayer records that you
+posted it.
+
+```text
+$ agent channels slack say "The close is done." --channel C0123456789 --agent 01KLIVE0000000000000000000
+Posted as Desk (the agent, not you) in channel C0123456789 of Acme: message 1700000000.000100.
+```
+
+| Option | What it does |
+| --- | --- |
+| `--channel`, `-c` | The channel's ID (on WhatsApp `--group`, `-g`: the group's). |
+| `--to` | WhatsApp only: a linked person's own chat, by their WhatsApp ID, within 24 hours of their last message. |
+| `--agent`, `-a` | The agent that says it, by its deployment uid. Implied when the installation has one agent. |
+| `--workspace`, `-w` | The installation, when you have several: its name, its ID there or its uid (`--server`, `-s` on Discord; `--number`, `-n` on WhatsApp). |
+| `--notify-everyone` | Let mentions of a whole channel through (`@channel`, `@here`, `@everyone`, a role, more than five people). Without it such a text is refused. |
+| `--key` | A key of your own, 8 to 128 letters, digits, `-` or `_`: the same key posts once, however often the command runs. |
+| `--json` | Print the post: its `id` there, its `place`, the `agent` and `duplicate`. |
+
+Each run posts under a key of its own, so running the command twice posts
+twice. A script that may run twice (a cron job, a retried step) says `--key`:
+the second run answers that it was already posted and posts nothing. When
+Datalayer does not answer, the command says the key it used, so that you can
+run it again without posting twice:
+
+```text
+$ agent channels slack say "The close is done." --channel C0123456789 --key close-2030-01
+Posted as Desk (the agent, not you) in channel C0123456789 of Acme: it was already posted, nothing was posted again.
+```
+
+It is refused, in a sentence, and exits 1, when the agent may not post
+there: the channel is bound to another agent or turned off, the installation
+is paused, the app is not in the channel (invite it first), a WhatsApp chat
+is outside its 24 hours, the text is longer than 2,000 characters, or the
+agent posted too much this hour (the sentence says how many seconds to wait).
+
+#### The agent posts on its own
+
+A deployed agent has the same post as a tool, `channel_post`, and lists
+where it may post with `channel_places`. Its rules decide each call: with no
+rule on sending you are asked first, and the approval shows the place as
+Datalayer names it and the whole text. Ask it from one terminal, and answer
+from another:
+
+```bash
+# Terminal 1: ask the agent to post; the turn waits for your approval
+agent ask books-finance "Post 'The close is done.' in Slack channel C0123456789."
+
+# Terminal 2: what waits, then approve it (or reject it)
+agent approvals ls
+agent approvals show 01M6Y0SQ
+agent approvals approve 01M6Y0SQ
+```
+
+Approved, the agent posts and the first terminal prints its answer;
+rejected, or left unanswered, nothing is posted. In a conversation
+(`agent connect books-finance`) the same call is shown in the chat, where
+you approve it. For an agent that posts without asking — an always-on agent
+that reports when its schedule ran, with nobody there to ask — give it a
+rule that says *do it* for sending:
+
+```yaml
+rules:
+  - action: Tell the team when the close is done
+    applies_to: [send]
+    behaviour: do_it
+```
+
+Without that rule a run with nobody present posts nothing, and says so. See
+[Posting to its channels](../agents/agent-renderer.mdx#posting-to-its-channels).
+
 ### Your agents in Discord and on WhatsApp: `agent channels discord|whatsapp`
 
 The same verbs as Slack, for the Studio's Discord and WhatsApp cards: `ls`,
-`install`, `channel` (on WhatsApp `group`), `pause`, `resume`, `uninstall`
-and `post`. A Discord channel is named by its id (Copy Channel ID, with
+`install`, `say`, `channel` (on WhatsApp `group`), `pause`, `resume`,
+`uninstall` and `post`. A Discord channel is named by its id (Copy Channel ID, with
 Developer Mode on); on WhatsApp a *channel* is a group of the business
 number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
 are its direct messages. A channel or group bound to an agent wins over the
@@ -1247,7 +1327,21 @@ agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
 agent channels whatsapp ls
 agent channels whatsapp group "Acme Pharmacy" <group id> --agent 01KLIVE0000000000000000000
 agent channels whatsapp uninstall "Acme Pharmacy" --yes
+
+# Post as the agent, not as you: in a Discord channel, a WhatsApp group,
+# or a linked person's own WhatsApp chat (within 24 hours of their last message)
+agent channels discord say "The close is done." --channel 123456789012345678 --agent 01KLIVE0000000000000000000
+agent channels whatsapp say "The close is done." --group <group id>
+agent channels whatsapp say "Your order is ready." --to 32470000000
 ```
+
+`say` posts as the agent, by your hand, as on Slack
+([`say`: post as the agent](#say-post-as-the-agent)): a new message shown
+with the agent's name, nothing asked of the agent. The agent makes the same
+post on its own with its `channel_post` tool, decided by its rules
+([The agent posts on its own](#the-agent-posts-on-its-own)). On WhatsApp a
+post is free text inside the 24 hours after the chat's last message, never a
+template: outside, it is refused in a sentence.
 
 `post` proves where an agent answers without posting anything: Discord lets
 no program write as a person (driving your account with its token is
@@ -1858,7 +1952,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/sharing` | | Whom this session is shared with: who, role and permission (read or write); `/sharing add <handle> [read\|write]` and `/sharing remove <handle>` change it, for its person and the agent's owner, within the agent's collaborators |
 | `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
 | `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |
-| `/channels` | | The channels this session is part of (a Slack channel), and who declared each |
+| `/channels` | | The channels this session is part of (a Slack or a Discord channel), and who declared each |
 | `/policy` | | The policy in force for this agent and session: who it runs as, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize this session's context usage grid (the agent's instructions and tools, this conversation alone); `/context agent` for the agent's as a whole |

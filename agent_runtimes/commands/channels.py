@@ -26,6 +26,14 @@ its direct messages):
 - ``channel INSTALLATION ID --agent AGENT | --off | --clear`` (``group`` on WhatsApp);
 - ``pause|resume INSTALLATION``;
 - ``uninstall INSTALLATION [--agent AGENT]``;
+- ``say "text" --channel ID --agent AGENT`` (``--group ID`` or ``--to PERSON``
+  on WhatsApp): post a message **as the agent**, by your hand — a new
+  message of the channel, shown with the agent's name, the very post the
+  agent makes on its own with its `channel_post` tool. You are its owner, so
+  nobody is asked; ``--notify-everyone`` lets mentions of a whole channel
+  through. Nothing is asked of the agent and no session opens. Each run
+  posts under a key of its own; ``--key`` names one, and the same key posts
+  once;
 - ``post "question" --channel ID | --direct``: the proof. On Slack it posts
   as you, with your own Slack user token (``SLACK_USER_TOKEN``), a message
   mentioning the installation's bot — the very message a person types — and
@@ -47,6 +55,7 @@ import os
 import re
 import sys
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
@@ -109,6 +118,14 @@ def use_transport(transport: Optional[Any]) -> None:
 
 class ChannelsRefused(RuntimeError):
     """What was refused, in a sentence."""
+
+
+class ChannelsUnanswered(ChannelsRefused):
+    """Datalayer did not answer: what was asked may or may not have been done."""
+
+
+#: The key a post is made under: the same key posts once.
+POST_KEY = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 
 
 @dataclass(frozen=True)
@@ -424,11 +441,15 @@ class Datalayer:
                     method, f"{self.url}{path}", headers=self.headers, json=body
                 )
         except httpx.HTTPError as error:
-            raise ChannelsRefused(
+            raise ChannelsUnanswered(
                 f"Datalayer could not be reached at {self.url}: {error}"
             ) from None
         if response.status_code >= 300:
-            raise ChannelsRefused(_detail(response))
+            said = _detail(response)
+            seconds = str(response.headers.get("Retry-After") or "").strip()
+            if response.status_code == 429 and seconds.isdigit():
+                said = f"{said.rstrip('.')}: try again in {seconds} seconds."
+            raise ChannelsRefused(said)
         return dict(response.json() or {})
 
     def hosts(self, kind: str = "slack") -> List[Dict[str, Any]]:
@@ -453,6 +474,12 @@ class Datalayer:
 
     def disconnect(self, uid: str) -> Dict[str, Any]:
         return self._ask("DELETE", f"{HOSTS_PATH}/{uid}")
+
+    def say(self, uid: str, body: Mapping[str, Any]) -> Dict[str, Any]:
+        """Post as an agent of the installation, by its owner's hand: the post."""
+        return dict(
+            self._ask("POST", f"{HOSTS_PATH}/{uid}/posts", body).get("post") or {}
+        )
 
 
 def _service(
@@ -594,13 +621,16 @@ def _group(kind: Kind, help_text: str) -> typer.Typer:
     return group
 
 
-slack = _group(SLACK, "Install an agent in Slack, list, post a message and uninstall.")
+slack = _group(
+    SLACK, "Install an agent in Slack, list, post as it, ask it and uninstall."
+)
 discord = _group(
-    DISCORD, "Install an agent in Discord, list, prove it answers and uninstall."
+    DISCORD,
+    "Install an agent in Discord, list, post as it, prove it answers and uninstall.",
 )
 whatsapp = _group(
     WHATSAPP,
-    "Install an agent on a WhatsApp number, list, prove it answers and uninstall.",
+    "Install an agent on a WhatsApp number, list, post as it, prove it answers, uninstall.",
 )
 
 
@@ -796,7 +826,7 @@ def _where(kind: Kind, channel: str, anywhere: bool) -> None:
         raise ChannelsRefused(f"Say --{kind.place} or --anywhere, not both.")
 
 
-# The verbs every platform has, made once for each: ls, channel (group), pause, resume, uninstall.
+# The verbs every platform has, made once for each: ls, say, channel (group), pause, resume, uninstall.
 
 
 def _host_verbs(kind: Kind, group: typer.Typer) -> None:
@@ -855,6 +885,165 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             return
         for host in hosts:
             _say(installation_lines(host, names, kind))
+
+    @group.command(
+        name="say",
+        short_help=f"Post a message as the agent (not as you) in a {place}.",
+    )
+    def say_command(
+        text: str = typer.Argument(..., help="What the agent says."),
+        channel: str = typer.Option(
+            "",
+            f"--{place}",
+            f"-{place[0]}",
+            help=f"The {place} to post in (its id).",
+        ),
+        to: str = typer.Option(
+            "",
+            "--to",
+            help="A linked person's own chat: their WhatsApp id (within 24 hours of their last message).",
+            hidden=kind is not WHATSAPP,
+        ),
+        agent: str = typer.Option(
+            "",
+            "--agent",
+            "-a",
+            help="The agent that says it (a deployment uid); implied when the installation has one.",
+        ),
+        home: str = typer.Option(
+            "",
+            f"--{kind.home}",
+            f"-{kind.home[0]}",
+            help="The installation, when you have several: its uid, its name or its id there.",
+        ),
+        notify_everyone: bool = typer.Option(
+            False,
+            "--notify-everyone",
+            help="Let mentions of a whole channel through (@channel, @here, @everyone, a role, many people).",
+        ),
+        key: str = typer.Option(
+            "",
+            "--key",
+            help="A key of your own (8 to 128 letters, digits, - or _): the same key posts once, however often the command runs.",
+        ),
+        as_json: bool = typer.Option(False, "--json", help="Print the post as JSON."),
+    ) -> None:
+        """Post a message AS THE AGENT, not as you.
+
+        A new message of the channel (never a reply in a thread), shown with
+        the agent's name: the post the agent makes on its own with its
+        `channel_post` tool, made here by its owner's hand. You are the
+        approval, so nobody is asked; Datalayer records that you posted it.
+        Nothing is asked of the agent: no turn runs and no session opens
+        (`post` asks it a question, as you). Refused in a sentence when the
+        agent may not post there: a channel bound to another agent or turned
+        off, a paused installation, an app that is not in the channel, a
+        WhatsApp chat outside its 24 hours, or too many posts this hour.
+
+        Each run posts under a key of its own, so running the command twice
+        posts twice. A script that may run twice says `--key`: the same key
+        posts once. A run Datalayer did not answer says its key, to run it
+        again with.
+        """
+        try:
+            key = key.strip()
+            if key and not POST_KEY.match(key):
+                raise ChannelsRefused(
+                    f"--key is 8 to 128 letters, digits, - or _, not {key!r}."
+                )
+            key = key or f"say-{uuid.uuid4().hex}"
+            if to and kind is not WHATSAPP:
+                raise ChannelsRefused(
+                    f"--to is a person's own chat, on WhatsApp only: say --{place} ID."
+                )
+            if bool(channel) == bool(to):
+                raise ChannelsRefused(
+                    f"Say --{place} ID or --to PERSON."
+                    if kind is WHATSAPP
+                    else f"Say --{place} ID."
+                )
+            channel = _place(kind, channel, f"--{place}")
+            to = to.strip()
+            if to and not META_ID.match(to):
+                raise ChannelsRefused(
+                    f"--to is the person's WhatsApp id (digits), not {to!r}."
+                )
+            if not text.strip():
+                raise ChannelsRefused("There is nothing to say.")
+            datalayer = _datalayer()
+            hosts = [
+                one
+                for one in datalayer.hosts(kind.name)
+                if one.get("state") == "active"
+            ]
+            if home:
+                host = _named(hosts, home, active=True, kind=kind)
+            elif len(hosts) == 1:
+                host = hosts[0]
+            else:
+                raise ChannelsRefused(
+                    f"{len(hosts)} active {kind.label} installations: "
+                    + (
+                        f"say which with --{kind.home}."
+                        if hosts
+                        else "install one first."
+                    )
+                )
+            shipped_there = [
+                one
+                for one in host.get("deployments") or []
+                if one not in set(host.get("missing") or [])
+            ]
+            if not agent and len(shipped_there) == 1:
+                agent = str(shipped_there[0])
+            if not agent:
+                raise ChannelsRefused(
+                    f"{host.get('name') or host['uid']} has {len(shipped_there)} agents: "
+                    "say which one speaks with --agent."
+                )
+            if agent not in shipped_there:
+                raise ChannelsRefused(
+                    f"{agent} is not installed in {host.get('name') or host['uid']}: "
+                    f"`{kind.command} ls` says where it is."
+                )
+            try:
+                posted = datalayer.say(
+                    str(host["uid"]),
+                    {
+                        "deployment_uid": agent,
+                        "place_id": to or channel,
+                        "place_kind": "direct" if to else "channel",
+                        "text": text,
+                        "mass_mentions": notify_everyone,
+                        "key": key,
+                    },
+                )
+            except ChannelsUnanswered as unanswered:
+                raise ChannelsRefused(
+                    f"{unanswered} It may or may not have been posted: run it "
+                    f"again with --key {key}, which posts it once."
+                ) from None
+        except ChannelsRefused as refused:
+            _refused(refused)
+            return
+        if as_json:
+            print(json.dumps({"post": posted}, indent=1))
+            return
+        where = posted.get("place") or {}
+        place_id = str(where.get("id") or to or channel)
+        name = str(where.get("name") or "")
+        named = f"{name} ({place_id})" if name and name != place_id else place_id
+        _say(
+            [
+                f"Posted as {posted.get('agent') or agent} (the agent, not you) in "
+                f"{'the chat of' if to else place} {named} of {host.get('name') or host['uid']}: "
+                + (
+                    "it was already posted, nothing was posted again."
+                    if posted.get("duplicate")
+                    else f"message {posted.get('id')}."
+                )
+            ]
+        )
 
     @group.command(
         name=place,

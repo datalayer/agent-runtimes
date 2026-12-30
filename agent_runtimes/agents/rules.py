@@ -421,6 +421,7 @@ def decision_for(
     *,
     arguments: Optional[Mapping[str, Any]] = None,
     classes: Optional[Sequence[str]] = None,
+    besides: Optional[Sequence[str]] = None,
 ) -> Decision:
     """What an agent does when its agent calls a tool, and why.
 
@@ -431,6 +432,10 @@ def decision_for(
 
     Pass the `arguments` of the call: the decision is then for that call.
     Without them it is for the worst the tool can do.
+
+    With `classes` given, `besides` is what the arguments of this call make
+    the tool do more than its own (a post that notifies everyone publishes):
+    decided by its class even under a rule that names the tool.
     """
     server, name = split_ref(tool)
     wanted = f"{server}.{name}" if server is not None else name
@@ -438,7 +443,9 @@ def decision_for(
     if own_tool is not None:
         classes = list(own_tool.does)
     if classes is not None:
-        own, besides, possible = list(classes), [], list(classes)
+        own = list(classes)
+        besides = [item for item in besides or [] if item not in own]
+        possible = [*own, *besides]
     else:
         possible = classes_of(tool)
         own = classes_of(tool, {})
