@@ -1160,12 +1160,26 @@ and [Session channels](../sessions/channels.mdx).
 
 ### Your agents in Slack: `agent channels slack`
 
-The same installations the Studio's Slack card shows (Deploy → Channels →
-Slack), from a terminal, signed in with `datalayer sign in`. An agent is named
-by its deployment uid (on the card, and in `agent channels slack ls`).
+An agent answers in Slack through **a Slack app of your own**, one you bring
+for that agent: Datalayer has no Slack app to install. Two commands do it,
+signed in with `datalayer sign in`: `app create` makes the app, `install`
+ships the agent through it. An agent is named by its deployment uid (in the
+Studio, on the agent's Deploy tab).
 
 ```bash
-# Every installation: workspace and team id, app (Datalayer's or yours, its id),
+agent channels slack app create --name "Datalayer Exercise"
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
+```
+
+`install` without `--own-app` is refused at once, before anything is asked of
+Datalayer or of Slack, and says the two commands:
+
+```text
+✗ Installing an agent in Slack takes a Slack app of your own: run `agent channels slack app create --name "My agent"`, then `agent channels slack install 01KLIVE0000000000000000000 --own-app <app-id> --channel C…`.
+```
+
+```bash
+# Every installation: workspace and team id, your app and its id,
 # state, paused, deliveries, when it was connected, where each agent answers,
 # and ✗ for an agent it still names that was taken down. In colour on a terminal:
 # a green dot is active (or an agent that runs), yellow paused or pending, red
@@ -1173,22 +1187,20 @@ by its deployment uid (on the card, and in `agent channels slack ls`).
 agent channels slack ls
 agent channels slack ls --agent 01KLIVE0000000000000000000 --json
 
-# Ship an agent through Datalayer's app: to one channel, or to any channel
-# (a channel bound to an agent wins over the any-channel agent).
-# With Datalayer's app in no workspace of yours yet, a one-use install link is printed.
-agent channels slack install 01KLIVE0000000000000000000 --channel C0123456789
-agent channels slack install 01KLIVE0000000000000000000 --anywhere --workspace Acme
-
-# Or through a Slack app of your own: its secrets from the environment (or asked
-# without echo), never flags; the Request URL to set in the app is printed
-export SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=xoxb-…
-agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789
-
-# Create that app of your own at Slack, from a manifest (see below)
+# Create the Slack app you bring for the agent, from a manifest (see below)
 agent channels slack app create --name "Datalayer Exercise"
 agent channels slack app create --name "Datalayer Exercise" --manual
 agent channels slack app manifest --name "Datalayer Exercise" --app A0123456789
 agent channels slack app delete A0123456789
+
+# Ship an agent through it: to one channel, or to any channel the app is invited to
+# (a channel bound to an agent wins over the any-channel agent). --own-app is
+# required. The bot token is read from the environment (or asked without echo),
+# never a flag; the signing secret is the one `app create` kept (else
+# SLACK_SIGNING_SECRET, or asked). The app's Request URL is printed
+export SLACK_BOT_TOKEN=xoxb-…
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --anywhere
 
 # One channel's rule, pause and resume
 agent channels slack channel Acme C0123456789 --agent 01KLIVE0000000000000000000
@@ -1215,7 +1227,8 @@ agent channels slack uninstall Acme --yes
 #### A Slack app of your own, created by a command
 
 `agent channels slack app create --name "…"` makes the Slack app you bring for
-an agent, in place of the pages of api.slack.com. Slack creates an app for a
+an agent, in place of the pages of api.slack.com. In Slack the agent is then
+mentioned by that name: `@Datalayer Exercise`. Slack creates an app for a
 program that holds a **configuration token** of yours: at
 [api.slack.com/apps](https://api.slack.com/apps), under *Your App Configuration
 Tokens*, choose *Generate Token* and your workspace, and copy the access token
@@ -1372,39 +1385,48 @@ Without that rule a run with nobody present posts nothing, and says so. See
 
 ### Your agents in Discord and on WhatsApp: `agent channels discord|whatsapp`
 
-The same verbs as Slack, for the Studio's Discord and WhatsApp cards: `ls`,
-`install`, `say`, `channel` (on WhatsApp `group`), `pause`, `resume`,
-`uninstall` and `post`. A Discord channel is named by its id (Copy Channel ID, with
+The same commands as Slack: `app create`, `install`, `ls`, `say`, `channel`
+(on WhatsApp `group`), `pause`, `resume`, `uninstall` and `post`. As on Slack,
+an agent answers through an app you bring for it (a Discord application, a
+Meta app with your business's WhatsApp number): Datalayer has no app of its
+own to install, and `install` without `--own-app` is refused at once with the
+two commands to run. A Discord channel is named by its id (Copy Channel ID, with
 Developer Mode on); on WhatsApp a *channel* is a group of the business
 number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
 are its direct messages. A channel or group bound to an agent wins over the
 any-channel agent; one turned off answers nobody.
 
 ```bash
-# Discord: ship through Datalayer's app, to one channel or to any channel of the server.
-# With Datalayer's app in no server of yours yet, a one-use link adding it is printed.
-agent channels discord ls
-agent channels discord install 01KLIVE0000000000000000000 --channel 123456789012345678
-agent channels discord install 01KLIVE0000000000000000000 --anywhere --server Acme
+# Discord: the steps that create the Discord application you bring (Discord lets
+# no program create one), numbered, each with its address or its command
+agent channels discord app create --name "Datalayer Exercise"
 
-# Or through a Discord application of your own: its bot token from the environment
-# (or asked without echo), never a flag; the link adding its bot to your server and
-# the Interactions Endpoint URL to set in the application are printed
+# Ship an agent through it, to one channel or to any channel of the server.
+# --own-app is required. Its bot token is read from the environment (or asked
+# without echo), never a flag; the link adding its bot to your server and the
+# Interactions Endpoint URL to set in the application are printed
 export DISCORD_BOT_TOKEN=…
-agent channels discord install 01KLIVE0000000000000000000 --anywhere \
-  --own-app 123456789012345678 --public-key <64 hex, General Information> [--server <server id>]
+agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
+  --public-key <64 hex, General Information> --channel 323456789012345678
+agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
+  --public-key <64 hex, General Information> --anywhere [--server <server id>]
 
+agent channels discord ls
 agent channels discord channel Acme 123456789012345678 --off
 agent channels discord pause Acme
 agent channels discord uninstall Acme --yes
 
-# WhatsApp: always through your own Meta app (Datalayer has none). The webhook address
-# and verify token to set in the app are printed first; once Meta verified it, run again
-# with the key printed (or press Enter in a terminal)
-agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+# WhatsApp: the steps that create the Meta app you bring, with your business's
+# number (Meta lets no program create one)
+agent channels whatsapp app create --name "Datalayer Exercise"
+
+# Ship an agent through it. --own-app, --support and --privacy are required. The
+# webhook address and verify token to set in the app are printed first; once Meta
+# verified it, run again with the key printed (or press Enter in a terminal)
+agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
   --support support@example.com --privacy https://example.com/privacy
 export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
-agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
   --support support@example.com --privacy https://example.com/privacy --webhook-key <key> [--group <group id>]
 
 agent channels whatsapp ls
@@ -1416,6 +1438,31 @@ agent channels whatsapp uninstall "Acme Pharmacy" --yes
 agent channels discord say "The close is done." --channel 123456789012345678 --agent 01KLIVE0000000000000000000
 agent channels whatsapp say "The close is done." --group <group id>
 agent channels whatsapp say "Your order is ready." --to 32470000000
+```
+
+`app create` asks nothing of Discord, of Meta or of Datalayer: it prints the
+steps a person does in a browser, drawn as Slack's `--manual` draws them.
+
+```text
+By hand, in a browser, for the Discord application Datalayer Exercise  (Discord lets no program create an application)
+
+ 1  Create the application
+    open https://discord.com/developers/applications , choose New Application and name it Datalayer Exercise.
+
+ 2  Copy its Application ID and its Public Key
+    both are on its General Information page (neither is a secret).
+
+ 3  Make its bot token
+    on its Bot page choose Reset Token and turn Public Bot off, then give the token without echo with read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN
+
+ 4  Add its bot to your server
+    open https://discord.com/oauth2/authorize?client_id=<app-id>&integration_type=0&permissions=309237763136&scope=bot%20applications.commands , choose the server and Authorize.
+
+ 5  Ship an agent through it
+    agent channels discord install <deployment-uid> --own-app <app-id> --public-key <public-key> --channel <channel-id>
+
+ 6  Set its Interactions Endpoint URL
+    paste the address the step before printed on the General Information page and save (Discord verifies it at once).
 ```
 
 `say` posts as the agent, by your hand, as on Slack

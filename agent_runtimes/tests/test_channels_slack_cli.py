@@ -5,9 +5,10 @@
 
 ai-agents, Datalayer's Slack service and Slack are stubbed behind one httpx
 transport. The CLI lists installations with the agents taken down flagged,
-ships an agent through Datalayer's app (or prints its install link), connects
-an app you bring with its secrets read from the environment and never said,
-creates that app at Slack from a manifest (or says each step left to a person),
+ships an agent through the Slack app a person brings, its secrets read from
+the environment and never said, refuses an install that names no such app
+before asking anything, creates that app at Slack from a manifest (or says
+each step left to a person),
 sets a channel's rule, uninstalls, and proves an agent answers by posting as
 you and reading its thread — refusing before posting what Datalayer would
 refuse.
@@ -61,8 +62,8 @@ def _host(**over: Any) -> Dict[str, Any]:
     return {
         "uid": "host-acme",
         "kind": "slack",
-        "provider": "datalayer",
-        "custom_app_id": "",
+        "provider": "custom",
+        "custom_app_id": APP,
         "name": "Acme",
         "state": "active",
         "external_id": f"{APP}:-:{TEAM}",
@@ -232,7 +233,7 @@ def test_ls_says_the_workspace_the_app_and_flags_an_agent_taken_down(world):
     assert said.exit_code == 0, said.output
     lines = [" ".join(line.split()) for line in said.output.splitlines()]
     assert "● Acme active" in lines and f"workspace {TEAM}" in lines
-    assert f"app Datalayer's app {APP}" in lines
+    assert f"app your app {APP}" in lines
     assert any(
         line.startswith("deliveries pushed to https://slack.datalayer.run")
         for line in lines
@@ -242,49 +243,44 @@ def test_ls_says_the_workspace_the_app_and_flags_an_agent_taken_down(world):
     assert "\x1b[" not in said.output
 
 
-def test_install_ships_through_datalayer_s_app_and_leaves_what_was_taken_down(world):
-    said = _run("install", LIVE, "--anywhere")
-    assert said.exit_code == 0, said.output
-    assert "Shipped: Desk answers in any channel" in said.output
-    assert _sent(world, "PATCH") == [
-        {
-            "deployments": [LIVE],
-            "default_deployment": LIVE,
-            "anywhere": LIVE,
-            "channels": [{"id": "C0OFF00000", "state": "deny", "deployment": ""}],
-        }
-    ]
-
-
-def test_install_to_one_channel_binds_it_and_says_to_invite_the_bot(world):
+def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("install", LIVE, "--channel", "C0GENERAL1")
-    assert said.exit_code == 0, said.output
-    change = _sent(world, "PATCH")[0]
-    assert {"id": "C0GENERAL1", "state": "allow", "deployment": LIVE} in change[
-        "channels"
-    ] and change["anywhere"] == ""
-    assert "Invite @Datalayer to C0GENERAL1" in said.output
-
-
-def test_install_with_no_workspace_yet_prints_the_one_use_install_link(world):
-    world["hosts"] = []
-    said = _run("install", LIVE, "--anywhere")
-    assert said.exit_code == 0, said.output
-    assert (
-        "https://slack.datalayer.run/slack/install?datalayer_bind=dlhc_x%20y"
-        in said.output
+    assert said.exit_code == 1
+    assert said.output.strip() == (
+        "✗ Installing an agent in Slack takes a Slack app of your own: run"
+        ' `agent channels slack app create --name "My agent"`, then'
+        f" `agent channels slack install {LIVE} --own-app <app-id> --channel C…`."
     )
-    assert _sent(world, "POST")[0]["provider"] == "datalayer"
+    assert world["asked"] == []
+    # Nothing ships through an app of Datalayer's: an installation is not named.
+    assert _run("install", LIVE, "--anywhere", "--workspace", "Acme").exit_code == 2
+    assert world["asked"] == []
 
 
-def test_install_refuses_what_it_cannot_ship_before_asking(world):
-    assert "not one of your deployments" in _run("install", "nope", "--anywhere").output
-    assert "Say where it answers" in _run("install", LIVE).output
+def test_install_refuses_what_it_cannot_ship_before_asking(world, monkeypatch):
+    monkeypatch.setenv(command.SIGNING_SECRET_ENV, SIGNING)
+    monkeypatch.setenv(command.BOT_TOKEN_ENV, BOT_TOKEN)
+    own = ("--own-app", APP)
     assert (
         "is a Slack channel's id"
-        in _run("install", LIVE, "--channel", "general").output
+        in _run("install", LIVE, *own, "--channel", "general").output
     )
-    assert _sent(world, "PATCH") == []
+    assert (
+        "not both"
+        in _run("install", LIVE, *own, "--channel", "C0GENERAL1", "--anywhere").output
+    )
+    assert "is your Slack app's id" in _run("install", LIVE, "--own-app", "nope").output
+    assert world["asked"] == []
+    assert "not one of your deployments" in _run("install", "nope", *own).output
+    assert _sent(world, "POST") == [] and _sent(world, "PATCH") == []
+
+
+def test_ls_with_no_installation_says_the_two_commands(world):
+    world["hosts"] = []
+    said = _run("ls")
+    assert said.exit_code == 0, said.output
+    assert 'agent channels slack app create --name "My agent"' in said.output
+    assert "agent channels slack install AGENT --own-app <app-id>" in said.output
 
 
 def test_your_own_app_s_secrets_come_from_the_environment_and_are_never_said(
@@ -292,8 +288,9 @@ def test_your_own_app_s_secrets_come_from_the_environment_and_are_never_said(
 ):
     monkeypatch.setenv(command.SIGNING_SECRET_ENV, SIGNING)
     monkeypatch.setenv(command.BOT_TOKEN_ENV, BOT_TOKEN)
-    said = _run("install", LIVE, "--own-app", APP)
+    said = _run("install", LIVE, "--own-app", APP, "--anywhere")
     assert said.exit_code == 0, said.output
+    assert f"Connected: Desk answers through your app {APP} in Acme." in said.output
     assert (
         f"Request URL (Event Subscriptions and Interactivity): https://slack.datalayer.run/slack/apps/{APP}/events"
         in said.output

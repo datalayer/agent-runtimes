@@ -4,9 +4,9 @@
 """Your agents in chat channels: `agent channels slack|discord|whatsapp …`.
 
 An agent of yours on Datalayer answers in Slack, Discord or WhatsApp through
-an *installation*: Datalayer's own app added to a Slack workspace or a Discord
-server, or an app you bring for one agent (on WhatsApp always yours: Datalayer
-has no Meta app). ai-agents keeps the installations
+an *installation*: an app you bring for the agent (a Slack app, a Discord
+application, a Meta app with a WhatsApp number), connected to Datalayer.
+Datalayer has no app of its own to install. ai-agents keeps the installations
 (`/api/ai-agents/v1/agents/hosts`, the routes the Studio's channel cards use);
 each platform has the same verbs, its places named its own way (a Slack or
 Discord channel; a WhatsApp group of the business number, whose 1:1 chats are
@@ -15,20 +15,22 @@ its direct messages):
 - ``ls``: each installation — its workspace, server or number, its app, its
   state, its delivery, when it was connected, where each agent answers, and
   any agent it still names that was taken down;
-- ``install AGENT --channel ID | --anywhere`` (``--group`` on WhatsApp): ship
-  an agent (a deployment uid) through Datalayer's app — to the workspace or
-  server it is in, else a one-use install link is printed — or, with
-  ``--own-app ID``, through your own app, its secrets read from the
-  environment (Slack: ``SLACK_SIGNING_SECRET``, ``SLACK_BOT_TOKEN``; Discord:
-  ``DISCORD_BOT_TOKEN``; WhatsApp: ``META_APP_SECRET``, ``WHATSAPP_TOKEN``,
-  ``WHATSAPP_PIN``), else asked without echo: never a flag, so never in your
-  shell's history;
-- ``app create --name NAME`` (Slack): make that app of your own at Slack from
+- ``app create --name NAME``: make the app you bring. Slack creates it from
   a manifest, with a configuration token read from ``SLACK_CONFIG_TOKEN``;
   its secrets go to a file only you read, and what Slack leaves to a person
   is printed as numbered steps. With no token, or with ``--manual``, every
-  step is printed and nothing is created. ``app manifest`` prints the
-  manifest, ``app delete`` deletes the app;
+  step is printed and nothing is created; ``app manifest`` prints the
+  manifest, ``app delete`` deletes the app. Discord and Meta let no program
+  create an application: there ``app create`` prints the numbered steps a
+  person does in their console;
+- ``install AGENT --own-app ID [--channel ID | --anywhere]`` (``--group`` on
+  WhatsApp): ship an agent (a deployment uid) through that app. Without
+  ``--own-app`` it is refused before anything is asked, with the two commands
+  to run. The app's secrets are read from the environment (Slack:
+  ``SLACK_SIGNING_SECRET``, ``SLACK_BOT_TOKEN``; Discord:
+  ``DISCORD_BOT_TOKEN``; WhatsApp: ``META_APP_SECRET``, ``WHATSAPP_TOKEN``,
+  ``WHATSAPP_PIN``), else asked without echo: never a flag, so never in your
+  shell's history;
 - ``channel INSTALLATION ID --agent AGENT | --off | --clear`` (``group`` on WhatsApp);
 - ``pause|resume INSTALLATION``;
 - ``uninstall INSTALLATION [--agent AGENT]``;
@@ -76,7 +78,7 @@ from typing import (
     Sequence,
     Tuple,
 )
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 import typer
 
@@ -86,7 +88,7 @@ if TYPE_CHECKING:
 #: ai-agents' routes of the installations and the deployments.
 HOSTS_PATH = "/api/ai-agents/v1/agents/hosts"
 DEPLOYMENTS_PATH = "/api/ai-agents/v1/agents/deployments"
-#: Where Datalayer's Slack service is: its install page and the install of an app you bring.
+#: Where Datalayer's Slack service is: the install of an app you bring.
 SLACK_URL_ENV = "DATALAYER_SLACK_URL"
 SLACK_URL = "https://slack.datalayer.run"
 #: Where Datalayer's Discord and WhatsApp services are.
@@ -112,6 +114,10 @@ CONFIG_TOKEN_ENV = "SLACK_CONFIG_TOKEN"
 CONFIG_TOKEN = re.compile(r"^xoxe\.xoxp-[A-Za-z0-9-]{20,600}$")
 #: Where a person manages their Slack apps.
 SLACK_APPS = "https://api.slack.com/apps"
+#: Where a person manages their Discord applications and their Meta apps.
+DISCORD_APPS = "https://discord.com/developers/applications"
+META_APPS = "https://developers.facebook.com/apps"
+META_BUSINESS = "https://business.facebook.com/settings"
 #: What a manifest writes where the app's id goes: Slack gives the id on create.
 APP_ID_MARK = "{{APP_ID}}"
 #: The bot scopes and events Datalayer's Slack service asks of an app you bring.
@@ -148,7 +154,7 @@ USER_TOKEN = re.compile(r"^xoxp-[A-Za-z0-9-]{20,300}$")
 SNOWFLAKE = re.compile(r"^\d{17,20}$")
 DISCORD_PUBLIC_KEY = re.compile(r"^[0-9a-fA-F]{64}$")
 DISCORD_BOT_TOKEN = re.compile(r"^[A-Za-z0-9_.-]{50,120}$")
-#: The permissions Datalayer's own Discord bot asks, asked of yours too.
+#: The permissions Datalayer's Discord service asks of the bot you bring.
 DISCORD_PERMISSIONS = "309237763136"
 #: Meta's ids, a WhatsApp group's id, an app secret, a system user token, a PIN, a webhook key.
 META_ID = re.compile(r"^\d{1,32}$")
@@ -206,10 +212,22 @@ class Kind:
     direct_said: str
     #: The installation's place in the platform, from its external id.
     home_of: Callable[[str], str]
+    #: The app a person brings (``Slack app``), where it answers (``in Slack``)
+    #: and what `install` is told after ``--own-app <app-id>``.
+    own_app: str
+    where: str
+    install_with: str
 
     @property
     def command(self) -> str:
         return f"agent channels {self.name}"
+
+    def two_commands(self, agent: str = "AGENT") -> str:
+        """The two commands that install an agent: the app a person brings, then its install."""
+        return (
+            f'`{self.command} app create --name "My agent"`, then'
+            f" `{self.command} install {agent} --own-app <app-id> {self.install_with}`"
+        )
 
 
 def _part(index: int, count: int) -> Callable[[str], str]:
@@ -227,9 +245,12 @@ SLACK = Kind(
     place_id=SLACK_CHANNEL_ID,
     place_hint="a Slack channel's id (C… or G…)",
     home="workspace",
-    anywhere_said="any channel @Datalayer is invited to",
+    anywhere_said="any channel your app is invited to",
     direct_said="direct messages only",
     home_of=_part(2, 3),
+    own_app="Slack app",
+    where="in Slack",
+    install_with="--channel C…",
 )
 DISCORD = Kind(
     name="discord",
@@ -241,6 +262,9 @@ DISCORD = Kind(
     anywhere_said="any channel of the server the bot reads",
     direct_said="direct messages only",
     home_of=_part(1, 2),
+    own_app="Discord application",
+    where="in Discord",
+    install_with="--public-key <public-key> --channel <channel-id>",
 )
 WHATSAPP = Kind(
     name="whatsapp",
@@ -252,6 +276,9 @@ WHATSAPP = Kind(
     anywhere_said="any group of the number",
     direct_said="1:1 chats only",
     home_of=_part(1, 2),
+    own_app="Meta app",
+    where="on WhatsApp",
+    install_with="--support <how to reach you> --privacy https://…",
 )
 KINDS: Dict[str, Kind] = {one.name: one for one in (SLACK, DISCORD, WHATSAPP)}
 
@@ -294,11 +321,8 @@ def scope_said(host: Mapping[str, Any], uid: str, kind: Kind = SLACK) -> str:
 
 
 def app_said(host: Mapping[str, Any]) -> str:
-    """Which app: Datalayer's, or yours with its app id."""
-    if host.get("provider") == "custom":
-        return f"your own app {host.get('custom_app_id') or ''}".strip()
-    app_id = str(host.get("external_id") or "").split(":")[0]
-    return f"Datalayer's app{f' {app_id}' if app_id else ''}"
+    """Which app answers: the one you brought, with its id."""
+    return f"your app {host.get('custom_app_id') or ''}".strip()
 
 
 def team_of(host: Mapping[str, Any], kind: Kind = SLACK) -> str:
@@ -493,7 +517,7 @@ def preflight(
                 f"It is turned off in {channel}."
                 if ruled
                 else f"No agent was shipped to {channel}: "
-                f"`{kind.command} install AGENT --{kind.place} {channel}` or `--anywhere`."
+                f"`{kind.command} {kind.place} {host.get('uid')} {channel} --agent AGENT`."
             )
     else:
         uid = str(host.get("default_deployment") or "")
@@ -503,7 +527,8 @@ def preflight(
             )
     if uid in set(host.get("missing") or []) or (names and uid not in names):
         raise ChannelsRefused(
-            f"The agent shipped there ({uid}) was taken down: ship another with `{kind.command} install`."
+            f"The agent shipped there ({uid}) was taken down: ship another with"
+            f" `{kind.command} {kind.place} {host.get('uid')} {kind.place.upper()} --agent AGENT`."
         )
     named = names.get(uid)
     if named is not None and not _running(named):
@@ -882,65 +907,17 @@ def _register_own(
     return made
 
 
-def _ship_with_datalayer_app(
-    datalayer: Datalayer,
-    kind: Kind,
-    *,
-    agent: str,
-    label: str,
-    channel: str,
-    anywhere: bool,
-    home: str,
-    install_url: str,
-) -> None:
-    """Ship through Datalayer's app: to the one workspace or server it is in (or the
-    one named), else register a pending installation and print its install link.
+def _own_app(kind: Kind, own_app: str, agent: str) -> str:
+    """The id of the app a person brings, as `--own-app` gave it: with none, the
+    install is refused here, before anything is asked, with the two commands to run.
     """
-    installed = [
-        one
-        for one in datalayer.hosts(kind.name)
-        if one.get("provider") == "datalayer" and one.get("state") == "active"
-    ]
-    if home or len(installed) == 1:
-        host = _named(installed, home, kind=kind) if home else installed[0]
-        changed = datalayer.change(
-            str(host["uid"]), shipped(host, agent, channel=channel, anywhere=anywhere)
-        )
-        where = kind.anywhere_said if anywhere else channel
-        _say(
-            [
-                f"Shipped: {label} answers in {where} of {changed.get('name') or host.get('name')}, from the next mention on."
-            ]
-        )
-        if channel:
-            _say([f"Invite @Datalayer to {channel} if it is not there yet."])
-        return
-    if installed:
+    own_app = own_app.strip()
+    if not own_app:
         raise ChannelsRefused(
-            f"Datalayer's app is installed in several {kind.home}s: say which with --{kind.home} "
-            f"({', '.join(str(one.get('name') or one.get('uid')) for one in installed)})."
+            f"Installing an agent {kind.where} takes a {kind.own_app} of your own:"
+            f" run {kind.two_commands(agent)}."
         )
-    made = datalayer.register(
-        {
-            "kind": kind.name,
-            "provider": "datalayer",
-            "name": label,
-            "deployments": [agent],
-            "anywhere": agent if anywhere else "",
-        }
-    )
-    if channel:
-        datalayer.change(
-            str(made["host"]["uid"]),
-            {"channels": [{"id": channel, "state": "allow", "deployment": agent}]},
-        )
-    _say(
-        [
-            f"Datalayer's app is not in a {kind.home} of yours yet. Open this link within ten minutes to add it:",
-            f"  {install_url}?datalayer_bind={quote(str(made['bind_code']))}",
-            f"Then {label} answers in {kind.anywhere_said if anywhere else channel}; `{kind.command} ls` says so.",
-        ]
-    )
+    return own_app
 
 
 def _where(kind: Kind, channel: str, anywhere: bool) -> None:
@@ -970,8 +947,8 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
     ) -> None:
         """List your installations.
 
-        Each with where it is (its name and id), its app (Datalayer's or your
-        own, with its app id), its state, when it was connected, where its
+        Each with where it is (its name and id), the app you brought (its
+        id), its state, when it was connected, where its
         deliveries go, where each agent answers (anywhere, its channels or
         groups, or direct messages only), where it is turned off, and every
         agent it still names that was taken down (✗: nothing answers as it).
@@ -1009,9 +986,7 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             installation_shown(host, names, kind) for host in hosts if host not in live
         ]
         if not hosts:
-            drawn.append(
-                f"No {kind.label} installation: `{kind.command} install AGENT --anywhere`."
-            )
+            drawn.append(f"No {kind.label} installation: run {kind.two_commands()}.")
         if ended and not agent:
             drawn.append(
                 Text(
@@ -1359,8 +1334,6 @@ def _proven_here(
     return host, preflight(host, datalayer.deployments(), channel=channel, kind=kind)
 
 
-# --- Slack ---------------------------------------------------------------------------------
-
 # --- Slack: an app of your own, made from a manifest ---------------------------------------
 
 
@@ -1565,6 +1538,31 @@ def steps_shown(steps: Sequence[str], start: int = 1) -> "Text":
     return shown
 
 
+def _app_name(name: str, platform: str) -> str:
+    name = name.strip()
+    if not name:
+        raise ChannelsRefused(f"--name is the app's name at {platform}.")
+    return name
+
+
+def _by_hand(kind: Kind, name: str, why: str, steps: Sequence[str]) -> None:
+    """The steps a person does in a browser to make the app they bring, drawn
+    as Slack's `--manual` draws them: nothing is created, nothing is asked.
+    """
+    from rich.text import Text
+
+    _show(
+        [
+            Text.assemble(
+                (f"By hand, in a browser, for the {kind.own_app} {name}", "bold"),
+                (f"  ({why})", "dim"),
+            ),
+            "",
+            steps_shown(steps),
+        ]
+    )
+
+
 def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
     """What Slack leaves to a person once the app exists, each with its address or command."""
     page = f"{SLACK_APPS}/{app_id}"
@@ -1580,7 +1578,7 @@ def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
     return [
         f"Install it in your workspace: open {page}/install-on-team and choose Allow.",
         secrets,
-        f"Ship an agent through it: `agent channels slack install <deployment-uid> --own-app {app_id} --channel C…`",
+        f"Ship an agent through it: `{SLACK.command} install <deployment-uid> --own-app {app_id} {SLACK.install_with}`",
         f"Verify its Request URL: open {page}/app-manifest and choose to verify the"
         " URL (Slack verifies a URL set by a manifest only when asked, and Datalayer"
         " answers once the agent is shipped, the step before).",
@@ -1829,89 +1827,72 @@ def app_delete_command(
 
 @slack.command(
     name="install",
-    short_help="Ship an agent to Slack, through Datalayer's app or your own.",
+    short_help="Ship an agent to Slack, through a Slack app of your own.",
 )
 def install_command(
     agent: str = typer.Argument(
         ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
     ),
+    own_app: str = typer.Option(
+        "",
+        "--own-app",
+        help="Your Slack app's id (A…), as `app create` printed it. Required.",
+    ),
     channel: str = typer.Option(
         "", "--channel", "-c", help="Answer in this channel alone (its id, C…)."
     ),
     anywhere: bool = typer.Option(
-        False, "--anywhere", help="Answer in any channel the bot is invited to."
-    ),
-    workspace: str = typer.Option(
-        "",
-        "--workspace",
-        "-w",
-        help="Which installation of Datalayer's app: name, team id or uid.",
-    ),
-    own_app: str = typer.Option(
-        "", "--own-app", help="Your own Slack app's id (A…), for this agent alone."
+        False,
+        "--anywhere",
+        help="Answer in any channel the app is invited to (so without --channel).",
     ),
 ) -> None:
-    """Ship an agent to Slack.
+    """Ship an agent to Slack, through a Slack app of your own.
 
-    Through Datalayer's app: to the workspace it is installed in (`--workspace`
-    when there are several), bound to one channel (`--channel C…`) or answering
-    in any channel (`--anywhere`, replacing the agent answering there now). With
-    none installed yet, a one-use install link is printed (ten minutes).
+    Datalayer has no Slack app to install: the agent answers through the app
+    you bring for it, made by `agent channels slack app create --name "…"`.
+    `--own-app A…` names it; without it nothing is asked and the two commands
+    to run are said. The agent answers in the one channel `--channel C…`
+    names, else in any channel the app is invited to.
 
-    Through your own app (`--own-app A…`): its signing secret and bot token are
-    read from SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN, else asked without echo
-    (the signing secret of an app `app create` made is read from what it kept),
-    and sent to Datalayer's Slack service, which keeps them encrypted. The
-    Request URL to set in your app is printed.
+    The app's signing secret and bot token are read from SLACK_SIGNING_SECRET
+    and SLACK_BOT_TOKEN, else asked without echo (the signing secret of an app
+    `app create` made is read from what it kept), and sent to Datalayer's
+    Slack service, which keeps them encrypted. The Request URL of the app is
+    printed.
     """
     try:
+        own_app = _own_app(SLACK, own_app, agent)
+        if not SLACK_APP_ID.match(own_app):
+            raise ChannelsRefused(
+                f"--own-app is your Slack app's id (A…), not {own_app!r}."
+            )
         channel = _place(SLACK, channel, "--channel")
         _where(SLACK, channel, anywhere)
         datalayer = _datalayer()
         _, label = _agent(datalayer, SLACK, agent)
-        if own_app:
-            if not SLACK_APP_ID.match(own_app.strip()):
-                raise ChannelsRefused(
-                    f"--own-app is your Slack app's id (A…), not {own_app!r}."
-                )
-            signing = _own_signing(own_app.strip())
-            bot = _secret(BOT_TOKEN_ENV, "bot token", BOT_TOKEN)
-            made = _register_own(
-                datalayer, SLACK, own_app.strip(), label, agent, channel
-            )
-            connected = connect_own_app(
-                _slack_url(),
-                {
-                    "bind_code": made["bind_code"],
-                    "app_id": own_app.strip(),
-                    "signing_secret": signing,
-                    "bot_token": bot,
-                },
-            )
-            _say(
-                [
-                    f"Connected: {label} answers through your app {own_app.strip()} in {connected.get('name') or 'your workspace'}.",
-                    f"Request URL (Event Subscriptions and Interactivity): {connected.get('request_url')}",
-                    f"Bot events: {', '.join(connected.get('bot_events') or [])}",
-                ]
-            )
-            return
-        if not channel and not anywhere:
-            raise ChannelsRefused(
-                "Say where it answers: --channel C… (one channel) or --anywhere (any channel)."
-            )
-        _ship_with_datalayer_app(
-            datalayer,
-            SLACK,
-            agent=agent,
-            label=label,
-            channel=channel,
-            anywhere=anywhere,
-            home=workspace,
-            install_url=f"{_slack_url()}/slack/install",
+        signing = _own_signing(own_app)
+        bot = _secret(BOT_TOKEN_ENV, "bot token", BOT_TOKEN)
+        made = _register_own(datalayer, SLACK, own_app, label, agent, channel)
+        connected = connect_own_app(
+            _slack_url(),
+            {
+                "bind_code": made["bind_code"],
+                "app_id": own_app,
+                "signing_secret": signing,
+                "bot_token": bot,
+            },
         )
     except ChannelsRefused as refused:
         _refused(refused)
+        return
+    _say(
+        [
+            f"Connected: {label} answers through your app {own_app} in {connected.get('name') or 'your workspace'}.",
+            f"Request URL (Event Subscriptions and Interactivity): {connected.get('request_url')}",
+            f"Bot events: {', '.join(connected.get('bot_events') or [])}",
+        ]
+    )
 
 
 @slack.command(
@@ -1972,12 +1953,7 @@ def post_command(
                 + ("say which with --workspace." if hosts else "install one first.")
             )
         uid = preflight(host, datalayer.deployments(), channel=channel)
-        app_id = (
-            str(host.get("custom_app_id") or "")
-            if host.get("provider") == "custom"
-            else str(host.get("external_id") or "").split(":")[0]
-        )
-        bot = you.bot_of(app_id)
+        bot = you.bot_of(str(host.get("custom_app_id") or ""))
         where = channel or str(
             you.call("conversations.open", users=bot).get("channel", {}).get("id") or ""
         )
@@ -1997,109 +1973,154 @@ def _discord_url() -> str:
     return _url(DISCORD_URL_ENV, DISCORD_URL)
 
 
+def _discord_add_url(app_id: str) -> str:
+    """Where a person adds the bot of their application to their server."""
+    return (
+        f"https://discord.com/oauth2/authorize?client_id={app_id}&integration_type=0"
+        f"&permissions={DISCORD_PERMISSIONS}&scope=bot%20applications.commands"
+    )
+
+
+discord_app = typer.Typer(
+    name="app",
+    help="A Discord application of your own, for one agent: the steps that create it.",
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+)
+discord.add_typer(discord_app)
+
+
+@discord_app.command(
+    name="create",
+    short_help="Say each step that creates a Discord application of your own.",
+)
+def discord_app_create_command(
+    name: str = typer.Option(
+        ..., "--name", "-n", help="The application's name in Discord."
+    ),
+) -> None:
+    """Say each step that creates a Discord application of your own, for an agent.
+
+    Discord lets no program create an application: a person does it on the
+    developer portal. Nothing is asked of Discord or of Datalayer; the steps
+    are printed, numbered, each with its address or its command.
+    """
+    try:
+        name = _app_name(name, "Discord")
+    except ChannelsRefused as refused:
+        _refused(refused)
+        return
+    _by_hand(
+        DISCORD,
+        name,
+        "Discord lets no program create an application",
+        [
+            f"Create the application: open {DISCORD_APPS} , choose New Application and name it {name}.",
+            "Copy its Application ID and its Public Key: both are on its General Information page (neither is a secret).",
+            "Make its bot token: on its Bot page choose Reset Token and turn Public Bot off, then give"
+            f" the token without echo with `read -rs {DISCORD_BOT_TOKEN_ENV} && export {DISCORD_BOT_TOKEN_ENV}`",
+            f"Add its bot to your server: open {_discord_add_url('<app-id>')} , choose the server and Authorize.",
+            f"Ship an agent through it: `{DISCORD.command} install <deployment-uid> --own-app <app-id> {DISCORD.install_with}`",
+            "Set its Interactions Endpoint URL: paste the address the step before printed on the"
+            " General Information page and save (Discord verifies it at once).",
+        ],
+    )
+
+
 @discord.command(
     name="install",
-    short_help="Ship an agent to Discord, through Datalayer's app or your own.",
+    short_help="Ship an agent to Discord, through a Discord application of your own.",
 )
 def discord_install_command(
     agent: str = typer.Argument(
         ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
     ),
+    own_app: str = typer.Option(
+        "",
+        "--own-app",
+        help="Your Discord application's id (General Information). Required.",
+    ),
+    public_key: str = typer.Option(
+        "",
+        "--public-key",
+        help="Its Public Key (General Information; not a secret).",
+    ),
     channel: str = typer.Option(
         "", "--channel", "-c", help="Answer in this channel alone (its id)."
     ),
     anywhere: bool = typer.Option(
-        False, "--anywhere", help="Answer in any channel of the server."
+        False,
+        "--anywhere",
+        help="Answer in any channel of the server (so without --channel).",
     ),
     server: str = typer.Option(
         "",
         "--server",
         "-s",
-        help="Which server: an installation's name, server id or uid; with --own-app, the server's id.",
-    ),
-    own_app: str = typer.Option(
-        "", "--own-app", help="Your own Discord application's id, for this agent alone."
-    ),
-    public_key: str = typer.Option(
-        "",
-        "--public-key",
-        help="With --own-app: its Public Key (General Information; public).",
+        help="The server's id, when your application's bot is in several.",
     ),
 ) -> None:
-    """Ship an agent to Discord.
+    """Ship an agent to Discord, through a Discord application of your own.
 
-    Through Datalayer's app: to the server it is in (`--server` when there are
-    several), bound to one channel (`--channel ID`) or answering in any channel
-    (`--anywhere`, replacing the agent answering there now). With it in no
-    server of yours yet, a one-use link adding it is printed (ten minutes).
+    Datalayer has no Discord application to add: the agent answers through
+    the one you bring for it (`agent channels discord app create --name "…"`
+    says each step). `--own-app ID --public-key KEY` name it; without
+    `--own-app` nothing is asked and the two commands to run are said. The
+    agent answers in the one channel `--channel ID` names, else in any channel
+    of the server.
 
-    Through your own application (`--own-app ID --public-key KEY`): add its bot
-    to your server with the link printed, then its bot token is read from
-    DISCORD_BOT_TOKEN, else asked without echo, and sent to Datalayer's Discord
-    service, which keeps it encrypted. The Interactions Endpoint URL to set in
-    your application is printed.
+    Add the application's bot to your server with the link printed. Its bot
+    token is read from DISCORD_BOT_TOKEN, else asked without echo, and sent to
+    Datalayer's Discord service, which keeps it encrypted. The Interactions
+    Endpoint URL of the application is printed.
     """
     try:
+        own_app = _own_app(DISCORD, own_app, agent)
+        if not SNOWFLAKE.match(own_app):
+            raise ChannelsRefused(
+                f"--own-app is your Discord application's id (digits), not {own_app!r}."
+            )
+        if not DISCORD_PUBLIC_KEY.match(public_key.strip()):
+            raise ChannelsRefused(
+                "--public-key is your application's Public Key (64 hex characters, General Information)."
+            )
+        if server and not SNOWFLAKE.match(server.strip()):
+            raise ChannelsRefused(
+                f"--server is the server's id (digits), not {server!r}."
+            )
         channel = _place(DISCORD, channel, "--channel")
         _where(DISCORD, channel, anywhere)
-        if own_app:
-            own_app = own_app.strip()
-            if not SNOWFLAKE.match(own_app):
-                raise ChannelsRefused(
-                    f"--own-app is your Discord application's id (digits), not {own_app!r}."
-                )
-            if not DISCORD_PUBLIC_KEY.match(public_key.strip()):
-                raise ChannelsRefused(
-                    "--public-key is your application's Public Key (64 hex characters, General Information)."
-                )
-            if server and not SNOWFLAKE.match(server.strip()):
-                raise ChannelsRefused(
-                    f"With --own-app, --server is the server's id (digits), not {server!r}."
-                )
         datalayer = _datalayer()
         _, label = _agent(datalayer, DISCORD, agent)
-        if own_app:
-            token = _secret(
-                DISCORD_BOT_TOKEN_ENV, "bot token", DISCORD_BOT_TOKEN, "Discord"
-            )
-            typer.echo(
-                "Your bot must be in your server first: "
-                f"https://discord.com/oauth2/authorize?client_id={own_app}&integration_type=0"
-                f"&permissions={DISCORD_PERMISSIONS}&scope=bot%20applications.commands",
-                err=True,
-            )
-            made = _register_own(datalayer, DISCORD, own_app, label, agent, channel)
-            body = {
+        token = _secret(
+            DISCORD_BOT_TOKEN_ENV, "bot token", DISCORD_BOT_TOKEN, "Discord"
+        )
+        typer.echo(
+            f"Your bot must be in your server first: {_discord_add_url(own_app)}",
+            err=True,
+        )
+        made = _register_own(datalayer, DISCORD, own_app, label, agent, channel)
+        connected = _service(
+            DISCORD,
+            _discord_url(),
+            "/discord/apps/install",
+            {
                 "bind_code": made["bind_code"],
                 "application_id": own_app,
                 "public_key": public_key.strip().lower(),
                 "bot_token": token,
                 **({"guild_id": server.strip()} if server else {}),
-            }
-            connected = _service(DISCORD, _discord_url(), "/discord/apps/install", body)
-            _say(
-                [
-                    f"Connected: {label} answers through your application {own_app} in {connected.get('name') or 'your server'}.",
-                    f"Interactions Endpoint URL (General Information): {connected.get('interactions_url')}",
-                ]
-            )
-            return
-        if not channel and not anywhere:
-            raise ChannelsRefused(
-                "Say where it answers: --channel ID (one channel) or --anywhere (any channel)."
-            )
-        _ship_with_datalayer_app(
-            datalayer,
-            DISCORD,
-            agent=agent,
-            label=label,
-            channel=channel,
-            anywhere=anywhere,
-            home=server,
-            install_url=f"{_discord_url()}/discord/install",
+            },
         )
     except ChannelsRefused as refused:
         _refused(refused)
+        return
+    _say(
+        [
+            f"Connected: {label} answers through your application {own_app} in {connected.get('name') or 'your server'}.",
+            f"Interactions Endpoint URL (General Information): {connected.get('interactions_url')}",
+        ]
+    )
 
 
 @discord.command(
@@ -2134,7 +2155,7 @@ def discord_post_command(
     except ChannelsRefused as refused:
         _refused(refused)
         return
-    bot = "@Datalayer" if host.get("provider") != "custom" else "your bot"
+    bot = "your bot"
     where = (
         f"channel {channel} of server {team_of(host, DISCORD) or host.get('name')}"
         if channel
@@ -2144,7 +2165,7 @@ def discord_post_command(
         [
             f"{uid} answers there. Discord lets no program post as you: nothing was posted.",
             f"In {where}, send:",
-            f"  {bot} {text}" if channel else f"  {text}",
+            f"  @<your bot> {text}" if channel else f"  {text}",
             f"or: /ask question:{text}",
             "The answer comes in a thread on your message (a refusal is said to you alone);"
             " `agent sessions ls --cloud` then lists its session.",
@@ -2159,24 +2180,78 @@ def _whatsapp_url() -> str:
     return _url(WHATSAPP_URL_ENV, WHATSAPP_URL)
 
 
+whatsapp_app = typer.Typer(
+    name="app",
+    help="A Meta app of your own, for one agent: the steps that create it.",
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+)
+whatsapp.add_typer(whatsapp_app)
+
+
+@whatsapp_app.command(
+    name="create",
+    short_help="Say each step that creates a Meta app of your own, with its number.",
+)
+def whatsapp_app_create_command(
+    name: str = typer.Option(..., "--name", "-n", help="The app's name at Meta."),
+) -> None:
+    """Say each step that creates a Meta app of your own, for an agent.
+
+    Meta lets no program create an app: a person does it in Meta's app
+    dashboard, under their business portfolio. Nothing is asked of Meta or of
+    Datalayer; the steps are printed, numbered, each with its address or its
+    command.
+    """
+    try:
+        name = _app_name(name, "Meta")
+    except ChannelsRefused as refused:
+        _refused(refused)
+        return
+    _by_hand(
+        WHATSAPP,
+        name,
+        "Meta lets no program create an app",
+        [
+            f"Create the app: open {META_APPS}/creation/ , under your business portfolio,"
+            f" name it {name}, and add the WhatsApp product to it.",
+            "Add your business's number: in the app's WhatsApp setup, with its display name and"
+            " the code Meta sends to it, and add a payment method to the WhatsApp account.",
+            f"Make a system user's token: open {META_BUSINESS} and, under System users, add a"
+            " system user with full control of the app and of the WhatsApp account, then choose"
+            " Generate new token with whatsapp_business_messaging, whatsapp_business_management"
+            " and business_management and no expiry, and give it without echo with"
+            f" `read -rs {WHATSAPP_TOKEN_ENV} && export {WHATSAPP_TOKEN_ENV}`",
+            "Give the app's secret: copy the App ID and the App secret from the app's basic settings,"
+            f" then give the secret without echo with `read -rs {META_APP_SECRET_ENV} && export {META_APP_SECRET_ENV}`",
+            f"Ship an agent through it: `{WHATSAPP.command} install <deployment-uid> --own-app <app-id> {WHATSAPP.install_with}`",
+            "Set its webhook: the step before prints a Callback URL, a Verify token and the fields to"
+            " subscribe to; enter them in the app under WhatsApp, Configuration, choose Verify and save,"
+            " then press Enter in the terminal.",
+        ],
+    )
+
+
 @whatsapp.command(
     name="install",
-    short_help="Ship an agent to a WhatsApp number, through your own Meta app.",
+    short_help="Ship an agent to a WhatsApp number, through a Meta app of your own.",
 )
 def whatsapp_install_command(
     agent: str = typer.Argument(
         ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
     ),
-    app_id: str = typer.Option(
-        ..., "--app-id", help="Your Meta app's id (App settings → Basic)."
+    own_app: str = typer.Option(
+        "",
+        "--own-app",
+        help="Your Meta app's id (App settings → Basic). Required.",
     ),
     support: str = typer.Option(
-        ...,
+        "",
         "--support",
-        help="How a person reaches a human of yours (an address, a number).",
+        help="How a person reaches a human of yours (an address, a number). Required.",
     ),
     privacy: str = typer.Option(
-        ..., "--privacy", help="Your privacy policy's address (https://…)."
+        "", "--privacy", help="Your privacy policy's address (https://…). Required."
     ),
     group: str = typer.Option(
         "",
@@ -2200,8 +2275,10 @@ def whatsapp_install_command(
 ) -> None:
     """Ship an agent to a WhatsApp number.
 
-    Datalayer has no Meta app: the number answers through yours. First the
-    webhook address and verify token to put in your app's WhatsApp
+    Datalayer has no Meta app: the number answers through the one you bring
+    for the agent (`agent channels whatsapp app create --name "…"` says each
+    step). `--own-app ID` names it; without it nothing is asked and the two
+    commands to run are said. First the webhook address and verify token to put in your app's WhatsApp
     configuration are printed; once Meta verified it (Enter, or run again
     with `--webhook-key KEY`), the app's secret and a system user token with
     both WhatsApp permissions are read from META_APP_SECRET and WHATSAPP_TOKEN
@@ -2211,9 +2288,10 @@ def whatsapp_install_command(
     of the number, or only in the group `--group` names.
     """
     try:
+        app_id = _own_app(WHATSAPP, own_app, agent)
         group = _place(WHATSAPP, group, "--group")
         for option, value in (
-            ("--app-id", app_id),
+            ("--own-app", app_id),
             ("--phone-number-id", phone_number_id),
             ("--waba-id", waba_id),
         ):
@@ -2222,6 +2300,10 @@ def whatsapp_install_command(
         if webhook_key and not WEBHOOK_KEY.match(webhook_key.strip()):
             raise ChannelsRefused(
                 "--webhook-key is the 24-character key of an address printed before."
+            )
+        if not support.strip():
+            raise ChannelsRefused(
+                "Say --support: how a person reaches a human of yours (an address, a number)."
             )
         if not privacy.strip().startswith("https://"):
             raise ChannelsRefused(
@@ -2257,11 +2339,11 @@ def whatsapp_install_command(
         pin = (os.environ.get(WHATSAPP_PIN_ENV) or "").strip()
         if pin and not WHATSAPP_PIN.match(pin):
             raise ChannelsRefused(f"{WHATSAPP_PIN_ENV} is the number's six-digit PIN.")
-        made = _register_own(datalayer, WHATSAPP, app_id.strip(), label, agent, group)
+        made = _register_own(datalayer, WHATSAPP, app_id, label, agent, group)
         body = {
             "bind_code": made["bind_code"],
             "webhook_key": webhook_key.strip(),
-            "app_id": app_id.strip(),
+            "app_id": app_id,
             "app_secret": secret,
             "token": token,
             **({"phone_number_id": phone_number_id.strip()} if phone_number_id else {}),

@@ -356,7 +356,7 @@ def add(
     """Declare a Slack or a Discord channel as part of a session.
 
     Say exactly one of `--slack WORKSPACE` and `--discord SERVER`. From then
-    on, what is asked of @Datalayer in that channel is a turn of this
+    on, what is asked of the agent's app in that channel is a turn of this
     session, said by "<name> in Slack channel <channel>" (or "in Discord
     channel"), and the agent answers there, in a thread. Only the agent's
     owner declares it; a channel is part of one session, and a session of

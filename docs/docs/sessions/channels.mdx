@@ -26,29 +26,32 @@ the same way.
   session replaces the first.
 - A channel is declared by a session of a **deployed agent**: an agent
   running on Datalayer. A session on your own machine declares none.
-- Only messages that **mention @Datalayer** in the Slack channel enter the
-  session. Other messages of the channel are not read.
+- Only messages that **mention the agent's Slack app** in the Slack channel
+  enter the session. Other messages of the channel are not read.
 - The agent's answer to a message from the channel is posted in the thread
   of that message. A turn written in the session from Datalayer is not
   copied to Slack.
 - Only **the agent's owner** links a channel to a session, or removes it.
-- At the first mention served through a new link, @Datalayer says once in
-  the thread: *This channel is linked to a Datalayer session of &lt;agent&gt;:
-  mentions of @Datalayer here are part of it. Linked by &lt;name&gt;.*
+- At the first mention served through a new link, the app says once in
+  the thread that the channel is linked to a Datalayer session of the agent,
+  and who linked it.
 
 ## Install the agent in a Slack workspace
 
-A channel is chosen in a Slack workspace where the agent is installed.
+A channel is chosen in a Slack workspace where the agent is installed. An
+agent is installed through a Slack app of your own, one you bring for it:
+Datalayer has no Slack app to install.
 
-1. In Datalayer, open **Settings**, then **Slack**, and install @Datalayer
-   in your Slack workspace. Slack asks you to approve it.
-2. Choose the agents @Datalayer answers as in that workspace. The session's
-   agent must be one of them.
-3. In Slack, invite @Datalayer to the channel: `/invite @Datalayer`.
+1. Create the app: `agent channels slack app create --name "Datalayer Exercise"`.
+   The command prints what Slack leaves to you, as numbered steps.
+2. Ship the agent through it:
+   `agent channels slack install <deployment-uid> --own-app <app id> --channel C0123ABCD`.
+3. In Slack, invite the app to the channel: `/invite @Datalayer Exercise`.
 
+See [Your agents in Slack](../cli/index.mdx#your-agents-in-slack-agent-channels-slack).
 The installation is recorded on Datalayer with the workspace, the account
-that installed it and the agents it answers as. Its owner sees it in
-**Settings**, **Slack**, and on the agent's **Deploy** tab.
+that installed it and the agents it answers as. Its owner sees it with
+`agent channels slack ls`, and on the agent's **Deploy** tab.
 
 To list the workspaces a session's agent is installed in:
 
@@ -93,9 +96,11 @@ It is refused, in a sentence, when:
 
 ## Link a Discord channel to a session
 
-The agent must be installed in the Discord server first: in Datalayer, open
-**Settings**, then **Discord**, add @Datalayer to your server, and choose
-the agents it answers as (or `agent channels discord install`). The agent's
+The agent must be installed in the Discord server first, through a Discord
+application of your own: `agent channels discord app create --name "…"` says
+each step, then `agent channels discord install <deployment-uid> --own-app
+<application id> --public-key <public key> --channel <channel id>` ships the
+agent through it. The agent's
 owner then names the session by its address, the server by its name (or its
 Discord server ID, or the installation's uid), and the channel by its
 **ID**: in Discord, turn on Developer Mode, right-click the channel and
@@ -111,7 +116,7 @@ Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is now part of Dis
 ```
 
 Say exactly one of `--slack` and `--discord`. From then on a mention of
-@Datalayer in that Discord channel is a turn of the session, said by
+the agent's bot in that Discord channel is a turn of the session, said by
 `<name> in Discord channel <channel id>`, and the agent answers in a thread
 on the message. Everything else on this page holds for Discord as for
 Slack: who links and removes it, what its author can and cannot do, and
@@ -162,7 +167,7 @@ the session they are a guest who writes:
 
 | They can | They cannot |
 | --- | --- |
-| Ask the agent, by mentioning @Datalayer in the channel | Resume the session when it is paused: they are told it is paused |
+| Ask the agent, by mentioning its app in the channel | Resume the session when it is paused: they are told it is paused |
 | Read the agent's answers in the channel | Answer what the agent asked about somebody else's message (an approval waiting for its person) |
 | | Make the agent do something that needs an approval: the call is not made, nobody is asked, and the agent says the session's person or the agent's owner can ask for it in Datalayer |
 | | Have anything remembered: no memory is read or written for them |
@@ -181,8 +186,8 @@ its spend limit.
 ## Who can add or remove a channel
 
 Only **the agent's owner**, on any session of the agent: the account the
-agent runs as, which is also the account that installed @Datalayer in the
-workspace. For an agent that runs as an organization, an administrator of
+agent runs as, which is also the account that installed the agent's app in
+the workspace. For an agent that runs as an organization, an administrator of
 that organization.
 
 The person who opened the session and the people it is
@@ -215,13 +220,13 @@ Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is no longer part 
 ```
 
 From that moment nothing asked in the Slack channel reaches the session. A
-mention of @Datalayer there is then answered the usual way, by the agent the
-workspace chose, for people who connected their own account.
+mention of the app there is then answered the usual way, by the agent
+shipped there, for people who connected their own account.
 
 A channel is also removed, at once, when:
 
-- @Datalayer is uninstalled from the Slack workspace, or the installation is
-  removed in **Settings**, **Slack**;
+- the app is uninstalled from the Slack workspace, or the installation is
+  disconnected (`agent channels slack uninstall`);
 - the installation no longer answers as the session's agent;
 - the session is deleted, or its deployment is reset;
 - the person who linked it no longer owns the agent.
