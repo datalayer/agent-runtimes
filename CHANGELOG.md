@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.25
+
+- A team in one session lives in the agent-teams package (`agent_teams.mentions`, agent-teams 1.1.10 or later): who may be named, a mention routed and quoted, its answer posted, invites and attached coding agents. This runtime keeps the wiring: its routes (tag `mentions`), the CLI entries and the session host. The wire's identifiers say agent teams (extension `https://datalayer.ai/extensions/agent-teams/v1`, op `team_mention`, turn ids `team:…`), with no alias: ai-agents and the runtimes roll together.
+- A session imported onto a cloud runtime and resumed there is opened on Datalayer once, so it is listed (`agent sessions ls`, the chat's picker).
+- `agent --connect` says *Connecting session …* then *Connected …*; *Resuming* and *Resumed* are said of a paused session only.
+- One `/policy` command: `/policy all` lists the denied tools too, and `/policy` ends in grey with how. `/policy-all` is gone.
+- *Run as*, not *Runs as*, in `agent get`, `agent ls`, the policy view and `/info`.
+- A session has a name, not a title, in the CLI, the routes and the stores; `/share` takes a handle or a uid.
+
 ## 1.14.23
 
 - `agent run-as <agent> <account>`: an agent's owner moves it to run as (and be billed to) themself, an organization or a team of theirs, from its next launch or resume; `agent --run-as` starts a new agent on Datalayer as one, and `specs create` / `specs deploy` take `--run-as`. "Runs for" is "runs as" everywhere: the JSON keys `runs_for` and `runsFor` are now `runs_as` and `runsAs`.
