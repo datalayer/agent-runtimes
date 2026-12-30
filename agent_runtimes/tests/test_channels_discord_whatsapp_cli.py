@@ -19,6 +19,8 @@ what Datalayer would refuse.
 from __future__ import annotations
 
 import json
+import stat
+from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 import httpx
@@ -93,7 +95,7 @@ def _whatsapp(**over: Any) -> Dict[str, Any]:
 
 
 @pytest.fixture()
-def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
+def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Dict[str, Any]]:
     state: Dict[str, Any] = {
         "hosts": [_discord(), _whatsapp()],
         "deployments": [
@@ -140,19 +142,15 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
                     "interactions_url": f"https://discord.datalayer.run/discord/interactions/{APP}",
                 },
             )
-        if url == "https://whatsapp.datalayer.run/whatsapp/install/webhook":
+        if url == "https://whatsapp.datalayer.run/whatsapp/install":
             return httpx.Response(
                 200,
                 json={
-                    "key": KEY,
-                    "callback_url": f"https://whatsapp.datalayer.run/whatsapp/webhook/{KEY}",
-                    "verify_token": "vt",
-                    "fields": ["messages"],
+                    "connected": True,
+                    "name": "Acme Pharmacy",
+                    "callback_url": "https://whatsapp.datalayer.run/whatsapp/apps/999/events",
+                    "fields": ["messages", "account_update"],
                 },
-            )
-        if url == "https://whatsapp.datalayer.run/whatsapp/install":
-            return httpx.Response(
-                200, json={"connected": True, "name": "Acme Pharmacy"}
             )
         return httpx.Response(404, json={"detail": f"unstubbed {method} {url}"})
 
@@ -163,10 +161,12 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
         command.META_APP_SECRET_ENV,
         command.WHATSAPP_TOKEN_ENV,
         command.WHATSAPP_PIN_ENV,
+        command.WHATSAPP_VERIFY_TOKEN_ENV,
         command.DISCORD_URL_ENV,
         command.WHATSAPP_URL_ENV,
     ):
         monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
     yield state
     command.use_transport(None)
 
@@ -274,7 +274,10 @@ def test_app_create_says_each_step_and_asks_nothing(world):
         "  (Meta lets no program create an app)"
     )
     steps = [line for line in lines if line[:2].strip().isdigit()]
-    assert len(steps) == 6 and steps[4] == " 5  Ship an agent through it"
+    assert len(steps) == 7 and steps[5] == " 6  Ship an agent through it"
+    assert "read -rs WHATSAPP_VERIFY_TOKEN && export WHATSAPP_VERIFY_TOKEN" in (
+        said.output
+    )
     assert "https://developers.facebook.com/apps/creation/" in said.output
     assert "read -rs WHATSAPP_TOKEN && export WHATSAPP_TOKEN" in said.output
     assert "read -rs META_APP_SECRET && export META_APP_SECRET" in said.output
@@ -344,8 +347,8 @@ def test_your_own_discord_application_s_token_comes_from_the_environment_and_is_
     assert _sent(world, "POST")[-1]["custom_app_id"] == APP
 
 
-def test_whatsapp_install_prints_the_webhook_then_connects_with_the_key(
-    world, monkeypatch
+def test_whatsapp_install_connects_then_says_the_webhook_to_save(
+    world, monkeypatch, tmp_path
 ):
     common = (
         "whatsapp",
@@ -358,30 +361,48 @@ def test_whatsapp_install_prints_the_webhook_then_connects_with_the_key(
         "--privacy",
         "https://acme.test/privacy",
     )
-    said = _run(*common)
-    assert said.exit_code == 0, said.output
-    assert (
-        f"Callback URL: https://whatsapp.datalayer.run/whatsapp/webhook/{KEY}"
-        in said.output
-    )
-    assert f"--webhook-key {KEY}" in said.output and _sent(world, "POST") == []
+    # The address is no longer asked before the install, and its key is no option.
+    assert _run(*common, "--webhook-key", KEY).exit_code == 2
+    assert world["asked"] == []
     monkeypatch.setenv(command.META_APP_SECRET_ENV, META_SECRET)
     monkeypatch.setenv(command.WHATSAPP_TOKEN_ENV, META_TOKEN)
-    said = _run(*common, "--webhook-key", KEY, "--group", GROUP)
+    said = _run(*common, "--group", GROUP)
     assert said.exit_code == 0, said.output
-    lines = said.output.splitlines()
-    assert lines[0] == "● Connected  Desk  999  on Acme Pharmacy"
-    assert lines[1] == f"  answers in  its 1:1 chats and the group {GROUP}"
-    assert " 1  Link your Datalayer account, from your phone" in lines
-    assert META_SECRET not in said.output and META_TOKEN not in said.output
     posted = [
         body for _, url, body in world["asked"] if url.endswith("/whatsapp/install")
     ]
-    assert (
-        posted[0]["webhook_key"] == KEY
-        and posted[0]["app_secret"] == META_SECRET
-        and "pin" not in posted[0]
-    )
+    assert not [url for _, url, _ in world["asked"] if url.endswith("/webhook")]
+    # No verify token of yours: one is made, kept in a file only you read, never said.
+    kept = tmp_path / ".datalayer" / "whatsapp" / "999.json"
+    made = json.loads(kept.read_text())["verify_token"]
+    assert stat.S_IMODE(kept.stat().st_mode) == 0o600
+    assert command.WHATSAPP_VERIFY_TOKEN.match(made) and made not in said.output
+    assert posted == [
+        {
+            "bind_code": "dlhc_bind",
+            "verify_token": made,
+            "app_id": "999",
+            "app_secret": META_SECRET,
+            "token": META_TOKEN,
+            "support": "help@acme.test",
+            "privacy": "https://acme.test/privacy",
+        }
+    ]
+    assert META_SECRET not in said.output and META_TOKEN not in said.output
+    lines = said.output.splitlines()
+    assert lines[0] == "● Connected  Desk  999  on Acme Pharmacy"
+    assert lines[1:5] == [
+        f"  answers in      its 1:1 chats and the group {GROUP}",
+        "  callback URL    https://whatsapp.datalayer.run/whatsapp/apps/999/events",
+        "  webhook fields  messages, account_update",
+        f"  verify token    kept in {kept} (only you read it; it is not printed)",
+    ]
+    assert [line for line in lines if line[:2].strip().isdigit()] == [
+        " 1  Save its webhook",
+        " 2  Subscribe its webhook fields",
+        " 3  Link your Datalayer account, from your phone",
+        " 4  Ask it",
+    ]
     assert (
         _sent(world, "POST")[0]["provider"] == "custom"
         and _sent(world, "POST")[0]["anywhere"] == ""
@@ -389,6 +410,20 @@ def test_whatsapp_install_prints_the_webhook_then_connects_with_the_key(
     assert _sent(world, "PATCH")[0] == {
         "channels": [{"id": GROUP, "state": "allow", "deployment": LIVE}]
     }
+    # Run again: the token kept is the one sent. A token of yours is sent as it is.
+    assert _run(*common).exit_code == 0
+    monkeypatch.setenv(command.WHATSAPP_VERIFY_TOKEN_ENV, "my-own-verify-token")
+    said = _run(*common)
+    assert "the one you gave in WHATSAPP_VERIFY_TOKEN" in said.output
+    assert "my-own-verify-token" not in said.output
+    sent = [
+        body["verify_token"]
+        for _, url, body in world["asked"]
+        if url.endswith("/whatsapp/install")
+    ]
+    assert sent == [made, made, "my-own-verify-token"]
+    monkeypatch.setenv(command.WHATSAPP_VERIFY_TOKEN_ENV, "a b")
+    assert "with no space" in _run(*common).output
 
 
 def test_a_group_rule_pause_and_uninstall_on_whatsapp(world):

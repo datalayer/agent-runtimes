@@ -29,7 +29,7 @@ its direct messages):
   to run. The app's secrets are read from the environment (Slack:
   ``SLACK_SIGNING_SECRET``, ``SLACK_BOT_TOKEN``; Discord:
   ``DISCORD_BOT_TOKEN``; WhatsApp: ``META_APP_SECRET``, ``WHATSAPP_TOKEN``,
-  ``WHATSAPP_PIN``), else asked without echo: never a flag, so never in your
+  ``WHATSAPP_PIN``, ``WHATSAPP_VERIFY_TOKEN``), else asked without echo: never a flag, so never in your
   shell's history;
 - ``channel INSTALLATION ID --agent AGENT | --off | --clear`` (``group`` on WhatsApp);
 - ``pause|resume INSTALLATION``;
@@ -61,6 +61,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import sys
 import time
 import uuid
@@ -106,6 +107,8 @@ DISCORD_BOT_TOKEN_ENV = "DISCORD_BOT_TOKEN"
 META_APP_SECRET_ENV = "META_APP_SECRET"
 WHATSAPP_TOKEN_ENV = "WHATSAPP_TOKEN"
 WHATSAPP_PIN_ENV = "WHATSAPP_PIN"
+#: The webhook verify token of a Meta app you bring: yours, else one made and kept here.
+WHATSAPP_VERIFY_TOKEN_ENV = "WHATSAPP_VERIFY_TOKEN"
 #: Your own Slack user token, for `post`: a message is posted as you.
 USER_TOKEN_ENV = "SLACK_USER_TOKEN"
 
@@ -156,13 +159,13 @@ DISCORD_PUBLIC_KEY = re.compile(r"^[0-9a-fA-F]{64}$")
 DISCORD_BOT_TOKEN = re.compile(r"^[A-Za-z0-9_.-]{50,120}$")
 #: The permissions Datalayer's Discord service asks of the bot you bring.
 DISCORD_PERMISSIONS = "309237763136"
-#: Meta's ids, a WhatsApp group's id, an app secret, a system user token, a PIN, a webhook key.
+#: Meta's ids, a WhatsApp group's id, an app secret, a system user token, a PIN, a webhook verify token.
 META_ID = re.compile(r"^\d{1,32}$")
 WHATSAPP_GROUP_ID = re.compile(r"^[A-Za-z0-9_=+/.-]{8,255}$")
 META_APP_SECRET = re.compile(r"^[A-Za-z0-9]{16,128}$")
 WHATSAPP_TOKEN = re.compile(r"^[A-Za-z0-9_|.-]{20,4096}$")
 WHATSAPP_PIN = re.compile(r"^\d{6}$")
-WEBHOOK_KEY = re.compile(r"^[A-Za-z0-9_-]{24}$")
+WHATSAPP_VERIFY_TOKEN = re.compile(r"^[\x21-\x7e]{8,256}$")
 
 #: An httpx transport standing in for ai-agents, the channel services and Slack in a test.
 _TRANSPORT: Optional[Any] = None
@@ -1423,8 +1426,21 @@ def _manifest(name: str, file: str) -> Dict[str, Any]:
     return manifest
 
 
-def _apps_home() -> Path:
-    return Path.home() / ".datalayer" / "slack"
+def _apps_home(kind: Kind = SLACK) -> Path:
+    return Path.home() / ".datalayer" / kind.name
+
+
+def _keep_file(kind: Kind, app_id: str, record: Mapping[str, Any]) -> Path:
+    """Keep what is known of an app you bring in a file only its owner reads."""
+    home = _apps_home(kind)
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    home.chmod(0o700)
+    path = home / f"{app_id}.json"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w") as file:
+        json.dump(dict(record), file, indent=2)
+    path.chmod(0o600)
+    return path
 
 
 def _kept_app(app_id: str) -> Dict[str, Any]:
@@ -1437,29 +1453,24 @@ def _kept_app(app_id: str) -> Dict[str, Any]:
 
 def _keep_app(app_id: str, name: str, credentials: Mapping[str, Any]) -> Path:
     """Keep an app's secrets in a file only its owner reads: Slack answers them once."""
-    home = _apps_home()
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    home.chmod(0o700)
-    path = home / f"{app_id}.json"
-    record = {
-        "app_id": app_id,
-        "name": name,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        **{
-            key: str(credentials.get(key) or "")
-            for key in (
-                "client_id",
-                "client_secret",
-                "signing_secret",
-                "verification_token",
-            )
+    return _keep_file(
+        SLACK,
+        app_id,
+        {
+            "app_id": app_id,
+            "name": name,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            **{
+                key: str(credentials.get(key) or "")
+                for key in (
+                    "client_id",
+                    "client_secret",
+                    "signing_secret",
+                    "verification_token",
+                )
+            },
         },
-    }
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w") as file:
-        json.dump(record, file, indent=2)
-    path.chmod(0o600)
-    return path
+    )
 
 
 def _own_signing(app_id: str) -> str:
@@ -2285,11 +2296,45 @@ def whatsapp_app_create_command(
             f" `read -rs {WHATSAPP_TOKEN_ENV} && export {WHATSAPP_TOKEN_ENV}`",
             "Give the app's secret: copy the App ID and the App secret from the app's basic settings,"
             f" then give the secret without echo with `read -rs {META_APP_SECRET_ENV} && export {META_APP_SECRET_ENV}`",
+            "Choose a webhook verify token, if you want your own: 8 to 256 characters with no space, given"
+            f" without echo with `read -rs {WHATSAPP_VERIFY_TOKEN_ENV} && export {WHATSAPP_VERIFY_TOKEN_ENV}`"
+            " (with none, the next step makes one and keeps it in a file only you read)",
             f"Ship an agent through it: `{WHATSAPP.command} install <deployment-uid> --own-app <app-id> {WHATSAPP.install_with}`",
-            "Set its webhook: the step before prints a Callback URL, a Verify token and the fields to"
-            " subscribe to; enter them in the app under WhatsApp, Configuration, choose Verify and save,"
-            " then press Enter in the terminal.",
+            "Save its webhook: the step before prints the callback URL and the webhook fields; in the"
+            " app's dashboard, under WhatsApp, Configuration, enter the callback URL and the verify"
+            " token, then subscribe the fields.",
         ],
+    )
+
+
+def _verify_token(app_id: str) -> Tuple[str, Optional[Path]]:
+    """The webhook verify token of a Meta app you bring, and where it is kept:
+    the environment's (kept nowhere), else the one kept for that app, else one
+    made here and kept in a file only its owner reads. Never printed.
+    """
+    given = (os.environ.get(WHATSAPP_VERIFY_TOKEN_ENV) or "").strip()
+    if given:
+        if not WHATSAPP_VERIFY_TOKEN.match(given):
+            raise ChannelsRefused(
+                f"{WHATSAPP_VERIFY_TOKEN_ENV} is 8 to 256 printable characters, with no space."
+            )
+        return given, None
+    path = _apps_home(WHATSAPP) / f"{app_id}.json"
+    try:
+        kept = str(json.loads(path.read_text()).get("verify_token") or "")
+    except (OSError, ValueError, AttributeError):
+        kept = ""
+    if WHATSAPP_VERIFY_TOKEN.match(kept):
+        return kept, path
+    made = secrets.token_hex(24)
+    return made, _keep_file(
+        WHATSAPP,
+        app_id,
+        {
+            "app_id": app_id,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "verify_token": made,
+        },
     )
 
 
@@ -2328,25 +2373,24 @@ def whatsapp_install_command(
         "--waba-id",
         help="The WhatsApp business account, when the token's grant names none.",
     ),
-    webhook_key: str = typer.Option(
-        "",
-        "--webhook-key",
-        help="The key of a webhook address printed before, already set in the app.",
-    ),
 ) -> None:
     """Ship an agent to a WhatsApp number.
 
     Datalayer has no Meta app: the number answers through the one you bring
     for the agent (`agent channels whatsapp app create --name "…"` says each
     step). `--own-app ID` names it; without it nothing is asked and the two
-    commands to run are said. First the webhook address and verify token to put in your app's WhatsApp
-    configuration are printed; once Meta verified it (Enter, or run again
-    with `--webhook-key KEY`), the app's secret and a system user token with
+    commands to run are said. The app's secret and a system user token with
     both WhatsApp permissions are read from META_APP_SECRET and WHATSAPP_TOKEN
     (else asked without echo; the number's PIN from WHATSAPP_PIN when it has
     one) and sent to Datalayer's WhatsApp service, which keeps them
-    encrypted. The agent answers in the number's 1:1 chats, and in any group
-    of the number, or only in the group `--group` names.
+    encrypted. The webhook's verify token is yours, read from
+    WHATSAPP_VERIFY_TOKEN; with none, one is made and kept in a file only you
+    read (~/.datalayer/whatsapp/<app id>.json), never printed. The agent
+    answers in the number's 1:1 chats, and in any group of the number, or only
+    in the group `--group` names.
+
+    Once connected, the callback URL and the webhook fields are printed: you
+    save them, with the verify token, in the app's dashboard at Meta.
     """
     try:
         app_id = _own_app(WHATSAPP, own_app, agent)
@@ -2358,10 +2402,6 @@ def whatsapp_install_command(
         ):
             if value and not META_ID.match(value.strip()):
                 raise ChannelsRefused(f"{option} is a Meta id (digits), not {value!r}.")
-        if webhook_key and not WEBHOOK_KEY.match(webhook_key.strip()):
-            raise ChannelsRefused(
-                "--webhook-key is the 24-character key of an address printed before."
-            )
         if not support.strip():
             raise ChannelsRefused(
                 "Say --support: how a person reaches a human of yours (an address, a number)."
@@ -2372,38 +2412,16 @@ def whatsapp_install_command(
             )
         datalayer = _datalayer()
         _, label = _agent(datalayer, WHATSAPP, agent)
-        if not webhook_key:
-            address = _service(
-                WHATSAPP,
-                _whatsapp_url(),
-                "/whatsapp/install/webhook",
-                {},
-                connected=False,
-            )
-            _say(
-                [
-                    "In your Meta app, WhatsApp → Configuration → Webhook, set:",
-                    f"  Callback URL: {address.get('callback_url')}",
-                    f"  Verify token: {address.get('verify_token')}",
-                    f"  and subscribe to: {', '.join(address.get('fields') or [])}",
-                ]
-            )
-            if not sys.stdin.isatty():
-                _say([f"Then run again with --webhook-key {address.get('key')}."])
-                return
-            typer.prompt(
-                "Press Enter once Meta verified it", default="", show_default=False
-            )
-            webhook_key = str(address.get("key") or "")
         secret = _secret(META_APP_SECRET_ENV, "app secret", META_APP_SECRET, "Meta")
         token = _secret(WHATSAPP_TOKEN_ENV, "system user token", WHATSAPP_TOKEN, "Meta")
         pin = (os.environ.get(WHATSAPP_PIN_ENV) or "").strip()
         if pin and not WHATSAPP_PIN.match(pin):
             raise ChannelsRefused(f"{WHATSAPP_PIN_ENV} is the number's six-digit PIN.")
+        verify, kept = _verify_token(app_id)
         made = _register_own(datalayer, WHATSAPP, app_id, label, agent, group)
         body = {
             "bind_code": made["bind_code"],
-            "webhook_key": webhook_key.strip(),
+            "verify_token": verify,
             "app_id": app_id,
             "app_secret": secret,
             "token": token,
@@ -2418,6 +2436,11 @@ def whatsapp_install_command(
         _refused(refused)
         return
     number = str(connected.get("name") or "your number")
+    token_said = (
+        f"kept in {kept} (only you read it; it is not printed)"
+        if kept
+        else f"the one you gave in {WHATSAPP_VERIFY_TOKEN_ENV}"
+    )
     _connected(
         label,
         app_id,
@@ -2427,9 +2450,20 @@ def whatsapp_install_command(
                 "answers in",
                 f"its 1:1 chats and {f'the group {group}' if group else WHATSAPP.anywhere_said}",
                 "",
-            )
+            ),
+            (
+                "callback URL",
+                str(connected.get("callback_url") or ""),
+                "underline blue",
+            ),
+            ("webhook fields", ", ".join(connected.get("fields") or []), ""),
+            ("verify token", token_said, ""),
         ],
         [
+            "Save its webhook: in the app's dashboard at Meta, under WhatsApp, Configuration"
+            " (Use cases, Customize, Configuration for an app made from a use case), enter the"
+            " callback URL above and the verify token; Meta calls the address at once and saves.",
+            "Subscribe its webhook fields: on the same page, subscribe each webhook field above.",
             f"Link your Datalayer account, from your phone: write `link` to {number}.",
             f"Ask it: write to {number}, or name it in {'the group' if group else 'a group'}.",
         ],

@@ -1444,13 +1444,14 @@ agent channels discord uninstall Acme --yes
 agent channels whatsapp app create --name "Datalayer Exercise"
 
 # Ship an agent through it. --own-app, --support and --privacy are required. The
-# webhook address and verify token to set in the app are printed first; once Meta
-# verified it, run again with the key printed (or press Enter in a terminal)
-agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
-  --support support@example.com --privacy https://example.com/privacy
+# app's secret and a system user token are read from the environment (or asked
+# without echo). The webhook's verify token is yours (WHATSAPP_VERIFY_TOKEN, 8 to
+# 256 characters, no space); with none, one is made and kept in
+# ~/.datalayer/whatsapp/<app id>.json, a file only you read. Once connected, the
+# callback URL and the webhook fields to save in the app at Meta are printed
 export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
 agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
-  --support support@example.com --privacy https://example.com/privacy --webhook-key <key> [--group <group id>]
+  --support support@example.com --privacy https://example.com/privacy [--group <group id>]
 
 agent channels whatsapp ls
 agent channels whatsapp group "Acme Pharmacy" <group id> --agent 01KLIVE0000000000000000000
@@ -1486,6 +1487,31 @@ By hand, in a browser, for the Discord application Datalayer Exercise  (Discord 
 
  6  Set its Interactions Endpoint URL
     paste the address the step before printed on the General Information page and save (Discord verifies it at once).
+```
+
+On WhatsApp the install comes first and the webhook after: the address
+answers Meta only once the app is connected.
+
+```text
+● Connected  Desk  1234567890  on Acme Pharmacy
+  answers in      its 1:1 chats and any group of the number
+  callback URL    https://whatsapp.datalayer.run/whatsapp/apps/1234567890/events
+  webhook fields  messages, account_alerts, account_update, …
+  verify token    kept in /home/you/.datalayer/whatsapp/1234567890.json (only you read it; it is not printed)
+
+Left to you
+
+ 1  Save its webhook
+    in the app's dashboard at Meta, under WhatsApp, Configuration (Use cases, Customize, Configuration for an app made from a use case), enter the callback URL above and the verify token; Meta calls the address at once and saves.
+
+ 2  Subscribe its webhook fields
+    on the same page, subscribe each webhook field above.
+
+ 3  Link your Datalayer account, from your phone
+    write link to Acme Pharmacy.
+
+ 4  Ask it
+    write to Acme Pharmacy, or name it in a group.
 ```
 
 `say` posts as the agent, by your hand, as on Slack
