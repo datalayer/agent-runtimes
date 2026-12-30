@@ -570,9 +570,8 @@ def test_what_is_no_mention_is_refused_in_a_sentence(
     plain = json.loads(json.dumps(sent.body))
     plain["params"]["message"].pop("extensions")
     unactivated = MentionCall(headers=sent.headers, body=plain, expires_at=0)
-    assert "activate" in _refusal(
-        _send(remote, unactivated, **{EXTENSIONS_HEADER: None})
-    )
+    without: Dict[str, Any] = {EXTENSIONS_HEADER: None}
+    assert "activate" in _refusal(_send(remote, unactivated, **without))
     asked = json.loads(json.dumps(sent.body))
     asked["method"] = "tasks/get"
     assert "not tasks/get" in _refusal(
