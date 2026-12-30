@@ -404,8 +404,11 @@ async def resumed_on_platform(live: Any, bearer: str) -> None:
     Raises
     ------
     PlatformRefused
-        When the Operator has no such session and does not take its opening:
-        resumed here, nobody would list it.
+        When the Operator could not be told: it did not answer, it refused
+        the resume, or it has no such session and does not take its opening.
+        Resumed here all the same, the session might be listed by nobody,
+        and no later resume would open it there: the session stays paused
+        in the store, and the next resume asks again.
     """
     import httpx
 
@@ -421,11 +424,15 @@ async def resumed_on_platform(live: Any, bearer: str) -> None:
                 json={"state": "open"},
                 headers=dict(headers),
             )
-    except Exception as error:  # noqa: BLE001 - said once; a session never waits on a report
+    except Exception as error:  # noqa: BLE001 - whatever kept Runtimes from answering
         logger.warning(
             "Session %s: the platform was not told it resumed: %s", live.uid, error
         )
-        return
+        raise PlatformRefused(
+            f"Session {live.address} is kept on this runtime and Datalayer could not "
+            f"be told it resumed ({type(error).__name__}): it was not resumed, since "
+            "nobody might list it. Try again."
+        ) from None
     if answered.status_code == 404:
         if not await post_opening(live.address, opening_of(live), headers):
             raise PlatformRefused(
@@ -440,6 +447,11 @@ async def resumed_on_platform(live: Any, bearer: str) -> None:
             live.uid,
             answered.status_code,
             answered.text[:200],
+        )
+        raise PlatformRefused(
+            f"Session {live.address} is kept on this runtime and Datalayer did not "
+            f"take its resume ({answered.status_code}): it was not resumed, since "
+            "nobody might list it. Try again."
         )
 
 

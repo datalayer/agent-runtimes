@@ -361,6 +361,46 @@ def test_an_opening_the_platform_refuses_stops_the_resume_in_a_sentence(
     assert target in cloud.known
 
 
+def test_a_resume_the_platform_cannot_be_told_of_is_refused_and_retried(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-0030"))
+    target = uid("cloud-0031")
+    _imported(remote, uid("cloud-0030"), target)
+    cloud.known = set()
+
+    # Runtimes does not answer: the session imported here is not registered.
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        cloud.calls.append({"method": request.method, "path": request.url.path})
+        raise httpx.ConnectTimeout("no answer")
+
+    platform.use_platform_transport(httpx.MockTransport(unreachable))
+    refused = remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={})
+    assert refused.status_code == 502, refused.text
+    assert "could not be told" in refused.json()["detail"]
+    assert sessions.session_of(target) is None
+    # Runtimes answers an error that is no "unknown session": the same.
+    platform.use_platform_transport(httpx.MockTransport(cloud.answer))
+    cloud.status, cloud.detail = 503, "Try later."
+    refused = remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={})
+    assert refused.status_code == 502, refused.text
+    assert "503" in refused.json()["detail"]
+    assert sessions.session_of(target) is None
+    listed = remote.get(S(), headers=as_("ada")).json()["sessions"]
+    assert [s["held"] for s in listed if s["session_uid"] == target] == [False]
+    # Reached again: the retry goes through the store, and opens it there.
+    cloud.status = 0
+    cloud.calls.clear()
+    events_of(remote.post(f"{S()}/{target}/resume", headers=as_("ada"), json={}))
+    assert [call["method"] for call in cloud.calls] == ["PATCH", "POST"]
+    assert target in cloud.known
+    live = sessions.session_of(target)
+    assert live is not None and live.state == "open"
+
+
 def _resumed_at_once(
     remote: TestClient,  # noqa: F811
     cloud: Runtimes,
