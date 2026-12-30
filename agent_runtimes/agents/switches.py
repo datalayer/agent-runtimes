@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Set, Tuple
+from weakref import WeakValueDictionary
 
 #: The kinds of switch, as a page sends them.
 SWITCH_KINDS = (
@@ -233,9 +234,55 @@ _IN_FORCE: ContextVar[Optional[Tuple[str, ConversationSwitches]]] = ContextVar(
 )
 
 
+#: The switches of the conversations that ran a turn, by agent, while their
+#: session holds them: where an approval switched off in the agent's menu
+#: finds the approvals standing in its conversations (`revoke_standing`).
+_CONVERSATIONS: Dict[str, "WeakValueDictionary[int, ConversationSwitches]"] = {}
+
+
 def enter_conversation_switches(agent_id: str, switches: ConversationSwitches) -> Any:
     """Make a conversation's switches the turn's; answer the token to reset it."""
+    _CONVERSATIONS.setdefault(agent_id, WeakValueDictionary())[id(switches)] = switches
     return _IN_FORCE.set((agent_id, switches))
+
+
+def revoke_standing(
+    agent_id: Optional[str], *, server: str = "", tool: str = "", skill: str = ""
+) -> int:
+    """
+    End the approvals of a tool, or of a skill, in an agent's conversations.
+
+    A person who switches Approved off in the agent's menu takes back every
+    approval of it: the one the agent holds for all its conversations, which
+    the menu's own handler takes back, and the ones that stand in a
+    conversation, taken back here.
+
+    Parameters
+    ----------
+    agent_id : str or None
+        The agent whose menu was switched.
+    server : str
+        The MCP server of the tool, with ``tool``.
+    tool : str
+        The tool no longer approved.
+    skill : str
+        The skill no longer approved, instead of a tool.
+
+    Returns
+    -------
+    int
+        How many conversations held an approval of it.
+    """
+    ended = 0
+    for switched in list(_CONVERSATIONS.get(agent_id or "", {}).values()):
+        if skill:
+            if switched.skills_approved.get(skill):
+                del switched.skills_approved[skill]
+                ended += 1
+        elif tool in switched.mcp_approved.get(server, set()):
+            switched.mcp_approved[server].discard(tool)
+            ended += 1
+    return ended
 
 
 @contextmanager
@@ -282,17 +329,26 @@ def approved_tools_in_force(
 ) -> Dict[str, List[str]]:
     """An agent's tools approved by server, as the conversation under way switched them.
 
+    ``approved_by_server`` is what the agent approves for every conversation:
+    the conversation adds the tools it approved to it, never replaces it.
     ``by_default`` are the tools approved unless somebody says they ask: those
     the catalogue classes read only (`guardrails.read_only_tools`). What the
-    conversation said must ask asks, whatever the tool's class.
+    conversation said must ask asks, whatever the tool's class or the agent's
+    approval.
     """
     switched = in_force(agent_id)
     if switched is None:
         return approved_by_server
     defaults = by_default or {}
     result = dict(approved_by_server)
-    for server, tools in switched.mcp_approved.items():
-        approved = set(tools) | set(defaults.get(server, set()))
+    for server in set(switched.mcp_approved) | set(switched.mcp_asked):
+        # What the agent approves for every conversation stays approved:
+        # the conversation adds its own, and takes out what it said asks.
+        approved = (
+            set(approved_by_server.get(server, []))
+            | switched.mcp_approved.get(server, set())
+            | set(defaults.get(server, set()))
+        )
         approved -= switched.mcp_asked.get(server, set())
         result[server] = sorted(set(enabled_by_server.get(server, [])) & approved)
     return result

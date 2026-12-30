@@ -290,6 +290,96 @@ async def test_an_approval_stands_for_that_tool_of_that_server_in_that_conversat
 
 
 @pytest.mark.asyncio
+async def test_a_standing_approval_keeps_what_the_agents_menu_approved(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    capability, manager = _guardrail(runtime["enabled"])
+    # Approved in the agent's menu, for every conversation with it.
+    pubsub.set_agent_mcp_tool_approval(
+        AGENT, "google-workspace", "send_gmail_message", True
+    )
+    runtime["enabled"]["google-workspace"].append("create_draft")
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    capability, manager = _guardrail(runtime["enabled"])
+    with conversation_switches(AGENT, ConversationSwitches()) as switched:
+        await _call(capability, "send_gmail_message")
+        assert manager.asked == []
+        # Another tool of the same server, approved inline: it stands.
+        await _call(capability, "create_draft")
+        assert manager.asked == ["create_draft"]
+        assert switched.as_dict()["mcp_approved"] == {
+            "google-workspace": ["create_draft"]
+        }
+        # What the menu approved is still approved, and what only reads too.
+        await _call(capability, "send_gmail_message")
+        await _call(capability, "search_gmail_messages")
+        await _call(capability, "create_draft")
+        assert manager.asked == ["create_draft"]
+        # Said to ask in this conversation: it asks, whatever the menu says.
+        switched.switch(
+            {
+                "kind": "tool_approval",
+                "server": "google-workspace",
+                "tool": "send_gmail_message",
+                "approved": False,
+            },
+            _offered(runtime),
+        )
+        await _call(capability, "send_gmail_message")
+        assert manager.asked == ["create_draft", "send_gmail_message"]
+
+
+@pytest.mark.asyncio
+async def test_approved_switched_off_in_the_menu_ends_a_standing_approval(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    capability, manager = _guardrail(runtime["enabled"])
+    first, second = ConversationSwitches(), ConversationSwitches()
+    for conversation in (first, second):
+        with conversation_switches(AGENT, conversation):
+            await _call(capability, "send_gmail_message")
+            await _call(capability, "lookup")
+    assert manager.asked == ["send_gmail_message", "lookup"] * 2
+    # Approved switched off in the agent's menu: the tool asks again, in
+    # every conversation it stood in, and its approval stands no more.
+    pubsub.set_agent_mcp_tool_approval(
+        AGENT, "google-workspace", "send_gmail_message", False
+    )
+    for conversation in (first, second):
+        assert conversation.as_dict()["mcp_approved"] == {
+            "google-workspace": [],
+            "my-server": ["lookup"],
+        }
+        with conversation_switches(AGENT, conversation):
+            await _call(capability, "send_gmail_message")
+            await _call(capability, "send_gmail_message")
+            # Another tool's approval still stands.
+            await _call(capability, "lookup")
+    assert manager.asked[4:] == ["send_gmail_message"] * 4
+    assert manager.stands[4:] == [""] * 4
+    # A conversation of another agent keeps its own.
+    other = ConversationSwitches()
+    with conversation_switches("another-agent", other):
+        other.switch(
+            {
+                "kind": "tool_approval",
+                "server": "google-workspace",
+                "tool": "send_gmail_message",
+                "approved": True,
+            },
+            _offered(runtime),
+        )
+    pubsub.set_agent_mcp_tool_approval(
+        AGENT, "google-workspace", "send_gmail_message", False
+    )
+    assert other.as_dict()["mcp_approved"] == {
+        "google-workspace": ["send_gmail_message"]
+    }
+
+
+@pytest.mark.asyncio
 async def test_an_approval_with_no_conversation_covers_that_call_alone(
     runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

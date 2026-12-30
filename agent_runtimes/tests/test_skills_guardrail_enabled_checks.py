@@ -267,3 +267,50 @@ async def test_a_skill_approval_stands_for_that_skill_in_that_conversation(
     await ask()
     await ask()
     assert asked[1:] == [("skill:alpha", "skill:alpha")] + [("skill:alpha", "")] * 2
+
+
+@pytest.mark.asyncio
+async def test_approved_switched_off_in_the_menu_ends_a_skills_standing_approval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.agents import switches
+    from agent_runtimes.streams import pubsub
+
+    agent = "agent-skill-revoked"
+    capability = SkillsGuardrailCapability(agent_id=agent)
+    monkeypatch.setattr(
+        switches,
+        "offered_of",
+        lambda agent_id: switches.Offered(skills=frozenset({"alpha", "beta"})),
+    )
+    asked: list[str] = []
+
+    class _Manager:
+        async def request_and_wait(
+            self, tool_name: str, tool_args: dict[str, object]
+        ) -> dict[str, str]:
+            asked.append(tool_name)
+            return {"status": "approved", "uid": "a-1", "tool_name": tool_name}
+
+    capability._approval_manager = _Manager()
+
+    async def ask(skill: str) -> None:
+        await capability._request_skill_approval(
+            skill, source_tool="load_skill", args={}
+        )
+
+    first = switches.ConversationSwitches()
+    with switches.conversation_switches(agent, first):
+        await ask("alpha")
+        await ask("beta")
+        await ask("alpha")
+    assert asked == ["skill:alpha", "skill:beta"]
+    # Approved switched off in the agent's menu: it asks again in the
+    # conversation it stood in; another skill's approval still stands.
+    pubsub.unapprove_agent_skill(agent, "alpha")
+    assert first.as_dict()["skills_approved"] == {"beta": True}
+    with switches.conversation_switches(agent, first):
+        await ask("alpha")
+        await ask("beta")
+    assert asked == ["skill:alpha", "skill:beta", "skill:alpha"]
+    pubsub.purge_agent_stream_state(agent)

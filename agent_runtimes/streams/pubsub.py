@@ -792,6 +792,10 @@ def unapprove_agent_skill(agent_id: str | None, skill_ref: str) -> None:
     entry = _SKILLS_BY_AGENT.get(key, {}).get(skill_id)
     if entry is not None:
         entry["approved"] = False
+    # Taken back in the conversations it stood in too.
+    from agent_runtimes.agents.switches import revoke_standing
+
+    revoke_standing(agent_id, skill=skill_id)
 
 
 def purge_agent_stream_state(agent_id: str | None) -> None:
@@ -1142,18 +1146,23 @@ async def _handle_mcp_server_tools_set(
     await _push_fresh_snapshot(agent_id, websocket, list_approvals)
 
 
-async def _handle_mcp_server_tool_approve(
-    server_id: str,
-    tool_name: str,
-    approved: bool,
-    agent_id: str | None,
-    websocket: Any,
-    list_approvals: Any | None,
+def set_agent_mcp_tool_approval(
+    agent_id: str | None, server_id: str, tool_name: str, approved: bool
 ) -> None:
-    """Handle a per-tool approval toggle for a specific MCP server.
+    """
+    Take the person's word on one tool of one server, in the agent's menu.
 
-    The person's word over the default both ways: approved, the tool runs
-    without asking; not approved, it asks, even a tool that only reads.
+    Parameters
+    ----------
+    agent_id : str or None
+        The agent.
+    server_id : str
+        The MCP server.
+    tool_name : str
+        Its tool.
+    approved : bool
+        True: it runs without asking, in every conversation with the agent.
+        False: it asks, even a tool that only reads.
     """
     key = _stream_key(agent_id)
     server_approved = _MCP_APPROVED_TOOLS_BY_AGENT.setdefault(key, {}).setdefault(
@@ -1168,6 +1177,26 @@ async def _handle_mcp_server_tool_approve(
     else:
         server_approved.discard(tool_name)
         server_asked.add(tool_name)
+        # Taken back in the conversations it stood in too.
+        from agent_runtimes.agents.switches import revoke_standing
+
+        revoke_standing(agent_id, server=server_id, tool=tool_name)
+
+
+async def _handle_mcp_server_tool_approve(
+    server_id: str,
+    tool_name: str,
+    approved: bool,
+    agent_id: str | None,
+    websocket: Any,
+    list_approvals: Any | None,
+) -> None:
+    """Handle a per-tool approval toggle for a specific MCP server.
+
+    The person's word over the default both ways: approved, the tool runs
+    without asking; not approved, it asks, even a tool that only reads.
+    """
+    set_agent_mcp_tool_approval(agent_id, server_id, tool_name, approved)
     logger.info(
         "[ws:mcp_server_tool_approve] agent_id=%s server_id=%s tool=%s approved=%s",
         agent_id,
