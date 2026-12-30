@@ -163,9 +163,9 @@ async def draw(tux: "CliTux", argv: str = "") -> None:
         as it is drawn).
     """
     from agent_runtimes.commands.policy_view import (
+        MORE_DETAILS,
         PolicyRefused,
         draw_policy,
-        MORE_DETAILS,
         draw_rules_of_session,
         policy_asked,
         policy_of,
@@ -195,7 +195,10 @@ async def draw(tux: "CliTux", argv: str = "") -> None:
         tux.console.print()
         if not denied:
             tux.console.print(
-                f"  {MORE_DETAILS}", style="rgb(89,89,92)", markup=False, highlight=False
+                f"  {MORE_DETAILS}",
+                style="rgb(89,89,92)",
+                markup=False,
+                highlight=False,
             )
             tux.console.print()
     except PolicyRefused as refused:

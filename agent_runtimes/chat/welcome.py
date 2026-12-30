@@ -217,9 +217,7 @@ def resumes(arguments: list[str]) -> bool:
     """Whether `agent` was asked to resume a paused session (``--resume``)
     and not to connect to one that runs (``--connect``).
     """
-    return any(
-        word == "--resume" or word.startswith("--resume=") for word in arguments
-    )
+    return any(word == "--resume" or word.startswith("--resume=") for word in arguments)
 
 
 def _tail(uid: str, keep: int = 6) -> str:
@@ -511,9 +509,7 @@ def resuming_line(resuming: str, paused: bool = False) -> Any:
     return line
 
 
-def draw_gone_on(
-    console: Any, resuming: str = "", paused: bool = False
-) -> None:
+def draw_gone_on(console: Any, resuming: str = "", paused: bool = False) -> None:
     """Say what is new under a welcome already on the screen, once in this process.
 
     `agent` drew its welcome, asked its question, and goes on with the pick as
