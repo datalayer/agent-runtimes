@@ -184,14 +184,16 @@ def _sent(world: Dict[str, Any], method: str) -> List[Dict[str, Any]]:
 def test_each_platform_lists_its_own_installations_in_its_own_words(world):
     said = _run("discord", "ls")
     assert said.exit_code == 0, said.output
-    assert f"Acme ({GUILD}) — Datalayer's app {APP} — active" in said.output
+    assert "● Acme  active" in said.output and f"server        {GUILD}" in said.output
+    assert f"Datalayer's app {APP}" in said.output
     assert (
         "answers in any channel of the server the bot reads" in said.output
         and "Pharmacy" not in said.output
     )
     said = _run("whatsapp", "ls")
-    assert f"Acme Pharmacy ({PHONE}) — your own app 999 — active" in said.output
-    assert f"(default in 1:1 chats): answers in the group {GROUP}" in said.output
+    assert "● Acme Pharmacy  active" in said.output and PHONE in said.output
+    assert "your own app 999" in said.output
+    assert f"answers in the group {GROUP} · default in 1:1 chats" in said.output
 
 
 def test_discord_install_ships_through_datalayer_s_app_to_one_channel(world):

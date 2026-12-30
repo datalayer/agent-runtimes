@@ -57,10 +57,24 @@ import sys
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from datetime import datetime, timezone
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 from urllib.parse import quote
 
 import typer
+
+if TYPE_CHECKING:
+    from rich.text import Text
 
 #: ai-agents' routes of the installations and the deployments.
 HOSTS_PATH = "/api/ai-agents/v1/agents/hosts"
@@ -296,52 +310,104 @@ def shipped(
     return change
 
 
-def installation_lines(
+#: How an installation's state is drawn: its dot and its word.
+STATE_STYLES = {"active": "green", "pending": "yellow", "revoked": "dim"}
+
+_LABEL = 14
+
+
+def connected_said(at: str) -> str:
+    """When an installation was connected: `30 Dec 2026, 06:42 UTC`."""
+    stamp = datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(timezone.utc)
+    return f"{stamp.day} {stamp:%b %Y, %H:%M} UTC"
+
+
+def installation_shown(
     host: Mapping[str, Any], names: Mapping[str, Mapping[str, Any]], kind: Kind = SLACK
-) -> List[str]:
-    """An installation, said in lines: what `ls` prints."""
+) -> "Text":
+    """An installation as `ls` draws it: a dot and a word for its state, then
+    a row for each thing known of it — the agents last, each with where it
+    answers. An ended one is a single dim line.
+    """
+    from rich.text import Text
+
     home = team_of(host, kind)
     state = str(host.get("state") or "")
-    head = f"{host.get('name') or kind.label + ' ' + kind.home}{f' ({home})' if home else ''} — {app_said(host)} — {state}"
-    if host.get("paused"):
-        head += ", paused"
-    lines = [head, f"  installation {host.get('uid')}"]
+    paused = bool(host.get("paused"))
+    ended = state == "revoked"
+    style = "yellow" if paused else STATE_STYLES.get(state, "dim")
+    shown = Text(no_wrap=True)
+    shown.append("○ " if ended else "● ", style=style)
+    shown.append(
+        str(host.get("name") or f"{kind.label} {kind.home}"),
+        style="dim" if ended else "bold",
+    )
+    shown.append(f"  {state}{', paused' if paused else ''}", style=style)
+    if ended:
+        shown.append(f"  {home + ' · ' if home else ''}{host.get('uid')}", style="dim")
+        return shown
+
+    def row(label: str, *parts: Tuple[str, str]) -> None:
+        shown.append(f"\n  {label:<{_LABEL}}", style="dim")
+        for said, how in parts:
+            shown.append(said, style=how)
+
+    def under(*parts: Tuple[str, str]) -> None:
+        row("", ("  ", ""), *parts)
+
+    if home:
+        row(kind.home, (home, "cyan"))
+    row("app", (app_said(host), ""))
+    row("installation", (str(host.get("uid")), "cyan"))
     if state == "active":
-        lines.append(
-            f"  connected {host.get('bound_at') or ''}; deliveries {delivery_said(host)}".rstrip()
-        )
+        if host.get("bound_at"):
+            row("connected", (connected_said(str(host["bound_at"])), ""))
+        row("deliveries", (delivery_said(host), ""))
     missing = set(host.get("missing") or [])
+    label = "agents"
     for uid in host.get("deployments") or []:
         if uid in missing:
-            lines.append(
-                f"  ✗ {uid}: taken down — nothing answers as it; ship another agent"
-            )
+            row(label, ("✗ ", "red"), (uid, "cyan"))
+            under(("taken down — nothing answers as it; ship another agent", "red"))
+            label = ""
             continue
         named = names.get(uid) or {}
-        label = str(named.get("agentspec_name") or named.get("slug") or uid)
+        runs = not named or _running(named)
+        row(
+            label,
+            ("● ", "green" if runs else "red"),
+            (str(named.get("agentspec_name") or named.get("slug") or uid), "bold"),
+            (f"  {uid}", "cyan"),
+        )
         default = (
-            f" (default in {kind.direct_said.replace(' only', '')})"
+            f" · default in {kind.direct_said.replace(' only', '')}"
             if uid == host.get("default_deployment")
             else ""
         )
-        running = (
-            ""
-            if not named or _running(named)
-            else " — not running: it answers nobody until it runs always on"
-        )
-        lines.append(
-            f"  {label} [{uid}]{default}: answers in {scope_said(host, uid, kind)}{running}"
-        )
+        under((f"answers in {scope_said(host, uid, kind)}{default}", ""))
+        if not runs:
+            under(("not running: it answers nobody until it runs always on", "red"))
+        label = ""
     for uid in sorted(missing - set(host.get("deployments") or [])):
-        lines.append(f"  ✗ {uid}: named here but taken down")
+        row(label, ("✗ ", "red"), (uid, "cyan"), ("  named here but taken down", "red"))
+        label = ""
     off = [
         str(rule.get("id"))
         for rule in host.get("channels") or []
         if rule.get("state") == "deny"
     ]
     if off:
-        lines.append(f"  turned off in {', '.join(off)}")
-    return lines
+        row("turned off in", (", ".join(off), "yellow"))
+    return shown
+
+
+def _show(drawn: Sequence[Any]) -> None:
+    """Draw on the terminal: colours on a terminal, plain words in a pipe, no line cut."""
+    from rich.console import Console
+
+    console = Console(highlight=False)
+    for one in drawn:
+        console.print(one, soft_wrap=True)
 
 
 def _running(deployment: Mapping[str, Any]) -> bool:
@@ -853,15 +919,16 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
         deliveries go, where each agent answers (anywhere, its channels or
         groups, or direct messages only), where it is turned off, and every
         agent it still names that was taken down (✗: nothing answers as it).
+        A green dot is an active installation, or an agent that runs; yellow
+        is paused or pending; red answers nobody. Ended installations are
+        counted, and drawn dim with --all.
         Two reads, whatever the number of installations.
         """
         try:
             datalayer = _datalayer()
-            hosts = [
-                one
-                for one in datalayer.hosts(kind.name)
-                if show_all or one.get("state") != "revoked"
-            ]
+            every = datalayer.hosts(kind.name)
+            hosts = [one for one in every if show_all or one.get("state") != "revoked"]
+            ended = len(every) - len(hosts)
             if agent:
                 hosts = [
                     one
@@ -876,15 +943,27 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
         if as_json:
             print(json.dumps({"installations": hosts}, indent=1))
             return
+        from rich.text import Text
+
+        live = [one for one in hosts if one.get("state") != "revoked"]
+        drawn: List[Any] = []
+        for host in live:
+            drawn += [installation_shown(host, names, kind), ""]
+        drawn += [
+            installation_shown(host, names, kind) for host in hosts if host not in live
+        ]
         if not hosts:
-            _say(
-                [
-                    f"No {kind.label} installation: `{kind.command} install AGENT --anywhere`."
-                ]
+            drawn.append(
+                f"No {kind.label} installation: `{kind.command} install AGENT --anywhere`."
             )
-            return
-        for host in hosts:
-            _say(installation_lines(host, names, kind))
+        if ended and not agent:
+            drawn.append(
+                Text(
+                    f"{ended} ended installation{'s' if ended > 1 else ''}: --all shows {'them' if ended > 1 else 'it'}",
+                    style="dim",
+                )
+            )
+        _show(drawn[:-1] if drawn and drawn[-1] == "" else drawn)
 
     @group.command(
         name="say",
@@ -1733,7 +1812,7 @@ __all__ = [
     "agent_at",
     "app",
     "answer_in_thread",
-    "installation_lines",
+    "installation_shown",
     "preflight",
     "scope_of",
     "shipped",

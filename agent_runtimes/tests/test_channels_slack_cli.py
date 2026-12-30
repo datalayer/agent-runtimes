@@ -188,12 +188,16 @@ def _sent(world: Dict[str, Any], method: str) -> List[Dict[str, Any]]:
 def test_ls_says_the_workspace_the_app_and_flags_an_agent_taken_down(world):
     said = _run("ls")
     assert said.exit_code == 0, said.output
-    assert f"Acme ({TEAM}) — Datalayer's app {APP} — active" in said.output
-    assert "deliveries pushed to https://slack.datalayer.run" in said.output
-    assert (
-        f"✗ {GONE}: taken down" in said.output
-        and "turned off in C0OFF00000" in said.output
+    lines = [" ".join(line.split()) for line in said.output.splitlines()]
+    assert "● Acme active" in lines and f"workspace {TEAM}" in lines
+    assert f"app Datalayer's app {APP}" in lines
+    assert any(
+        line.startswith("deliveries pushed to https://slack.datalayer.run")
+        for line in lines
     )
+    assert f"✗ {GONE}" in " ".join(lines) and "taken down" in said.output
+    assert "turned off in C0OFF00000" in lines
+    assert "\x1b[" not in said.output
 
 
 def test_install_ships_through_datalayer_s_app_and_leaves_what_was_taken_down(world):

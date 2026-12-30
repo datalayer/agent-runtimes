@@ -1166,7 +1166,9 @@ by its deployment uid (on the card, and in `agent channels slack ls`).
 ```bash
 # Every installation: workspace and team id, app (Datalayer's or yours, its id),
 # state, paused, deliveries, when it was connected, where each agent answers,
-# and ✗ for an agent it still names that was taken down
+# and ✗ for an agent it still names that was taken down. In colour on a terminal:
+# a green dot is active (or an agent that runs), yellow paused or pending, red
+# answers nobody. Ended installations are counted; --all draws them, dim
 agent channels slack ls
 agent channels slack ls --agent 01KLIVE0000000000000000000 --json
 
