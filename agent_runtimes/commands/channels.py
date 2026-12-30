@@ -3162,7 +3162,11 @@ def _set_up(
             if setup.is_done(step):
                 continue
             _show(["", steps_shown([step.said()], start=number)])
-            did = step.run() if step.run else _entered()
+            did = ""
+            if step.run:
+                did = step.run()
+            else:
+                _entered()
             if step.kept and not step.every_run:
                 setup.finish(step.key)
             if did:

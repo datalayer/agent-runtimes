@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import stat
 from pathlib import Path
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, Iterator, List, Sequence
 
 import httpx
 import pytest
@@ -238,7 +238,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Dict[str,
     command.use_transport(None)
 
 
-def _run(*args: str, answers: List[str] = ()) -> Any:
+def _run(*args: str, answers: Sequence[str] = ()) -> Any:
     """Run a command, a person typing each answer at its question, in order."""
     return runner.invoke(
         command.app, list(args), input="".join(f"{one}\n" for one in answers)
