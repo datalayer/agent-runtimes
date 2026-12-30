@@ -67,7 +67,7 @@ TEXT = "From Bob in session S: what is a monad?"
 
 
 class Ring:
-    """ai-agents' side: its session key, what it publishes, and its signer."""
+    """Stand in for ai-agents: its session key, what it publishes, and its signer."""
 
     def __init__(self) -> None:
         self.kid = f"{KEYS_NAME}-v1"
@@ -132,7 +132,7 @@ class NoPlatformToken:
 @pytest.fixture()
 def ring(monkeypatch: pytest.MonkeyPatch) -> Iterator[Ring]:
     """
-    ai-agents, its keys read by this runtime from where it was told.
+    Stand in for ai-agents, its keys read by this runtime from where it was told.
 
     Yields
     ------
