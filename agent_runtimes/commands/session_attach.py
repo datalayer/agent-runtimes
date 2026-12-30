@@ -51,9 +51,10 @@ import json
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
 
 import typer
 from agent_teams.mentions.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
@@ -69,6 +70,7 @@ __all__ = [
     "local_agent",
     "mention_said",
     "register",
+    "sockets_dir",
     "tool_less",
 ]
 
@@ -105,6 +107,72 @@ CLOSED = {
 
 #: How often a bridge waiting for its sponsor's approval asks again (seconds).
 APPROVAL_POLL_S = 3.0
+
+
+#: The longest path a local socket may have, in bytes: the shortest limit of
+#: the systems the bridge runs on (macOS: 104, with its ending zero).
+SOCKET_PATH_MAX = 103
+
+
+def sockets_dir() -> Path:
+    """
+    The folder the bridges of this machine serve ``agent sessions wait`` in.
+
+    A local socket's path is short by the system's rule, and a home folder
+    can be long: the sockets live in the user's runtime folder
+    (``$XDG_RUNTIME_DIR/datalayer/attached``) when the system gives one,
+    else in a folder of the user's own under the temporary folder
+    (``<tmp>/datalayer-<uid>/attached``). Either is made for the user alone
+    (mode 0700) and checked: a folder that is a link, somebody else's or
+    open to others is refused, never used.
+
+    Returns
+    -------
+    Path
+        The folder, made.
+
+    Raises
+    ------
+    ValueError
+        The folder is not this user's own, or a socket in it would still
+        have a path too long: in a sentence.
+    """
+    import os
+    import stat
+    import tempfile
+
+    given = (os.environ.get("XDG_RUNTIME_DIR") or "").strip()
+    me = os.getuid() if hasattr(os, "getuid") else None
+    if given and Path(given).is_dir():
+        own = Path(given) / "datalayer"
+    else:
+        own = Path(tempfile.gettempdir()) / f"datalayer-{'user' if me is None else me}"
+    where = own / "attached"
+    for folder in (own, where):
+        try:
+            os.mkdir(folder, 0o700)
+        except FileExistsError:
+            pass
+        held = os.lstat(folder)
+        if (
+            not stat.S_ISDIR(held.st_mode)
+            or (me is not None and held.st_uid != me)
+            or (me is not None and held.st_mode & 0o077)
+        ):
+            raise ValueError(
+                f"{folder} is not a folder of your own, closed to others (mode "
+                "0700): the bridge serves no socket in it. Remove it, or set "
+                "XDG_RUNTIME_DIR to a folder of your own."
+            )
+    # A session's ULID and ``.sock``.
+    longest = len(os.fsencode(str(where))) + 1 + 26 + 5
+    if longest > SOCKET_PATH_MAX:
+        raise ValueError(
+            f"{where} is too long for a local socket ({longest} bytes, "
+            f"{SOCKET_PATH_MAX} at most): set XDG_RUNTIME_DIR to a short folder "
+            "of your own."
+        )
+    return where
 
 
 def on_terminal() -> bool:
@@ -1398,7 +1466,7 @@ def attach(
 
     async def serve() -> None:
         bridge = bridge_of()
-        waits = await bridge.serve_waits()
+        waits = await bridge.serve_waits(waits_at)
         await serve_stdio(bridge, waits)
 
     async def driven() -> None:
@@ -1422,6 +1490,13 @@ def attach(
                 await local.aclose()
 
     if not drive:
+        try:
+            # In a short folder of the user's own: a socket under a long home
+            # folder has a path the system refuses.
+            waits_at = sockets_dir() / f"{grant.address.rpartition(':')[2]}.sock"
+        except ValueError as refused:
+            _refused(refused)
+            return
         asyncio.run(serve())
         return
     errors.print(
@@ -1438,6 +1513,18 @@ def attach(
         _refused(refused)
     except KeyboardInterrupt:
         errors.print("Detached.", markup=False)
+
+
+@contextmanager
+def _asked_in(attaching: Any, folder: Path) -> Iterator[None]:
+    """Have the bridges looked for in ``folder`` (`sockets_dir`), where they
+    serve, for the block: the team library looks in the home folder unsaid."""
+    looked = attaching.waits_dir
+    attaching.waits_dir = lambda: folder
+    try:
+        yield
+    finally:
+        attaching.waits_dir = looked
 
 
 def wait(
@@ -1462,17 +1549,21 @@ def wait(
 ) -> None:
     """Wait for the next mention of the agent attached on this machine.
 
-    Asks the bridge `agent sessions attach` runs, on a local socket: the
-    mention is pushed the moment it comes. Prints it as JSON
+    Asks the bridge `agent sessions attach` runs, on a local socket in a
+    folder of your own (your runtime folder, else one under the temporary
+    folder, mode 0700): the mention is pushed the moment it comes. Prints it as JSON
     (`{"mention": ...}`, null when none came in time). --hook prints it for
     Claude Code and exits 2, which wakes Claude; --context prints every
     mention held, at once, for Codex to read with the prompt.
     """
-    from agent_teams.mentions.attach import AttachRefused, ask_waits
+    from agent_teams.mentions import attach as attaching
 
     try:
-        said = asyncio.run(ask_waits(session, drain=context, wait=timeout))
-    except AttachRefused as refused:
+        with _asked_in(attaching, sockets_dir()):
+            said = asyncio.run(
+                attaching.ask_waits(session, drain=context, wait=timeout)
+            )
+    except (attaching.AttachRefused, ValueError) as refused:
         _refused(refused)
         return
     mentions = list(said.get("mentions") or [])
