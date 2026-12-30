@@ -20,6 +20,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple, ca
 import pytest
 from agent_teams.mentions import relay
 from agent_teams.mentions.contract import AgentAuthor, AgentWorking, Mentionable
+from agent_teams.mentions.safeguards import not_attached
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import UserPromptPart
 from reactor.ui import MetaOp
@@ -353,8 +354,8 @@ def test_a_coding_agent_named_and_not_connected_is_told_not_run(
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    """29 December 2026: an attached agent whose bridge was refused is not
-    mentionable, and its mention ran silently. Said to the poster now."""
+    """An attached agent that is away is not mentionable: its mention is
+    refused at once, to the poster alone."""
     relayed.usable["bob"] = True
     live, at = _held(remote, "s-carol")
     with remote.websocket_connect("/api/v1/agents/ui?channel=web") as bob:
@@ -367,9 +368,10 @@ def test_a_coding_agent_named_and_not_connected_is_told_not_run(
             )
         )
         told = _said_on(bob, lambda said: "@codex" in str(said["content"]))
-        assert told["said"]["content"] == relay.NOT_CONNECTED.format(name="codex")
+        assert told["said"]["content"] == not_attached("codex")
     # Told, never kept; nothing handed to ai-agents.
-    assert all("not connected" not in str(m["content"]) for m in _messages(remote, at))
+    assert told["said"]["content"] == "@codex is not attached now: it was not run."
+    assert all("not attached" not in str(m["content"]) for m in _messages(remote, at))
     assert relayed.handed == []
 
 
@@ -420,7 +422,6 @@ def test_only_an_attached_agents_name_is_told_not_run(
                 "runs_as": {"kind": "user", "handle": "eric"},
             },
         ),
-        expires_at=0.0,
     )
     attached.LEDGER[live.uid] = {"01B": gone}
     try:
@@ -428,8 +429,8 @@ def test_only_an_attached_agents_name_is_told_not_run(
     finally:
         attached.forget(live.uid)
     assert told == [
-        relay.NOT_CONNECTED.format(name="team-claude"),
-        relay.NOT_CONNECTED.format(name="copilot"),
+        not_attached("team-claude"),
+        not_attached("copilot"),
     ]
     # Renamed by its sponsor and never connected (its bridge refused): ai-agents
     # lists it invited in the answer read already, and it is said not run.
@@ -446,7 +447,7 @@ def test_only_an_attached_agents_name_is_told_not_run(
         }
     ]
     relay._refuse_unknown(live, "@review-codex @ana hi", known, None, invited)
-    assert told == [relay.NOT_CONNECTED.format(name="review-codex")]
+    assert told == [not_attached("review-codex")]
 
 
 def test_ai_agents_refusing_the_whole_message_is_told_to_the_poster(
@@ -681,9 +682,10 @@ def test_an_attached_agent_is_handed_the_mention_on_its_own_connection(
         "session": live.address,
         "runs_as": {"kind": "user", "handle": "bob"},
     }
-    attached.LEDGER[live.uid] = {
-        CLAUDE: attached._Attached(author=author, expires_at=time.time() + 600)
-    }
+    here = attached._Attached(author=author)
+    # It holds a wait: present.
+    here.guard.wait_opened()
+    attached.LEDGER[live.uid] = {CLAUDE: here}
     try:
         with remote.websocket_connect("/api/v1/agents/ui?channel=web") as bob:
             assert _hello(bob, "bob", live.uid)["t"] == "welcome"
@@ -706,7 +708,8 @@ def test_an_attached_agent_is_handed_the_mention_on_its_own_connection(
             assert "@claude-code fix the build" in entry.pending["text"]
             # Never handed to ai-agents: it is on this runtime.
             assert relayed.handed == []
-            # Gone from the session: refused to the poster in a sentence.
+            # Gone from the session as the message is posted: refused to the
+            # poster at once, in a sentence.
             del attached.LEDGER[live.uid][CLAUDE]
             events_of(
                 remote.post(
@@ -715,8 +718,10 @@ def test_an_attached_agent_is_handed_the_mention_on_its_own_connection(
                     json={"text": "@claude-code again"},
                 )
             )
-            told = _said_on(bob, lambda said: "not connected" in str(said["content"]))
-            assert told["said"]["content"].startswith("@claude-code is not connected")
+            told = _said_on(bob, lambda said: "not attached" in str(said["content"]))
+            assert told["said"]["content"].startswith(
+                "@claude-code is not attached now"
+            )
     finally:
         attached.forget(live.uid)
     # Its answer is its own to post: nothing was handed to ai-agents.

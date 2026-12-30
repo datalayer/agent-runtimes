@@ -95,6 +95,17 @@ class Tux:
         self.failed.append(sentence)
 
 
+#: An attached agent of the session that is away, as its presence lists it.
+AWAY = {
+    "uid": "codex",
+    "kind": "agent",
+    "name": "Codex",
+    "client": "codex",
+    "sponsor": {"uid": "bob", "name": "Bob"},
+    "away": True,
+}
+
+
 @pytest.fixture
 def ai_agents(monkeypatch):
     """Stand in for ai-agents as the chat reads it: every read and write counted."""
@@ -116,7 +127,13 @@ def ai_agents(monkeypatch):
 
     monkeypatch.setattr(cloud_sessions, "session_info", session_info)
     monkeypatch.setattr(cloud_sessions, "session_sharing", session_sharing)
+
+    async def roster_now(tux):
+        people, why = await present_now(tux)
+        return people, [dict(AWAY)], why
+
     monkeypatch.setattr(collaborators, "present_now", present_now)
+    monkeypatch.setattr(collaborators, "roster_now", roster_now)
     monkeypatch.setattr(said, "_token", lambda: "token")
     monkeypatch.setattr(said, "_address", lambda tux: ADDRESS)
     return state
@@ -167,6 +184,8 @@ def test_info_draws_one_panel_from_one_read_the_connected_ones_lit(ai_agents):
         "Shared with",
         "Collaborator, not shared",
         "Helper",
+        "Codex",
+        "Away",
     ):
         assert words in drawn, words
     people = said.people_of(
@@ -183,6 +202,17 @@ def test_info_draws_one_panel_from_one_read_the_connected_ones_lit(ai_agents):
         ("team-1", "collaborator", "—", False),
         ("helper", "connected", "—", True),
     ]
+    # An attached agent that is away is listed, unlit, as away; one present is not.
+    with_away = said.people_of(
+        ai_agents["info"],
+        [{"uid": "helper", "kind": "agent", "name": "Helper"}],
+        [AWAY, {"uid": "helper", "kind": "agent", "name": "Helper", "away": True}],
+    )
+    assert [(one["uid"], one["role"], one["present"]) for one in with_away][-2:] == [
+        ("helper", "connected", True),
+        ("codex", "away", False),
+    ]
+    assert said.ROLE_WORDS["away"] == "Away"
 
 
 def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypatch):

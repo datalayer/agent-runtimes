@@ -64,20 +64,31 @@ async def execute(tux: "CliTux") -> Optional[str]:
     return None
 
 
-async def present_now(tux: "CliTux") -> Tuple[Optional[List[Dict[str, Any]]], str]:
-    """Who is in this conversation's session now (`sessions.presence`): as
-    its runtime says it, else as its live socket last told it; ``None`` and
+async def roster_now(
+    tux: "CliTux",
+) -> Tuple[Optional[List[Dict[str, Any]]], List[Dict[str, Any]], str]:
+    """Who is in this conversation's session now, and which of its attached
+    agents are away (`sessions.presence`), in one read: as its runtime says
+    it, else who its live socket last told (nobody known away); ``None`` and
     why when neither says.
     """
     from .sessions_shared import ask, current_uid
 
     uid = current_uid(tux)
     if not uid:
-        return None, "no session yet"
+        return None, [], "no session yet"
     try:
-        said = await asyncio.to_thread(ask, tux, "GET", f"/{uid}/presence")
-        return list(said.json().get("people") or []), ""
+        said = (await asyncio.to_thread(ask, tux, "GET", f"/{uid}/presence")).json()
+        return list(said.get("people") or []), list(said.get("away") or []), ""
     except (RuntimeError, OSError, ValueError) as refused:
         if tux.session_presence:
-            return list(tux.session_presence), ""
-        return None, str(refused)
+            return list(tux.session_presence), [], ""
+        return None, [], str(refused)
+
+
+async def present_now(tux: "CliTux") -> Tuple[Optional[List[Dict[str, Any]]], str]:
+    """Who is in this conversation's session now (`roster_now`); ``None``
+    and why when nothing says.
+    """
+    present, _, why = await roster_now(tux)
+    return present, why

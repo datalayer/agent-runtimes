@@ -19,6 +19,7 @@ from agent_teams.mentions.contract import WORKING_OP, AgentWorking
 from agent_runtimes.agents import sessions as held_sessions
 from agent_runtimes.sessions.presence import (
     AGENT_CHANNEL,
+    AWAY_KEY,
     COLLABORATOR,
     OWNER,
     PRESENCE_KEY,
@@ -171,7 +172,7 @@ def test_tell_working_says_the_op_and_the_presence_on_the_sessions_socket(
     came, started, left, ended = ops
     assert [person["uid"] for person in came["body"][PRESENCE_KEY]] == [RESEARCHER]
     assert started["body"] == {WORKING_OP: dict(_working())}
-    assert left["body"] == {PRESENCE_KEY: []}
+    assert left["body"] == {PRESENCE_KEY: [], AWAY_KEY: []}
     assert ended["body"] == {WORKING_OP: None, "uid": RESEARCHER}
     assert all(op["op"] == "meta" and op["scope"] == S for op in ops)
 

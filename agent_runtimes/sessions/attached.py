@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Attached agents: a person's own coding agent, in a session it was invited to.
+"""Attached agents: a person's own agent, in a session it was invited to.
 
 An attached agent (Claude Code, Codex, Copilot on its sponsor's machine) is
 an Agent of its sponsor, invited into one session by whoever may share it.
@@ -16,10 +16,28 @@ What such a caller does, and all it does (`reaches`):
   ``GET …/sessions/<uid>/messages?since=<id>``, bounded at `READ_ROWS`
   messages and `CONTEXT_CHARS`, a newest message longer than that cut
   (`read_since`);
-- **post in it** (``POST …/sessions/<uid>/messages``): the text is redacted,
-  capped at `MAX_POST_CHARS` and stamped with its `AgentAuthor`, kept and
-  told to everybody, and triggers nothing: no turn of the session's agent,
-  no mention relayed (`post`). At most `ATTACHED_POSTS_PER_MINUTE`.
+- **post in it** (``POST …/sessions/<uid>/messages``), on a mention handed
+  to it only: the text is redacted, capped at `MAX_POST_CHARS` and stamped
+  with its `AgentAuthor`, kept and told to everybody, and triggers nothing:
+  no turn of the session's agent, no mention relayed (`post`).
+
+**What holds it** (`agent_teams.mentions.safeguards.Safeguard`, one per
+attached agent and session, on its ledger entry). This runtime is where
+every post of an attached agent is admitted and where its bridge holds its
+wait (the session's ui socket, which its ``session_wait`` reads), so both
+are counted here, never on the person's machine:
+
+- one answer and `ATTACHED_PROGRESS_POSTS` progress posts per mention, none
+  with no mention open, `ATTACHED_POSTS_PER_MINUTE` a minute and
+  `ATTACHED_POSTS_PER_HOUR` an hour: a post over one is refused 429 in a
+  sentence the agent reads, and nobody in the session is told;
+- present while it holds a wait, and `ATTACHED_PRESENT_S` after its last
+  one closed, whatever its invite and token say. An agent that is away is
+  listed away (`sessions.presence`), is not mentionable, and a mention of
+  it is refused at once, never held.
+
+A post reads its ledger entry and nothing else; presence is one time
+compared with the clock, with no timer per agent.
 
 It never approves, shares, renames, forks, pauses or resumes: every other
 route refuses it before anything is read.
@@ -36,7 +54,8 @@ and everybody in the session is told once, in a sentence that is nobody's
 post and runs no turn, that it did not answer in time (`_tell_late`).
 
 Everything is held in memory per session (`LEDGER`): listing the attached
-agents a person may mention reads nothing.
+agents a person may mention reads nothing. A session's entries are dropped
+when it ends (`forget`), an agent's when it is taken out (`kick`).
 
 **Revoked** (`kick`): the invite is refused here at once (`REVOKED`), and what
 the runtime's verifier remembers of the agent's tokens in the session is
@@ -53,11 +72,10 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Deque, Dict, List, Mapping, Optional, Set
+from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Set
 
 from agent_teams.mentions.contract import (
     ATTACHED,
-    ATTACHED_POSTS_PER_MINUTE,
     CLIENTS,
     CONTEXT_CHARS,
     LATE_KEY,
@@ -73,6 +91,7 @@ from agent_teams.mentions.contract import (
     Mentionable,
     attached_author,
 )
+from agent_teams.mentions.safeguards import PostRefused, Safeguard
 
 from agent_runtimes.guardrails.credentials import redact
 
@@ -114,6 +133,9 @@ _MESSAGE_ID = re.compile(MESSAGE_ID)
 
 #: Said where a message read was cut at `CONTEXT_CHARS` (`read_since`).
 CUT = "\n[… cut: the message is longer than an attached agent reads at once]"
+
+#: The clock the safeguards are given (presence, posts): a test's own.
+clock: Callable[[], float] = time.monotonic
 
 #: The invites revoked while this runtime runs (`revoke`): a token of one is
 #: refused at once, whatever is remembered of it.
@@ -300,21 +322,23 @@ class _Attached:
     """One attached agent in one held session."""
 
     author: AgentAuthor
-    expires_at: float
     #: The invite its token stands on: revoked with it (`kick`).
     invite: str = ""
+    #: Its waits: the ui sockets its bridge holds open.
     sockets: Set[Any] = field(default_factory=set)
+    #: What it may post, and whether it is present (`Safeguard`).
+    guard: Safeguard = field(default_factory=Safeguard)
     pending: Optional[AttachedMention] = None
     queued: Deque[AttachedMention] = field(default_factory=deque)
     #: The message that answered each mention: a retry answers it again.
     answered: Dict[str, str] = field(default_factory=dict)
-    posts: Deque[float] = field(default_factory=deque)
     deadline: Optional[asyncio.TimerHandle] = None
     #: The mentions it was told late on: each told once.
     late: Set[str] = field(default_factory=set)
 
-    def reached(self) -> bool:
-        return bool(self.sockets) or self.expires_at > time.time()
+    def present(self) -> bool:
+        """Whether it holds a wait, or held one `ATTACHED_PRESENT_S` ago at most."""
+        return self.guard.present(clock())
 
 
 #: The attached agents of each held session, by session uid then agent uid.
@@ -327,19 +351,26 @@ def _entry(live: Any, caller: Any) -> _Attached:
     author = author_of(caller)
     assert author is not None  # noqa: S101 - an attached caller only
     if entry is None:
-        entry = held[caller.uid] = _Attached(
-            author=author, expires_at=caller.expires_at, invite=str(caller.visit)
-        )
+        entry = held[caller.uid] = _Attached(author=author, invite=str(caller.visit))
+        # Listed in the session from now on: away until it waits.
+        _presence().attached(str(live.uid), author, entry.present)
     else:
         entry.author = author
-        entry.expires_at = max(entry.expires_at, caller.expires_at)
         entry.invite = str(caller.visit)
     return entry
 
 
+def _presence() -> Any:
+    """The runtime's presence, where a session's attached agents are listed."""
+    from agent_runtimes.agents import sessions as held
+
+    return held.PRESENCE
+
+
 def connected(live: Any, caller: Any, socket: Any) -> None:
     """
-    Hold an attached agent's ui socket in its session's ledger.
+    Hold an attached agent's ui socket in its session's ledger: a wait of
+    its bridge opened, and it is present.
 
     Parameters
     ----------
@@ -350,12 +381,20 @@ def connected(live: Any, caller: Any, socket: Any) -> None:
     socket : Any
         Its socket, closed by `kick`.
     """
-    _entry(live, caller).sockets.add(socket)
+    entry = _entry(live, caller)
+    if socket in entry.sockets:
+        return
+    back = not entry.present()
+    entry.sockets.add(socket)
+    entry.guard.wait_opened()
+    _presence().attached_changed(str(live.uid), caller.uid, back=back)
 
 
 def left(live: Any, caller: Any, socket: Any) -> None:
     """
-    Let go of an attached agent's ui socket that closed.
+    Let go of an attached agent's ui socket that closed: a wait of its
+    bridge closed. With none left it stays present `ATTACHED_PRESENT_S`
+    (a bridge that connects again never left), then is away.
 
     Parameters
     ----------
@@ -367,8 +406,11 @@ def left(live: Any, caller: Any, socket: Any) -> None:
         Its socket.
     """
     entry = LEDGER.get(str(live.uid), {}).get(caller.uid)
-    if entry is not None:
-        entry.sockets.discard(socket)
+    if entry is None or socket not in entry.sockets:
+        return
+    entry.sockets.discard(socket)
+    entry.guard.wait_closed(clock())
+    _presence().attached_changed(str(live.uid), caller.uid)
 
 
 def revoke(address: str, agent_uid: str, *invites: str) -> None:
@@ -415,6 +457,7 @@ async def kick(live: Any, agent_uid: str) -> bool:
     revoke(str(live.address), agent, entry.invite if entry is not None else "")
     if entry is None:
         return False
+    _presence().attached_gone(str(live.uid), agent)
     if entry.deadline is not None:
         entry.deadline.cancel()
     if entry.pending is not None:
@@ -429,35 +472,37 @@ async def kick(live: Any, agent_uid: str) -> bool:
 
 def forget(session_uid: str = "") -> None:
     """
-    Forget a session's attached agents, or every session's.
+    Forget a session's attached agents as it ends, or every session's:
+    what was counted of their posts and their presence goes with them.
 
     Parameters
     ----------
     session_uid : str
         The session; ``""`` for all of them.
     """
-    held = [LEDGER.pop(session_uid, {})] if session_uid else list(LEDGER.values())
-    for entries in held:
-        for entry in entries.values():
+    held = {session_uid: LEDGER.pop(session_uid, {})} if session_uid else dict(LEDGER)
+    for session, entries in held.items():
+        for agent, entry in entries.items():
             if entry.deadline is not None:
                 entry.deadline.cancel()
+            _presence().attached_gone(session, agent)
     if not session_uid:
         LEDGER.clear()
         REVOKED.clear()
 
 
-#: The names a coding agent attaches under unless its sponsor names it: what a
-#: poster types for one that is not connected (`offline_mentions`).
+#: The names a native agent attaches under unless its sponsor names it: what a
+#: poster types for one that is away (`offline_mentions`).
 CLIENT_MENTIONS = frozenset({"claude-code", "codex", "copilot"})
 
 
 def offline_mentions(live: Any) -> Set[str]:
     """
-    The mentions of attached agents a poster may mean that do not answer now.
+    The mentions of attached agents a poster may mean that are away.
 
-    The session's ledger entries no socket holds and whose token ran out (a
-    bridge gone, or refused once its token was), by name and by name and
-    sponsor; and the client names (`CLIENT_MENTIONS`). Read from memory.
+    The session's ledger entries that are not present (a bridge gone, or
+    that never waited), by name and by name and sponsor; and the client
+    names (`CLIENT_MENTIONS`). Read from memory.
 
     Parameters
     ----------
@@ -471,7 +516,7 @@ def offline_mentions(live: Any) -> Set[str]:
     """
     said: Set[str] = set(CLIENT_MENTIONS)
     for entry in LEDGER.get(str(live.uid), {}).values():
-        if entry.reached():
+        if entry.present():
             continue
         base = _slug(entry.author["name"]) or "agent"
         said.add(base)
@@ -488,7 +533,7 @@ def _slug(text: str) -> str:
 def mentionables(live: Any) -> List[Mentionable]:
     """
     The attached agents a person may mention in a held session: those its
-    ledger holds, reached now. Read from memory, nothing asked.
+    ledger holds, present now. Read from memory, nothing asked.
 
     Parameters
     ----------
@@ -501,7 +546,8 @@ def mentionables(live: Any) -> List[Mentionable]:
         Each with ``reach: "attached"``; ``@claude-code``, or
         ``@claude-code-<sponsor handle>`` when two share a name.
     """
-    held = [e for e in LEDGER.get(str(live.uid), {}).values() if e.reached()]
+    now = clock()
+    held = [e for e in LEDGER.get(str(live.uid), {}).values() if e.guard.present(now)]
     bases = [_slug(e.author["name"]) or "agent" for e in held]
     found: List[Mentionable] = []
     for entry, base in zip(held, bases):
@@ -566,6 +612,7 @@ def _hand(live: Any, entry: _Attached, mention: AttachedMention) -> None:
     from reactor.ui import MetaOp
 
     entry.pending = mention
+    entry.guard.mention_opened(mention["uid"])
     live.show_op(
         MetaOp(
             scope=live.uid,
@@ -663,6 +710,7 @@ def _expired(live: Any, entry: _Attached, uid: str) -> None:
             uid,
         )
         entry.deadline = None
+        entry.guard.mention_closed(answered=False)
         _tell_late(live, entry, uid)
         _next(live, entry)
 
@@ -681,11 +729,12 @@ def deliver_attached(live: Any, mention: AttachedMention) -> bool:
     Returns
     -------
     bool
-        True when it was handed over or waits its turn; False when the agent
-        is not in the session, or `QUEUED_MENTIONS` wait already.
+        True when it was handed over or waits its turn; False, at once, when
+        the agent is away (nothing is held for it), or `QUEUED_MENTIONS`
+        wait already.
     """
     entry = LEDGER.get(str(live.uid), {}).get(str(mention["to"]).upper())
-    if entry is None or not entry.reached():
+    if entry is None or not entry.present():
         return False
     uid = mention["uid"]
     if (
@@ -708,8 +757,8 @@ def deliver_attached(live: Any, mention: AttachedMention) -> bool:
 
 async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[str, Any]:
     """
-    Post an attached agent's message in its session: kept, told to
-    everybody, and triggering nothing.
+    Post an attached agent's message in its session, on the mention it
+    holds: kept, told to everybody, and triggering nothing.
 
     Parameters
     ----------
@@ -732,7 +781,8 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
     ------
     AttachedRefused
         403 for another session, 409 for one not open, 422 for nothing
-        said, 429 over `ATTACHED_POSTS_PER_MINUTE`.
+        said, 429 with the safeguard's sentence for a post over its limits
+        (`Safeguard.admit`): nobody in the session is told.
     """
     from agent_teams.mentions.envelope import quoted_post
     from agent_teams.mentions.relay import posting_lock, turns_over
@@ -750,18 +800,16 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         )
     if reply in entry.answered:
         return {"id": entry.answered[reply], "replayed": True}
-    said = redact(str(text or "").strip())[:MAX_POST_CHARS]
-    if not said:
+    raw = str(text or "").strip()
+    if not raw:
         raise AttachedRefused(422, "An attached agent posts something.")
-    now = time.monotonic()
-    while entry.posts and now - entry.posts[0] > 60.0:
-        entry.posts.popleft()
-    if len(entry.posts) >= ATTACHED_POSTS_PER_MINUTE:
-        raise AttachedRefused(
-            429,
-            f"An attached agent posts {ATTACHED_POSTS_PER_MINUTE} messages a minute at most.",
-        )
-    entry.posts.append(now)
+    # Admitted before anything is done with the text: a post over its
+    # limits costs the runtime a few comparisons.
+    try:
+        entry.guard.admit(clock(), reply)
+    except PostRefused as refused:
+        raise AttachedRefused(refused.status, refused.sentence) from None
+    said = redact(raw)[:MAX_POST_CHARS]
     async with posting_lock(live):
         # Its own turns and its chats' runs end first (`relay.turns_over`).
         await turns_over(live)
@@ -786,10 +834,10 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         if reply:
             entry.answered[reply] = kept
     if reply:
+        if entry.guard.mention == reply:
+            entry.guard.mention_closed(answered=True)
         if entry.pending is not None and entry.pending["uid"] == reply:
             _next(live, entry)
-        else:
-            entry.queued = deque(q for q in entry.queued if q["uid"] != reply)
     return {"id": kept, "replayed": False}
 
 

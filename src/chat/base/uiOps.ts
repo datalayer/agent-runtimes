@@ -50,6 +50,7 @@ import {
   type AgentWorkingChange,
 } from '../presence/agentWorking';
 import {
+  AWAY_KEY,
   PRESENCE_KEY,
   presentPeopleOf,
   type PresentPerson,
@@ -293,13 +294,23 @@ export function presenceOf(op: UiOp): PresentPerson[] | null {
   return presentPeopleOf(op.body[PRESENCE_KEY]);
 }
 
+/**
+ * The session's attached agents that are away, as the same op says them
+ * (`{presence: [...], away: [...]}`); none when it lists none.
+ */
+export function awayOf(op: UiOp): PresentPerson[] {
+  return op.op === 'meta' && op.id === PRESENCE_KEY
+    ? presentPeopleOf(op.body[AWAY_KEY])
+    : [];
+}
+
 /** Where an op goes (`routeUiOp`). */
 export type RoutedUiOp =
   | { to: 'window'; data: unknown }
   | { to: 'step'; step: AgentStep }
   | { to: 'element'; change: AgentElementChange }
   | { to: 'said'; said: SaidMessage }
-  | { to: 'presence'; people: PresentPerson[] }
+  | { to: 'presence'; people: PresentPerson[]; away: PresentPerson[] }
   | { to: 'working'; change: AgentWorkingChange }
   | { to: 'messages'; op: UiOp };
 
@@ -359,7 +370,9 @@ export function routeUiOp(
     case 'meta': {
       // Who is in the session now: for the page's presence, never a message's.
       const people = presenceOf(op);
-      if (people) return { routed: { to: 'presence', people }, steps };
+      if (people) {
+        return { routed: { to: 'presence', people, away: awayOf(op) }, steps };
+      }
       // An agent at work on a mention, or done: for the page, never a message's.
       const change = agentWorkingOf(op);
       if (change) return { routed: { to: 'working', change }, steps };

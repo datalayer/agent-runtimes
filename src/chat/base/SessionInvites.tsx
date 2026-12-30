@@ -126,7 +126,8 @@ export const SESSION_INVITE_WORDS = {
     `Revoked. Its agent’s connection closes at its next call: ${why}`,
   states: {
     waiting: 'Waiting for its code',
-    attached: 'Attached',
+    // Redeemed, and its agent is not in the session now (else `hereLabel`).
+    attached: 'Away',
     expired: 'Expired',
     ended: 'Session ended',
     revoked: 'Revoked',

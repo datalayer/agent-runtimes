@@ -228,6 +228,25 @@ describe('sessionPeopleOf', () => {
       ['agent:claude-1', 'agent', 'Here now'],
     ]);
   });
+
+  it('draws an attached agent that is away as away, unlit, once', () => {
+    const people = sessionPeopleOf(
+      sessionInfoOf(answered),
+      [{ uid: 'claude-1', name: 'Claude Code', kind: 'agent' }],
+      [],
+      [
+        { uid: 'codex-1', name: 'Codex' },
+        // Present and listed away at once (a stale list): present wins.
+        { uid: 'claude-1', name: 'Claude Code' },
+      ],
+    );
+    expect(
+      people.slice(-2).map(one => [one.id, one.present, one.role]),
+    ).toEqual([
+      ['agent:claude-1', true, 'Here now'],
+      ['agent:codex-1', false, 'Away'],
+    ]);
+  });
 });
 
 describe('renaming', () => {

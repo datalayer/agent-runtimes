@@ -408,10 +408,13 @@ export function SessionInfoPanel({
   info,
   present = [],
   agents = [],
+  away = [],
 }: {
   info: SessionInfo;
   present?: readonly PresentPerson[];
   agents?: readonly SessionAgent[];
+  /** The session's attached agents that are away: listed last, as *Away*. */
+  away?: readonly PresentPerson[];
 }): JSX.Element {
   const people = useMemo(
     () =>
@@ -423,8 +426,9 @@ export function SessionInfoPanel({
           name: agentSaidBy(author),
           working,
         })),
+        away,
       ),
-    [info, present, agents],
+    [info, present, agents, away],
   );
   const runtime = info.runtime;
   return (
@@ -590,6 +594,7 @@ export function SessionInfoButton({
   load,
   present,
   agents,
+  away,
 }: {
   /** The session's address: what this reader read last of it is shown while it is read again. */
   address: string;
@@ -597,6 +602,7 @@ export function SessionInfoButton({
   load: () => Promise<SessionInfo>;
   present?: readonly PresentPerson[];
   agents?: readonly SessionAgent[];
+  away?: readonly PresentPerson[];
 }): JSX.Element {
   const readerUid = useIAMStore(
     (state: { user?: { uid?: string } | null }) => state.user?.uid,
@@ -682,7 +688,12 @@ export function SessionInfoButton({
               {refused}
             </Text>
           ) : null}
-          <SessionInfoPanel info={info} present={present} agents={agents} />
+          <SessionInfoPanel
+            info={info}
+            present={present}
+            agents={agents}
+            away={away}
+          />
         </Box>
       ) : (
         <Box

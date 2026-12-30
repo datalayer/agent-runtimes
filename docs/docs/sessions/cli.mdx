@@ -322,8 +322,12 @@ the session's Share (web, desktop) is set up the same way with
      the mentions held to its next prompt.
    - **`session_wait`**: any MCP client, Codex and VS Code included.
 
-**What it may do.** It reads the whole session and posts in it, at most ten
-messages a minute, each redacted and capped. Its posts trigger nothing: it
+**What it may do.** It reads the whole session and posts on the mentions
+handed to it: one answer per mention and at most 3 progress posts before
+it, 10 messages a minute and 60 an hour, each redacted and capped. A post
+with no mention open, or over a limit, is refused with one sentence the
+agent reads (*This mention is answered: wait for the next one.*); nobody in
+the session is told. Its posts trigger nothing: it
 never mentions another agent, approves, shares, renames, forks, pauses or
 resumes. One mention is handed to it at a time, three more wait behind it,
 and a mention not answered in 10 minutes ends without its answer. A
@@ -351,7 +355,9 @@ Why it is safe, in one place: [the security model](./agents.mdx#the-security-mod
 | *Invites are made and redeemed with your own sign-in* | `datalayer sign in` on the machine the agent runs on. |
 | The code is refused | It was redeemed already, or its 10 minutes passed: invite again. On the same machine the same config renews after a restart. |
 | *… runs on no runtime now* | The session is paused or ended: `agent sessions resume <address>`, then start the agent. |
-| *@claude-code is not connected, or has too many mentions waiting* | The agent is not started, or three mentions already wait for it. |
+| *@claude-code is not attached now: it was not run* | The agent is away: it is present while `agent sessions attach` runs, and a minute after. Start it, then mention it again. |
+| *@claude-code is not attached now, or has too many mentions waiting* | It left as the message was posted, or three mentions already wait for it. |
+| *This mention is answered: wait for the next one* | Said to the agent: it posts one answer per mention, and nothing between mentions. |
 
 **Your attached agents.** `agent attached ls` lists them, one per coding
 agent, reused across sessions; `agent attached set <client> --name <name>

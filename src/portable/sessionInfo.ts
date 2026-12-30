@@ -334,12 +334,14 @@ export type SessionPerson = {
  * part. `present` holds who is in it now; `agents` the agents taking part
  * (`working` while at work on a mention). An agent in it now (presence
  * `kind: 'agent'`, or one of `agents`) is drawn once, as an agent, never
- * as a person.
+ * as a person. `away` holds its attached agents that are away (the
+ * presence's second list): drawn last, unlit, as *Away*.
  */
 export function sessionPeopleOf(
   info: Pick<SessionInfo, 'person' | 'sharing' | 'collaborators'>,
   present: readonly { uid: string; name?: string; kind?: string }[],
   agents: readonly { uid: string; name: string; working: boolean }[] = [],
+  away: readonly { uid: string; name?: string }[] = [],
 ): SessionPerson[] {
   const here = new Set(present.map(person => person.uid));
   const agentUids = new Set(agents.map(agent => agent.uid));
@@ -405,6 +407,16 @@ export function sessionPeopleOf(
       avatarUrl: '',
       role: 'Here now',
       present: true,
+    });
+  }
+  for (const one of away) {
+    add({
+      id: `agent:${one.uid}`,
+      kind: 'agent',
+      name: one.name || `${one.uid.slice(0, 8)}…`,
+      avatarUrl: '',
+      role: 'Away',
+      present: false,
     });
   }
   return people;

@@ -71,7 +71,51 @@ describe('a session presence', () => {
       held: false,
       connected: 0,
       people: [],
+      away: [],
     });
+  });
+
+  it('reads the attached agents that are away, apart from who is here', () => {
+    const codex = {
+      uid: 'codex-1',
+      name: 'Codex',
+      handle: null,
+      emoji: '',
+      role: 'collaborator',
+      kind: 'agent',
+      client: 'codex',
+      sponsor: { uid: 'bob', name: 'Bob' },
+      last_seen: SINCE,
+      away: true,
+    };
+    const said = sessionPresenceOf({
+      held: true,
+      people: [ADA],
+      away: [codex, { name: 'no uid' }],
+    });
+    expect(said.connected).toBe(1);
+    expect(said.away.map(a => [a.uid, a.kind, a.client, a.lastSeen])).toEqual([
+      ['codex-1', 'agent', 'codex', SINCE],
+    ]);
+    // The same two lists on the socket: the last one told is the truth.
+    const op: UiOp = {
+      v: 1,
+      op: 'meta',
+      scope: 'S1',
+      id: 'presence',
+      body: { presence: [ADA], away: [codex] },
+    } as UiOp;
+    const { routed } = routeUiOp(op, emptyUiModel(), new Set());
+    expect(routed).toMatchObject({ to: 'presence' });
+    expect(
+      routed.to === 'presence' ? routed.away.map(a => a.uid) : null,
+    ).toEqual(['codex-1']);
+    const none = routeUiOp(
+      { ...op, body: { presence: [ADA] } } as UiOp,
+      emptyUiModel(),
+      new Set(),
+    ).routed;
+    expect(none.to === 'presence' ? none.away : null).toEqual([]);
   });
 
   it('reads every session of an agent, leaving out those nobody is in', () => {

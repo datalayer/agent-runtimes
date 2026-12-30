@@ -398,11 +398,13 @@ caller's level at each request and enforces it on its own routes; see
 [a session shared with other people](./index.mdx#a-session-shared-with-other-people).
 
 Who is connected now is the runtime's: `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/presence`
-(`{address, held, connected, people}`, read by whoever reads the session) and
+(`{address, held, connected, people, away}`, read by whoever reads the session) and
 `GET /api/v1/agents/{agent_uid}/presence` (every session of the agent for its
 owner, the caller's own otherwise, by session uid). It is told as it changes on
 the session's ui socket (`/api/v1/agents/ui`): a `meta` op of id `presence`,
-its body `{presence: [...]}`, the whole list each time. A client says its
+its body `{presence: [...], away: [...]}`, the whole lists each time (`away`:
+the session's attached agents that hold no wait, see
+[Agents in a session](./agents#present-or-away)). A client says its
 channel with `?channel=` on that socket, or the `X-Datalayer-Channel` header on
 a request that posts a turn. A runtime holds an agent's sessions in one
 process: presence is kept in its memory.

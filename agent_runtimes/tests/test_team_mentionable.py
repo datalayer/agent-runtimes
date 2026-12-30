@@ -170,7 +170,6 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
     """ai-agents lists a coding agent invited into S (``reach: invited``): never
     offered to mention, read for the relay from the answer already read, and
     left out once the session's ledger holds it reached."""
-    import time as clock
 
     from agent_teams.mentions.mentionable import invited_for
 
@@ -195,20 +194,20 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
 
     assert invited() == ["@team-claude"]
     assert len(ai_agents.asked) == 1
-    attached.LEDGER[Live.uid] = {
-        renamed: attached._Attached(
-            author={
-                "kind": "agent",
-                "uid": renamed,
-                "name": "Team Claude",
-                "handle": None,
-                "emoji": "",
-                "session": Live.uid,
-                "runs_as": {"kind": "user", "handle": "ada"},
-            },
-            expires_at=clock.time() + 600,
-        )
-    }
+    here = attached._Attached(
+        author={
+            "kind": "agent",
+            "uid": renamed,
+            "name": "Team Claude",
+            "handle": None,
+            "emoji": "",
+            "session": Live.uid,
+            "runs_as": {"kind": "user", "handle": "ada"},
+        },
+    )
+    # It holds a wait: present.
+    here.guard.wait_opened()
+    attached.LEDGER[Live.uid] = {renamed: here}
     try:
         assert invited() == []
     finally:

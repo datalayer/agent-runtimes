@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## Unreleased
+
+- An attached agent (your own Claude Code, Codex or Copilot in a session) posts only on a mention handed to it: one answer and at most 3 progress posts per mention, 10 posts a minute and 60 an hour. A post with no mention open, or over a limit, is refused with status 429 and one sentence the agent reads, such as *This mention is answered: wait for the next one.*; nobody in the session is told. Counted by the runtime that holds the session, where every post is admitted, never on the agent's machine (agent-teams 1.1.13 or later, `agent_teams.mentions.safeguards`). **Breaking for an attached agent:** a post that answers no open mention was kept before, and is refused now. [Agents in a session](https://agent-runtimes.datalayer.tech/sessions/agents#what-an-attached-agent-may-post).
+- An attached agent is present only while it waits: while its bridge (`agent sessions attach`) holds the session open, and 60 seconds after. Its invite and its pass no longer make it present, so an agent that crashed is away a minute later, where it stayed mentionable until its pass ran out (15 minutes). A mention of an agent that is away is refused at once, to the poster alone (*@claude-code is not attached now: it was not run.*), never held. The presence lists it under `away` (`GET …/sessions/{session_uid}/presence`, and the `presence` op: `{presence: […], away: […]}`); `/info`, the chat's (i) and Share say *Away*. No timer runs per agent: one time is compared with the clock. [Agents in a session](https://agent-runtimes.datalayer.tech/sessions/agents#present-or-away).
+- What is held of a session's attached agents is dropped when the session ends (it stayed in memory until the runtime stopped).
+
 ## 1.14.25
 
 - `agent sessions attach --drive`: the option `--codex-sandbox` is named `--sandbox` (`read-only` or `workspace-write`, as before), since it governs Claude Code as well as Codex. The former name is refused: change it where you wrote it.

@@ -2444,6 +2444,8 @@ function ChatBaseInner({
    * (`portable/sessionPresence`); this page connected from `presenceChannel`.
    */
   const [presentPeople, setPresentPeople] = useState<PresentPerson[]>([]);
+  // The session's attached agents that are away, as the same op lists them.
+  const [awayAgents, setAwayAgents] = useState<PresentPerson[]>([]);
   // The agents at work on a mention in the session now (`agent_working`).
   const [agentsWorking, setAgentsWorking] = useState<AgentWorking[]>([]);
   // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
@@ -2586,6 +2588,7 @@ function ChatBaseInner({
       if (routed.to === 'presence') {
         // Who is in the session now: the last one told is the truth.
         setPresentPeople(routed.people);
+        setAwayAgents(routed.away);
         onPresenceChangeRef.current?.(routed.people);
         return;
       }
@@ -2710,6 +2713,7 @@ function ChatBaseInner({
     // Another conversation: what the last one showed goes with it.
     open?.socket.close();
     setPresentPeople([]);
+    setAwayAgents([]);
     setAgentsWorking([]);
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
@@ -5608,6 +5612,7 @@ function ChatBaseInner({
               header={sessionHeader}
               present={presentPeople}
               agents={sessionAgents}
+              away={awayAgents}
             />
           ),
         },
