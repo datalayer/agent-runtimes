@@ -860,6 +860,13 @@ def _words(output: str) -> str:
     return " ".join(output.replace("│", " ").split())
 
 
+def _plain(*args: str) -> str:
+    """A help as it is drawn with no style: a terminal of CI's styles each word."""
+    return runner.invoke(
+        command.app, list(args), env={"NO_COLOR": "1", "TERM": "dumb"}
+    ).output
+
+
 def test_setup_is_listed_first_and_says_what_own_app_spares(world):
     for kind, spared in (
         ("slack", "A Slack app that exists already (its id): none is created."),
@@ -869,7 +876,7 @@ def test_setup_is_listed_first_and_says_what_own_app_spares(world):
         ),
         ("whatsapp", "A Meta app that exists already (its id): its id is not asked."),
     ):
-        listed = _run(kind, "--help").output
+        listed = _plain(kind, "--help")
         names = [
             line.replace("│", " ").split()[0]
             for line in listed.split("Commands", 1)[1].splitlines()[1:]
@@ -877,7 +884,7 @@ def test_setup_is_listed_first_and_says_what_own_app_spares(world):
         ]
         assert names[0] == "setup", listed
         assert {"ls", "install", "app"} <= set(names)
-        assert spared in _words(_run(kind, "setup", "--help").output)
+        assert spared in _words(_plain(kind, "setup", "--help"))
     assert world["asked"] == []
 
 

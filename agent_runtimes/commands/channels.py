@@ -1680,7 +1680,7 @@ def _own_signing(app_id: str, *, again: bool = False, prompt: str = "") -> str:
     )
 
 
-def _configuring(token: str = "") -> Slack:
+def _configuring(token: str = "") -> Slack:  # nosec B107
     """Slack, with a configuration token: the one given (asked without echo),
     else the environment's; never a flag, never said.
     """
