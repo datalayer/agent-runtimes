@@ -368,6 +368,34 @@ def test_the_roster_carries_the_one_value(live: Live, clock: Clock) -> None:
     assert presence.away(live.uid) == [] and presence.people(live.uid) == []
 
 
+def test_an_agent_away_during_its_mention_is_never_listed_present_too(
+    live: Live, clock: Clock
+) -> None:
+    presence = SessionPresence(tell=lambda uid, people: None)
+    held_sessions.PRESENCE = presence
+    caller = _attached(live.address)
+    socket = object()
+    attached.connected(live, caller, socket)
+    # At work on a mention: a second connection of the same agent.
+    presence.agent_working(
+        live.uid, {"uid": CLAUDE, "name": "Claude Code", "session": live.address}
+    )
+    [here] = presence.people(live.uid)
+    assert (here["uid"], here["connections"]) == (CLAUDE, 2)
+    # Its bridge goes while the mention is open: away a minute later, and
+    # its working line does not keep it with who is here.
+    attached.left(live, caller, socket)
+    clock.now += ATTACHED_PRESENT_S + 1
+    assert presence.people(live.uid) == []
+    assert presence.count(live.uid) == 0
+    assert [p["uid"] for p in presence.away(live.uid)] == [CLAUDE]
+    # Back, it is here once more, with both.
+    attached.connected(live, caller, object())
+    [back] = presence.people(live.uid)
+    assert (back["uid"], back["connections"]) == (CLAUDE, 2)
+    assert presence.away(live.uid) == []
+
+
 def test_the_presence_route_and_the_socket_say_who_is_away(
     invited: AttachedVerifier,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture

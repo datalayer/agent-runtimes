@@ -595,11 +595,19 @@ class SessionPresence:
 
     def _people_now(self, session_uid: str) -> List[Dict[str, Any]]:
         by_person: Dict[str, Dict[str, Any]] = {}
-        for one in self._sessions.get(session_uid, {}).values():
-            if one.present is not None and not one.present():
-                # Away: in `away`, never with who is here.
-                continue
+        held = self._sessions.get(session_uid, {})
+        # An attached agent that is away is away on every connection of its
+        # uid (its working line too): in `away`, never with who is here.
+        # Its predicate is asked once.
+        away = {
+            str(one.identity.get("uid") or "")
+            for one in held.values()
+            if one.present is not None and not one.present()
+        }
+        for one in held.values():
             uid = str(one.identity.get("uid") or "")
+            if uid in away:
+                continue
             person = by_person.get(uid)
             if person is None:
                 person = by_person[uid] = {

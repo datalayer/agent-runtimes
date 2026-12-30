@@ -335,7 +335,8 @@ export type SessionPerson = {
  * (`working` while at work on a mention). An agent in it now (presence
  * `kind: 'agent'`, or one of `agents`) is drawn once, as an agent, never
  * as a person. `away` holds its attached agents that are away (the
- * presence's second list): drawn last, unlit, as *Away*.
+ * presence's second list): drawn last, unlit, as *Away*, whatever they
+ * did here before; one that is in `present` too is drawn as present.
  */
 export function sessionPeopleOf(
   info: Pick<SessionInfo, 'person' | 'sharing' | 'collaborators'>,
@@ -409,9 +410,19 @@ export function sessionPeopleOf(
       present: true,
     });
   }
+  // Away: drawn last, in place of the row it had as an agent that answered
+  // or works here. One listed present too (a stale list) keeps its row.
   for (const one of away) {
+    if (here.has(one.uid)) continue;
+    const id = `agent:${one.uid}`;
+    if (seen.delete(id)) {
+      people.splice(
+        people.findIndex(row => row.id === id),
+        1,
+      );
+    }
     add({
-      id: `agent:${one.uid}`,
+      id,
       kind: 'agent',
       name: one.name || `${one.uid.slice(0, 8)}…`,
       avatarUrl: '',
