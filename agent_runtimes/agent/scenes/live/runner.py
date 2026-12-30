@@ -223,7 +223,9 @@ class StageRunner:
         self.plan = plan
         self.meter = meter
         self.clock = clock
+        keeper = plan.keeper
         self.stream = LiveStream(
+            memory=keeper.memory_initial if keeper else (),
             cast=[
                 {
                     "id": a.id,
@@ -254,9 +256,12 @@ class StageRunner:
                 name: {"x": x, "y": y} for name, (x, y) in plan.positions.items()
             },
         )
-        keeper = plan.keeper
         self.keeper = keeper.id if keeper else ""
-        self.memory = MemorySpace(self.stream, keeper.memory_kinds) if keeper else None
+        self.memory = (
+            MemorySpace(self.stream, keeper.memory_kinds, keeper.memory_initial)
+            if keeper
+            else None
+        )
         self.worlds: List[World] = worlds if worlds is not None else worlds_of(plan)
         accounts = [world for world in self.worlds if isinstance(world, AwsAccount)]
         self.aws: Optional[AwsAccount] = accounts[0] if accounts else None

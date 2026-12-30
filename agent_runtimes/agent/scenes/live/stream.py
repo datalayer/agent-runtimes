@@ -7,6 +7,10 @@
   its Server-Sent Events frame once, and put in a ring of fixed size; the
   snapshot's state (episode, props, the last 200 messages, the memory
   index) is updated in place.
+- **The memory starts on the scene's initial items.** Their entries
+  (``initial``, ``updated_seq`` 0) are in the snapshot from the first second
+  and in each ``episode`` start; their contents are read by id like any
+  other, never sent in the stream.
 - **A cursor per client, no replay.** A client reads the snapshot (encoded
   once per ``seq``, whoever asks) and then the events after its ``seq``,
   straight from the ring; a client behind the ring is told to read the
@@ -100,10 +104,14 @@ class LiveStream:
         props: Sequence[Mapping[str, Any]],
         *,
         positions: Optional[Mapping[str, Mapping[str, float]]] = None,
+        memory: Sequence[Mapping[str, Any]] = (),
         ring_size: int = RING_SIZE,
     ) -> None:
         """``cast``: each member as the snapshot says it; ``props``: each prop's
-        definition with its ``state``, kept as its ``initial`` state too."""
+        definition with its ``state``, kept as its ``initial`` state too;
+        ``memory``: the items the memory space holds when an episode starts
+        (``{id, kind, title}``), in the snapshot from the first second and in
+        each episode's start."""
         self.seq = 0
         self.episode = 0
         self.title = ""
@@ -115,7 +123,18 @@ class LiveStream:
             str(prop["id"]): {**prop, "initial": prop["state"]} for prop in props
         }
         self._messages: Deque[Dict[str, Any]] = deque(maxlen=SNAPSHOT_MESSAGES)
-        self._memory: Dict[str, Dict[str, Any]] = {}
+        #: The memory space's initial items: older than any event, and not counted as new.
+        self._initial_memory: List[Dict[str, Any]] = [
+            {
+                "id": str(item["id"]),
+                "kind": str(item["kind"]),
+                "title": str(item["title"]),
+                "updated_seq": 0,
+                "initial": True,
+            }
+            for item in memory
+        ]
+        self._memory: Dict[str, Dict[str, Any]] = self._memory_afresh()
         #: Why the stage does not play now (``{reason, seq}``), ``None`` while it plays.
         self._waiting: Optional[Dict[str, Any]] = None
         self._changed = asyncio.Event()
@@ -176,14 +195,29 @@ class LiveStream:
         elif kind == "episode" and event["phase"] == "start":
             self.title = event["title"]
             self._messages.clear()
-            self._memory.clear()
+            self._memory = self._memory_afresh()
         elif kind == "episode":
             self.title = ""
 
+    def _memory_afresh(self) -> Dict[str, Dict[str, Any]]:
+        """The memory index as an episode starts: the initial items, nothing else."""
+        return {item["id"]: dict(item) for item in self._initial_memory}
+
     def begin_episode(self, title: str, beat_count: int) -> int:
-        """The next episode starts: its number, then its ``episode`` event."""
+        """The next episode starts: its number, then its ``episode`` event.
+
+        The event carries the memory's initial items, when the scene has
+        some: a page then starts the episode on them, with no other request.
+        """
         self.episode += 1
-        return self.append("episode", phase="start", title=title, beat_count=beat_count)
+        initial = (
+            {"memory": [dict(item) for item in self._initial_memory]}
+            if self._initial_memory
+            else {}
+        )
+        return self.append(
+            "episode", phase="start", title=title, beat_count=beat_count, **initial
+        )
 
     # --- watching ----------------------------------------------------------------
 

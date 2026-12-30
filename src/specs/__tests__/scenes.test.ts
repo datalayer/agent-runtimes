@@ -21,6 +21,7 @@ import {
 import { getTeamSpec } from '../teams';
 import { SCENE_RECORDINGS, getSceneRecording } from '../sceneRecordings';
 import { stageBackdropOf } from '../../components/teams/backdrops/catalogue';
+import { STAGE_INITIAL_MEMORY } from '../../components/teams/live/stageInitialMemory.generated';
 import * as specs from '..';
 
 /** The four scenes of the home page: the entry, the members on a runtime. */
@@ -286,6 +287,42 @@ describe('the scene catalogue', () => {
       'cost-explorer',
       'monthly-budget',
     ]);
+  });
+
+  it('starts each market stage on one item of each kind, the same in the catalogue and as served', () => {
+    for (const id of MARKET_SCENES) {
+      const keeper = SCENE_CATALOGUE[id].cast.find(member => member.memory);
+      const initial = keeper?.memory?.initial ?? [];
+      expect(initial.map(item => item.kind).sort()).toEqual([
+        'deck',
+        'document',
+        'notebook',
+        'spreadsheet',
+      ]);
+      expect([...(keeper?.memory?.kinds ?? [])].sort()).toEqual(
+        initial.map(item => item.kind).sort(),
+      );
+      // What the recorded stage serves is the scene's own, item for item.
+      const served = STAGE_INITIAL_MEMORY[id];
+      expect(
+        served.map(({ id, kind, title }) => ({ id, kind, title })),
+      ).toEqual(initial.map(({ id, kind, title }) => ({ id, kind, title })));
+      const notebook = served.find(item => item.kind === 'notebook');
+      expect(notebook?.kind === 'notebook' && notebook.content.nbformat).toBe(
+        4,
+      );
+    }
+    // No other scene says an initial memory: its tabs say what they will hold.
+    expect(Object.keys(STAGE_INITIAL_MEMORY).sort()).toEqual(
+      [...MARKET_SCENES].sort(),
+    );
+    for (const scene of listSceneSpecs()) {
+      if (!MARKET_SCENES.includes(scene.id)) {
+        expect(
+          scene.cast.every(member => member.memory?.initial === undefined),
+        ).toBe(true);
+      }
+    }
   });
 
   it('carries what a scene needs as setup', () => {

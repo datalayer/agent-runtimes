@@ -23,7 +23,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageLiveView } from '../StageLiveView';
 import { useStageLiveSource } from '../useStageLive';
 import { fixtureStageSource, type StageLiveSource } from '../stageLiveSource';
-import { CLOUD_STAGE_FIXTURE } from '../stageLiveFixtures';
+import { CLOUD_STAGE_FIXTURE, STAGE_FIXTURES } from '../stageLiveFixtures';
+import type { StageFixture } from '../stageLiveSource';
 import { stageTime } from '../StageMessages';
 
 // The editors are the libraries' own, loaded when a tab opens: stood in for
@@ -49,8 +50,23 @@ const AT = 1_767_016_000_000;
 
 const source = fixtureStageSource(CLOUD_STAGE_FIXTURE, { speed: 1000 });
 
-function Stage() {
-  const live = useStageLiveSource(source);
+/** The cloud stage as a scene with no initial memory would be: nothing held before an episode writes. */
+const BARE_FIXTURE: StageFixture = {
+  ...CLOUD_STAGE_FIXTURE,
+  name: 'no-initial-memory',
+  snapshot: { ...CLOUD_STAGE_FIXTURE.snapshot, memory: [] },
+  episode: CLOUD_STAGE_FIXTURE.episode.map(event => {
+    if (event.type !== 'episode') {
+      return event;
+    }
+    const { memory: _initial, ...bare } = event;
+    return bare;
+  }),
+};
+const bareSource = fixtureStageSource(BARE_FIXTURE, { speed: 1000 });
+
+function Stage({ from = source }: { from?: StageLiveSource }) {
+  const live = useStageLiveSource(from);
   return (
     <StageLiveView
       live={live}
@@ -278,8 +294,78 @@ describe('StageLiveView', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  it('says what each document tab will hold before anything is written', async () => {
+  it.each(Object.entries(STAGE_FIXTURES))(
+    'opens each tab of %s on its initial item at once, uncounted',
+    async (_name, recorded) => {
+      const from = fixtureStageSource(recorded, { speed: 1000 });
+      const memory = vi.spyOn(from, 'memory');
+      const { container } = render(<Stage from={from} />);
+      // The snapshot only: no event played yet.
+      await settle();
+      for (const kind of ['document', 'spreadsheet', 'deck', 'notebook']) {
+        expect(
+          container.querySelector(`[data-stage-memory-empty="${kind}"]`),
+        ).toBeNull();
+        const items = container.querySelectorAll(
+          `[data-stage-memory-item][data-stage-memory-kind="${kind}"]`,
+        );
+        expect(items).toHaveLength(1);
+        expect(items[0].getAttribute('aria-pressed')).toBe('true');
+        // No count: the counts are for what the episode writes.
+        expect(
+          container.querySelector(`[data-stage-tab="${kind}"]`)?.textContent,
+        ).not.toMatch(/\d/);
+      }
+      // Nothing read for a hidden tab; the tab opened reads its item, from the fixture.
+      expect(memory).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(
+          container.querySelector('[data-stage-tab="spreadsheet"]')!,
+        );
+        await Promise.resolve();
+      });
+      expect(memory).toHaveBeenCalledTimes(1);
+      const sheet = recorded.snapshot.memory.find(
+        item => item.kind === 'spreadsheet',
+      )!;
+      expect(memory.mock.calls[0][0]).toBe(sheet.id);
+      await settle();
+      expect(
+        container.querySelector(
+          `[data-stage-memory-open="${sheet.id}"] [data-stage-sheet-editor]`,
+        )?.textContent,
+      ).toContain('columns');
+    },
+  );
+
+  it('puts what the episode writes on top of the initial item, and counts it', async () => {
     const { container } = render(<Stage />);
+    await playEpisode();
+    const documents = [
+      ...container.querySelectorAll(
+        '[data-stage-memory-item][data-stage-memory-kind="document"]',
+      ),
+    ];
+    expect(
+      documents.map(item => [
+        item.getAttribute('data-stage-memory-item'),
+        item.getAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['runbook', 'false'],
+      ['timeline', 'true'],
+    ]);
+    expect(
+      container.querySelector('[data-stage-tab="document"]')?.textContent,
+    ).toContain('1');
+    // The notebook, which the episode did not write, stays on its initial item, uncounted.
+    expect(
+      container.querySelector('[data-stage-tab="notebook"]')?.textContent,
+    ).not.toMatch(/\d/);
+  });
+
+  it('says what each document tab will hold before anything is written, for a scene with no initial memory', async () => {
+    const { container } = render(<Stage from={bareSource} />);
     await settle();
     for (const kind of ['document', 'spreadsheet', 'deck', 'notebook']) {
       const empty = container.querySelector(

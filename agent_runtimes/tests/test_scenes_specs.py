@@ -254,3 +254,51 @@ def test_every_icon_a_scene_draws_has_a_loader_unless_it_is_pending() -> None:
     # The ones icons-react does not export yet (`PENDING_ICONS` of the codegen) are left out.
     pending = {"AwsAmazonApiGatewayIcon", "AwsAwsCloudtrailIcon"}
     assert loaded <= drawn and drawn - loaded <= pending
+
+
+def test_each_market_stage_starts_its_four_tabs_on_an_item_of_its_market() -> None:
+    """One definition, the scene's `memory.initial`: the plan serves it, the catalogue carries it."""
+    import json
+
+    import nbformat
+
+    from agent_runtimes.agent.scenes.live.plan import stage_plan_of
+    from agent_runtimes.agent.scenes.live.serve import scene_of
+
+    said = {
+        "ai-cloud-operations": ("11,100 USD", "111122223333"),
+        "ai-accounting-operations": ("25,000 EUR", "1,000 EUR"),
+        "collaborative-data-analysis": ("new onboarding", "activation"),
+    }
+    for scene_id, words in said.items():
+        keeper = stage_plan_of(scene_of(scene_id)).keeper
+        assert keeper is not None
+        initial = keeper.memory_initial
+        assert sorted(item["kind"] for item in initial) == [
+            "deck",
+            "document",
+            "notebook",
+            "spreadsheet",
+        ], scene_id
+        assert set(keeper.memory_kinds) == {item["kind"] for item in initial}
+        text = json.dumps(list(initial))
+        # Small: the four together are read in one glance, and weigh a few kilobytes.
+        assert len(text) < 8192, scene_id
+        for word in words:
+            assert word in text, (scene_id, word)
+        notebook = next(item for item in initial if item["kind"] == "notebook")
+        nbformat.validate(nbformat.from_dict(notebook["content"]))
+        # The generated catalogue carries them as the scene writes them.
+        member = next(m for m in SCENE_CATALOGUE[scene_id].cast if m.memory is not None)
+        assert [item.id for item in member.memory.initial] == [
+            item["id"] for item in initial
+        ]
+    # A scene that says none starts on an empty memory.
+    others = [
+        member
+        for scene_id, scene in SCENE_CATALOGUE.items()
+        if scene_id not in said
+        for member in scene.cast
+        if member.memory is not None
+    ]
+    assert all(member.memory.initial == [] for member in others)

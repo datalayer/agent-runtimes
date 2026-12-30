@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from types import SimpleNamespace
 
@@ -601,3 +602,47 @@ async def test_the_public_app_serves_only_the_live_routes_and_health() -> None:
         "episode": 0,
         "seq": 0,
     }
+
+
+@pytest.mark.asyncio
+async def test_each_episode_starts_on_the_scene_s_initial_items_and_what_is_written_comes_on_top() -> (
+    None
+):
+    runbook = {
+        "id": "runbook",
+        "kind": "document",
+        "title": "Runbook",
+        "content": "# Who decides",
+    }
+    plan = security_plan(
+        beats=(
+            StageBeat(
+                id="b1", cue="Lock the customer bucket.", moves=(StageMove(who="lead"),)
+            ),
+        )
+    )
+    lead = dataclasses.replace(plan.actors[0], memory_initial=(runbook,))
+    runner = _runner(plan=dataclasses.replace(plan, actors=(lead, *plan.actors[1:])))
+    entry = {
+        "id": "runbook",
+        "kind": "document",
+        "title": "Runbook",
+        "updated_seq": 0,
+        "initial": True,
+    }
+    # Before any episode: in the snapshot, and read by its id.
+    assert json.loads(runner.stream.snapshot())["memory"] == [entry]
+    assert runner.memory is not None and runner.memory.read("runbook") == runbook
+    async with runner.serving():
+        await runner.play_episode()
+        written = json.loads(runner.stream.snapshot())["memory"]
+        assert written[0] == entry
+        assert [(item["title"], "initial" in item) for item in written[1:]] == [
+            ("Incident report", False)
+        ]
+        assert written[1]["updated_seq"] > 0
+        await runner.play_episode()
+    starts = [
+        e for e in _events(runner) if e["type"] == "episode" and e["phase"] == "start"
+    ]
+    assert [e["memory"] for e in starts] == [[entry], [entry]]

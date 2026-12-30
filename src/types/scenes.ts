@@ -47,6 +47,24 @@ export type SceneMemoryKind = 'document' | 'spreadsheet' | 'notebook' | 'deck';
 /** The main actor's memory on stage, in memory only, never kept in a space. */
 export interface SceneMemorySpec {
   kinds: SceneMemoryKind[];
+  /**
+   * What it holds when an episode starts, before the main actor writes: none
+   * when unsaid. The live stage reads them as they are served
+   * (`STAGE_INITIAL_MEMORY`), not from here.
+   */
+  initial?: SceneMemoryItemSpec[];
+}
+
+/** An item the memory holds when an episode starts, as the scene writes it. */
+export interface SceneMemoryItemSpec {
+  id: string;
+  kind: SceneMemoryKind;
+  title: string;
+  /**
+   * By kind: markdown text, `{columns, rows}`,
+   * `{cells: [{cell_type, source, output}]}`, `{slides: [{title, body}]}`.
+   */
+  content: unknown;
 }
 
 /** A member of the cast: a member of the team, with its persona and its brief. */

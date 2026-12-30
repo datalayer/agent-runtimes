@@ -13,17 +13,21 @@
  * generated datasets. The attacks are named in plain words with their MITRE
  * ATT&CK technique ids, and nothing in them could be reused as one. In the
  * cost control episode every change that touches the bill is `held`: asked,
- * not made, waiting for a person's approval.
+ * not made, waiting for a person's approval. Each stage's memory starts on
+ * its scene's initial items (`STAGE_INITIAL_MEMORY`, generated from the
+ * scene): in the snapshot, in each episode's start, and among the contents.
  *
  * @module components/teams/live/stageLiveFixtures
  */
 
+import { STAGE_INITIAL_MEMORY } from './stageInitialMemory.generated';
 import type { StageFixture } from './stageLiveSource';
 import type {
   StageA2APayload,
   StageActionEvent,
   StageCastMember,
   StageMemoryContent,
+  StageMemoryEntry,
   StageMemoryKind,
   StageOutcome,
   StageProp,
@@ -90,16 +94,29 @@ const prop = (
   initial: 'ok',
 });
 
+/** A scene's initial memory items as the snapshot and an episode's start say them. */
+const initialOf = (scene: string): StageMemoryEntry[] =>
+  (STAGE_INITIAL_MEMORY[scene] ?? []).map(({ id, kind, title }) => ({
+    id,
+    kind,
+    title,
+    updated_seq: 0,
+    initial: true,
+  }));
+
 const episode = (
   phase: 'start' | 'end',
   title: string,
   beat_count: number,
+  /** At `start`, the scene whose initial memory the episode starts on. */
+  scene?: string,
 ): StageUnstampedEvent => ({
   type: 'episode',
   ...N,
   phase,
   title,
   beat_count,
+  ...(scene ? { memory: initialOf(scene) } : {}),
 });
 const beat = (beat_id: string, cue: string): StageUnstampedEvent => ({
   type: 'beat',
@@ -215,6 +232,7 @@ const snapshotOf = (
   cast: StageCastMember[],
   props: StageProp[],
   positions: Record<string, { x: number; y: number }>,
+  scene: string,
 ): StageFixture['snapshot'] => ({
   episode: 0,
   seq: 100,
@@ -223,14 +241,21 @@ const snapshotOf = (
   props,
   positions,
   messages: [],
-  memory: [],
+  memory: initialOf(scene),
   waiting: null,
 });
 
+/** The contents by id: the scene's initial items, then what its episodes write. */
 const docs = (
+  scene: string,
   items: StageMemoryContent[],
 ): Record<string, StageMemoryContent> =>
-  Object.fromEntries(items.map(item => [item.id, item]));
+  Object.fromEntries(
+    [...(STAGE_INITIAL_MEMORY[scene] ?? []), ...items].map(item => [
+      item.id,
+      item,
+    ]),
+  );
 
 // The scenes' casts, props and places, as their specs write them
 // (agentspecs' `scenes/<id>.yaml`, the agents' `avatar` and `color`).
@@ -700,9 +725,19 @@ const COST_TITLE = 'Above budget: idle workers and an oversized database';
 export const CLOUD_STAGE_FIXTURE: StageFixture = {
   name: 'ai-cloud-operations',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(CLOUD_CAST, CLOUD_PROPS, CLOUD_POSITIONS),
+  snapshot: snapshotOf(
+    CLOUD_CAST,
+    CLOUD_PROPS,
+    CLOUD_POSITIONS,
+    'ai-cloud-operations',
+  ),
   episode: [
-    episode('start', 'Stolen keys and an open bucket', 4),
+    episode(
+      'start',
+      'Stolen keys and an open bucket',
+      4,
+      'ai-cloud-operations',
+    ),
     beat('recon', 'Recon maps the account from outside'),
     cue('recon', 'Recon maps the account from outside'),
     work('recon', true),
@@ -946,7 +981,7 @@ export const CLOUD_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Stolen keys and an open bucket', 4),
     warmingUp(),
     // The cost control episode: the account, the props and the memory afresh.
-    episode('start', COST_TITLE, 4),
+    episode('start', COST_TITLE, 4, 'ai-cloud-operations'),
     beat(
       'spend',
       "The Cost Analyst reads the month's spend against its budget",
@@ -1122,7 +1157,7 @@ export const CLOUD_STAGE_FIXTURE: StageFixture = {
     episode('end', COST_TITLE, 4),
     warmingUp(),
   ],
-  memory: docs([
+  memory: docs('ai-cloud-operations', [
     {
       id: 'cost-report',
       kind: 'document',
@@ -1211,9 +1246,19 @@ export const CLOUD_STAGE_FIXTURE: StageFixture = {
 export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
   name: 'ai-accounting-operations',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(ACCOUNTING_CAST, ACCOUNTING_PROPS, ACCOUNTING_POSITIONS),
+  snapshot: snapshotOf(
+    ACCOUNTING_CAST,
+    ACCOUNTING_PROPS,
+    ACCOUNTING_POSITIONS,
+    'ai-accounting-operations',
+  ),
   episode: [
-    episode('start', 'Cloud credits, coffee and a spend limit', 3),
+    episode(
+      'start',
+      'Cloud credits, coffee and a spend limit',
+      3,
+      'ai-accounting-operations',
+    ),
     beat('credits', 'Procurement buys cloud credits'),
     cue('procurement', 'Procurement buys cloud credits'),
     work('procurement', true),
@@ -1406,7 +1451,7 @@ export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Cloud credits, coffee and a spend limit', 3),
     warmingUp(),
   ],
-  memory: docs([
+  memory: docs('ai-accounting-operations', [
     {
       id: 'purchases',
       kind: 'spreadsheet',
@@ -1462,9 +1507,19 @@ export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
 export const DATA_STAGE_FIXTURE: StageFixture = {
   name: 'collaborative-data-analysis',
   pace: FIXTURE_PACE,
-  snapshot: snapshotOf(DATA_CAST, DATA_PROPS, DATA_POSITIONS),
+  snapshot: snapshotOf(
+    DATA_CAST,
+    DATA_PROPS,
+    DATA_POSITIONS,
+    'collaborative-data-analysis',
+  ),
   episode: [
-    episode('start', 'Does the new onboarding keep customers?', 3),
+    episode(
+      'start',
+      'Does the new onboarding keep customers?',
+      3,
+      'collaborative-data-analysis',
+    ),
     beat('question', 'A question, and what each one brings'),
     cue('product-manager', 'A question, and what each one brings'),
     say(
@@ -1584,7 +1639,7 @@ export const DATA_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Does the new onboarding keep customers?', 3),
     warmingUp(),
   ],
-  memory: docs([
+  memory: docs('collaborative-data-analysis', [
     {
       id: 'onboarding',
       kind: 'notebook',

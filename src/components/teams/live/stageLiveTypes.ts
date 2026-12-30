@@ -84,6 +84,11 @@ export interface StageMemoryEntry {
   title: string;
   /** The `seq` of its last change: a cached content older than it is stale. */
   updated_seq: number;
+  /**
+   * It was there when the episode started (the scene's `memory.initial`), and
+   * no one wrote it since: `updated_seq` 0, and not counted in its tab.
+   */
+  initial?: true;
 }
 
 /** A part of an A2A message or artifact: words, or data with its media type. */
@@ -196,6 +201,11 @@ export interface StageEpisodeEvent {
    * the watchers left and the episode ended early.
    */
   beat_count: number;
+  /**
+   * At `start`, the items the memory holds before the main actor writes;
+   * absent for a scene with none: the memory then starts empty.
+   */
+  memory?: StageMemoryEntry[];
 }
 
 export interface StageBeatEvent {

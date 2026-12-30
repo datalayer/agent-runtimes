@@ -3,7 +3,9 @@
 
 """The main actor's memory space on a live stage: documents, spreadsheets, notebooks and decks, in memory.
 
-Never persisted, emptied at each episode. Each change is one ``memory``
+Never persisted, started afresh at each episode: emptied, or back to the
+scene's initial items (``memory.initial``), which the stream holds in its
+snapshot and in each episode's start. Each change is one ``memory``
 event (its id, kind, title, op); the content is read by id
 (``/live/memory/<id>``), never sent in the stream. Everything is bounded:
 the items, their size, a spreadsheet's rows, a deck's slides.
@@ -14,7 +16,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from agent_runtimes.agent.scenes.live.plan import MEMORY_KINDS
 from agent_runtimes.agent.scenes.live.stream import LiveStream, cut
@@ -135,13 +137,35 @@ SHAPES: Dict[str, Callable[[Any], Any]] = {
 class MemorySpace:
     """The main actor's items, by id, each change told to the stream."""
 
-    def __init__(self, stream: LiveStream, kinds: tuple = MEMORY_KINDS) -> None:
+    def __init__(
+        self,
+        stream: LiveStream,
+        kinds: tuple = MEMORY_KINDS,
+        initial: Sequence[Mapping[str, Any]] = (),
+    ) -> None:
+        """``initial``: the items it holds when an episode starts, as they are
+        served (``{id, kind, title, content}``); the stream was told of them."""
         self.stream = stream
         self.kinds = tuple(kinds)
+        self.initial = tuple(initial)
         self.items: Dict[str, MemoryItem] = {}
+        self.clear()
 
     def clear(self) -> None:
-        self.items.clear()
+        """Afresh: the initial items, as the scene wrote them, and nothing else.
+
+        Their content is shared, never copied: an update replaces an item's
+        content, it does not change it in place.
+        """
+        self.items = {
+            str(item["id"]): MemoryItem(
+                id=str(item["id"]),
+                kind=str(item["kind"]),
+                title=str(item["title"]),
+                content=item["content"],
+            )
+            for item in self.initial
+        }
 
     def read(self, item_id: str) -> Optional[Dict[str, Any]]:
         item = self.items.get(item_id)

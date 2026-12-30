@@ -196,8 +196,9 @@ function applyEvent(state: StageLiveState, event: StageEvent): StageLiveState {
         working: {},
         lastAction: null,
         lastMessage: null,
-        // The runtime starts each episode with an empty memory space.
-        memory: [],
+        // The runtime starts each episode afresh: on the scene's initial
+        // items, which the event carries, or on an empty memory space.
+        memory: event.memory ?? [],
       };
     }
     case 'beat':

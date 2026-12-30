@@ -156,6 +156,9 @@ class StageActor:
     talks_to: Tuple[str, ...] = ()
     skills: Tuple[StageSkill, ...] = ()
     memory_kinds: Tuple[str, ...] = ()
+    memory_initial: Tuple[Mapping[str, Any], ...] = ()
+    """What its memory space holds when an episode starts (the scene's
+    ``memory.initial``), each as it is served: ``{id, kind, title, content}``."""
     color: str = ""
     """Its agent's colour, as the scene says it (`SceneSpec.colors_of`): a name of the Datalayer palette."""
     group: str = ""
@@ -339,6 +342,17 @@ def _text(item: Any, name: str) -> str:
     return str(getattr(value, "value", value))
 
 
+def _served(item: Any) -> Mapping[str, Any]:
+    """An initial memory item as the stage serves it; agentspecs says how (a notebook as nbformat)."""
+    from agentspecs.scenes import SceneMemoryItem
+
+    if not isinstance(item, SceneMemoryItem):
+        item = SceneMemoryItem.model_validate(
+            item if isinstance(item, Mapping) else item.model_dump(mode="json")
+        )
+    return item.served()
+
+
 def skill_of_spec(spec: Any) -> StageSkill:
     """A catalogue skill (``SkillSpec``) with the calls its tools emit."""
     emits = tuple(
@@ -451,6 +465,9 @@ def stage_plan_of(
                 )
                 if memory is not None
                 else (),
+                memory_initial=tuple(
+                    _served(item) for item in (_value(memory, "initial") or [])
+                ),
             )
         )
     beats: List[StageBeat] = []

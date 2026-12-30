@@ -672,9 +672,52 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Kinds',
           type: 'array',
         },
+        initial: {
+          description:
+            "What it holds when an episode starts, before the main actor writes: each tab of the stage opens on its item at once. Small items of the memory's `kinds`; none when unsaid, and a tab then says what it will hold",
+          items: {
+            $ref: '#/$defs/SceneMemoryItem',
+          },
+          maxItems: 8,
+          title: 'Initial',
+          type: 'array',
+        },
       },
       required: ['kinds'],
       title: 'SceneMemory',
+      type: 'object',
+    },
+    SceneMemoryItem: {
+      additionalProperties: false,
+      description:
+        "An item the memory holds when an episode starts: small, and the scene's own.",
+      properties: {
+        id: {
+          description:
+            'Its id in the memory, lowercase with hyphens: the address its content is read at',
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$',
+          title: 'Id',
+          type: 'string',
+        },
+        kind: {
+          $ref: '#/$defs/MemoryKind',
+          description: "What it is, one of the memory's `kinds`",
+        },
+        title: {
+          description: 'Its title, as its tab shows it',
+          maxLength: 80,
+          minLength: 1,
+          title: 'Title',
+          type: 'string',
+        },
+        content: {
+          description:
+            'Its content, by kind. A `document`: markdown text. A `spreadsheet`: `{columns, rows}`, one cell per column in each row. A `notebook`: `{cells: [{cell_type, source, output}]}`, `cell_type` being `markdown` or `code` and `output` the text a code cell printed. A `deck`: `{slides: [{title, body}]}`',
+          title: 'Content',
+        },
+      },
+      required: ['id', 'kind', 'title', 'content'],
+      title: 'SceneMemoryItem',
       type: 'object',
     },
     SceneMove: {
