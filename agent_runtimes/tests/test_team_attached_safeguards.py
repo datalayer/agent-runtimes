@@ -259,6 +259,120 @@ def test_a_refused_post_is_a_429_with_its_sentence_through_the_route(
     assert after == before
 
 
+# --- a post admitted where it is kept ---------------------------------------------------------
+
+
+class Slow(Live):
+    """A session whose save waits until the test lets it go."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.saving = asyncio.Event()
+        self.saved = asyncio.Event()
+
+    async def _sync(self) -> None:
+        self.saving.set()
+        await self.saved.wait()
+
+
+@pytest.fixture()
+def slow() -> Iterator[Slow]:
+    held = Slow()
+    yield held
+    attached.forget()
+    held_sessions.forget_sessions()
+
+
+def test_a_progress_post_sent_while_the_answer_is_saved_is_refused(
+    slow: Slow, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller = _attached(slow.address)
+        attached.connected(slow, caller, object())
+        assert attached.deliver_attached(slow, _mention(slow, "a1"))
+        answer = asyncio.ensure_future(attached.post(slow, caller, "Fixed.", "a1"))
+        await slow.saving.wait()
+        # Sent while the answer is saved: it waits its turn behind it.
+        progress = asyncio.ensure_future(attached.post(slow, caller, "Still on it"))
+        await asyncio.sleep(0)
+        slow.saved.set()
+        assert (await answer)["replayed"] is False
+        with pytest.raises(attached.AttachedRefused) as refused:
+            await progress
+        assert (refused.value.status, refused.value.reason) == (429, MENTION_ANSWERED)
+        assert [m["content"].count("Fixed.") for m in slow.said] == [1]
+        guard = attached.LEDGER[slow.uid][CLAUDE].guard
+        assert (guard.progress, len(guard.posts)) == (0, 1)
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_a_deadline_that_passes_while_the_answer_is_saved_ends_nothing(
+    slow: Slow, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller = _attached(slow.address)
+        attached.connected(slow, caller, object())
+        # Its deadline is now: the loop runs it as soon as the post waits.
+        assert attached.deliver_attached(slow, _mention(slow, "a1", in_s=0))
+        answer = asyncio.ensure_future(attached.post(slow, caller, "Fixed.", "a1"))
+        await slow.saving.wait()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        slow.saved.set()
+        assert (await answer)["replayed"] is False
+        entry = attached.LEDGER[slow.uid][CLAUDE]
+        # Answered, once: nobody is told it did not answer in time.
+        assert _refused(slow) == []
+        assert (entry.guard.answered, entry.pending, entry.late) == (True, None, set())
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_a_deadline_that_passes_while_a_post_waits_its_turn_refuses_it(
+    live: Live, clock: Clock
+) -> None:
+    from agent_teams.mentions.relay import posting_lock
+
+    async def run() -> None:
+        caller = _attached(live.address)
+        attached.connected(live, caller, object())
+        assert attached.deliver_attached(live, _mention(live, "a1"))
+        entry = attached.LEDGER[live.uid][CLAUDE]
+        async with posting_lock(live):
+            progress = asyncio.ensure_future(attached.post(live, caller, "Step"))
+            await asyncio.sleep(0)
+            attached._expired(live, entry, "a1")
+        with pytest.raises(attached.AttachedRefused) as refused:
+            await progress
+        assert (refused.value.status, refused.value.reason) == (429, NO_MENTION)
+        assert live.said == []
+        assert (entry.guard.progress, len(entry.guard.posts)) == (0, 0)
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_a_post_refused_for_its_session_counts_for_nothing(
+    live: Live, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller = _attached(live.address)
+        attached.connected(live, caller, object())
+        assert attached.deliver_attached(live, _mention(live, "a1"))
+        live.state = "paused"
+        for _ in range(ATTACHED_PROGRESS_POSTS + 1):
+            with pytest.raises(attached.AttachedRefused) as refused:
+                await attached.post(live, caller, "Step")
+            assert refused.value.status == 409
+        guard = attached.LEDGER[live.uid][CLAUDE].guard
+        assert (guard.progress, len(guard.posts)) == (0, 0)
+        live.state = "open"
+        await attached.post(live, caller, "Step")
+        assert (guard.progress, len(guard.posts)) == (1, 1)
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
 # --- presence ------------------------------------------------------------------------------
 
 
@@ -307,6 +421,226 @@ def test_a_bridge_that_connects_again_before_its_socket_closed_never_left(
     attached.left(live, caller, object())
     clock.now += 10_000.0
     assert attached.LEDGER[live.uid][CLAUDE].present() is True
+
+
+# --- presence is the wait itself ---------------------------------------------------------------
+
+
+def _codex(live: Live) -> Any:
+    """Make Ann's Codex: a client that calls a wait, said by its bridge."""
+    return _attached(live.address, CODEX, name="Codex", sponsor="ann", client="codex")
+
+
+def test_a_bridge_that_is_up_and_not_waiting_is_away_after_60_seconds(
+    live: Live, clock: Clock
+) -> None:
+    caller, socket = _codex(live), object()
+    # Its bridge holds the socket and nothing waits: its socket says nothing.
+    attached.connected(live, caller, socket)
+    entry = attached.LEDGER[live.uid][CODEX]
+    assert entry.present() is False
+    assert attached.mentionables(live) == []
+    # It waited, and its wait returned: the bridge is still up.
+    attached.waiting(live, caller, socket, 1)
+    attached.waiting(live, caller, socket, 0)
+    closed = clock.now
+    clock.now = closed + ATTACHED_PRESENT_S - 1
+    assert entry.present() is True
+    clock.now = closed + ATTACHED_PRESENT_S + 1
+    assert entry.present() is False
+    assert socket in entry.sockets
+    assert attached.mentionables(live) == []
+    assert "codex" in attached.offline_mentions(live)
+
+
+def test_a_wait_opened_makes_it_present_at_once(live: Live, clock: Clock) -> None:
+    told: List[Any] = []
+    held_sessions.PRESENCE = SessionPresence(
+        tell=lambda uid, people: told.append([p["uid"] for p in people])
+    )
+    caller, socket = _codex(live), object()
+    attached.connected(live, caller, socket)
+    clock.now += 10_000.0
+    assert attached.LEDGER[live.uid][CODEX].present() is False
+    attached.waiting(live, caller, socket, 1)
+    assert attached.LEDGER[live.uid][CODEX].present() is True
+    assert [m["mention"] for m in attached.mentionables(live)] == ["@codex"]
+    # Told once known (away), then once present: the wait is what told it.
+    assert told == [[], [CODEX]]
+    # The same number said again changes nothing, and tells nothing.
+    attached.waiting(live, caller, socket, 1)
+    assert attached.LEDGER[live.uid][CODEX].guard.waits == 1
+    assert told == [[], [CODEX]]
+
+
+def test_two_waits_one_closed_is_still_present(live: Live, clock: Clock) -> None:
+    caller, socket = _codex(live), object()
+    attached.connected(live, caller, socket)
+    attached.waiting(live, caller, socket, 2)
+    attached.waiting(live, caller, socket, 1)
+    clock.now += 10_000.0
+    entry = attached.LEDGER[live.uid][CODEX]
+    assert (entry.guard.waits, entry.present()) == (1, True)
+    # A second bridge of the same agent waits too: each socket has its own.
+    other = object()
+    attached.connected(live, caller, other)
+    attached.waiting(live, caller, other, 1)
+    attached.waiting(live, caller, socket, 0)
+    clock.now += 10_000.0
+    assert (entry.guard.waits, entry.present()) == (1, True)
+    # A socket that closes takes its waits with it.
+    attached.left(live, caller, other)
+    closed = clock.now
+    assert entry.guard.waits == 0
+    clock.now = closed + ATTACHED_PRESENT_S + 1
+    assert entry.present() is False
+
+
+def test_a_mention_of_a_bridge_that_is_up_and_not_waiting_is_refused_at_once(
+    live: Live, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller, socket = _codex(live), object()
+        attached.connected(live, caller, socket)
+        attached.waiting(live, caller, socket, 1)
+        attached.waiting(live, caller, socket, 0)
+        clock.now += ATTACHED_PRESENT_S + 1
+        assert attached.deliver_attached(live, _mention(live, "a1", CODEX)) is False
+        entry = attached.LEDGER[live.uid][CODEX]
+        assert entry.pending is None and not entry.queued and entry.deadline is None
+        assert [op for op in live.ops if MENTION_OP in op.body] == []
+        # It waits again: the next mention is handed over, never the one refused.
+        attached.waiting(live, caller, socket, 1)
+        assert attached.deliver_attached(live, _mention(live, "a2", CODEX))
+        assert [
+            op.body[MENTION_OP]["uid"] for op in live.ops if MENTION_OP in op.body
+        ] == ["a2"]
+
+    asyncio.run(run())
+
+
+def test_it_is_present_while_it_holds_a_mention_and_a_minute_after_its_answer(
+    live: Live, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller, socket = _codex(live), object()
+        attached.connected(live, caller, socket)
+        attached.waiting(live, caller, socket, 1)
+        assert attached.deliver_attached(live, _mention(live, "a1", CODEX))
+        # Its wait returned the mention: it works, with no wait open.
+        attached.waiting(live, caller, socket, 0)
+        clock.now += 300.0
+        entry = attached.LEDGER[live.uid][CODEX]
+        assert entry.present() is True
+        # A mention of it meanwhile waits its turn, as before.
+        assert attached.deliver_attached(live, _mention(live, "a2", CODEX))
+        await attached.post(live, caller, "Fixed.", "a1")
+        await attached.post(live, caller, "Fixed too.", "a2")
+        answered = clock.now
+        clock.now = answered + ATTACHED_PRESENT_S - 1
+        assert entry.present() is True
+        clock.now = answered + ATTACHED_PRESENT_S + 1
+        assert entry.present() is False
+
+    asyncio.run(run())
+
+
+def test_a_mention_it_never_answers_ends_the_ones_that_waited_behind_it(
+    live: Live, clock: Clock
+) -> None:
+    async def run() -> None:
+        caller, socket = _codex(live), object()
+        attached.connected(live, caller, socket)
+        attached.waiting(live, caller, socket, 1)
+        assert attached.deliver_attached(live, _mention(live, "a1", CODEX))
+        attached.waiting(live, caller, socket, 0)
+        assert attached.deliver_attached(live, _mention(live, "a2", CODEX))
+        clock.now += 600.0
+        entry = attached.LEDGER[live.uid][CODEX]
+        attached._expired(live, entry, "a1")
+        # Away now: what waited behind is not handed to nobody for ten
+        # minutes more; each poster is told, once.
+        assert entry.present() is False
+        assert entry.pending is None and not entry.queued and entry.deadline is None
+        assert entry.late == {"a1", "a2"}
+        assert [
+            op.body[MENTION_OP]["uid"] for op in live.ops if MENTION_OP in op.body
+        ] == ["a1"]
+
+    asyncio.run(run())
+
+
+def test_claude_codes_socket_is_its_wait(live: Live, clock: Clock) -> None:
+    # Loaded as a channel it is pushed each mention and calls no wait.
+    caller, socket = _attached(live.address), object()
+    attached.connected(live, caller, socket)
+    entry = attached.LEDGER[live.uid][CLAUDE]
+    clock.now += 10_000.0
+    assert (entry.guard.waits, entry.present()) == (1, True)
+    # What its bridge says of a wait it also calls changes nothing.
+    attached.waiting(live, caller, socket, 2)
+    attached.waiting(live, caller, socket, 0)
+    clock.now += 10_000.0
+    assert (entry.guard.waits, entry.present()) == (1, True)
+    attached.left(live, caller, socket)
+    clock.now += ATTACHED_PRESENT_S + 1
+    assert (entry.guard.waits, entry.present()) == (0, False)
+
+
+def test_the_socket_reads_the_waits_its_bridge_says(
+    invited: AttachedVerifier,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.tests import test_team_attached as scaffolding
+    from agent_runtimes.tests.test_team_e2e import _hello, _receive
+
+    monkeypatch.setattr(
+        scaffolding,
+        "_attached",
+        lambda session: _attached(
+            session, CODEX, name="Codex", sponsor="ann", client="codex"
+        ),
+    )
+    at = _session(remote, invited, "own-waits")
+    scope = uid("own-waits")
+
+    def here() -> List[str]:
+        said = remote.get(f"{at}/presence", headers=as_("bob")).json()
+        return [p["uid"] for p in said["people"] if p["uid"] == CODEX]
+
+    def waits() -> int:
+        return attached.LEDGER[scope][CODEX].guard.waits
+
+    def heard(wanted: int) -> None:
+        for _ in range(200):
+            if waits() == wanted:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"The socket holds {waits()} waits, not {wanted}.")
+
+    with remote.websocket_connect("/api/v1/agents/ui") as socket:
+        assert _hello(socket, "attached", scope)["t"] == "welcome"
+        # Its bridge is up and nothing waits: away.
+        assert here() == []
+        socket.send_text('{"t":"wait","open":1}')
+        heard(1)
+        assert here() == [CODEX]
+        socket.send_text('{"t":"wait","open":0}')
+        heard(0)
+        clock.now += ATTACHED_PRESENT_S + 1
+        assert here() == []
+        # The socket is still served: a ping is answered, after its ops.
+        socket.send_text('{"t":"ping"}')
+        while _receive(socket)["t"] != "pong":
+            pass
+        # What is no number of waits closes it.
+        socket.send_text('{"t":"wait","open":99}')
+        with pytest.raises(Exception) as closed:
+            while True:
+                _receive(socket)
+        assert getattr(closed.value, "code", None) == 4400
 
 
 def test_a_mention_of_an_away_agent_is_refused_at_once_and_never_held(

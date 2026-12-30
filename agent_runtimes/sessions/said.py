@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional
+from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Mapping, Optional
 
 from agent_teams.mentions.contract import (
     AGENT,
@@ -274,6 +274,9 @@ async def listen(
     *,
     channel: str = "cli",
     connect: Optional[Callable[..., Any]] = None,
+    opened: Optional[
+        Callable[[Callable[[str], Awaitable[None]]], Awaitable[None]]
+    ] = None,
 ) -> AsyncIterator[Dict[str, Any]]:
     """Each said op's body of a session, from now on, as the runtime tells
     everybody connected to it; who is in it (`sessions.presence`), as
@@ -302,6 +305,10 @@ async def listen(
         The channel the reader is connected from, as the others see it.
     connect : callable, optional
         ``websockets``' ``connect``, or a stand-in (a test).
+    opened : callable, optional
+        Awaited once per connection, as soon as it is welcomed, with
+        ``send(text)``, which writes one frame on that connection: how an
+        attached agent's bridge says the waits it holds open.
 
     Yields
     ------
@@ -341,6 +348,8 @@ async def listen(
                 if since is None:
                     since = int(welcome.get("seq") or 0)
                 welcomed = int(welcome.get("seq") or 0)
+                if opened is not None:
+                    await opened(socket.send)
                 async for raw in socket:
                     frame = json.loads(raw)
                     kind = frame.get("t")

@@ -104,7 +104,7 @@ def spec(**changes: Any) -> AgentSpec:
 
 
 class AiAgents:
-    """ai-agents' channel routes, standing in: what it was asked, what it answers."""
+    """Stand in for ai-agents' channel routes: what it was asked, what it answers."""
 
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
@@ -168,7 +168,14 @@ class AiAgents:
 
 @pytest.fixture
 def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """A runtime launched for the deployment, and ai-agents standing in."""
+    """
+    Launch the runtime for the deployment, with ai-agents standing in.
+
+    Yields
+    ------
+    AiAgents
+        What ai-agents was asked, and what it answers.
+    """
     monkeypatch.setattr(
         principal,
         "_PROOF",

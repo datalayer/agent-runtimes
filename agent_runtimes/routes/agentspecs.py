@@ -4549,8 +4549,29 @@ class _JoinerSocket:
         self._present = (session_uid, connection)
 
     async def receive(self) -> Any:
-        """A frame from the page: whatever is heard says it is still there."""
+        """A frame from the page: whatever is heard says it is still there.
+
+        On an attached agent's socket, the frame its bridge says its open
+        waits with (`agent_teams.mentions.contract.waits_of`) is read here,
+        and the socket's own reader hears a pong in its place; any other
+        frame costs one search.
+        """
         message = await self._websocket.receive()
+        live, caller = self._attached
+        text = message.get("text") if live is not None else None
+        if text:
+            from agent_teams.mentions.contract import waits_of
+            from reactor.ui.ws import CLOSE_REFUSED, UiSocketRefused
+
+            from agent_runtimes.sessions import attached
+
+            try:
+                waits = waits_of(text)
+            except ValueError as refused:
+                raise UiSocketRefused(CLOSE_REFUSED, str(refused)) from None
+            if waits is not None:
+                attached.waiting(live, caller, self._websocket, waits)
+                message = {"type": "websocket.receive", "text": '{"t":"pong"}'}
         session_uid, connection = self._present
         if connection:
             from agent_runtimes.agents import sessions
@@ -4630,8 +4651,8 @@ async def session_ui(websocket: WebSocket) -> None:
         author: Optional[Mapping[str, Any]] = None
         if authorized.caller.kind == "attached":
             # Held in the session's ledger: mentioned, kicked when revoked.
-            # The socket is its wait: present while it holds one and a
-            # minute after, as the ledger says it (`sessions.attached`).
+            # Present while its bridge says a wait open on this socket, and
+            # a minute after, as the ledger says it (`sessions.attached`).
             from agent_runtimes.sessions import attached
 
             attached.connected(live, authorized.caller, websocket)

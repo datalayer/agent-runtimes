@@ -371,7 +371,7 @@ async def place_said(
     direct: bool = False,
 ) -> str:
     """
-    Datalayer's word for a place this agent may post to: "#general in Acme (Slack)".
+    Say a place this agent may post to in Datalayer's word: "#general in Acme (Slack)".
 
     One request at most, kept ten minutes: the place itself when its
     installation is known (named, or the one of that kind in the list last

@@ -391,6 +391,43 @@ def test_the_tools_wait_read_and_answer_a_mention_once() -> None:
     assert socket.sent[0]["token"] == "att-1" and socket.sent[0]["scope"] == SESSION
 
 
+def test_a_wait_is_said_on_the_sessions_socket_as_it_opens_and_closes() -> None:
+    """The bridge says its open waits on the socket it holds: nothing else."""
+    runtime = Runtime()
+    gate = asyncio.Event()
+
+    class Held(Socket):
+        """Stays open, with nothing to hand."""
+
+        async def __anext__(self) -> str:
+            await gate.wait()
+            raise StopAsyncIteration
+
+    socket = Held(1, [])
+
+    async def settled() -> None:
+        for _ in range(10):
+            await asyncio.sleep(0)
+
+    async def run() -> None:
+        bridge = _bridge([socket], runtime)
+        held = asyncio.ensure_future(bridge.run())
+        await settled()
+        # Up, and nobody waits: the hello, and nothing more.
+        assert [frame["t"] for frame in socket.sent] == ["hello"]
+        wait = asyncio.ensure_future(bridge.next_mention(None))
+        await settled()
+        assert socket.sent[1:] == [{"t": "wait", "open": 1}]
+        wait.cancel()
+        await settled()
+        assert socket.sent[1:] == [{"t": "wait", "open": 1}, {"t": "wait", "open": 0}]
+        held.cancel()
+        # No request was made for it.
+        assert runtime.calls == []
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
 def test_the_token_is_renewed_before_it_ends_and_the_socket_connected_again() -> None:
     """The token is renewed before it ends and the socket connected again."""
     runtime = Runtime()

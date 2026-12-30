@@ -20,7 +20,7 @@ from typer.testing import CliRunner
 
 from agent_runtimes.commands import channels as command
 
-runner = CliRunner()
+runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "200"})
 
 AI = "http://ai-agents.test"
 HOSTS = f"{AI}/api/ai-agents/v1/agents/hosts"

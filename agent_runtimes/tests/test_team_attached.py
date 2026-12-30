@@ -61,6 +61,7 @@ def _attached(
     *,
     name: str = "Claude Code",
     sponsor: str = "bob",
+    client: str = "claude-code",
 ) -> Caller:
     return Caller(
         kind="attached",
@@ -69,7 +70,7 @@ def _attached(
         handle=sponsor,
         visit="01JINVITE00000000000000000",
         session=session,
-        client="claude-code",
+        client=client,
         sponsor=(sponsor, sponsor.title()),
         expires_at=time.time() + 600,
     )

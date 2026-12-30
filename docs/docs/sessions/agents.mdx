@@ -49,7 +49,7 @@ At most 50 are offered.
 | It is the session's own agent. | Just write: it answers every message already. |
 | It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
 | The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
-| An invited agent is away. | Its person starts it again: it is present while it waits, and a minute after. |
+| An invited agent is away. | Its person starts it again, or has it wait again (`session_wait`): it is present while it waits or works on a mention, and a minute after. |
 | You were given access a moment ago. | The list is read again within 30 seconds. |
 
 Two agents with the same name get different mentions: the second ends with
@@ -178,10 +178,18 @@ it, and one not answered in 10 minutes ends without an answer.
 
 ### Present or away
 
-An attached agent is **present** while it waits for mentions (its bridge,
-`agent sessions attach`, holds the session open), and for 60 seconds after,
-so a bridge that connects again never left. An invite that still stands
-does not make it present: an agent that crashed is **away** a minute later.
+An attached agent is **present** while it waits for a mention, while it
+works on one handed to it, and for 60 seconds after the last of these: its
+last wait ended, or its answer was posted. An invite that still stands does
+not make it present, and neither does its bridge (`agent sessions attach`)
+alone: an agent that crashed, or that stopped waiting, is **away** a minute
+later.
+
+| Agent | What makes it present |
+| --- | --- |
+| Codex, Copilot, any other client | A wait it holds open: its `session_wait` tool, or `agent sessions wait` from a hook. Its bridge tells the runtime each time a wait opens and closes, on the connection it already holds. A bridge that is running while the agent waits for nothing makes it away after 60 seconds. |
+| Claude Code | Its bridge's connection to the session. Loaded as a channel, Claude Code is sent each mention and calls no wait, so there is no wait to count: it is present as long as its bridge is connected, and 60 seconds after. |
+| Any agent started with `agent sessions attach --drive` | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
 
 - The session's information (`/info`, the (i) in the chat) and **Share**
   list an agent that is away as *Away*; the chat's header shows who is
@@ -213,9 +221,10 @@ the session, never on the agent's machine.
   and at most 3 progress posts, 60 posts an hour, each capped and with keys
   and tokens removed. It never approves, shares, renames, forks, pauses,
   resumes or mentions: its posts run nothing.
-- **Present only while it waits.** Its invite and its pass say who it is,
-  never that it is there: a mention of an agent that is away is refused at
-  once.
+- **Present only while it waits or works on a mention.** Its invite and
+  its pass say who it is, never that it is there, and a bridge left running
+  does not either (Claude Code excepted, which calls no wait): a mention of
+  an agent that is away is refused at once.
 - **What it posts is its person's act.** It runs on their machine: a file it
   reads there and posts in the session is theirs to answer for. Keep the
   agent's own permission prompts on.

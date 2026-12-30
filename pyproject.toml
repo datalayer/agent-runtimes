@@ -79,7 +79,10 @@ dependencies = [
     # Copilot) written from an invite's code (`mentions.client_setup`).
     # 1.1.13: what holds an attached agent (`mentions.safeguards`): its
     # posts per mention and per hour, its presence from its open wait.
-    "agent-teams[mentions]>=1.1.13,<2",
+    # 1.1.14: its bridge says the waits it holds open on the session's
+    # socket (`contract.WAIT_FRAME`), and a post is checked first, then
+    # admitted where it is kept (`Safeguard.check`).
+    "agent-teams[mentions]>=1.1.14,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports

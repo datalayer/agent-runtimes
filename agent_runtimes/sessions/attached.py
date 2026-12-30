@@ -23,21 +23,28 @@ What such a caller does, and all it does (`reaches`):
 
 **What holds it** (`agent_teams.mentions.safeguards.Safeguard`, one per
 attached agent and session, on its ledger entry). This runtime is where
-every post of an attached agent is admitted and where its bridge holds its
-wait (the session's ui socket, which its ``session_wait`` reads), so both
-are counted here, never on the person's machine:
+every post of an attached agent is admitted and where its bridge says the
+waits it holds open (`waiting`: one frame on the session's ui socket it
+holds already, `agent_teams.mentions.contract.WAIT_FRAME`), so both are
+counted here:
 
 - one answer and `ATTACHED_PROGRESS_POSTS` progress posts per mention, none
   with no mention open, `ATTACHED_POSTS_PER_MINUTE` a minute and
   `ATTACHED_POSTS_PER_HOUR` an hour: a post over one is refused 429 in a
   sentence the agent reads, and nobody in the session is told;
-- present while it holds a wait, and `ATTACHED_PRESENT_S` after its last
-  one closed, whatever its invite and token say. An agent that is away is
-  listed away (`sessions.presence`), is not mentionable, and a mention of
-  it is refused at once, never held.
+- present while it waits for a mention, while it holds one handed to it,
+  and `ATTACHED_PRESENT_S` after the last of these, whatever its invite and
+  token say. Its socket alone says nothing: a bridge that is up with nobody
+  waiting (a Codex or a Copilot that stopped calling ``session_wait``) is
+  away a minute after its last wait. Claude Code is the exception
+  (`SOCKET_WAITS`): loaded as a channel it is pushed each mention and calls
+  no wait, so its socket is its wait. An agent that is away is listed away
+  (`sessions.presence`), is not mentionable, and a mention of it is refused
+  at once, never held.
 
 A post reads its ledger entry and nothing else; presence is one time
-compared with the clock, with no timer per agent.
+compared with the clock, with no timer per agent, and a wait opened or
+closed is one frame read on a socket already open: no request, no store.
 
 It never approves, shares, renames, forks, pauses or resumes: every other
 route refuses it before anything is read.
@@ -85,6 +92,7 @@ from agent_teams.mentions.contract import (
     MESSAGE_ID,
     QUEUED_MENTIONS,
     READ_ROWS,
+    SOCKET_WAITS,
     AgentAuthor,
     AttachedGrant,
     AttachedMention,
@@ -324,8 +332,8 @@ class _Attached:
     author: AgentAuthor
     #: The invite its token stands on: revoked with it (`kick`).
     invite: str = ""
-    #: Its waits: the ui sockets its bridge holds open.
-    sockets: Set[Any] = field(default_factory=set)
+    #: The ui sockets its bridges hold open, each with the waits it says open.
+    sockets: Dict[Any, int] = field(default_factory=dict)
     #: What it may post, and whether it is present (`Safeguard`).
     guard: Safeguard = field(default_factory=Safeguard)
     pending: Optional[AttachedMention] = None
@@ -337,7 +345,7 @@ class _Attached:
     late: Set[str] = field(default_factory=set)
 
     def present(self) -> bool:
-        """Whether it holds a wait, or held one `ATTACHED_PRESENT_S` ago at most."""
+        """Whether it waits, holds a mention, or did `ATTACHED_PRESENT_S` ago at most."""
         return self.guard.present(clock())
 
 
@@ -369,8 +377,9 @@ def _presence() -> Any:
 
 def connected(live: Any, caller: Any, socket: Any) -> None:
     """
-    Hold an attached agent's ui socket in its session's ledger: a wait of
-    its bridge opened, and it is present.
+    Hold an attached agent's ui socket in its session's ledger: its bridge
+    is up, which makes nobody present. Its waits are said on it (`waiting`);
+    for a client that calls none (`SOCKET_WAITS`) the socket is its wait.
 
     Parameters
     ----------
@@ -384,16 +393,60 @@ def connected(live: Any, caller: Any, socket: Any) -> None:
     entry = _entry(live, caller)
     if socket in entry.sockets:
         return
-    back = not entry.present()
-    entry.sockets.add(socket)
-    entry.guard.wait_opened()
-    _presence().attached_changed(str(live.uid), caller.uid, back=back)
+    entry.sockets[socket] = 0
+    if entry.author.get("client") in SOCKET_WAITS:
+        _waits(live, entry, socket, 1)
+
+
+def waiting(live: Any, caller: Any, socket: Any, waits: int) -> None:
+    """
+    Hear the waits an attached agent's bridge holds open on one socket
+    (`agent_teams.mentions.contract.waits_of`): present while one is open
+    and `ATTACHED_PRESENT_S` after its last one closed. The number said
+    again changes nothing; a client whose socket is its wait is not asked.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    caller : Caller
+        The attached agent.
+    socket : Any
+        The socket it was said on.
+    waits : int
+        The waits open on that socket now.
+    """
+    entry = LEDGER.get(str(live.uid), {}).get(caller.uid)
+    if (
+        entry is None
+        or socket not in entry.sockets
+        or entry.author.get("client") in SOCKET_WAITS
+    ):
+        return
+    _waits(live, entry, socket, waits)
+
+
+def _waits(live: Any, entry: _Attached, socket: Any, waits: int) -> None:
+    """Set the waits one socket holds open, and tell the session's presence
+    when the number changed.
+    """
+    held = entry.sockets[socket]
+    if waits == held:
+        return
+    back = waits > held and not entry.present()
+    entry.sockets[socket] = waits
+    for _ in range(waits - held):
+        entry.guard.wait_opened()
+    now = clock()
+    for _ in range(held - waits):
+        entry.guard.wait_closed(now)
+    _presence().attached_changed(str(live.uid), entry.author["uid"], back=back)
 
 
 def left(live: Any, caller: Any, socket: Any) -> None:
     """
-    Let go of an attached agent's ui socket that closed: a wait of its
-    bridge closed. With none left it stays present `ATTACHED_PRESENT_S`
+    Let go of an attached agent's ui socket that closed: the waits it held
+    open close with it. With none left it stays present `ATTACHED_PRESENT_S`
     (a bridge that connects again never left), then is away.
 
     Parameters
@@ -408,9 +461,8 @@ def left(live: Any, caller: Any, socket: Any) -> None:
     entry = LEDGER.get(str(live.uid), {}).get(caller.uid)
     if entry is None or socket not in entry.sockets:
         return
-    entry.sockets.discard(socket)
-    entry.guard.wait_closed(clock())
-    _presence().attached_changed(str(live.uid), caller.uid)
+    _waits(live, entry, socket, 0)
+    del entry.sockets[socket]
 
 
 def revoke(address: str, agent_uid: str, *invites: str) -> None:
@@ -710,8 +762,14 @@ def _expired(live: Any, entry: _Attached, uid: str) -> None:
             uid,
         )
         entry.deadline = None
-        entry.guard.mention_closed(answered=False)
+        entry.guard.mention_closed(clock(), answered=False)
         _tell_late(live, entry, uid)
+        if not entry.present():
+            # It holds no mention now and waits for none: what waited
+            # behind is not handed to an agent that is away, to end at its
+            # own deadline. Each poster is told.
+            while entry.queued:
+                _tell_late(live, entry, entry.queued.popleft()["uid"])
         _next(live, entry)
 
 
@@ -803,10 +861,10 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
     raw = str(text or "").strip()
     if not raw:
         raise AttachedRefused(422, "An attached agent posts something.")
-    # Admitted before anything is done with the text: a post over its
-    # limits costs the runtime a few comparisons.
+    # Asked before anything is done with the text: a post over its limits
+    # costs the runtime a few comparisons. Nothing is counted yet.
     try:
-        entry.guard.admit(clock(), reply)
+        entry.guard.check(clock(), reply)
     except PostRefused as refused:
         raise AttachedRefused(refused.status, refused.sentence) from None
     said = redact(raw)[:MAX_POST_CHARS]
@@ -821,6 +879,13 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
             raise AttachedRefused(
                 409, f"This session is {live.state}: nothing is posted in it."
             )
+        # Admitted and counted here, where it is kept, nothing awaited
+        # between the two: the mention may have been answered, or its
+        # deadline passed, while this post waited its turn.
+        try:
+            entry.guard.admit(clock(), reply)
+        except PostRefused as refused:
+            raise AttachedRefused(refused.status, refused.sentence) from None
         before = live.said_ids()
         author = dict(entry.author)
         kept = _new_id()
@@ -829,15 +894,19 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         # (`agents.sessions._snapshot`).
         with posting_as(author):
             live._said_by_person(quoted_post(author, said), kept)
+            if reply:
+                # The answer closes its mention with the message that is
+                # kept, before the save is awaited: no post behind it is
+                # admitted on that mention, and its deadline ends nothing.
+                entry.answered[reply] = kept
+                entry.guard.mention_closed(clock(), answered=True)
+                if entry.deadline is not None:
+                    entry.deadline.cancel()
+                    entry.deadline = None
             await live._sync()
         live.tell_said(before, author)
-        if reply:
-            entry.answered[reply] = kept
-    if reply:
-        if entry.guard.mention == reply:
-            entry.guard.mention_closed(answered=True)
-        if entry.pending is not None and entry.pending["uid"] == reply:
-            _next(live, entry)
+    if reply and entry.pending is not None and entry.pending["uid"] == reply:
+        _next(live, entry)
     return {"id": kept, "replayed": False}
 
 
