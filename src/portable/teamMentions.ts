@@ -33,7 +33,7 @@ export function mentionablePath(agentUid: string, sessionUid: string): string {
 }
 
 /**
- * The kind of a caller that is an attached agent: a person's own coding agent
+ * The kind of a caller that is an attached agent: a person's own agent
  * (Claude Code, Codex, Copilot), an Agent of theirs run on their machine,
  * invited into a session as a collaborator is.
  */
@@ -66,7 +66,7 @@ export function isMessageId(value: string): boolean {
 /** How the relay reaches a mentioned agent. */
 export type Reach = 'runtime' | 'a2a' | 'attached';
 
-/** The coding agent an attached agent is. */
+/** The native agent (Claude Code, Codex, VS Code Copilot) an attached agent is. */
 export type AttachedClient = 'claude-code' | 'codex' | 'copilot' | 'other';
 
 /** The person an attached agent is the agent of, on whose plan it runs. */
@@ -93,7 +93,7 @@ export interface AgentAuthor {
   /** The agent's own session the answer came from, `<AGENT>:<SESSION>`. */
   session: string;
   runs_as: RunsAs;
-  /** For an attached agent: the coding agent it is. */
+  /** For an attached agent: the native agent it is. */
   client?: AttachedClient;
   /** For an attached agent: the person it is the agent of. */
   sponsor?: Sponsor;
@@ -160,7 +160,7 @@ export type AgentWorkingOp =
 
 // ─── Invites, as a page makes them ─────────────────────────────────────────
 
-/** The coding agents an invite is made for, in the order a person picks them. */
+/** The native agents an invite is made for, in the order a person picks them. */
 export const INVITE_CLIENTS: readonly {
   client: Exclude<AttachedClient, 'other'>;
   label: string;
@@ -170,27 +170,25 @@ export const INVITE_CLIENTS: readonly {
   { client: 'copilot', label: 'Copilot' },
 ];
 
-/** What a coding agent is called: `Claude Code`; `Coding agent` for another. */
+/** What an attached agent is called: `Claude Code`; `Agent` for another. */
 export function attachedClientSaid(client: string): string {
-  return (
-    INVITE_CLIENTS.find(one => one.client === client)?.label ?? 'Coding agent'
-  );
+  return INVITE_CLIENTS.find(one => one.client === client)?.label ?? 'Agent';
 }
 
-/** The name a coding agent's config gives the session's MCP server. */
+/** The name an agent's config gives the session's MCP server. */
 export const ATTACHED_SERVER_NAME = 'datalayer-session';
 
 /** VS Code's own command that attaches Copilot by its code. */
 export const VSCODE_ATTACH_COMMAND = 'Datalayer: Attach Copilot to a Session';
 
-/** One config to paste into a coding agent: its title, its text. */
+/** One config to paste into an agent: its title, its text. */
 export interface InviteConfig {
   title: string;
   text: string;
 }
 
 /**
- * The paste-ready configs that start the bridge in a coding agent, the
+ * The paste-ready configs that start the bridge in an agent, the
  * invited client's first: the Claude Code command and its channel start, the
  * Codex `config.toml` block, the VS Code `mcp.json` entry. The twin of
  * `agent_teams.mentions.invites.client_configs`, word for word
@@ -298,7 +296,7 @@ const svgUri = (viewBox: string, fill: string, paths: string[]): string =>
   )}`;
 
 /**
- * A coding agent's mark as an image address, for an avatar that takes a URL
+ * An attached agent's mark as an image address, for an avatar that takes a URL
  * only (primer-addons' `Collaborators`): Claude Code's, Codex's, Copilot's;
  * `''` for another.
  */

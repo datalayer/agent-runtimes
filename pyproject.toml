@@ -75,7 +75,9 @@ dependencies = [
     # the Ed25519 verification); the host says where the keys are, which
     # agents it is the deployment of, and runs the turn for the poster the
     # token names.
-    "agent-teams[mentions]>=1.1.11,<2",
+    # 1.1.12: the setup of a native agent (Claude Code, Codex, VS Code
+    # Copilot) written from an invite's code (`mentions.client_setup`).
+    "agent-teams[mentions]>=1.1.12,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports

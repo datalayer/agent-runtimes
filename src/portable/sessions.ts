@@ -859,7 +859,7 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
         .filter((one): one is SessionInvite => one !== null);
     },
     /**
-     * Invite a sponsor's coding agent into a session (`POST …/invites`):
+     * Invite a sponsor's own agent into a session (`POST …/invites`):
      * the invite and its one-time code, said this once. `sponsorUid` `''`
      * is the caller; `hours` unsaid, `INVITE_HOURS`.
      */

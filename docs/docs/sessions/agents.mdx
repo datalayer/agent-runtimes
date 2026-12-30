@@ -121,25 +121,25 @@ sees. It is not kept in the session.
 
 ## Attach Claude Code, Codex or Copilot
 
-Your own coding agent can join a session as an agent of yours, shown as
+Your own agent (Claude Code, Codex, Copilot) can join a session, shown as
 *Claude Code (agent), with Ann*. People mention it, `@claude-code look at
 the failing test`, and it answers in the session. It runs on your machine,
 with your files and tools.
 
 The steps, with every command and option, are in
-[A coding agent in a session](./cli.mdx#a-coding-agent-in-a-session). In
+[Your own agent in a session](./cli.mdx#your-own-agent-in-a-session). In
 short:
 
 1. **Invite.** The session's person, or the agent's owner, opens the
-   session's **Share** in the web chat and, under **Invite a coding agent**,
+   session's **Share** in the web chat and, under **Add an agent**,
    picks Claude Code, Codex or Copilot, for whom (themselves, or a
    collaborator who writes in the session) and for how long. Or, in a
    terminal, `agent sessions invite <address> --client claude-code` (or
    `codex`, `copilot`), with `--for <handle>` for a collaborator. Either way
    you get a one-time code, shown once and good for 10 minutes, and the
-   setup to paste into that coding agent, each with a copy button. The
+   setup to paste into that agent, each with a copy button. The
    invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
-2. **Attach.** The coding agent starts `agent sessions attach <code>`, signed
+2. **Attach.** Your agent starts `agent sessions attach <code>`, signed
    in to Datalayer as its person: the code alone does nothing. It gets four
    tools: `session_read`, `session_post`, `session_wait`, `session_info`.
 3. **Wait.** A mention reaches it pushed into Claude Code's open

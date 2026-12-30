@@ -476,7 +476,7 @@ def test_a_hook_waits_on_the_local_socket(
         server.close()
 
     asyncio.run(run())
-    with pytest.raises(AttachRefused, match="No coding agent is attached"):
+    with pytest.raises(AttachRefused, match="No agent is attached"):
         asyncio.run(ask_waits("01JNOBODY00000000000000000"))
 
 

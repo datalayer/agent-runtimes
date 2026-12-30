@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent attached``: your own coding agents, attached to sessions by invite.
+"""``agent attached``: your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.
 
 Each is an Agent of yours, one per client (*Ann's Claude Code*), made the
 first time an invite of that client is redeemed and reused in every session
@@ -26,7 +26,7 @@ __all__ = ["app"]
 
 app = typer.Typer(
     name="attached",
-    help="Your own coding agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
+    help="Your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -51,7 +51,7 @@ def _run(call: Any) -> Any:
 def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
 ) -> None:
-    """Your attached agents: one per coding agent, reused across sessions."""
+    """Your attached agents: one per client (Claude Code, Codex, Copilot), reused across sessions."""
     from agent_teams.mentions import invites
 
     rows = _run(invites.attached_agents)
@@ -73,7 +73,7 @@ def ls(
 
 @app.command(name="set")
 def set_(
-    client: str = typer.Argument(..., help=f"The coding agent: {', '.join(CLIENTS)}."),
+    client: str = typer.Argument(..., help=f"The client: {', '.join(CLIENTS)}."),
     name: str = typer.Option("", "--name", help="Its name, as sessions show it."),
     emoji: str = typer.Option("", "--emoji", help="Its emoji."),
 ) -> None:

@@ -196,7 +196,7 @@ export function sessionCollaboratorsOf(
       focused: true,
       detail: ['here', whereSaid(person)].filter(Boolean).join(' · '),
     }));
-  // Attached agents (a person's own coding agent) in the session now, by uid.
+  // Attached agents (a person's own agent) in the session now, by uid.
   const attachedHere = new Map(
     present
       .filter(person => person.kind === 'agent' && person.client)
