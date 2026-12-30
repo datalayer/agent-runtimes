@@ -51,7 +51,7 @@ def _run(call: Any) -> Any:
 def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
 ) -> None:
-    """Your attached agents: one per client (Claude Code, Codex, Copilot), reused across sessions."""
+    """Your attached agents: one per client (Claude Code, Codex, Copilot), reused in sessions."""
     from agent_teams.mentions import invites
 
     rows = _run(invites.attached_agents)

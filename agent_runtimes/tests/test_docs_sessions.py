@@ -50,6 +50,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "info",
         "invite",
         "attach",
+        "setup",
         "wait",
         "end",
     }
