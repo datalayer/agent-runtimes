@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Set, Tuple
+from uuid import uuid4
 from weakref import WeakValueDictionary
 
 #: The kinds of switch, as a page sends them.
@@ -89,6 +90,8 @@ class ConversationSwitches:
     """The tools it said must ask, by server: over the read-only default."""
     skills: Dict[str, bool] = field(default_factory=dict)
     skills_approved: Dict[str, bool] = field(default_factory=dict)
+    key: str = field(default_factory=lambda: uuid4().hex, repr=False, compare=False)
+    """What tells this conversation from any other while its session is held: never sent."""
 
     def as_dict(self) -> Dict[str, Any]:
         """What a page is answered: the switches, in lists."""
@@ -303,6 +306,26 @@ def in_force(agent_id: Optional[str]) -> Optional[ConversationSwitches]:
     if current is None or not agent_id or current[0] != agent_id:
         return None
     return current[1]
+
+
+def conversation_in_force(agent_id: Optional[str]) -> str:
+    """
+    Say which conversation with an agent the turn under way is of.
+
+    Parameters
+    ----------
+    agent_id : str or None
+        The agent whose turn it is.
+
+    Returns
+    -------
+    str
+        The conversation's key, ``""`` when no conversation with this agent
+        is under way: what an approval is kept with, so that it is reused
+        in the conversation that asked it and no other.
+    """
+    switched = in_force(agent_id)
+    return switched.key if switched is not None else ""
 
 
 def enabled_tools_in_force(

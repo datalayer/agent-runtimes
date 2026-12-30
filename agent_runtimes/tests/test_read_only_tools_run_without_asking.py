@@ -14,6 +14,7 @@ follows the same rule.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, Iterator, List, cast
 
 import pytest
@@ -377,6 +378,90 @@ async def test_approved_switched_off_in_the_menu_ends_a_standing_approval(
     assert other.as_dict()["mcp_approved"] == {
         "google-workspace": ["send_gmail_message"]
     }
+
+
+async def _answered(
+    capability: MCPToolsGuardrailCapability, tool: str, *, approve: bool
+) -> str:
+    """Call a tool through the real approval manager: answer what it asks, or let it wait."""
+    from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
+    from agent_runtimes.routes import tool_approvals
+
+    before = set(tool_approvals._APPROVALS)
+    calling = asyncio.create_task(_call(capability, tool))
+    for _ in range(100):
+        asked = set(tool_approvals._APPROVALS) - before
+        if asked or calling.done():
+            break
+        await asyncio.sleep(0.01)
+    if asked and approve:
+        for uid in asked:
+            await tool_approvals.update_local_approval_status(uid, "approved")
+    try:
+        await calling
+    except ToolApprovalTimeoutError:
+        return "asked, unanswered"
+    return "asked" if asked else "ran"
+
+
+@pytest.mark.asyncio
+async def test_an_approval_given_in_one_conversation_is_not_reused_in_another(
+    runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_runtimes.guardrails.tool_approvals import (
+        ToolApprovalConfig,
+        ToolApprovalManager,
+    )
+    from agent_runtimes.routes import tool_approvals
+
+    monkeypatch.setattr(switches, "offered_of", lambda agent_id: _offered(runtime))
+    monkeypatch.setattr(tool_approvals, "_APPROVALS", {})
+    capability, _ = _guardrail(runtime["enabled"])
+    capability._approval_manager = ToolApprovalManager(
+        ToolApprovalConfig(agent_id=AGENT, timeout=0.3)
+    )
+    first, second = ConversationSwitches(), ConversationSwitches()
+    with conversation_switches(AGENT, first):
+        assert await _answered(capability, "send_gmail_message", approve=True) == (
+            "asked"
+        )
+    assert first.as_dict()["mcp_approved"] == {
+        "google-workspace": ["send_gmail_message"]
+    }
+    # The same call, a moment later, in another conversation with the agent:
+    # asked again, and nothing stands there on the first one's approval.
+    with conversation_switches(AGENT, second):
+        assert await _answered(capability, "send_gmail_message", approve=False) == (
+            "asked, unanswered"
+        )
+    assert second.as_dict()["mcp_approved"] == {}
+    # With no conversation, a call asks too: the first one's approval is its own.
+    assert await _answered(capability, "send_gmail_message", approve=False) == (
+        "asked, unanswered"
+    )
+    # Two guardrails stopping one call of one conversation still ask once.
+    third = ConversationSwitches()
+    with conversation_switches(AGENT, third):
+        manager = capability._approval_manager
+        asking = asyncio.create_task(
+            manager.request_and_wait("my-server__lookup", {"q": "x"}, "call-1")
+        )
+        while not any(
+            record.tool_name == "my-server__lookup"
+            for record in tool_approvals._APPROVALS.values()
+        ):
+            await asyncio.sleep(0.01)
+        [uid] = [
+            record.uid
+            for record in tool_approvals._APPROVALS.values()
+            if record.tool_name == "my-server__lookup"
+        ]
+        await tool_approvals.update_local_approval_status(uid, "approved")
+        assert (await asking)["uid"] == uid
+        again = await manager.request_and_wait(
+            "my-server__lookup", {"q": "x"}, "call-1"
+        )
+        assert again["uid"] == uid
 
 
 @pytest.mark.asyncio
