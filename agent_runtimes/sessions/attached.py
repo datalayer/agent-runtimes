@@ -5,9 +5,13 @@
 
 An attached agent (Claude Code, Codex, Copilot on its sponsor's machine) is
 an Agent of its sponsor, invited into one session by whoever may share it.
-Its sponsor redeemed the invite at ai-agents for an **attached token**, which
-``/agents/hosts/whoami`` answers ``attached: AttachedGrant`` while the invite
-stands; `attached_caller` makes it a caller of kind `ATTACHED`.
+It joins with a key made on its sponsor's machine, which its sponsor
+approved: ai-agents signs it an **attached token** bound to that key
+(`agent_teams.mentions.tokens.AttachedToken`), five minutes long, renewed
+while it is attached. The token is presented with a proof by the key and
+checked here, against ai-agents' published keys, with no call to anybody
+(`agent_teams.mentions.presented`); `attached_caller` makes what it says a
+caller of kind `ATTACHED`.
 
 What such a caller does, and all it does (`reaches`):
 
@@ -64,10 +68,11 @@ Everything is held in memory per session (`LEDGER`): listing the attached
 agents a person may mention reads nothing. A session's entries are dropped
 when it ends (`forget`), an agent's when it is taken out (`kick`).
 
-**Revoked** (`kick`): the invite is refused here at once (`REVOKED`), and what
-the runtime's verifier remembers of the agent's tokens in the session is
-forgotten: its reads, posts and sockets are refused from then on, never
-answered from a remembered ``whoami`` (`posts_in`).
+**Revoked** (`kick`): the invite is refused here at once (`REVOKED`), and so
+is every token of the agent in the session signed before then (`OUT`): its
+reads, posts and sockets are refused from then on, whatever its token still
+says (`posts_in`). A token never told revoked ends by itself, five minutes
+after it was signed at most: its socket closes then (`ended`).
 """
 
 from __future__ import annotations
@@ -83,7 +88,6 @@ from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Set
 
 from agent_teams.mentions.contract import (
     ATTACHED,
-    CLIENTS,
     CONTEXT_CHARS,
     LATE_KEY,
     MAX_POST_CHARS,
@@ -100,6 +104,7 @@ from agent_teams.mentions.contract import (
     attached_author,
 )
 from agent_teams.mentions.safeguards import PostRefused, Safeguard
+from agent_teams.mentions.tokens import ATTACHED_LIFE_S, LEEWAY_S, AttachedToken
 
 from agent_runtimes.guardrails.credentials import redact
 
@@ -113,6 +118,7 @@ __all__ = [
     "connected",
     "deliver_attached",
     "due",
+    "ended",
     "forget",
     "is_attached",
     "kick",
@@ -146,8 +152,22 @@ CUT = "\n[… cut: the message is longer than an attached agent reads at once]"
 clock: Callable[[], float] = time.monotonic
 
 #: The invites revoked while this runtime runs (`revoke`): a token of one is
-#: refused at once, whatever is remembered of it.
+#: refused at once, whatever it says.
 REVOKED: Set[str] = set()
+
+#: When each attached agent was taken out of a session (epoch seconds), by
+#: ``(address, agent uid)``: a token of it there that may have been signed
+#: before is refused, one signed after another approval is not. Kept as long
+#: as such a token lasts (`_OUT_FOR`).
+OUT: Dict[tuple[str, str], float] = {}
+_OUT_FOR = float(ATTACHED_LIFE_S + LEEWAY_S)
+
+#: Said to an attached agent whose token ended on a socket it holds.
+TOKEN_ENDED = (
+    "The attached token has expired: the bridge renews it while it is attached."
+)
+#: Said to an attached agent taken out of its session.
+TAKEN_OUT = "This agent was taken out of the session: ask for another invite."
 
 
 class AttachedRefused(Exception):
@@ -179,57 +199,33 @@ def is_attached(caller: Any) -> bool:
     return getattr(caller, "kind", "") == ATTACHED
 
 
-def attached_caller(said: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+def attached_caller(token: AttachedToken) -> Dict[str, Any]:
     """
-    What ``whoami`` says of an attached token, as the fields of its caller.
+    What a verified attached token says, as the fields of its caller.
 
     Parameters
     ----------
-    said : Mapping
-        What ai-agents' ``/agents/hosts/whoami`` answered.
+    token : AttachedToken
+        The token, verified with its proof (`agent_teams.mentions.presented`).
 
     Returns
     -------
-    dict or None
-        The `Caller` fields of the attached agent, or ``None`` when the
-        answer names no attached agent in a session.
+    dict
+        The `Caller` fields of the attached agent: its session, its client,
+        its sponsor, the invite it stands on and when its token ends.
     """
-    grant = said.get("attached")
-    if not isinstance(grant, Mapping):
-        return None
-    uid = str(grant.get("agent_uid") or "").strip().upper()
-    session = str(grant.get("session") or "").strip().upper()
-    client = str(grant.get("client") or "")
-    said_sponsor, said_runs_as = grant.get("sponsor"), grant.get("runs_as")
-    sponsor: Mapping[str, Any] = (
-        said_sponsor if isinstance(said_sponsor, Mapping) else {}
-    )
-    runs_as: Mapping[str, Any] = (
-        said_runs_as if isinstance(said_runs_as, Mapping) else {}
-    )
-    invite = str(grant.get("invite_uid") or "").strip()
-    if (
-        not uid
-        or ":" not in session
-        or client not in CLIENTS
-        or not sponsor.get("uid")
-        or not invite
-    ):
-        return None
     return {
         "kind": ATTACHED,
-        "uid": uid,
-        "session": session,
-        "name": " ".join(str(grant.get("name") or "").split())[:80],
-        "emoji": str(grant.get("emoji") or "")[:16],
-        "handle": str(runs_as.get("handle") or sponsor["uid"]),
-        "visit": invite,
-        "client": client,
-        "sponsor": (
-            str(sponsor["uid"]),
-            " ".join(str(sponsor.get("name") or "").split())[:80],
-        ),
-        "expires_at": time.time() + max(0.0, float(said.get("expires_in") or 0)),
+        "uid": token.agent_uid.upper(),
+        "session": token.session.upper(),
+        "name": " ".join(token.name.split())[:80],
+        "emoji": token.emoji[:16],
+        "handle": token.runs_as.handle or token.sponsor.uid,
+        "visit": token.invite,
+        "client": token.client,
+        "sponsor": (token.sponsor.uid, " ".join(token.sponsor.name.split())[:80]),
+        "expires_at": float(token.expires_at),
+        "key": token.jkt,
     }
 
 
@@ -311,15 +307,41 @@ def posts_in(caller: Any, address: str) -> bool:
     Returns
     -------
     bool
-        True when its token names that session, has not expired, and its
-        invite was not revoked (`REVOKED`).
+        True when its token names that session, has not expired, and it
+        was not taken out since (`REVOKED`, `OUT`).
     """
     return (
         is_attached(caller)
         and str(caller.session).upper() == str(address).upper()
-        and float(getattr(caller, "expires_at", 0.0) or 0.0) > time.time()
-        and str(getattr(caller, "visit", "") or "") not in REVOKED
+        and ended(caller) == ""
     )
+
+
+def ended(caller: Any) -> str:
+    """
+    Why an attached agent's token lets it in no more, in a sentence.
+
+    Parameters
+    ----------
+    caller : Caller
+        The attached agent, as its token said it.
+
+    Returns
+    -------
+    str
+        `TOKEN_ENDED` for a token past its life, `TAKEN_OUT` for an invite
+        revoked or an agent taken out since the token was signed, ``""``
+        while it stands. Nothing is read but this process's memory.
+    """
+    expires = float(getattr(caller, "expires_at", 0.0) or 0.0)
+    if expires <= time.time():
+        return TOKEN_ENDED
+    if str(getattr(caller, "visit", "") or "") in REVOKED:
+        return TAKEN_OUT
+    out = OUT.get((str(caller.session).upper(), str(caller.uid).upper()))
+    if out is not None and expires <= out + _OUT_FOR:
+        return TAKEN_OUT
+    return ""
 
 
 # --- the ledger ----------------------------------------------------------------------------
@@ -467,9 +489,10 @@ def left(live: Any, caller: Any, socket: Any) -> None:
 
 def revoke(address: str, agent_uid: str, *invites: str) -> None:
     """
-    Refuse an attached agent's tokens in a session from now on: what the
-    runtime's verifier remembers of them is forgotten, and their invites
-    are held revoked (`REVOKED`), which `posts_in` refuses.
+    Refuse an attached agent's tokens in a session from now on: the invites
+    known are held revoked (`REVOKED`), and every token of the agent there
+    that may have been signed before now is refused (`OUT`), both by
+    `posts_in`.
 
     Parameters
     ----------
@@ -480,17 +503,18 @@ def revoke(address: str, agent_uid: str, *invites: str) -> None:
     *invites : str
         The invites known to stand behind its tokens.
     """
-    from agent_runtimes.agents.callers import VERIFIER
-
-    remembered = VERIFIER.forget_attached(address, agent_uid)
-    REVOKED.update(invite for invite in (*invites, *remembered) if invite)
+    now = time.time()
+    for key in [key for key, at in OUT.items() if at + _OUT_FOR < now]:
+        del OUT[key]
+    OUT[(str(address).upper(), str(agent_uid).upper())] = now
+    REVOKED.update(invite for invite in invites if invite)
 
 
 async def kick(live: Any, agent_uid: str) -> bool:
     """
     Take an attached agent out of a session now: its invite is refused here
     at once (`revoke`), its sockets close (4403) and what it was handed
-    ends. Its token is refused at ai-agents already.
+    ends. ai-agents renews its token no more.
 
     Parameters
     ----------
@@ -541,6 +565,7 @@ def forget(session_uid: str = "") -> None:
     if not session_uid:
         LEDGER.clear()
         REVOKED.clear()
+        OUT.clear()
 
 
 #: The names a native agent attaches under unless its sponsor names it: what a

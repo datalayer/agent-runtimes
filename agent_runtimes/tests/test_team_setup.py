@@ -1,10 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent sessions invite --setup`` and ``agent sessions setup``: the config written, not pasted."""
+"""``agent sessions invite --setup`` and ``agent sessions setup``: the machine's key approved and the config written, not pasted."""
 
 from __future__ import annotations
 
+import base64
 import json
 import tomllib
 from pathlib import Path
@@ -18,8 +19,7 @@ from typer.testing import CliRunner
 from agent_runtimes.commands import session_attach
 from agent_runtimes.commands import sessions as sessions_module
 
-ADDRESS = "01JLEAD000000000000000000A:01JSESSION0000000000000000"
-CODE = "dlai_x7Q2"
+ADDRESS = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
 
 
 @pytest.fixture
@@ -43,13 +43,34 @@ def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Dict[str, Any]:
                 "sponsor": {"uid": "ann", "name": "Ann"},
                 "expires": "2027-01-02T18:00:00+00:00",
             },
-            "code": CODE,
         }
 
+    approved: List[str] = []
+
+    async def ask_to_join(key: Any, address: str, client: str) -> Dict[str, Any]:
+        approved.append(f"asked {client} {address}")
+        return {"approval_code": "ABCD-EFGH", "expires_in": 600}
+
+    async def asked(token: str, code: str) -> Dict[str, Any]:
+        return {"session": ADDRESS, "client": "codex", "label": "ann-laptop"}
+
+    async def approve(token: str, code: str) -> Dict[str, Any]:
+        approved.append(f"approved {token} {code}")
+        return {"invite": {"expires": "2027-01-02T18:00:00+00:00"}}
+
     monkeypatch.setattr(invites, "invite", invite)
+    monkeypatch.setattr(invites, "ask_to_join", ask_to_join)
+    monkeypatch.setattr(invites, "asked", asked)
+    monkeypatch.setattr(invites, "approve", approve)
     app = typer.Typer()
     session_attach.register(app)
-    return {"app": app, "home": home, "work": work, "made": made}
+    return {
+        "app": app,
+        "home": home,
+        "work": work,
+        "made": made,
+        "approved": approved,
+    }
 
 
 def test_invite_setup_writes_codex_config_and_prints_no_block(
@@ -69,30 +90,52 @@ def test_invite_setup_writes_codex_config_and_prints_no_block(
     assert text.startswith('model = "gpt-5"  # mine\n')
     assert tomllib.loads(text)["mcp_servers"]["datalayer_session"] == {
         "command": "/opt/agent",
-        "args": ["sessions", "attach", CODE],
+        "args": ["sessions", "attach", ADDRESS, "--client", "codex"],
         "tool_timeout_sec": 120,
     }
+    # The config holds the address and nothing secret; this machine's key,
+    # made in a file only its owner reads, was approved by the person signed in.
+    assert cli["approved"] == [
+        f"asked codex {ADDRESS}",
+        "approved tok ABCD-EFGH",
+    ]
+    key = cli["home"] / ".datalayer/agent-runtimes/attached/keys/codex.key"
+    assert key.stat().st_mode & 0o777 == 0o600
+    assert key.parent.stat().st_mode & 0o777 == 0o700
+    secret = key.read_bytes()
+    for written in (
+        secret.hex(),
+        base64.urlsafe_b64encode(secret).decode().rstrip("="),
+    ):
+        assert written not in text + result.stdout + result.stderr
     assert "is added, nothing else changed" in result.stdout
     assert "Revoke: agent sessions invite" in result.stdout
     assert "[mcp_servers" not in result.stdout
 
 
-def test_setup_writes_the_folders_mcp_json_for_a_code_made_elsewhere(
+def test_setup_writes_the_folders_mcp_json_for_an_invite_made_elsewhere(
     cli: Dict[str, Any],
 ) -> None:
-    result = CliRunner().invoke(cli["app"], ["setup", CODE, "--client", "copilot"])
+    setup = ["setup", ADDRESS, "--client", "copilot", "--yes"]
+    result = CliRunner().invoke(cli["app"], setup)
     assert result.exit_code == 0, result.stderr
     assert cli["made"] == []
+    assert cli["approved"][-1] == "approved tok ABCD-EFGH"
     written = json.loads(
         (cli["work"] / ".vscode" / "mcp.json").read_text(encoding="utf-8")
     )
     assert written["servers"]["datalayer-session"]["args"] == [
         "sessions",
         "attach",
-        CODE,
+        ADDRESS,
+        "--client",
+        "copilot",
     ]
-    again = CliRunner().invoke(cli["app"], ["setup", CODE, "--client", "copilot"])
+    again = CliRunner().invoke(cli["app"], setup)
     assert "is unchanged" in again.stdout
+    # The key alone, no config: --no-config.
+    only = CliRunner().invoke(cli["app"], [*setup, "--no-config"])
+    assert only.exit_code == 0 and "unchanged" not in only.stdout
 
 
 def test_setup_runs_claude_codes_own_commands(
@@ -111,13 +154,19 @@ def test_setup_runs_claude_codes_own_commands(
         return Done()
 
     monkeypatch.setattr(session_attach.subprocess, "run", run)
-    result = CliRunner().invoke(cli["app"], ["setup", CODE])
+    result = CliRunner().invoke(cli["app"], ["setup", ADDRESS, "--yes"])
     assert result.exit_code == 0, result.stderr
     assert [argv[:3] for argv in ran] == [
         ["claude", "mcp", "remove"],
         ["claude", "mcp", "add-json"],
     ]
-    assert json.loads(ran[1][-1])["args"] == ["sessions", "attach", CODE]
+    assert json.loads(ran[1][-1])["args"] == [
+        "sessions",
+        "attach",
+        ADDRESS,
+        "--client",
+        "claude-code",
+    ]
     assert (
         "--dangerously-load-development-channels server:datalayer-session"
         in result.stdout
@@ -137,9 +186,11 @@ def test_a_config_that_cannot_be_merged_is_left_and_the_block_printed(
     assert result.exit_code == 0
     assert path.read_text(encoding="utf-8") == held
     assert "Paste it yourself" in result.stderr
-    assert f"Code (once, 10 minutes): {CODE}" in result.stdout
+    assert "Code (once" not in result.stdout
     assert '"datalayer-session"' in result.stdout
-    refused = CliRunner().invoke(cli["app"], ["setup", CODE, "--client", "copilot"])
+    refused = CliRunner().invoke(
+        cli["app"], ["setup", ADDRESS, "--client", "copilot", "--yes"]
+    )
     assert refused.exit_code == 1 and "comments" in refused.stderr
 
 

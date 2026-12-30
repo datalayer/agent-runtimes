@@ -52,8 +52,8 @@ export const QUEUED_MENTIONS = 3;
 export const INVITE_HOURS = 8;
 export const INVITE_MAX_HOURS = 168;
 
-/** Seconds an invite's one-time code may be redeemed. */
-export const INVITE_CODE_S = 600;
+/** Seconds a machine's request to join waits for its sponsor's approval. */
+export const ATTACH_REQUEST_S = 600;
 
 /** What a session's message id is (a uuid4's hex today), never a ULID. */
 export const MESSAGE_ID = /^[0-9A-Za-z_-]{1,64}$/;
@@ -135,8 +135,12 @@ export interface SessionInvite {
   session: string;
   sponsor: Sponsor;
   client: AttachedClient;
-  /** The attached agent that redeemed it, `''` until then. */
+  /** The attached agent it stands for, `''` until a machine is approved. */
   agent_uid: string;
+  /** Whether its sponsor approved a machine's key for it. */
+  approved: boolean;
+  /** That machine, as its sponsor reads it; both `''` until then. */
+  key: { fingerprint: string; label: string };
   invited_by_uid: string;
   /** ISO. */
   expires: string;
@@ -178,7 +182,7 @@ export function attachedClientSaid(client: string): string {
 /** The name an agent's config gives the session's MCP server. */
 export const ATTACHED_SERVER_NAME = 'datalayer-session';
 
-/** VS Code's own command that attaches Copilot by its code. */
+/** VS Code's own command that attaches Copilot to a session. */
 export const VSCODE_ATTACH_COMMAND = 'Datalayer: Attach Copilot to a Session';
 
 /** One config to paste into an agent: its title, its text. */
@@ -192,28 +196,42 @@ export interface InviteConfig {
  * invited client's first: the Claude Code command and its channel start, the
  * Codex `config.toml` block, the VS Code `mcp.json` entry. The twin of
  * `agent_teams.mentions.invites.client_configs`, word for word
- * (`team-invite-configs.json` holds both to it).
+ * (`team-invite-configs.json` holds both to it). They hold the session's
+ * address and nothing secret: the agent joins with a key made on its
+ * machine, once its sponsor approved it.
  */
 export function inviteConfigs(
-  code: string,
+  address: string,
   client: string,
   program = 'agent',
 ): InviteConfig[] {
-  const args = ['sessions', 'attach', code];
+  const argsOf = (who: string): string[] => [
+    'sessions',
+    'attach',
+    address.toUpperCase(),
+    '--client',
+    who,
+  ];
   const claude =
     `claude mcp add --scope user --transport stdio ${ATTACHED_SERVER_NAME} -- ` +
-    `${program} ${args.join(' ')}\n` +
+    `${program} ${argsOf('claude-code').join(' ')}\n` +
     '# Mentions pushed into the open session (Claude Code channels, research preview):\n' +
     `claude --dangerously-load-development-channels server:${ATTACHED_SERVER_NAME}`;
   // Python's `json.dumps` of a list: `", "` between the items.
   const codex =
     `# ~/.codex/config.toml\n[mcp_servers.${ATTACHED_SERVER_NAME.replace(/-/g, '_')}]\n` +
-    `command = ${JSON.stringify(program)}\nargs = [${args.map(one => JSON.stringify(one)).join(', ')}]\n` +
+    `command = ${JSON.stringify(program)}\nargs = [${argsOf('codex')
+      .map(one => JSON.stringify(one))
+      .join(', ')}]\n` +
     'tool_timeout_sec = 120';
   const vscode = JSON.stringify(
     {
       servers: {
-        [ATTACHED_SERVER_NAME]: { type: 'stdio', command: program, args },
+        [ATTACHED_SERVER_NAME]: {
+          type: 'stdio',
+          command: program,
+          args: argsOf('copilot'),
+        },
       },
     },
     null,
@@ -260,6 +278,10 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
       ? (said.sponsor as Record<string, unknown>)
       : {};
   const client = textOf(said.client);
+  const key =
+    said.key && typeof said.key === 'object'
+      ? (said.key as Record<string, unknown>)
+      : {};
   return {
     uid,
     session: textOf(said.session),
@@ -268,6 +290,11 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
       ? client
       : 'other') as AttachedClient,
     agent_uid: textOf(said.agent_uid),
+    approved: said.approved === true,
+    key: {
+      fingerprint: textOf(key.fingerprint),
+      label: textOf(key.label),
+    },
     invited_by_uid: textOf(said.invited_by_uid),
     expires: textOf(said.expires),
     revoked: said.revoked === true,
@@ -275,7 +302,7 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
   };
 }
 
-/** Where an invite stands: revoked, its session ended, expired, its agent attached, or waiting for its code. */
+/** Where an invite stands: revoked, its session ended, expired, its agent attached, or waiting for a machine's approval. */
 export type InviteState =
   'revoked' | 'ended' | 'expired' | 'attached' | 'waiting';
 

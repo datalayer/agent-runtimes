@@ -49,6 +49,7 @@ calls not ready.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -247,6 +248,8 @@ async def _authorize(
     for_app: Optional[AgentSpec] = None,
     agentspec_uid: str = "",
     token: Optional[str] = None,
+    session: str = "",
+    nonce: str = "",
 ) -> Authorized:
     """Who is calling, or an HTTP refusal that says why.
 
@@ -258,6 +261,11 @@ async def _authorize(
     ``request`` is a request or a WebSocket (their headers and client); a
     WebSocket's credential is ``token``, from its first frame, never a header
     or the URL (RU-W).
+
+    An attached agent's token is checked here and nowhere else
+    (`_attached_presented`): with its proof, for the session at ``session``
+    (the address of the session the route is of, ``""`` on a route of no
+    session), over ``nonce`` on a socket. ai-agents is asked nothing.
     """
     app = for_app if for_app is not None else running_app()
     origin = request.headers.get("origin")
@@ -274,8 +282,14 @@ async def _authorize(
         request.headers.get(POD_SECRET_HEADER),
     ):
         return Authorized(LOCAL, app)
+    authorization = request.headers.get("authorization") if token is None else None
+    if (authorization or "")[:5].lower() == "dpop " or (token and "~" in token):
+        attached_agent = await _attached_presented(
+            request, authorization, token, session, nonce
+        )
+        return Authorized(attached_agent, app)
     if token is None:
-        token = bearer_of(request.headers.get("authorization"))
+        token = bearer_of(authorization)
     if token and is_the_runtimes_own(token):
         # The platform calling with the runtime's own token (the Operator
         # pausing or resuming it, the companion), or the runtime itself: the
@@ -322,6 +336,61 @@ async def _authorize(
         PAGE_ORIGIN.set(origin or "")
     await _address_held(caller)
     return Authorized(caller, app)
+
+
+async def _attached_presented(
+    request: Any,
+    authorization: Optional[str],
+    credential: Optional[str],
+    session: str,
+    nonce: str,
+) -> Caller:
+    """The attached agent a request or a socket's hello presents, verified
+    here: its token against ai-agents' published keys, for the one session,
+    and its proof by the machine key the token is bound to, for this method
+    and this route, or over the nonce this runtime sent on the socket
+    (`agent_teams.mentions.presented`). Nobody is asked: the keys are held by
+    the process.
+
+    Raises
+    ------
+    HTTPException
+        Every refusal, in a sentence: 401 for a token or a proof refused,
+        403 for another session's or another route, 503 with no keys to read.
+    """
+    from agent_teams.mentions import presented
+
+    from agent_runtimes.sessions import attached
+
+    try:
+        if credential is not None:
+            token, _ = await presented.hello(credential, nonce=nonce, session=session)
+        elif not session:
+            raise presented.PresentedRefused(403, attached.NOT_ITS_SESSION, "route")
+        else:
+            token = await presented.http(
+                authorization,
+                request.headers.get(presented.PROOF_HEADER),
+                method=str(request.method),
+                path=request.url.path,
+                session=session,
+            )
+    except presented.PresentedRefused as refused:
+        raise HTTPException(
+            status_code=refused.status,
+            detail=refused.sentence,
+            headers={"WWW-Authenticate": "DPoP"} if refused.status == 401 else None,
+        ) from None
+    caller = Caller(**attached.attached_caller(token))
+    if not attached.reaches(
+        caller, str(getattr(request, "method", "") or ""), request.url.path
+    ):
+        raise HTTPException(status_code=403, detail=attached.NOT_ITS_SESSION)
+    why = attached.ended(caller)
+    if why:
+        # Taken out since its token was signed: said as a token refused.
+        raise HTTPException(status_code=403, detail=why)
+    return caller
 
 
 async def _address_held(caller: Caller, *, fresh: bool = False) -> str:
@@ -2221,7 +2290,11 @@ async def _held_by(
     if live is None or live.agent_id != agent_id:
         raise _not_kept(agent_uid, uid)
     authorized = await _authorize(
-        request, False, live.app, str(live.instance.get("agentspec_uid") or "")
+        request,
+        False,
+        live.app,
+        str(live.instance.get("agentspec_uid") or ""),
+        session=live.address,
     )
     drives = (
         await _may_drive(live, authorized, _bearer(request), shared=shared)
@@ -2387,7 +2460,11 @@ async def _held_for_reading(
     if live is None or live.agent_id != agent_id:
         raise _not_kept(agent_uid, uid)
     authorized = await _authorize(
-        request, False, live.app, str(live.instance.get("agentspec_uid") or "")
+        request,
+        False,
+        live.app,
+        str(live.instance.get("agentspec_uid") or ""),
+        session=live.address,
     )
     if live.answers_to(authorized.caller):
         live.keep_opener_token(authorized.caller, _bearer(request))
@@ -4478,6 +4555,22 @@ async def download_file(scope: str, ref: str, request: Request) -> Any:
 JOINER_RECHECK_SECONDS = 60.0
 
 
+#: The frame an attached agent's bridge asks a socket's nonce with, before
+#: its hello, and the one it is answered with (``{"t": "nonce", "nonce": …}``).
+NONCE_FRAME = "nonce"
+
+
+def _asks_nonce(text: Any) -> bool:
+    """Whether a socket's first frame asks for its nonce (``{"t": "nonce"}``)."""
+    if not isinstance(text, str) or len(text) > 64 or NONCE_FRAME not in text:
+        return False
+    try:
+        frame = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(frame, dict) and frame == {"t": NONCE_FRAME}
+
+
 class _JoinerSocket:
     """A ui socket whose subscriber did not open the session: the agent's
     owner, or somebody the session is shared with.
@@ -4504,6 +4597,11 @@ class _JoinerSocket:
         self._reader = ""
         #: An attached agent's session and caller, let go of when it closes.
         self._attached: Tuple[Any, Any] = (None, None)
+        #: The nonce sent on this connection when its first frame asked for
+        #: one: what an attached agent's proofs are signed over. ``""`` until
+        #: asked; never sent twice.
+        self.nonce = ""
+        self._first = True
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._websocket, name)
@@ -4521,8 +4619,27 @@ class _JoinerSocket:
         UiSocketRefused
             4403 for somebody who joins the session no more.
         """
-        from reactor.ui.ws import CLOSE_FORBIDDEN, UiSocketRefused
+        from reactor.ui.ws import (
+            CLOSE_FORBIDDEN,
+            CLOSE_UNAUTHORIZED,
+            UiSocketRefused,
+        )
 
+        live, caller = self._attached
+        if live is not None:
+            # An attached agent is let in as long as its token says, read
+            # from memory before each frame: nobody is asked.
+            from agent_runtimes.sessions import attached
+
+            why = attached.ended(caller)
+            if why:
+                raise UiSocketRefused(
+                    CLOSE_UNAUTHORIZED
+                    if why == attached.TOKEN_ENDED
+                    else CLOSE_FORBIDDEN,
+                    why,
+                )
+            return
         if self._authorized is None or time.monotonic() < self._until:
             return
         standing = await _standing(self._live, self._authorized, self._token)
@@ -4563,6 +4680,18 @@ class _JoinerSocket:
         frame costs one search.
         """
         message = await self._websocket.receive()
+        if self._first:
+            self._first = False
+            if _asks_nonce(message.get("text")):
+                # An attached agent's bridge asks for the nonce its hello's
+                # proof is signed over: said once, then its hello is read.
+                from agent_teams.mentions.proofs import new_nonce
+
+                self.nonce = new_nonce()
+                await self._websocket.send_text(
+                    json.dumps({"t": NONCE_FRAME, "nonce": self.nonce})
+                )
+                message = await self._websocket.receive()
         live, caller = self._attached
         text = message.get("text") if live is not None else None
         if text:
@@ -4576,7 +4705,11 @@ class _JoinerSocket:
             except ValueError as refused:
                 raise UiSocketRefused(CLOSE_REFUSED, str(refused)) from None
             if waits is not None:
+                # A token that ended says no wait: the socket closes instead.
+                await self.still_joined()
                 attached.waiting(live, caller, self._websocket, waits)
+                message = {"type": "websocket.receive", "text": '{"t":"pong"}'}
+            elif await self._renewed(live, caller, text):
                 message = {"type": "websocket.receive", "text": '{"t":"pong"}'}
         session_uid, connection = self._present
         if connection:
@@ -4588,6 +4721,66 @@ class _JoinerSocket:
     def attached(self, live: Any, caller: Any) -> None:
         """Say the subscriber is an attached agent of ``live`` (`sessions.attached`)."""
         self._attached = (live, caller)
+
+    async def _renewed(self, live: Any, caller: Any, text: str) -> bool:
+        """Read the frame an attached agent's bridge says a renewed token
+        with (`agent_teams.mentions.presented.renewed_of`): the token and a
+        proof over this connection's nonce, verified as its hello was. The
+        same agent, on the same invite, with the same key: the socket is
+        held as long as the new token says. Anything else closes it.
+
+        Returns
+        -------
+        bool
+            True for a renewal taken; False for any other frame.
+
+        Raises
+        ------
+        UiSocketRefused
+            4401 for a renewal refused, 4403 for another agent's or invite's.
+        """
+        from agent_teams.mentions import presented
+        from reactor.ui.ws import (
+            CLOSE_FORBIDDEN,
+            CLOSE_REFUSED,
+            CLOSE_UNAUTHORIZED,
+            UiSocketRefused,
+        )
+
+        from agent_runtimes.sessions import attached
+
+        try:
+            credential = presented.renewed_of(text)
+        except ValueError as refused:
+            raise UiSocketRefused(CLOSE_REFUSED, str(refused)) from None
+        if credential is None:
+            return False
+        try:
+            token, _ = await presented.hello(
+                credential, nonce=self.nonce, session=str(live.address)
+            )
+        except presented.PresentedRefused as refused:
+            raise UiSocketRefused(
+                CLOSE_UNAUTHORIZED if refused.status == 401 else CLOSE_FORBIDDEN,
+                refused.sentence,
+            ) from None
+        renewed = Caller(**attached.attached_caller(token))
+        if (renewed.uid, renewed.visit, renewed.key) != (
+            caller.uid,
+            caller.visit,
+            caller.key,
+        ):
+            raise UiSocketRefused(
+                CLOSE_FORBIDDEN,
+                "A renewal is of the agent, the invite and the key the socket was opened with.",
+            )
+        why = attached.ended(renewed)
+        if why:
+            raise UiSocketRefused(CLOSE_FORBIDDEN, why)
+        self._attached = (live, renewed)
+        if self._authorized is not None:
+            self._authorized = Authorized(renewed, self._authorized.app)
+        return True
 
     def leave(self) -> None:
         """The socket closed: its presence goes with it."""
@@ -4640,6 +4833,8 @@ async def session_ui(websocket: WebSocket) -> None:
                 live.app,
                 str(live.instance.get("agentspec_uid") or ""),
                 token=token,
+                session=live.address,
+                nonce=guarded.nonce,
             )
             _reaches(authorized.caller, live.agent_id)
         except HTTPException as refused:

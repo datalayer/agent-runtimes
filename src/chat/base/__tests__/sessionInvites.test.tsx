@@ -40,6 +40,8 @@ const invite = (over: Partial<SessionInvite> = {}): SessionInvite => ({
   sponsor: { uid: 'ann', name: 'Ann' },
   client: 'claude-code',
   agent_uid: '',
+  approved: false,
+  key: { fingerprint: '', label: '' },
   invited_by_uid: 'ann',
   expires: new Date(Date.now() + 3_600_000).toISOString(),
   revoked: false,
@@ -51,7 +53,6 @@ const waysOf = (listed: SessionInvite[]): SessionInviteWays => ({
   list: vi.fn(async () => listed),
   invite: vi.fn(async made => ({
     invite: invite({ uid: 'I9', client: made.client }),
-    code: 'dlai_CODE9',
   })),
   revoke: vi.fn(async uid => ({
     ...(listed.find(one => one.uid === uid) ?? invite()),
@@ -92,7 +93,7 @@ describe('SessionInvites', () => {
     expect(ways.list).not.toHaveBeenCalled();
   });
 
-  it('makes an invite for a writer and shows its code once, the client’s setup first', async () => {
+  it('makes an invite for a writer and shows the client’s setup first, then how its machine is approved: no code', async () => {
     const ways = waysOf([]);
     themed(
       <SessionInvites ways={ways} writers={[{ uid: 'bob', name: 'Bob' }]} />,
@@ -113,16 +114,19 @@ describe('SessionInvites', () => {
       hours: INVITE_HOURS,
     });
     expect(
-      document.querySelector('[data-session-invite-code-value]')?.textContent,
-    ).toBe('dlai_CODE9');
+      document.querySelector('[data-session-invite-approve-value]')
+        ?.textContent,
+    ).toBe('agent sessions setup A:S --client codex');
     const config = document.querySelector('[data-session-invite-config]');
     expect(config?.getAttribute('data-session-invite-config')).toBe(
       'Codex (config.toml)',
     );
-    expect(config?.textContent).toContain('"attach", "dlai_CODE9"');
+    expect(config?.textContent).toContain(
+      '"attach", "A:S", "--client", "codex"',
+    );
     expect(document.querySelector('[data-session-invite="I9"]')).not.toBeNull();
     fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.done));
-    expect(document.querySelector('[data-session-invite-code]')).toBeNull();
+    expect(document.querySelector('[data-session-invite-made]')).toBeNull();
   });
 
   it('refuses too long an invite before any call', async () => {

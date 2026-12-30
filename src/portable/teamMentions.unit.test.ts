@@ -23,7 +23,11 @@ import {
 /** The configs `agent_teams.mentions.invites.client_configs` says, word for word. */
 const FIXTURE = JSON.parse(
   readFileSync(join(__dirname, 'team-invite-configs.json'), 'utf8'),
-) as { code: string; program: string; configs: Record<string, string[][]> };
+) as {
+  address: string;
+  program: string;
+  configs: Record<string, string[][]>;
+};
 
 describe('team mentions contract', () => {
   it('takes the session’s message ids, not ULIDs only', () => {
@@ -41,12 +45,15 @@ describe('team mentions contract', () => {
   it('builds the configs the CLI prints, word for word', () => {
     for (const [client, expected] of Object.entries(FIXTURE.configs)) {
       expect(
-        inviteConfigs(FIXTURE.code, client, FIXTURE.program).map(one => [
-          one.title,
-          one.text,
-        ]),
+        inviteConfigs(
+          FIXTURE.address.toLowerCase(),
+          client,
+          FIXTURE.program,
+        ).map(one => [one.title, one.text]),
       ).toEqual(expected);
     }
+    // The address and the client, and nothing secret.
+    expect(JSON.stringify(FIXTURE.configs)).not.toMatch(/dlai_|token|key/i);
   });
 
   it('builds the invites path, uppercased', () => {
@@ -79,6 +86,18 @@ describe('team mentions contract', () => {
     expect(inviteStateOf({ ...invite!, revoked: true }, now)).toBe('revoked');
     expect(inviteStateOf({ ...invite!, ended: true }, now)).toBe('ended');
     expect(sessionInviteOf({ uid: 'I3', ended: true })?.ended).toBe(true);
+    // No machine approved yet, then the one its sponsor approved.
+    expect(invite).toMatchObject({
+      approved: false,
+      key: { fingerprint: '', label: '' },
+    });
+    const approved = sessionInviteOf({
+      uid: 'I4',
+      approved: true,
+      key: { fingerprint: 'kLmN', label: 'ann-laptop', d: 'never read' },
+    });
+    expect(approved?.approved).toBe(true);
+    expect(approved?.key).toEqual({ fingerprint: 'kLmN', label: 'ann-laptop' });
     expect(sessionInviteOf({})).toBeNull();
     expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
       'other',

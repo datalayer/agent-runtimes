@@ -4,8 +4,9 @@
 """An agent attached to a session: invite, attach, wait.
 
 ai-agents and the runtime are mocked: the invites' routes answer as
-ai-agents does, the session's socket hands mentions, and its messages route
-answers reads and posts. An in-memory MCP client drives the bridge's tools.
+ai-agents does, the session's socket says its nonce and hands mentions, and
+its messages route answers reads and posts presented with a proof by the
+machine's key. An in-memory MCP client drives the bridge's tools.
 """
 
 from __future__ import annotations
@@ -24,6 +25,12 @@ from agent_teams.mentions import invites
 from agent_teams.mentions.attach import AttachRefused, Bridge, ask_waits
 from agent_teams.mentions.attach_tools import AttachServer
 from agent_teams.mentions.invites import Grant
+from agent_teams.mentions.proofs import (
+    MachineKey,
+    verify_attach_assertion,
+    verify_hello_proof,
+    verify_http_proof,
+)
 from typer.testing import CliRunner
 
 from agent_runtimes.tests.test_sessions_said_live import Socket, _op
@@ -32,14 +39,15 @@ AGENT = "01JLEAD000000000000000000A"
 SESSION = "01JSESSION0000000000000000"
 ADDRESS = f"{AGENT}:{SESSION}"
 ATTACHED = "01JATTACHED000000000000000"
+KEY = MachineKey.generate()
 
 
 def _answer(token: str = "att-1", exp: float = 0.0) -> Dict[str, Any]:
     """Answer."""
     return {
         "access_token": token,
-        "expires_in": 900,
-        "exp": exp or time.time() + 900,
+        "expires_in": 300,
+        "exp": exp or time.time() + 300,
         "invite": {
             "uid": "01JINVITE00000000000000000",
             "session": ADDRESS,
@@ -48,6 +56,7 @@ def _answer(token: str = "att-1", exp: float = 0.0) -> Dict[str, Any]:
             "agent_uid": ATTACHED,
             "expires": "2030-01-01T00:00:00+00:00",
             "revoked": False,
+            "approved": True,
         },
         "agent": {
             "uid": ATTACHED,
@@ -93,13 +102,9 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[httpx.Request]]:
         calls.append(request)
         path = request.url.path
         if path.endswith("/invites") and request.method == "POST":
-            return httpx.Response(
-                200, json={"invite": _answer()["invite"], "code": "dlai_x"}
-            )
-        if path.endswith("/invites/redeem"):
+            return httpx.Response(200, json={"invite": _answer()["invite"]})
+        if path.endswith("/attach/token"):
             return httpx.Response(200, json=_answer("att-1"))
-        if path.endswith("/token"):
-            return httpx.Response(200, json=_answer("att-2"))
         if path.endswith("/attached/codex") and request.method == "PUT":
             return httpx.Response(403, json={"detail": "Not yours."})
         return httpx.Response(404, json={"detail": "No such invite."})
@@ -113,9 +118,9 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[httpx.Request]]:
 
 
 def test_an_invite_is_one_call_and_its_configs_are_paste_ready(ai_agents: Any) -> None:
-    """An invite is one call and its configs are paste ready."""
+    """An invite is one call, holds no code, and its configs are paste ready."""
     made = asyncio.run(invites.invite("tok", ADDRESS.lower(), client="codex", hours=2))
-    assert made["code"] == "dlai_x"
+    assert set(made) == {"invite"}
     call = ai_agents[0]
     assert call.url.path == f"/api/ai-agents/v1/agents/sessions/{ADDRESS}/invites"
     assert json.loads(call.content) == {
@@ -124,21 +129,24 @@ def test_an_invite_is_one_call_and_its_configs_are_paste_ready(ai_agents: Any) -
         "hours": 2,
     }
     assert call.headers["Authorization"] == "Bearer tok"
-    configs = invites.client_configs("dlai_x", "codex", "agent")
+    configs = invites.client_configs(ADDRESS.lower(), "codex", "agent")
     # The client invited first.
     assert list(configs)[0].startswith("Codex")
-    assert 'args = ["sessions", "attach", "dlai_x"]' in configs["Codex (config.toml)"]
+    assert (
+        f'args = ["sessions", "attach", "{ADDRESS}", "--client", "codex"]'
+        in configs["Codex (config.toml)"]
+    )
     claude = configs["Claude Code"]
     assert (
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach dlai_x"
-        in claude
+        "claude mcp add --scope user --transport stdio datalayer-session -- "
+        f"agent sessions attach {ADDRESS} --client claude-code" in claude
     )
     assert "--dangerously-load-development-channels server:datalayer-session" in claude
     vscode = json.loads(configs["VS Code (.vscode/mcp.json)"])
     assert vscode["servers"]["datalayer-session"] == {
         "type": "stdio",
         "command": "agent",
-        "args": ["sessions", "attach", "dlai_x"],
+        "args": ["sessions", "attach", ADDRESS, "--client", "copilot"],
     }
 
 
@@ -156,23 +164,49 @@ def test_a_wrong_client_or_too_long_an_invite_is_refused_before_any_call(
     assert refused.value.status == 403
 
 
-def test_a_code_redeemed_here_is_remembered_by_its_hash_only(
-    ai_agents: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_token_is_asked_with_the_machines_key_and_nobodys_sign_in(
+    ai_agents: Any,
 ) -> None:
-    """A code redeemed here is remembered by its hash only."""
-    kept = tmp_path / "attached" / "invites.json"
-    monkeypatch.setattr(invites, "remembered_path", lambda: kept)
-    assert invites.remembered("dlai_x") == ""
-    grant = asyncio.run(invites.redeem("tok", "dlai_x"))
+    """The token is asked with an assertion by the machine's key: no bearer, no code."""
+    session = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
+    grant = asyncio.run(invites.token(KEY, session.lower(), "claude-code"))
     assert grant.token == "att-1" and grant.address == ADDRESS
-    invites.remember("dlai_x", grant)
-    assert invites.remembered("dlai_x") == grant.invite["uid"]
-    text = kept.read_text()
-    assert "dlai_x" not in text and "att-1" not in text
-    assert kept.stat().st_mode & 0o777 == 0o600
-    renewed = asyncio.run(invites.renew("tok", grant.invite["uid"]))
-    assert renewed.token == "att-2"
-    assert ai_agents[-1].url.path.endswith(f"/invites/{grant.invite['uid']}/token")
+    call = ai_agents[-1]
+    assert call.url.path == "/api/ai-agents/v1/agents/attach/token"
+    assert "Authorization" not in call.headers
+    said = json.loads(call.content)
+    assert set(said) == {"assertion"}
+    asserted = verify_attach_assertion(said["assertion"], action="token")
+    assert (asserted.jkt, asserted.session, asserted.client) == (
+        KEY.jkt,
+        session,
+        "claude-code",
+    )
+    # A session that is no address is refused before any call.
+    with pytest.raises(invites.InvitesRefused, match="session"):
+        asyncio.run(invites.token(KEY, "nowhere", "claude-code"))
+    assert len(ai_agents) == 1
+
+
+class Proved(Socket):
+    """The session's ui socket, which says its nonce when asked before the hello."""
+
+    NONCE = "nonce-of-this-connection"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.asked = 0
+
+    async def send(self, text: str) -> None:
+        if json.loads(text) == {"t": "nonce"}:
+            self.asked += 1
+            return
+        await super().send(text)
+
+    async def recv(self) -> str:
+        if self.asked and not self.sent:
+            return json.dumps({"t": "nonce", "nonce": self.NONCE})
+        return await super().recv()
 
 
 class Runtime:
@@ -180,10 +214,21 @@ class Runtime:
 
     def __init__(self) -> None:
         self.calls: List[httpx.Request] = []
+        self.proofs: set[str] = set()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
-        assert request.headers["Authorization"].startswith("Bearer att-")
+        # The token with a proof by the machine's key, for this call: no bearer.
+        assert request.headers["Authorization"].startswith("DPoP att-")
+        proof = verify_http_proof(
+            request.headers["DPoP"],
+            method=request.method,
+            url=str(request.url).split("?")[0],
+            token=request.headers["Authorization"][5:],
+            jkt=KEY.jkt,
+        )
+        assert proof.replay_key not in self.proofs
+        self.proofs.add(proof.replay_key)
         if request.method == "POST":
             body = json.loads(request.content)
             return httpx.Response(
@@ -213,7 +258,7 @@ def _bridge(sockets: List[Any], runtime: Runtime, **more: Any) -> Bridge:
         opened.append(url)
         return sockets[len(opened) - 1]
 
-    async def renew(uid: str) -> Grant:
+    async def renew() -> Grant:
         """Renew."""
         return Grant.of(_answer("att-2"))
 
@@ -221,6 +266,7 @@ def _bridge(sockets: List[Any], runtime: Runtime, **more: Any) -> Bridge:
         "http://rt",
         more.pop("grant", None) or Grant.of(_answer()),
         more.pop("renew", renew),
+        KEY,
         http=httpx.AsyncClient(transport=httpx.MockTransport(runtime)),
         connect=connect,
         **more,
@@ -254,7 +300,7 @@ def test_the_tools_wait_read_and_answer_a_mention_once() -> None:
     runtime = Runtime()
     gate = asyncio.Event()
 
-    class Held(Socket):
+    class Held(Proved):
         """Hands its frames, then stays open."""
 
         async def __anext__(self) -> str:
@@ -387,8 +433,11 @@ def test_the_tools_wait_read_and_answer_a_mention_once() -> None:
     reads = [c for c in runtime.calls if c.method == "GET"]
     assert reads[0].url.path == f"/api/v1/agents/{AGENT}/sessions/{SESSION}/messages"
     assert "since" not in reads[0].url.params
-    # The ui socket was said hello with the attached token, on the session's scope.
-    assert socket.sent[0]["token"] == "att-1" and socket.sent[0]["scope"] == SESSION
+    # The ui socket was asked its nonce, then said hello with the attached
+    # token and a proof over that nonce, on the session's scope.
+    token, _, proof = socket.sent[0]["token"].partition("~")
+    assert token == "att-1" and socket.sent[0]["scope"] == SESSION
+    verify_hello_proof(proof, nonce=Proved.NONCE, token=token, jkt=KEY.jkt)
 
 
 def test_a_wait_is_said_on_the_sessions_socket_as_it_opens_and_closes() -> None:
@@ -396,7 +445,7 @@ def test_a_wait_is_said_on_the_sessions_socket_as_it_opens_and_closes() -> None:
     runtime = Runtime()
     gate = asyncio.Event()
 
-    class Held(Socket):
+    class Held(Proved):
         """Stays open, with nothing to hand."""
 
         async def __anext__(self) -> str:
@@ -428,12 +477,12 @@ def test_a_wait_is_said_on_the_sessions_socket_as_it_opens_and_closes() -> None:
     asyncio.run(asyncio.wait_for(run(), 10))
 
 
-def test_the_token_is_renewed_before_it_ends_and_the_socket_connected_again() -> None:
-    """The token is renewed before it ends and the socket connected again."""
+def test_the_token_is_renewed_before_it_ends_and_said_on_the_open_socket() -> None:
+    """The token is renewed before it ends, with the key, and said on the socket held."""
     runtime = Runtime()
     gate = asyncio.Event()
 
-    class Held(Socket):
+    class Held(Proved):
         """Stays open."""
 
         async def __anext__(self) -> str:
@@ -442,44 +491,53 @@ def test_the_token_is_renewed_before_it_ends_and_the_socket_connected_again() ->
             await gate.wait()
             raise StopAsyncIteration
 
-    first, second = Held(0, []), Held(0, [_op(1, {"team_mention": _mention("m2")})])
+    socket = Held(0, [])
     renewed: List[str] = []
 
-    async def renew(uid: str) -> Grant:
+    async def renew() -> Grant:
         """Renew."""
-        renewed.append(uid)
+        renewed.append("asked")
         return Grant.of(_answer("att-2"))
 
     async def run() -> None:
         soon = time.time() + attach_module.RENEW_EARLY_S + 0.05
         bridge = _bridge(
-            [first, second],
+            [socket],
             runtime,
             grant=Grant.of(_answer("att-1", exp=soon)),
             renew=renew,
         )
         held = asyncio.ensure_future(bridge.run())
-        mention = await bridge.next_mention(2.0)
-        assert mention is not None and mention["uid"] == "m2"
+        for _ in range(200):
+            if len(socket.sent) > 1:
+                break
+            await asyncio.sleep(0.01)
         assert bridge.grant.token == "att-2"
         held.cancel()
 
     asyncio.run(run())
-    assert renewed == ["01JINVITE00000000000000000"]
-    assert first.sent[0]["token"] == "att-1" and second.sent[0]["token"] == "att-2"
+    assert renewed == ["asked"]
+    # One connection: its hello with the first token, then the renewed one
+    # said on it with a new proof over the same nonce.
+    assert socket.asked == 1 and socket.sent[0]["token"].startswith("att-1~")
+    said = socket.sent[1]
+    assert said["t"] == "renew"
+    token, _, proof = said["token"].partition("~")
+    assert token == "att-2"
+    verify_hello_proof(proof, nonce=Proved.NONCE, token=token, jkt=KEY.jkt)
 
 
 def test_a_revoked_invite_stops_the_bridge_and_says_why() -> None:
     """A revoked invite stops the bridge and says why."""
     runtime = Runtime()
 
-    async def refused(uid: str) -> Grant:
+    async def refused() -> Grant:
         """Refused."""
         raise invites.InvitesRefused("This invite was revoked.", 404)
 
     async def run() -> None:
         # The socket closes at once; the renewal says the invite stands no more.
-        bridge = _bridge([Socket(0, [])], runtime, renew=refused)
+        bridge = _bridge([Proved(0, [])], runtime, renew=refused)
         await bridge.run()
         assert "revoked" in bridge.stopped
         with pytest.raises(AttachRefused, match="revoked"):
@@ -498,7 +556,7 @@ def test_a_hook_waits_on_the_local_socket(
     monkeypatch.setattr(attach_module, "waits_dir", lambda: tmp_path)
 
     async def run() -> None:
-        bridge = _bridge([Socket(0, [])], Runtime())
+        bridge = _bridge([Proved(0, [])], Runtime())
         server = await bridge.serve_waits()
         assert (tmp_path / f"{SESSION}.sock").stat().st_mode & 0o777 == 0o600
         asked = asyncio.ensure_future(ask_waits(wait=2.0))
@@ -558,7 +616,7 @@ def test_the_configs_are_the_pages_word_for_word() -> None:
         ).read_text(encoding="utf-8")
     )
     for client, expected in fixture["configs"].items():
-        said = invites.client_configs(fixture["code"], client, fixture["program"])
+        said = invites.client_configs(fixture["address"], client, fixture["program"])
         assert [[title, text] for title, text in said.items()] == expected
 
 
@@ -573,7 +631,7 @@ def test_a_token_the_runtime_refuses_after_a_renewal_stops_the_bridge() -> None:
             super().__init__(f"received {code} The host token names nobody.")
             self.rcvd = type("Close", (), {"code": code})()
 
-    sockets = [Socket(0, [], Closed(4401)) for _ in range(5)]
+    sockets = [Proved(0, [], Closed(4401)) for _ in range(5)]
 
     async def run() -> None:
         bridge = _bridge(sockets, runtime)
@@ -595,90 +653,307 @@ def test_a_grant_carries_the_runtime_ai_agents_names() -> None:
     assert Grant.of({**_answer(), "runtime_url": ""}).runtime_url == ""
 
 
-def _attach_cli(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answered: Dict[str, Any]
-) -> Dict[str, Any]:
-    """`agent sessions attach` with ai-agents answering `answered` to the redeem; what the bridge got."""
-    from agent_teams.mentions import attach_tools
+class Cli:
+    """`agent sessions attach` and its approval, ai-agents and the bridge stood in for."""
 
-    from agent_runtimes.commands import sessions as sessions_module
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from agent_teams.mentions import attach_tools
 
-    got: Dict[str, Any] = {"looked_up": 0}
+        from agent_runtimes.commands import session_attach
+        from agent_runtimes.commands import sessions as sessions_module
 
-    async def redeem(token: str, code: str) -> Grant:
-        """Redeem."""
-        return Grant.of(answered)
+        self.app = sessions_module.app
+        self.calls: List[str] = []
+        #: What ai-agents answers each ask for a token, in turn; the last one again.
+        self.tokens: List[Any] = []
+        self.base: Any = None
+        self.signed_in = "tok"
+        self.terminal = False
+        cli = self
 
-    def reached(*args: Any, **kwargs: Any) -> Any:
-        """Count a lookup of the session's runtime."""
-        got["looked_up"] += 1
-        raise sessions_module.SessionsRefused("Looked up.")
+        async def token(key: Any, address: str, client: str) -> Grant:
+            """A token asked with the machine's key."""
+            cli.calls.append(f"token {client}")
+            said = cli.tokens.pop(0) if len(cli.tokens) > 1 else cli.tokens[0]
+            if isinstance(said, Exception):
+                raise said
+            return Grant.of(said)
 
-    class Bridged:
-        """A bridge that records where it goes."""
+        async def ask_to_join(
+            key: Any, address: str, client: str, *, label: str = ""
+        ) -> Dict[str, Any]:
+            """A request to join."""
+            cli.calls.append(f"ask {client} {key.jkt == cli.key().jkt}")
+            return {"approval_code": "ABCD-EFGH", "expires_in": 600}
 
-        def __init__(self, base: str, grant: Grant, renew: Any) -> None:
-            got["base"] = base
+        async def asked(token: str, code: str) -> Dict[str, Any]:
+            """What a request asks."""
+            cli.calls.append(f"asked {token} {code}")
+            return {
+                "session": ADDRESS,
+                "name": "Release notes",
+                "client": "claude-code",
+                "label": "ann-laptop",
+                "fingerprint": "kLmN0pQrStUvWxYz0123456789",
+            }
 
-        async def serve_waits(self) -> None:
-            """Serve no waits."""
+        async def approve(token: str, code: str) -> Dict[str, Any]:
+            """An approval."""
+            cli.calls.append(f"approve {token} {code}")
+            cli.tokens[:] = [_answer() | {"runtime_url": "https://r1/rt"}]
+            return {"invite": _answer()["invite"], "agent": _answer()["agent"]}
 
-    async def serve(bridge: Any, waits: Any) -> None:
-        """Serve nothing."""
+        def reached(*args: Any, **kwargs: Any) -> Any:
+            """Count a lookup of the session's runtime."""
+            cli.calls.append("looked up")
+            raise sessions_module.SessionsRefused("Looked up.")
 
-    monkeypatch.setattr(sessions_module, "_token", lambda: "tok")
-    monkeypatch.setattr(sessions_module, "reached_session", reached)
-    monkeypatch.setattr(invites, "redeem", redeem)
-    # A code never redeemed here: each run redeems.
-    kept = tmp_path / f"{len(list(tmp_path.iterdir()))}" / "i.json"
-    monkeypatch.setattr(invites, "remembered_path", lambda: kept)
-    monkeypatch.setattr(attach_module, "Bridge", Bridged)
-    monkeypatch.setattr(attach_tools, "serve_stdio", serve)
-    got["result"] = CliRunner().invoke(sessions_module.app, ["attach", "dlai_x"])
-    return got
+        def signed_in() -> str:
+            """The person's sign-in, read."""
+            cli.calls.append("sign-in read")
+            return cli.signed_in
 
+        class Bridged:
+            """A bridge that records where it goes."""
 
-def test_attach_goes_to_the_runtime_ai_agents_names_without_a_lookup(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A runtime_url said: the bridge goes there, nothing looked up; "" refuses; unsaid, looked up."""
-    got = _attach_cli(
-        monkeypatch, tmp_path, {**_answer(), "runtime_url": "https://r1/rt"}
-    )
-    assert got["result"].exit_code == 0, got["result"].stderr
-    assert (got["base"], got["looked_up"]) == ("https://r1/rt", 0)
-    got = _attach_cli(monkeypatch, tmp_path, {**_answer(), "runtime_url": ""})
-    assert (
-        got["result"].exit_code == 1
-        and "runs on no runtime now" in got["result"].stderr
-    )
-    assert got["looked_up"] == 0 and "base" not in got
-    got = _attach_cli(monkeypatch, tmp_path, _answer())
-    assert got["result"].exit_code == 1 and got["looked_up"] == 1
+            def __init__(self, base: str, grant: Grant, renew: Any, key: Any) -> None:
+                cli.base = base
 
+            async def serve_waits(self) -> None:
+                """Serve no waits."""
 
-def test_a_revoke_says_a_404_closed_nothing_and_counts_a_2xx_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """_kick: 2xx closed (nothing said), 404 no such connection, anything else later."""
-    from agent_runtimes.commands import session_attach
-    from agent_runtimes.commands import sessions as sessions_module
-    from agent_runtimes.sessions.places import RuntimePlace
+        async def serve(bridge: Any, waits: Any) -> None:
+            """Serve nothing."""
 
-    place = RuntimePlace(base="https://r1/rt", agent_uid=AGENT, headers={})
-    monkeypatch.setattr(
-        sessions_module, "reached_session", lambda *a, **k: (place, None)
-    )
-    for status, said in (
-        (200, ""),
-        (204, ""),
-        (404, session_attach.NO_CONNECTION),
-        (302, f"{session_attach.LATER}: the runtime answered 302."),
-        (500, f"{session_attach.LATER}: the runtime answered 500."),
-    ):
+        self.keys = tmp_path / "keys"
         monkeypatch.setattr(
-            httpx,
-            "delete",
-            lambda url, status=status, **k: httpx.Response(status),
+            invites, "key_path", lambda client: self.keys / f"{client}.key"
         )
-        assert session_attach._kick(ADDRESS, ATTACHED, "tok") == said
+        monkeypatch.setattr(invites, "token", token)
+        monkeypatch.setattr(invites, "ask_to_join", ask_to_join)
+        monkeypatch.setattr(invites, "asked", asked)
+        monkeypatch.setattr(invites, "approve", approve)
+        monkeypatch.setattr(sessions_module, "_token", signed_in)
+        monkeypatch.setattr(sessions_module, "reached_session", reached)
+        monkeypatch.setattr(session_attach, "on_terminal", lambda: cli.terminal)
+        monkeypatch.setattr(session_attach, "APPROVAL_POLL_S", 0.0)
+        monkeypatch.setattr(attach_module, "Bridge", Bridged)
+        monkeypatch.setattr(attach_tools, "serve_stdio", serve)
+
+    def key(self) -> MachineKey:
+        """The key made on this machine for Claude Code."""
+        return MachineKey.load(self.keys / "claude-code.key")
+
+    def run(self, *args: str, typed: str = "") -> Any:
+        """Run `agent sessions …`."""
+        self.calls.clear()
+        self.base = None
+        return CliRunner().invoke(self.app, list(args), input=typed)
+
+
+@pytest.fixture
+def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Cli:
+    """`agent sessions attach`, with ai-agents and the bridge stood in for."""
+    return Cli(monkeypatch, tmp_path)
+
+
+NOT_APPROVED = invites.InvitesRefused("No key of this machine is approved.", 404)
+PENDING = invites.InvitesRefused("Its sponsor has not approved yet.", 409)
+ATTACH = ("attach", ADDRESS, "--client", "claude-code")
+
+
+def test_attach_goes_to_the_runtime_ai_agents_names_without_a_lookup(cli: Cli) -> None:
+    """A runtime_url said: the bridge goes there with the key alone; none said refuses."""
+    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 0, done.stderr
+    # The machine's key asked, and nothing else: no sign-in read, no lookup.
+    assert (cli.base, cli.calls) == ("https://r1/rt", ["token claude-code"])
+    assert "Attached as Claude Code" in done.stderr and done.stdout == ""
+    # The key was made on the machine, in a file only its owner reads.
+    kept = cli.keys / "claude-code.key"
+    assert kept.stat().st_mode & 0o777 == 0o600
+    assert cli.keys.stat().st_mode & 0o777 == 0o700
+    for said in ("", None):
+        cli.tokens = [{**_answer(), "runtime_url": said}]
+        done = cli.run(*ATTACH)
+        assert done.exit_code == 1 and "runs on no runtime now" in done.stderr
+        assert cli.base is None and cli.calls == ["token claude-code"]
+
+
+def test_attach_says_which_agent_it_is(cli: Cli) -> None:
+    """No client said, or one nobody knows, is refused before anything is asked."""
+    for args in (("attach", ADDRESS), ("attach", ADDRESS, "--client", "cursor")):
+        done = cli.run(*args)
+        assert done.exit_code == 1 and "--client claude-code" in done.stderr
+        assert cli.calls == [] and not cli.keys.exists()
+
+
+def test_a_key_file_others_can_read_is_refused_and_left(cli: Cli) -> None:
+    """A key file that is not its owner's alone is refused, in a sentence, and never replaced."""
+    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
+    assert cli.run(*ATTACH).exit_code == 0
+    kept = cli.keys / "claude-code.key"
+    before = kept.read_bytes()
+    kept.chmod(0o644)
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 1 and "chmod 600" in done.stderr
+    assert cli.calls == [] and kept.read_bytes() == before
+    # Nothing of the key is said.
+    assert before.hex() not in done.stderr
+    kept.chmod(0o600)
+    kept.write_text("no key")
+    kept.chmod(0o600)
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 1 and "move it away" in done.stderr
+    assert kept.read_text() == "no key"
+
+
+def test_a_machine_not_approved_started_by_an_agent_says_the_code_and_stops(
+    cli: Cli,
+) -> None:
+    """Started with no terminal: the request is made, its code said on stderr, nothing served."""
+    cli.tokens = [NOT_APPROVED]
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 1 and cli.base is None
+    assert "agent attached approve ABCD-EFGH" in done.stderr
+    assert "not approved for session" in done.stderr and done.stdout == ""
+    # Asked with this machine's key; nobody's sign-in read, nothing approved.
+    assert cli.calls == ["token claude-code", "ask claude-code True"]
+
+
+def test_wait_holds_until_the_sponsor_approved_elsewhere(cli: Cli) -> None:
+    """--wait asks again until the approval given elsewhere, then attaches."""
+    cli.tokens = [
+        NOT_APPROVED,
+        PENDING,
+        PENDING,
+        _answer() | {"runtime_url": "https://r1/rt"},
+    ]
+    done = cli.run(*ATTACH, "--wait")
+    assert done.exit_code == 0, done.stderr
+    assert cli.base == "https://r1/rt"
+    assert cli.calls == [
+        "token claude-code",
+        "ask claude-code True",
+        "token claude-code",
+        "token claude-code",
+        "token claude-code",
+    ]
+    # A refusal while waiting (the request expired, the invite revoked) stops it.
+    cli.tokens = [NOT_APPROVED, PENDING, NOT_APPROVED]
+    done = cli.run(*ATTACH, "--wait")
+    assert done.exit_code == 1 and cli.base is None
+    assert "No key of this machine is approved" in done.stderr
+
+
+def test_on_a_terminal_the_sponsor_is_shown_the_request_and_approves_it(
+    cli: Cli,
+) -> None:
+    """On a terminal: what will read the session is shown, asked, approved with the sign-in."""
+    cli.terminal = True
+    cli.tokens = [NOT_APPROVED]
+    done = cli.run(*ATTACH, typed="y\n")
+    assert done.exit_code == 0, done.stderr
+    assert (
+        "Claude Code on ann-laptop (key kLmN0pQrStUvWxYz) will read all of session "
+        f"Release notes ({ADDRESS}) and post in it as your agent." in done.stderr
+    )
+    assert cli.base == "https://r1/rt"
+    assert cli.calls == [
+        "token claude-code",
+        "sign-in read",
+        "ask claude-code True",
+        "asked tok ABCD-EFGH",
+        "approve tok ABCD-EFGH",
+        "token claude-code",
+    ]
+    # Declined (the default): nothing approved, nothing served.
+    for typed in ("n\n", "\n"):
+        cli.tokens = [NOT_APPROVED]
+        done = cli.run(*ATTACH, typed=typed)
+        assert done.exit_code == 1 and "Not approved" in done.stderr
+        assert cli.base is None and not any("approve" in c for c in cli.calls)
+    # Signed out: said before anything is asked of ai-agents.
+    cli.signed_in, cli.tokens = "", [NOT_APPROVED]
+    done = cli.run(*ATTACH, typed="y\n")
+    assert done.exit_code == 1 and "datalayer sign in" in done.stderr
+    assert cli.calls == ["token claude-code", "sign-in read"]
+
+
+def test_setup_approves_this_machines_key_and_writes_the_config(
+    cli: Cli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`agent sessions setup <address>`: the key approved by its sponsor, then the config."""
+    from agent_runtimes.commands import session_attach
+
+    wrote: List[Any] = []
+
+    def write_setup(client: str, address: str, cwd: Any = None) -> str:
+        """The config, written."""
+        wrote.append((client, address))
+        return "Written."
+
+    monkeypatch.setattr(session_attach, "write_setup", write_setup)
+    # Not on a terminal and not sure: refused, nothing asked, nothing written.
+    done = cli.run("setup", ADDRESS, "--client", "codex")
+    assert done.exit_code == 1 and "--yes" in done.stderr
+    assert cli.calls == ["sign-in read"] and wrote == []
+    done = cli.run("setup", ADDRESS, "--client", "codex", "--yes")
+    assert done.exit_code == 0, done.stderr
+    assert cli.calls == [
+        "sign-in read",
+        "ask codex False",
+        "asked tok ABCD-EFGH",
+        "approve tok ABCD-EFGH",
+    ]
+    assert wrote == [("codex", ADDRESS)] and "Written." in done.stdout
+    assert "key is approved for session" in done.stdout
+    # Each client has its own key on the machine.
+    assert (cli.keys / "codex.key").stat().st_mode & 0o777 == 0o600
+
+
+def test_attached_approve_shows_the_request_and_approves_as_the_sponsor(
+    cli: Cli,
+) -> None:
+    """`agent attached approve <code>`: shown, asked, approved with the sponsor's sign-in."""
+    from agent_runtimes.commands.attached import app as attached_app
+
+    def run(*args: str) -> Any:
+        cli.calls.clear()
+        return CliRunner().invoke(attached_app, ["approve", *args])
+
+    done = run("ABCD-EFGH")
+    assert done.exit_code == 1 and "--yes" in done.stderr
+    assert "will read all of session Release notes" in done.stderr
+    assert cli.calls == ["sign-in read", "asked tok ABCD-EFGH"]
+    done = run("ABCD-EFGH", "--yes")
+    assert done.exit_code == 0, done.stderr
+    assert cli.calls[-1] == "approve tok ABCD-EFGH"
+    assert f"Approved for session {ADDRESS}" in done.stdout
+    assert "--revoke 01JINVITE00000000000000000" in done.stdout
+
+
+def test_a_revoke_says_what_became_of_the_agents_connection(
+    cli: Cli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A revoke says what ai-agents answered of the connection: closed, none held, or not told."""
+    from agent_runtimes.commands import session_attach
+
+    for closed, said in (
+        (True, "connection was closed"),
+        (False, "held no connection"),
+        (None, "within 5 minutes"),
+    ):
+
+        async def revoke(
+            token: str, address: str, uid: str, closed: Any = closed
+        ) -> Dict[str, Any]:
+            """A revoked invite."""
+            return {**_answer()["invite"], "revoked": True, "closed": closed}
+
+        monkeypatch.setattr(invites, "revoke", revoke)
+        done = cli.run("invite", ADDRESS, "--revoke", "01JINVITE00000000000000000")
+        assert done.exit_code == 0, done.stderr
+        assert said in done.stdout.replace("\n", " ")
+    assert session_attach.CLOSED[None] in done.stdout.replace("\n", " ")
