@@ -379,7 +379,11 @@ class RuntimePlace(Place):
         turn went without servers its agent reaches in each person's name
         because the caller has not let it act in theirs
         (`acting.ACTING_REQUIRED_EVENT`), ``goes_without``: those servers.
+        And ``for_others`` when the message named only other agents: the
+        session's own agent was not run, and ``answer`` is empty.
         """
+        from agent_teams.mentions.contract import FOR_OTHERS_EVENT
+
         from agent_runtimes.agents.acting import ACTING_REQUIRED_EVENT
         from agent_runtimes.agents.deployments import session_result
 
@@ -418,6 +422,8 @@ class RuntimePlace(Place):
             ).get("servers")
             or []
         ]
+        # The message was for other agents alone: the session's own was not run.
+        for_others = self._custom_said(streamed, FOR_OTHERS_EVENT) is not None
         uid = session_uid or said_uid
         if not uid:
             raise SessionsRefused(
@@ -430,6 +436,7 @@ class RuntimePlace(Place):
             "answer": str((result.get("output") or {}).get("text") or ""),
             "failure_cause": str(result.get("failure_cause") or ""),
             **({"goes_without": without} if without else {}),
+            **({"for_others": True} if for_others else {}),
         }
 
     async def rename(self, session_uid: str, name: str) -> Dict[str, Any]:

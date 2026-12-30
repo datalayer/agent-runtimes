@@ -79,6 +79,8 @@ class FakeAiAgents:
     def __init__(self) -> None:
         self.listed: List[Tuple[str, str]] = []
         self.handed: List[Tuple[str, Dict[str, Any], str]] = []
+        #: The row of S's own agent, when ai-agents lists it too.
+        self.own: List[Any] = []
         self.answers: Dict[str, Any] = {
             RESEARCHER: "Found it.",
             CRITIC: "Looks fine.",
@@ -99,6 +101,7 @@ class FakeAiAgents:
                     _row(RESEARCHER, "Researcher", "ada", True),
                     _row(CRITIC, "Critic", "zoe", False),
                     _row(KEEPER, "Keeper", "zoe", False),
+                    *self.own,
                 ],
             }
 
@@ -286,6 +289,51 @@ def test_a_mention_goes_through_ai_agents_and_everybody_reads_the_answer(
     # The same account as S's agent: S's last messages go with it.
     assert body["context"] and body["context"][0]["content"].startswith("Hello")
     _settled()
+
+
+def test_a_message_for_another_agent_alone_runs_it_and_not_its_sessions_own(
+    ai_agents: FakeAiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    live, at = _held(remote, "e2e-others")
+    model = owned.models["notes-assistant"]
+    # ai-agents lists S's own agent under a name of its own.
+    ai_agents.own = [_row(live.agent_uid, "Scribe", "ada", True)]
+    with remote.websocket_connect("/api/v1/agents/ui?channel=web") as ada:
+        assert _hello(ada, "ada", live.uid)["t"] == "welcome"
+        posted = remote.post(
+            f"{at}/messages", headers=as_("bob"), json={"text": "@researcher dig"}
+        )
+        assert posted.status_code == 200, posted.text
+        # A run with nothing in it: no answer of S's own agent.
+        assert "RUN_FINISHED" in posted.text and "TEXT_MESSAGE" not in posted.text
+        seen: List[Dict[str, Any]] = []
+        # Ada reads Bob's message, then Researcher's answer.
+        asked = _body_on(
+            ada,
+            lambda body: (body.get("said") or {}).get("content") == "@researcher dig",
+            seen,
+        )
+        assert asked["by"] == "bob"
+        told = _body_on(ada, _said_by("agent"), seen)
+        assert told["said"]["content"] == "Found it."
+    _settled()
+    # S's own agent ran for the opener only; one read of who may be mentioned.
+    assert len(model.prompts) == 1
+    assert ai_agents.listed == [(live.address, "Bearer bob")]
+    assert [body["mentions"] for _, body, _ in ai_agents.handed] == [[RESEARCHER]]
+    # Named as ai-agents lists it, alone or with another: S's own agent answers.
+    for text, handed in (("@scribe go on", 1), ("@scribe and @critic, go on", 2)):
+        answered = remote.post(
+            f"{at}/messages", headers=as_("bob"), json={"text": text}
+        )
+        assert "TEXT_MESSAGE_CONTENT" in answered.text
+        _settled()
+        assert len(ai_agents.handed) == handed
+    assert len(model.prompts) == 3
+    # Held for the session's poster: ai-agents was asked once for the three.
+    assert len(ai_agents.listed) == 1
 
 
 def test_an_answer_naming_an_agent_runs_nothing(

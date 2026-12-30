@@ -556,26 +556,25 @@ def test_a_hook_waits_on_the_local_socket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A hook waits on the local socket."""
-    monkeypatch.setattr(attach_module, "waits_dir", lambda: tmp_path)
 
     async def run() -> None:
         bridge = _bridge([Proved(0, [])], Runtime())
-        server = await bridge.serve_waits()
+        server = await bridge.serve_waits(tmp_path)
         assert (tmp_path / f"{SESSION}.sock").stat().st_mode & 0o777 == 0o600
-        asked = asyncio.ensure_future(ask_waits(wait=2.0))
+        asked = asyncio.ensure_future(ask_waits(tmp_path, wait=2.0))
         await asyncio.sleep(0.05)
         bridge.heard(_mention("m3"))
         said = await asked
         assert [m["uid"] for m in said["mentions"]] == ["m3"]
         bridge.heard(_mention("m4"))
         bridge.heard(_mention("m5"))
-        drained = await ask_waits(ADDRESS, drain=True)
+        drained = await ask_waits(tmp_path, ADDRESS, drain=True)
         assert [m["uid"] for m in drained["mentions"]] == ["m4", "m5"]
         server.close()
 
     asyncio.run(run())
     with pytest.raises(AttachRefused, match="No agent is attached"):
-        asyncio.run(ask_waits("01JNOBODY00000000000000000"))
+        asyncio.run(ask_waits(tmp_path, "01JNOBODY00000000000000000"))
 
 
 def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
@@ -590,9 +589,10 @@ def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
     held: Dict[str, Any] = {"mentions": [_mention("m6")]}
 
     async def asked(
-        session: str = "", *, drain: bool = False, wait: float = 0
+        folder: Path, session: str = "", *, drain: bool = False, wait: float = 0
     ) -> Dict[str, Any]:
-        """Asked."""
+        """Asked, in the folder the bridges serve in."""
+        assert folder == short / "datalayer" / "attached"
         return dict(held)
 
     monkeypatch.setattr(attach_module, "ask_waits", asked)
@@ -674,7 +674,7 @@ class Cli:
         self.tokens: List[Any] = []
         self.base: Any = None
         #: Where the command had the bridge serve `agent sessions wait`.
-        self.waits_at: Any = None
+        self.waits_in: Any = None
         #: The user's runtime folder: short, as a system gives it.
         self.runtime_dir = Path(tempfile.mkdtemp(prefix="dl-", dir="/tmp"))
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(self.runtime_dir))
@@ -730,9 +730,9 @@ class Cli:
             def __init__(self, base: str, grant: Grant, renew: Any, key: Any) -> None:
                 cli.base = base
 
-            async def serve_waits(self, path: Any = None) -> None:
-                """Serve no waits, where the command says."""
-                cli.waits_at = path
+            async def serve_waits(self, folder: Path) -> None:
+                """Serve no waits, in the folder the command says."""
+                cli.waits_in = folder
 
         async def serve(bridge: Any, waits: Any) -> None:
             """Serve nothing."""
@@ -900,14 +900,13 @@ def test_a_bridge_under_a_long_home_folder_serves_and_is_asked(
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
-    # Where the team library serves unsaid: too long for the system.
-    assert len(str(attach_module.waits_path(SESSION))) > 108
-    looked = attach_module.waits_dir
+    # A socket under the home folder would be too long for the system.
+    assert len(str(attach_module.waits_path(home / ".datalayer", SESSION))) > 108
 
     async def run() -> Any:
         bridge = _bridge([Proved(0, [])], Runtime())
-        at = sockets_dir() / f"{SESSION}.sock"
-        server = await bridge.serve_waits(at)
+        at = attach_module.waits_path(sockets_dir(), SESSION)
+        server = await bridge.serve_waits(sockets_dir())
         assert at.stat().st_mode & 0o777 == 0o600
         bridge.heard(_mention("m7"))
         try:
@@ -920,18 +919,14 @@ def test_a_bridge_under_a_long_home_folder_serves_and_is_asked(
     said = asyncio.run(run())
     assert said.exit_code == 0, said.stderr
     assert "Mention m7" in said.stdout
-    # The team library's own folder is as it was, once asked.
-    assert attach_module.waits_dir is looked
 
 
 def test_attach_serves_its_socket_in_the_short_folder(cli: Cli) -> None:
-    """The command says where the bridge serves: the user's runtime folder, by the session."""
+    """The command says the folder the bridge serves in: the user's runtime folder."""
     cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
     done = cli.run(*ATTACH)
     assert done.exit_code == 0, done.stderr
-    assert cli.waits_at == (
-        cli.runtime_dir / "datalayer" / "attached" / f"{SESSION}.sock"
-    )
+    assert cli.waits_in == cli.runtime_dir / "datalayer" / "attached"
 
 
 def test_a_runtime_folder_too_long_is_refused_in_a_sentence(
@@ -943,7 +938,7 @@ def test_a_runtime_folder_too_long_is_refused_in_a_sentence(
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(far))
     cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
     done = cli.run(*ATTACH)
-    assert done.exit_code == 1 and cli.waits_at is None
+    assert done.exit_code == 1 and cli.waits_in is None
     said = " ".join(done.stderr.split())
     assert "is too long for a local socket" in said and "XDG_RUNTIME_DIR" in said
     assert "Traceback" not in said

@@ -51,10 +51,9 @@ import json
 import shutil
 import subprocess
 import sys
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional
 
 import typer
 from agent_teams.mentions.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
@@ -1496,7 +1495,7 @@ def attach(
 
     async def serve() -> None:
         bridge = bridge_of()
-        waits = await bridge.serve_waits(waits_at)
+        waits = await bridge.serve_waits(waits_in)
         await serve_stdio(bridge, waits)
 
     async def driven() -> None:
@@ -1523,7 +1522,7 @@ def attach(
         try:
             # In a short folder of the user's own: a socket under a long home
             # folder has a path the system refuses.
-            waits_at = sockets_dir() / f"{grant.address.rpartition(':')[2]}.sock"
+            waits_in = sockets_dir()
         except ValueError as refused:
             _refused(refused)
             return
@@ -1543,18 +1542,6 @@ def attach(
         _refused(refused)
     except KeyboardInterrupt:
         errors.print("Detached.", markup=False)
-
-
-@contextmanager
-def _asked_in(attaching: Any, folder: Path) -> Iterator[None]:
-    """Have the bridges looked for in ``folder`` (`sockets_dir`), where they
-    serve, for the block: the team library looks in the home folder unsaid."""
-    looked = attaching.waits_dir
-    attaching.waits_dir = lambda: folder
-    try:
-        yield
-    finally:
-        attaching.waits_dir = looked
 
 
 def wait(
@@ -1589,10 +1576,10 @@ def wait(
     from agent_teams.mentions import attach as attaching
 
     try:
-        with _asked_in(attaching, sockets_dir()):
-            said = asyncio.run(
-                attaching.ask_waits(session, drain=context, wait=timeout)
-            )
+        # Asked where the bridges serve (`sockets_dir`).
+        said = asyncio.run(
+            attaching.ask_waits(sockets_dir(), session, drain=context, wait=timeout)
+        )
     except (attaching.AttachRefused, ValueError) as refused:
         _refused(refused)
         return

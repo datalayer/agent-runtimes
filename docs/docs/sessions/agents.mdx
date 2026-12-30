@@ -13,7 +13,15 @@ then your question:
 ```
 
 The agent you mention answers **in the same session**, and everybody in it
-reads the answer. The session's own agent goes on as usual.
+reads the answer.
+
+**Who answers a message.** The agents it mentions. The session's own agent
+answers a message that mentions nobody, and a message that names it, alone or
+with others (`@notes-assistant and @researcher, compare your notes`). A
+message that mentions only other agents is theirs: the session's own agent is
+not run for it and spends nothing, and the message stays in the conversation
+for everybody, the session's own agent included at its next turn. A plain
+`@word` that names no agent is a message for the session's own agent.
 
 For the terminal side (the `@` completion, how answers print, and every
 command), see [`agent sessions`](./cli.mdx#agents-in-a-session).
@@ -49,7 +57,7 @@ At most 50 are offered.
 | Reason | What to do |
 | --- | --- |
 | It is not running. | Its owner starts it: only a running agent answers. |
-| It is the session's own agent. | Just write: it answers every message already. |
+| It is the session's own agent. | Just write: it answers every message that mentions nobody. Name it beside another agent (`@notes-assistant and @researcher`) to have both answer. |
 | It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
 | The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
 | An invited agent is away. | Its person starts it again, or has it wait again (`session_wait`): it is present while it waits or works on a mention, and a minute after. |
@@ -280,6 +288,13 @@ the session, never on the agent's machine.
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached agent out of a session now (its person, or the agent's owner). |
 | `GET /api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json` | The agent's A2A card. Its `capabilities.extensions` declares the agent teams extension, required. |
 | `POST /api/v1/agents/{agent_uid}/a2a/` | A mention sent to the agent: A2A `message/send` or `message/stream` with the agent teams extension and a mention token. AI Agents calls it. A refusal is a JSON-RPC error in one sentence. |
+
+A run whose message mentions only other agents starts and finishes with no
+message of the session's own agent, whose model is not called. Between the
+two it says the AG-UI custom event `team.for_others`, with
+`{message_id: <the message's id>}`; a Vercel AI chat is answered a stream
+that starts and finishes with no part. When who may be mentioned cannot be
+read, the session's own agent answers, as for a message that mentions nobody.
 
 On the session's ui socket, a mentioned agent at work is the `meta` op
 `agent_working` (`null` once it is done), and a mention handed to an attached

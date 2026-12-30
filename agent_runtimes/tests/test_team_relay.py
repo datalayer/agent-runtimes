@@ -19,7 +19,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple, ca
 
 import pytest
 from agent_teams.mentions import relay
-from agent_teams.mentions.contract import AgentAuthor, AgentWorking, Mentionable
+from agent_teams.mentions.contract import (
+    FOR_OTHERS_EVENT,
+    AgentAuthor,
+    AgentWorking,
+    Mentionable,
+)
 from agent_teams.mentions.safeguards import not_attached
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import UserPromptPart
@@ -231,8 +236,9 @@ def test_a_mention_is_handed_to_ai_agents_and_its_answer_reaches_everybody(
     # Everybody saw it working, then done.
     assert relayed.working[0] is not None and relayed.working[0]["uid"] == RESEARCHER
     assert relayed.ended == [RESEARCHER]
-    # No ping-pong: S's agent ran for Bob's two messages only.
-    assert len(owned.models["notes-assistant"].prompts) == 2
+    # S's agent ran for Bob's opener only: the message was for @researcher
+    # alone, and its answer runs nobody.
+    assert owned.models["notes-assistant"].prompts == ["Hello from bob\n\nTone: Plain"]
 
 
 def test_every_agent_one_message_names_is_handed_in_one_call(
@@ -367,12 +373,14 @@ def test_a_coding_agent_named_and_not_connected_is_told_not_run(
                 json={"text": "@codex say hello"},
             )
         )
-        told = _said_on(bob, lambda said: "@codex" in str(said["content"]))
+        told = _said_on(bob, lambda said: "not attached" in str(said["content"]))
         assert told["said"]["content"] == not_attached("codex")
     # Told, never kept; nothing handed to ai-agents.
     assert told["said"]["content"] == "@codex is not attached now: it was not run."
     assert all("not attached" not in str(m["content"]) for m in _messages(remote, at))
     assert relayed.handed == []
+    # Named alone, and away: S's agent is not run in its place.
+    assert len(owned.models["notes-assistant"].prompts) == 1
 
 
 class _Live:
@@ -598,6 +606,28 @@ def test_a_mention_to_an_agent_written_in_python_is_relayed(
         assert (author_said(posted) or {})["name"] == "Researcher"
         [(_, body, _)] = relayed.handed
         assert body["text"] == "@researcher look"
+        # For @researcher alone: its code was not given the message.
+        said = [
+            m["content"]
+            for m in remote.get(
+                f"{S('greeter')}/{live.uid}/messages", headers=as_("bob")
+            ).json()["messages"]
+        ]
+        assert said == ["@researcher look", "Found it."]
+        # A message that names nobody is its code's, as ever.
+        events_of(
+            remote.post(
+                f"{S('greeter')}/{live.uid}/messages",
+                headers=as_("bob"),
+                json={"text": "Anybody?"},
+            )
+        )
+        assert "Hello!" in [
+            m["content"]
+            for m in remote.get(
+                f"{S('greeter')}/{live.uid}/messages", headers=as_("bob")
+            ).json()["messages"]
+        ]
     finally:
         held_sessions.serve_agent_code("greeter", None)
 
@@ -609,13 +639,195 @@ def test_a_mention_in_a_vercel_ai_chat_is_relayed(
 ) -> None:
     relayed.usable["ada"] = True
     chat = uid("vercel-mention")
-    assert _vercel_text(_vercel(web, chat, ["@researcher dig"], [])).startswith("Heard")
+    answered = _vercel(web, chat, ["@researcher dig"], [])
+    # For @researcher alone: the chat's stream starts and ends with no answer
+    # of its own agent, whose model is not called.
+    assert _vercel_text(answered) == ""
+    assert [line for line in answered.text.splitlines() if line.startswith("data:")][
+        -2:
+    ] == ['data: {"type":"finish","finishReason":"stop"}', "data: [DONE]"]
+    assert steward.prompts == []
     live = held_sessions.session_of(chat)
     assert live is not None
     [posted] = _waited(live)
     assert (author_said(posted) or {})["kind"] == "agent"
     [(_, body, _)] = relayed.handed
     assert body["text"] == "@researcher dig"
+    # The person's message is kept, once, with the agent's answer after it.
+    assert [_words(message) for message in live.messages] == [
+        "@researcher dig",
+        "Found it.",
+    ]
+    # A message that names its own agent too is its own agent's, as ever.
+    assert _vercel_text(
+        _vercel(web, chat, ["@researcher dig", "and you?"], [""])
+    ).startswith("Heard")
+    assert steward.prompts == ["and you?"]
+
+
+def _words(message: Any) -> str:
+    """What a kept message says, a post of an agent's unquoted."""
+    from agent_runtimes.agents.sessions import thread_of
+
+    return str(thread_of([message])[0]["content"])
+
+
+def _run_of(events: List[Dict[str, Any]]) -> List[str]:
+    return [str(event.get("type")) for event in events]
+
+
+def test_a_message_for_other_agents_alone_does_not_run_its_sessions_own(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-others")
+    model = owned.models["notes-assistant"]
+    reads: List[str] = []
+    listed = relayed.mentionable_for
+
+    async def counted(live: Any, caller: Any) -> List[Mentionable]:
+        reads.append(caller.uid)
+        return await listed(live, caller)
+
+    relay.use(mentionable_for=counted)
+    with remote.websocket_connect("/api/v1/agents/ui?channel=web") as ada:
+        assert _hello(ada, "ada", live.uid)["t"] == "welcome"
+        events = events_of(
+            remote.post(
+                f"{at}/messages",
+                headers=as_("bob"),
+                json={"text": "@researcher and @critic, thoughts?"},
+            )
+        )
+        # A run with nothing in it: started, finished, no answer, no error.
+        run = _run_of(events)
+        assert "RUN_STARTED" in run and "RUN_FINISHED" in run
+        assert not [kind for kind in run if kind.startswith(("TEXT_", "RUN_ERROR"))]
+        # Ada, who did not post, reads Bob's message, his, then the answers.
+        told = _said_on(ada, lambda said: "thoughts?" in str(said["content"]))
+        assert told["by"] == "bob"
+        assert told["said"]["content"] == "@researcher and @critic, thoughts?"
+        assert told["said"]["author"]["uid"] == "bob"
+        said = _agents_said(remote, at, 2)
+    assert sorted(m["author"]["name"] for m in said) == ["Critic", "Researcher"]
+    # Its own agent's model was called for the opener only.
+    assert model.prompts == ["Hello from bob\n\nTone: Plain"]
+    # Kept in the conversation, once, as Bob's.
+    [kept] = [m for m in _messages(remote, at) if "thoughts?" in str(m["content"])]
+    assert kept["role"] == "user" and kept["author"]["uid"] == "bob"
+    # Who may be mentioned was read once for the message.
+    assert reads == ["bob"]
+    # The session goes on: the next message, naming nobody, is its own agent's.
+    assert "Heard" in "".join(
+        str(event.get("delta") or "")
+        for event in events_of(
+            remote.post(f"{at}/messages", headers=as_("bob"), json={"text": "Go on"})
+        )
+    )
+    assert len(model.prompts) == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "posts"),
+    [
+        ("@notes-assistant what do you think?", 0),
+        ("@Notes-Assistant and @researcher, thoughts?", 1),
+        ("@researcher, then @notes-assistant.", 1),
+        ("Nobody is named here", 0),
+        ("mail bob@researcher or ask @everyone", 0),
+    ],
+)
+def test_its_sessions_own_agent_answers_when_named_or_when_nobody_is(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    text: str,
+    posts: int,
+) -> None:
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-own")
+    assert live.agent_id == "notes-assistant"
+    events = events_of(
+        remote.post(f"{at}/messages", headers=as_("bob"), json={"text": text})
+    )
+    assert "Heard" in "".join(str(event.get("delta") or "") for event in events)
+    assert len(owned.models["notes-assistant"].prompts) == 2
+    assert len(_agents_said(remote, at, posts)) == posts
+    assert len(relayed.handed) == posts
+
+
+def test_a_list_not_read_leaves_its_sessions_own_agent_to_answer(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    reads: List[str] = []
+
+    async def unread(live: Any, caller: Any) -> List[Mentionable]:
+        reads.append(caller.uid)
+        raise RuntimeError("ai-agents did not say who may be mentioned.")
+
+    relay.use(mentionable_for=unread)
+    live, at = _held(remote, "s-unread")
+    with remote.websocket_connect("/api/v1/agents/ui?channel=web") as bob:
+        assert _hello(bob, "bob", live.uid)["t"] == "welcome"
+        events = events_of(
+            remote.post(
+                f"{at}/messages", headers=as_("bob"), json={"text": "@researcher x"}
+            )
+        )
+        told = _said_on(bob, lambda said: "not run" in str(said["content"]))
+    assert told["said"]["content"] == (
+        "The agents you mention were not run: ai-agents did not say who may be mentioned."
+    )
+    # Its own agent answered, as it always did; nothing was handed; one read.
+    assert "Heard" in "".join(str(event.get("delta") or "") for event in events)
+    assert len(owned.models["notes-assistant"].prompts) == 2
+    assert relayed.handed == [] and reads == ["bob"]
+
+
+def test_a_run_of_the_chat_for_other_agents_alone_is_an_empty_run(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-chat")
+    run = {
+        "threadId": live.uid,
+        "runId": "run-2",
+        "state": None,
+        "messages": [{"id": "m-2", "role": "user", "content": "@researcher dig"}],
+        "tools": [],
+        "context": [],
+    }
+    events = events_of(
+        remote.post(
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
+            headers=as_("bob"),
+            json=run,
+        )
+    )
+    started = [e for e in events if e.get("type") == "RUN_STARTED"]
+    finished = [e for e in events if e.get("type") == "RUN_FINISHED"]
+    assert len(started) == 1 and len(finished) == 1
+    assert started[0]["runId"] == finished[0]["runId"] == "run-2"
+    assert not [e for e in events if str(e.get("type")).startswith(("TEXT_", "TOOL_"))]
+    # The run says why it holds no answer, between its start and its end.
+    kinds = _run_of(events)
+    [said] = [e for e in events if e.get("name") == FOR_OTHERS_EVENT]
+    assert said["value"] == {"message_id": "m-2"}
+    assert kinds.index("RUN_STARTED") < events.index(said) < kinds.index("RUN_FINISHED")
+    assert len(owned.models["notes-assistant"].prompts) == 1
+    [answer] = _agents_said(remote, at)
+    assert answer["content"] == "Found it."
+    # Kept under the id the chat gave it: the chat's own copy is that message.
+    [kept] = [m for m in _messages(remote, at) if m["content"] == "@researcher dig"]
+    assert kept["id"] == "m-2" and kept["author"]["uid"] == "bob"
+    [(_, body, _)] = relayed.handed
+    assert body["message_id"] == "m-2"
 
 
 def test_an_agents_message_relays_nothing(
@@ -628,6 +840,10 @@ def test_an_agents_message_relays_nothing(
     agent = {"kind": "agent", "uid": RESEARCHER}
 
     async def posted_by_an_agent() -> None:
+        # Its post is for nobody else, and runs nobody.
+        assert await relay.addressed(live, "@researcher loop", _As(agent)) is (
+            relay.OWN_AGENT
+        )
         relay.relay_mentions(live, "@researcher loop", _As(agent), "m1")
 
     assert remote.portal is not None
@@ -808,3 +1024,45 @@ def test_a_second_agent_is_seen_working_before_the_first_answer_is_posted() -> N
         asyncio.run(asyncio.wait_for(run(), 10))
     finally:
         relay.forget()
+
+
+def test_join_say_prints_no_answer_of_an_agent_that_was_not_run(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent sessions join --say` on a run with no answer: no empty `agent:` line, no failure."""
+    from typer.testing import CliRunner
+
+    from agent_runtimes.commands import sessions as command
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-join")
+    place = RuntimePlace(
+        base="http://testserver",
+        agent_uid=agent_uid_of("notes-assistant"),
+        headers=as_("bob"),
+        client=remote,
+    )
+    # What the place answers of the run: completed, with no answer, for others.
+    answered = asyncio.run(place.say("@researcher dig", session_uid=live.uid))
+    assert (answered["status"], answered["answer"]) == ("completed", "")
+    assert answered["for_others"] is True
+    own = asyncio.run(place.say("And you?", session_uid=live.uid))
+    assert own["answer"].startswith("Heard") and "for_others" not in own
+
+    monkeypatch.setattr(command, "_token", lambda: "bob")
+    monkeypatch.setattr(command, "reached_session", lambda *a, **k: (place, None))
+    monkeypatch.setattr(command, "_mentionable_later", lambda *a, **k: None)
+    joined = CliRunner().invoke(
+        command.app, ["join", live.address, "--say", "@critic look", "--say", "Go on"]
+    )
+    assert joined.exit_code == 0, joined.output
+    lines = [line for line in joined.output.splitlines() if line.startswith("agent:")]
+    # The conversation so far (two answers), then one answer of the session's
+    # own agent: for the message that named nobody. No empty `agent:` line.
+    assert [line[:12] for line in lines] == ["agent: Heard"] * 3
+    assert lines[-1].endswith("Go on")
+    assert len(owned.models["notes-assistant"].prompts) == 3

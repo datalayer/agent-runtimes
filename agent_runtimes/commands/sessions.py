@@ -2901,7 +2901,10 @@ def join(
             raise SessionsRefused(
                 f"The turn failed: {answered['failure_cause'] or 'unsaid'}."
             )
-        console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
+        if not answered.get("for_others"):
+            # For other agents alone, the session's own agent says nothing:
+            # what becomes of each one named is printed below.
+            console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
         if mentioned and heard is not None:
             from agent_runtimes.sessions.said import MentionsFollowed, uid_of_token
 

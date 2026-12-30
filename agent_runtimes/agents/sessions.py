@@ -2717,8 +2717,15 @@ class LiveSession:
         assert self.session is not None
         session = self.session
         said = self.history.messages[-1] if self.history.messages else None
-        if said is not None and asks(said):
-            self._relay_mentions(text, _id_of(said))
+        if (
+            said is not None
+            and asks(said)
+            and await self._for_others(text, _id_of(said))
+        ):
+            # For other agents alone: its code is not given it, and it is
+            # kept in the conversation as its person said it.
+            self._say_for_others(_id_of(said))
+            return
         spoken = heard_input()
         if spoken is not None and self.host.app.handler("audio") is not None:
             # Said on the page and heard there — in the browser or by
@@ -3486,7 +3493,7 @@ class LiveSession:
         )
         self._name_from_turn(asked)
         self.recorder.start(self.uid, facts=self.facts())
-        answered = ""
+        answered: Optional[str] = ""
         run = {
             "state": None,
             "tools": [],
@@ -3500,7 +3507,8 @@ class LiveSession:
         completed = False
         try:
             answered = await self.forward(run, bearer=bearer, instructions=told)
-            completed = True
+            # A message for other agents alone is no turn of this agent's.
+            completed = answered is not None
         finally:
             if completed or answered:
                 # Kept at once, with nothing awaited first: a prompt that
@@ -3508,7 +3516,7 @@ class LiveSession:
                 # and may stop its runtime with it. A turn cut before its
                 # answer leaves none.
                 self.recorder.start(self.uid, facts=self.facts())
-                self.recorder.turned(asked, answered)
+                self.recorder.turned(asked, answered or "")
                 self.recorder.keep(self.uid)
 
     # --- a chat over a protocol route ----------------------------------------------
@@ -3598,7 +3606,11 @@ class LiveSession:
             logger.warning(
                 "Session %s was not brought up to date: %s", self.uid, refused.reason
             )
-        if self.turns > turn.turns_before and self.kind == "runtime-agent":
+        if (
+            self.turns > turn.turns_before
+            and self.kind == "runtime-agent"
+            and not turn.for_others
+        ):
             # Its agent was made with no record of an agent: the session
             # keeps the turn, as `_agent_turn` does.
             answered = "\n\n".join(
@@ -3649,24 +3661,87 @@ class LiveSession:
             )
         return token
 
+    async def _for_others(
+        self,
+        text: str,
+        message_id: str,
+        turn: Optional["asyncio.Task[Any]"] = None,
+    ) -> bool:
+        """Relay the mentions of a person's new message, and say whether it
+        is for other agents alone: its own agent is then not run.
+
+        The agents a message mentions answer it; the session's own agent
+        answers one that mentions nobody, or that names it, alone or with
+        others (`agent_teams.mentions.relay.addressed`). The one way a
+        mention is relayed (`_relay_mentions`), called by each way a turn
+        runs before its agent is: an AG-UI run (`forward`, in the request's
+        task: its ``turn``), a chat over a protocol's adapter
+        (`ChatTurn.stream`), an agent written in Python (`_code_message`).
+
+        A text with no name in it, or with its own agent's, is answered
+        from the text alone. Any other reads who its poster may mention,
+        once, before its agent is run, and the relay is handed what was
+        read. Whatever fails here leaves the session's own agent to answer,
+        as it always did: nothing more is run than the poster asked.
+
+        Parameters
+        ----------
+        text : str
+            What the person said.
+        message_id : str
+            The message's id in the conversation.
+        turn : asyncio.Task, optional
+            The task of a turn the session does not hold as its own.
+
+        Returns
+        -------
+        bool
+            True when the agents it names answer it and its own agent does not.
+        """
+        from agent_teams.mentions.relay import OWN_AGENT, addressed
+
+        try:
+            read = await addressed(self, text, request_poster(self))
+        except Exception as error:  # noqa: BLE001 - a mention never fails the turn
+            logger.warning(
+                "Session %s: who its message is for was not read: %s",
+                self.uid,
+                redact(str(error)),
+            )
+            read = OWN_AGENT
+        # A message with no id is relayed to nobody: its own agent answers it.
+        self._relay_mentions(text, message_id, turn, read)
+        return read.elsewhere and bool(message_id)
+
+    def _say_for_others(self, message_id: str) -> None:
+        """Say, in the run, that its message is for other agents alone
+        (`agent_teams.mentions.contract.FOR_OTHERS_EVENT`): what reads the
+        run knows its agent was not run, and waits for no answer of it.
+        """
+        from ag_ui.core import CustomEvent
+        from agent_teams.mentions.contract import FOR_OTHERS_EVENT
+
+        self.emit(CustomEvent(name=FOR_OTHERS_EVENT, value={"message_id": message_id}))
+
     def _relay_mentions(
         self,
         text: str,
         message_id: str,
         turn: Optional["asyncio.Task[Any]"] = None,
+        read: Any = None,
     ) -> None:
         """The agents a person's new message names run beside the turn
         (`agent_teams.mentions.relay.relay_mentions`): their answers are posted here once
-        it is over. The one way a mention is relayed, called by each way a
-        turn runs: an AG-UI run (`forward`, in the request's task: its
-        ``turn``), a chat over a protocol's adapter (`ChatTurn.stream`), an
-        agent written in Python (`_code_message`). Never fails, nor holds
-        up, the turn.
+        it is over. ``read`` is what `_for_others` read to say who the
+        message is for: who may be mentioned is not read again. Never
+        fails, nor holds up, the turn.
         """
         from agent_teams.mentions.relay import relay_mentions
 
         try:
-            relay_mentions(self, text, request_poster(self), message_id, turn=turn)
+            relay_mentions(
+                self, text, request_poster(self), message_id, turn=turn, read=read
+            )
         except Exception as error:  # noqa: BLE001 - a mention never fails the turn
             logger.warning(
                 "Session %s: its mentions were not relayed: %s",
@@ -3676,13 +3751,18 @@ class LiveSession:
 
     async def forward(
         self, body: Dict[str, Any], *, bearer: str, instructions: str = ""
-    ) -> str:
+    ) -> Optional[str]:
         """Run the agent on an AG-UI input, its events streamed: the session's
         conversation is held by the store for the run (the AG-UI adapter
         loads it, takes the client's new turn, and saves what the run added),
         so the run's messages are the new turn alone. What it answered, in
         words, is returned — for the record of a turn — and `history` is
         loaded again as the turn ends.
+
+        A person's new message that mentions only other agents is theirs to
+        answer (`_for_others`): it is kept in the conversation, the run is
+        framed with nothing in it, the agent is not run — no model is called
+        — and ``None`` is returned: no turn of the agent's to record.
 
         ``instructions`` are told to the agent for this run besides its own —
         the modes the person is in: set by the runtime, never read
@@ -3707,11 +3787,19 @@ class LiveSession:
         messages = body.get("messages") or []
         last = messages[-1] if messages else None
         if isinstance(last, Mapping) and last.get("role") == "user":
-            self._relay_mentions(
-                _text_of(last.get("content")),
-                str(last.get("id") or ""),
-                asyncio.current_task(),
-            )
+            asked = _text_of(last.get("content"))
+            if await self._for_others(
+                asked, str(last.get("id") or ""), asyncio.current_task()
+            ):
+                from ag_ui.core import RunFinishedEvent, RunStartedEvent
+
+                # Kept as the adapter would have kept it, saved and told to
+                # everybody as the turn ends (`_start_turn`).
+                self._said_by_person(asked, str(last.get("id") or ""))
+                self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
+                self._say_for_others(str(last.get("id") or ""))
+                self.emit(RunFinishedEvent(thread_id=self.uid, run_id=self._run_id))
+                return None
         persons = bearer
         bearer = self.run_token(bearer)
         raw = json.dumps(body).encode("utf-8")
@@ -4076,6 +4164,9 @@ class ChatTurn:
     before: Set[str] = field(default_factory=set)
     #: Whether the session cancelled it (`stop`): stopped, interrupted, ended.
     stopped: bool = field(default=False, init=False)
+    #: Whether its message was for other agents alone (`LiveSession._for_others`):
+    #: the adapter was not run, and no turn of the agent's is recorded.
+    for_others: bool = field(default=False, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
     #: The task the adapter's run is read in (`stream`), while it runs.
     _run: Optional["asyncio.Task[None]"] = field(default=None, init=False, repr=False)
@@ -4150,8 +4241,6 @@ class ChatTurn:
             _SAVING_ELSEWHERE.set(True)
             # What the person asked is its poster's, whatever the client said.
             enter_posting(self.author)
-            # The agents its message names run beside it (`_relay_mentions`).
-            self.live._relay_mentions(self.asked, self.run_id)
             # The run is in its session, as any turn's is (`_start_turn`):
             # what reads the run's session — its memory above all — has it,
             # on the chat's second request as on its first.
@@ -4159,9 +4248,20 @@ class ChatTurn:
             # It remembers for whoever opened the session, as any turn does.
             remember_for(self.live.opened_by, self.remembering)
             try:
-                async for chunk in body:
-                    failed = failed or _stream_error(chunk)
-                    await said.put(chunk)
+                # The agents its message names run beside it, or in its
+                # agent's place when it names only them (`_for_others`).
+                if await self.live._for_others(self.asked, self.run_id):
+                    self.for_others = True
+                    # Kept here, the adapter not run: in the store before
+                    # the turn's end loads the conversation again.
+                    self.live._said_by_person(self.asked, self.run_id)
+                    await self.live._sync()
+                    for chunk in _empty_chat_stream(_new_id()):
+                        await said.put(chunk)
+                else:
+                    async for chunk in body:
+                        failed = failed or _stream_error(chunk)
+                        await said.put(chunk)
             except asyncio.CancelledError:
                 cancelled = True
             except Exception as error:  # noqa: BLE001 - said in the turn's event, raised to the response as it was
@@ -4201,6 +4301,32 @@ class ChatTurn:
 
 #: How many chunks of a chat's stream are read ahead of the response.
 _CHAT_CHUNKS_AHEAD = 64
+
+
+def _empty_chat_stream(message_id: str) -> List[str]:
+    """A Vercel AI stream that says nothing: started, finished, done. What a
+    chat reads when its message was for other agents alone
+    (`LiveSession._for_others`): its turn ended, with no answer of the
+    session's own agent.
+    """
+    from pydantic_ai.ui.vercel_ai.response_types import (
+        DoneChunk,
+        FinishChunk,
+        StartChunk,
+    )
+
+    return [
+        f"data: {chunk.encode(_VERCEL_AI_SDK)}\n\n"
+        for chunk in (
+            StartChunk(message_id=message_id),
+            FinishChunk(finish_reason="stop"),
+            DoneChunk(),
+        )
+    ]
+
+
+#: The Vercel AI SDK version the chunks of `_empty_chat_stream` are written for.
+_VERCEL_AI_SDK = 5
 
 
 @dataclass(frozen=True)

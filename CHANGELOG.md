@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.30
+
+- **A message that mentions only other agents no longer runs the session's own agent.** `@researcher find three papers` in a session of *Notes Assistant* ran a whole turn of Notes Assistant too, which answered something like *That question is for @researcher*: one model call with the whole conversation for each such message, counted against the spend limit of an always-on agent. Now the agents a message mentions answer it; the session's own agent answers a message that mentions nobody, one that names it (alone or with others), and a plain `@word` that names no agent. A message for other agents alone is kept in the conversation and told to everybody in the session; no model is called for the session's own agent and no turn of it is recorded. Every way a turn runs does the same: an AG-UI run and the sessions API (`LiveSession.forward`), a Vercel AI chat (`ChatTurn.stream`), an agent written in Python (its `@app.message` is not given the message). See [who answers a message](https://agent-runtimes.datalayer.tech/sessions/agents).
+- **What a client reads of such a run:** `RUN_STARTED`, the custom event `team.for_others` (`{message_id}`), `RUN_FINISHED`, and no message; a Vercel AI stream that starts and finishes with no part. `agent sessions join --say` prints no `agent:` line for it, then what becomes of each agent named, as before (`RuntimePlace.say` answers `for_others`).
+- **Who may be mentioned is read once a message**, before the session's own agent is run, only when the message names somebody other than it; a message that names nobody reads nothing. When it cannot be read, the session's own agent answers and the poster is told the agents mentioned were not run.
+- `agent sessions attach` and `agent sessions wait` say the folder of their local socket to agent-teams (`Bridge.serve_waits(folder)`, `ask_waits(folder, …)`), where `wait` swapped the library's folder around its call. Needs agent-teams 1.1.16.
+
 ## 1.14.29
 
 - **Your own Claude Code, Codex or Copilot joins a session with its machine's key: no code is handed over.** Three things, none carried by hand: a key pair made on the machine the agent runs on (Ed25519, in `~/.datalayer/agent-runtimes/attached/keys/<client>.key`, readable by its person alone, never sent, printed or logged), the approval of its signed-in sponsor, and a 5-minute token bound to that key, renewed by the bridge with the key alone. The agent's config holds the session's address and nothing secret. See [your own agent in a session](https://agent-runtimes.datalayer.tech/sessions/cli#your-own-agent-in-a-session).
