@@ -54,7 +54,7 @@ import sys
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, Optional
+from typing import Any, Dict, Iterator, Mapping, Optional
 
 import typer
 from agent_teams.mentions.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
@@ -738,6 +738,42 @@ def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
     return turns, said
 
 
+def invite_state(row: Mapping[str, Any], now: Optional[float] = None) -> str:
+    """
+    Whether an invite stands, in a few words, for ``invite --list``.
+
+    Parameters
+    ----------
+    row : Mapping
+        The invite, as ai-agents lists it (`SessionInvite`).
+    now : float, optional
+        The time it is read at, epoch seconds; the clock's unsaid.
+
+    Returns
+    -------
+    str
+        ``revoked``, ``session ended``, ``expired <when>`` once its time
+        passed, else ``until <when>``.
+    """
+    import time
+    from datetime import datetime, timezone
+
+    if row.get("revoked"):
+        return "revoked"
+    if row.get("ended"):
+        return "session ended"
+    expires = str(row.get("expires") or "")
+    try:
+        ends = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+    except ValueError:
+        return f"until {expires}"
+    if ends.tzinfo is None:
+        ends = ends.replace(tzinfo=timezone.utc)
+    if ends.timestamp() <= (time.time() if now is None else now):
+        return f"expired {expires}"
+    return f"until {expires}"
+
+
 def approval_asked(asked: Dict[str, Any]) -> str:
     """
     What a sponsor is asked before a machine's key is approved, in a sentence.
@@ -1068,13 +1104,7 @@ def invite(
                 )
             for row in rows:
                 sponsor = row.get("sponsor") or {}
-                state = (
-                    "revoked"
-                    if row.get("revoked")
-                    else "session ended"
-                    if row.get("ended")
-                    else f"until {row.get('expires')}"
-                )
+                state = invite_state(row)
                 key = row.get("key") or {}
                 approved = (
                     f"approved for {key.get('label') or 'a machine'} "

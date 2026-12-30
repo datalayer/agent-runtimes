@@ -784,6 +784,59 @@ def short(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# --- the invites listed -------------------------------------------------------------------
+
+
+def test_the_list_says_an_invite_past_its_time_has_expired(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`until` is for an invite that stands: one whose time passed is said expired."""
+    from agent_runtimes.commands import session_attach
+    from agent_runtimes.commands import sessions as sessions_module
+
+    row = {
+        "uid": "01JINVITE00000000000000000",
+        "client": "codex",
+        "sponsor": {"uid": "ann", "name": "Ann"},
+        "approved": False,
+    }
+    at = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc).timestamp()
+    state = session_attach.invite_state
+    assert state({"expires": "2027-01-02T11:59:59+00:00"}, at) == (
+        "expired 2027-01-02T11:59:59+00:00"
+    )
+    assert state({"expires": "2027-01-02T11:00:00Z"}, at) == (
+        "expired 2027-01-02T11:00:00Z"
+    )
+    assert state({"expires": "2027-01-02T18:00:00+00:00"}, at) == (
+        "until 2027-01-02T18:00:00+00:00"
+    )
+    # What ended it first is what is said.
+    assert state({"expires": "2027-01-02T11:00:00Z", "revoked": True}, at) == "revoked"
+    assert state({"expires": "2027-01-02T11:00:00Z", "ended": True}, at) == (
+        "session ended"
+    )
+    assert state({"expires": "soon"}, at) == "until soon"
+
+    async def listed(token: str, address: str) -> List[Dict[str, Any]]:
+        return [
+            {**row, "expires": "2020-01-02T18:00:00+00:00"},
+            {
+                **row,
+                "uid": "01JINVITE00000000000000001",
+                "expires": "2999-01-02T18:00:00+00:00",
+            },
+        ]
+
+    monkeypatch.setattr(invites, "invites", listed)
+    monkeypatch.setattr(sessions_module, "_token", lambda: "tok")
+    said = CliRunner().invoke(sessions_module.app, ["invite", ADDRESS, "--list"])
+    assert said.exit_code == 0, said.stderr
+    past, standing = said.stdout.splitlines()
+    assert past.endswith("expired 2020-01-02T18:00:00+00:00") and "until" not in past
+    assert standing.endswith("until 2999-01-02T18:00:00+00:00")
+
+
 # --- the bridge's local socket, in a short folder of the user's own ---------------------
 
 
