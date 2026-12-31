@@ -131,7 +131,7 @@ sees. It is not kept in the session.
 | *@claude-code is not attached now: it was not run.* | That agent is away. Nothing is held for it: mention it again once its person started it. |
 | *@claude-code is not attached now, or has too many mentions waiting: try again later.* | It left as you posted, or four mentions are already with it. |
 | *@writer was not run: one message runs at most 3 agents.* | Send it in another message. |
-| *The agents you mention were not run: …* | Datalayer could not be asked, or you are not signed in. |
+| *The agents you mention were not run: …* | Who may be mentioned was not read: Datalayer refused (its own sentence follows, a scope your sign-in lacks for instance), could not be asked, or you are not signed in. Nobody was run, the session's own agent no more than another: fix what the sentence says and send the message again. |
 
 ## Attach Claude Code, Codex or Copilot
 
@@ -282,7 +282,7 @@ the session, never on the agent's machine.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}]}`. 403 for somebody who only reads the session, or whom the team tools refuse (their sentence); 401 with no sign-in; 503 when the Datalayer MCP server is not reached; 502 when it answers a member with no `emoji` or `same_account` (a server older than agent-teams 1.1.24). |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}]}`. 403 for somebody who only reads the session, or whom the Datalayer MCP server refuses, by a tool or for the request itself (its sentence); 401 with no sign-in; 503 only when the Datalayer MCP server is not reached or does not answer in time; 502 when it answers a member with no `emoji` or `same_account` (a server older than agent-teams 1.1.24). |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached agent out of a session now (its person, or the agent's owner). |
 | `POST /api/v1/agents/{agent_uid}/team/turns` | One turn of an agent team, told to the agent's runtime by AI Agents with a mention token: `{session, mode, request_id, message_id, text, context, context_id, deadline}`. Answered at once (202, `{started, session}`); the runtime runs the turn and posts its answer at the Datalayer MCP server with `team_reply`, signed in with its own key. Team mode continues the agent's own session (`context_id`); session mode rebuilds the turn from `context` and `text` and keeps nothing after. A refusal is one sentence, with its status. |
 
@@ -291,7 +291,12 @@ message of the session's own agent, whose model is not called. Between the
 two it says the AG-UI custom event `team.for_others`, with
 `{message_id: <the message's id>}`; a Vercel AI chat is answered a stream
 that starts and finishes with no part. When who may be mentioned cannot be
-read, the session's own agent answers, as for a message that mentions nobody.
+read, a message that says an `@name` runs nobody: no model is called, and
+its poster alone is told what failed, as the server said it. Only where
+there is no team to name anybody in (nobody signed in, or a session the
+team tools do not know) does the session's own agent answer, as it does a
+plain `@word`. A message that mentions nobody is answered by the session's
+own agent, nothing read.
 
 On the session's ui socket, a mentioned agent at work is the `meta` op
 `agent_working` (`null` once it is done), and a mention handed to an attached

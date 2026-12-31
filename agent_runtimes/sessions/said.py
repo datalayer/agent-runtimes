@@ -60,6 +60,11 @@ UI_WS_PROTOCOL = "reactor.ui.v1"
 #: runtime).
 SAID_KEY = "said"
 
+#: What a poster is told of an agent that was run and has not answered yet
+#: (`sessions.team_sends`): the one sentence told to them alone that is no
+#: refusal.
+NOT_YET = "has not answered yet"
+
 #: The key of a ``meta`` op's body that carries who is in the session
 #: (`sessions.presence.PRESENCE_KEY`).
 PRESENCE_KEY = "presence"
@@ -331,6 +336,27 @@ class MentionsFollowed:
         return said_line(body, self.me), False
 
 
+def not_run(body: Any) -> bool:
+    """Whether a body the socket yields tells its reader alone that an agent
+    they named was not run: a sentence for them alone (`ONLY_FOR`) that does
+    not say the agent is still to answer (`NOT_YET`).
+
+    Parameters
+    ----------
+    body : Any
+        What `listen` yields.
+
+    Returns
+    -------
+    bool
+        True for a refusal.
+    """
+    if not (isinstance(body, Mapping) and body.get(ONLY_FOR)):
+        return False
+    said = body.get(SAID_KEY)
+    return isinstance(said, Mapping) and NOT_YET not in str(said.get("content") or "")
+
+
 def said_record(body: Mapping[str, Any]) -> Dict[str, Any]:
     """A said op as the ``json`` and ``yaml`` outputs print it: the message
     and who posted the turn, its author as the runtime stamped it.
@@ -520,6 +546,7 @@ async def listen(
 
 __all__ = [
     "AGENT_MARK",
+    "NOT_YET",
     "PRESENCE_KEY",
     "SAID_KEY",
     "SaidRefused",

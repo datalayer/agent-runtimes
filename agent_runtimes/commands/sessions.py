@@ -1324,7 +1324,7 @@ def await_mentions(
     *,
     quiet_s: float = MENTION_QUIET_S,
     limit_s: Optional[float] = None,
-) -> None:
+) -> int:
     """Print what becomes of the agents a posted message names, until each
     answered or was refused (`sessions.said.MentionsFollowed`): an agent at
     work in a quiet line, its answer, and why one was not run, as the
@@ -1336,11 +1336,21 @@ def await_mentions(
     message's task, told on the same socket, says who has to answer
     (`_waits_line`), printed once for each agent. Nothing is read at the MCP
     server for it.
+
+    Returns
+    -------
+    int
+        How many times the poster was told an agent was not run
+        (`sessions.said.not_run`).
     """
     import queue
     import time
 
     from agent_teams.mentions.contract import MENTION_DEADLINE_S
+
+    from agent_runtimes.sessions.said import not_run
+
+    refused = 0
 
     limit = float(MENTION_DEADLINE_S if limit_s is None else limit_s)
     started = last = time.monotonic()
@@ -1367,6 +1377,7 @@ def await_mentions(
             waiting[uid] = waits
             last = time.monotonic()
             console.print(waits, markup=False, highlight=False)
+        refused += not_run(body)
         line, quiet = followed.heard(body)
         if line:
             last = time.monotonic()
@@ -1382,6 +1393,7 @@ def await_mentions(
             markup=False,
             highlight=False,
         )
+    return refused
 
 
 #: How long `agent sessions join --say` waits, after the agent's answer, for
@@ -1400,19 +1412,26 @@ def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
     return [name for name in named_in(text) if name not in listed]
 
 
-def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> None:
+def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> int:
     """Print why a name on no list was not run (`unlisted_names`): the
     sentences told to the poster alone on the session's socket, heard since
     the post. Waits ``quiet_s`` for one at most, and says nothing else of
     what the socket yields.
+
+    Returns
+    -------
+    int
+        How many times the poster was told an agent was not run
+        (`sessions.said.not_run`).
     """
     import queue
     import time
 
     from agent_teams.mentions.contract import ONLY_FOR
 
-    from agent_runtimes.sessions.said import said_line
+    from agent_runtimes.sessions.said import not_run, said_line
 
+    refused = 0
     last = time.monotonic()
     while time.monotonic() - last <= quiet_s:
         try:
@@ -1421,13 +1440,15 @@ def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> 
             continue
         if isinstance(body, Exception):
             errors.print(str(body), markup=False, highlight=False)
-            return
+            return refused
         if not (isinstance(body, Mapping) and body.get(ONLY_FOR)):
             continue
+        refused += not_run(body)
         line = said_line(dict(body), me)
         if line:
             last = time.monotonic()
             console.print(line, markup=False, highlight=False)
+    return refused
 
 
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
@@ -2894,7 +2915,8 @@ def join(
     names other agents (`@name`) then prints what becomes of each, as the
     session tells it: a quiet line while it works, its answer, or why it
     was not run; it ends once each answered or was refused, and says on
-    standard error which one no word came of. In a terminal
+    standard error which one no word came of. Exits 1 when a named agent
+    was not run, once every --say is posted. In a terminal
     with no --say, asks for each message until an empty line, and prints
     what the others in the session say as they say it — each person's
     message led by their emoji (else their handle) — and the agent's answers
@@ -2992,9 +3014,9 @@ def join(
         heard, ready = hear_said(place.base, token, session_uid)
         ready.wait(5)
 
-    def post(
-        text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()
-    ) -> None:
+    def post(text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()) -> int:
+        # How many times the poster was told an agent they named was not run.
+        refused = 0
         answered = _run(place.say(text, session_uid=session_uid))
         if answered["status"] == "failed":
             raise SessionsRefused(
@@ -3007,13 +3029,13 @@ def join(
         if mentioned and heard is not None:
             from agent_runtimes.sessions.said import MentionsFollowed, uid_of_token
 
-            await_mentions(
+            refused = await_mentions(
                 heard, MentionsFollowed(mentioned, uid_of_token(token)), address
             )
         elif away and heard is not None:
             from agent_runtimes.sessions.said import uid_of_token
 
-            told_refusals(heard, uid_of_token(token))
+            refused = told_refusals(heard, uid_of_token(token))
         if answered.get("goes_without"):
             # The turn's stream said it: the runtime left them out of this turn.
             from agent_runtimes.commands.ask import _without
@@ -3027,12 +3049,17 @@ def join(
             console.print(
                 "The agent asks something: answer it with --say.", markup=False
             )
+        return refused
 
     try:
         if in_my_name:
             let_act_in_session(place, address.rpartition(":")[2], token)
-        for at, text in enumerate(say):
-            post(text, named[at], unlisted[at])
+        not_run = sum(
+            [post(text, named[at], unlisted[at]) for at, text in enumerate(say)]
+        )
+        if not_run:
+            # Each --say was posted; a script reads that a named agent was not run.
+            raise typer.Exit(1)
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
         ask = None
@@ -3435,6 +3462,61 @@ def request_state(
         "cancelled",
     ):
         raise typer.Exit(1)
+
+
+@app.command(name="stop")
+def stop(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    wake_ups: bool = typer.Option(
+        False,
+        "--wake-ups",
+        help="End the wake-ups pending in the session too.",
+    ),
+) -> None:
+    """Stop the chains running in a session of an agent team, on purpose.
+
+    One call of the MCP server (`team_stop`), as yourself: anybody who
+    writes in the session stops its chains. A message not started yet is
+    refused; a turn that is running finishes, and asks nobody further. A
+    new message stops nothing. With --wake-ups, the wake-ups pending in the
+    session are ended with them.
+    """
+    from agent_runtimes.commands.session_board import first_of, with_team
+
+    async def go(client: Any) -> Dict[str, Any]:
+        return first_of(
+            await client.call("team_stop", session=address, wake_ups=wake_ups)
+        )
+
+    try:
+        answered = with_team(go)
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    console.print(stop_line(answered, wake_ups), markup=False, highlight=False)
+
+
+def stop_line(answered: Mapping[str, Any], wake_ups: bool = False) -> str:
+    """Say what ``team_stop`` answered in a line: the chains stopped, and
+    the wake-ups ended when they were asked for.
+    """
+    stopped = int(answered.get("stopped") or 0)
+    said = (
+        f"Stopped {stopped} chain{'s' if stopped != 1 else ''}: a turn that is "
+        "running finishes, and asks nobody further."
+        if stopped
+        else "No chain was running in this session."
+    )
+    if wake_ups:
+        ended = int(answered.get("wake_ups") or 0)
+        said += (
+            f" Ended {ended} wake-up{'s' if ended != 1 else ''}."
+            if ended
+            else " No wake-up was pending."
+        )
+    return said
 
 
 # Your own agent in a session: `agent sessions invite | attach | wait`.

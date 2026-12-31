@@ -3738,8 +3738,9 @@ class LiveSession:
         A text with no name in it, or with its own agent's, is answered
         from the text alone. Any other reads the session's members, once,
         before its agent is run, and the send is handed what was read.
-        Whatever fails here leaves the session's own agent to answer, as it
-        always did: nothing more is run than the poster asked.
+        When the members are not read, nobody is run: no model turn is
+        spent on a message that names agents, and its poster alone is told
+        what failed (`team_sends.addressed`).
 
         Once a message of the session named somebody, its own agent is told
         what it is typed as with each turn (`sessions.capability.tell_team`),
