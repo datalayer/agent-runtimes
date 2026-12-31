@@ -264,6 +264,7 @@ describe('the activity feed', () => {
                   agentspec_uid: 'app-1',
                   version: 3,
                   state: 'paused',
+                  mode: 'team',
                   agent: 'web-investigator',
                   harness: '',
                   title: 'Three sources',

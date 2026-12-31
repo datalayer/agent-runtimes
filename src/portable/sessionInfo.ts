@@ -29,17 +29,22 @@
 export const SESSION_MODES = ['team', 'session'] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
-/** The mode of a session created with none said. */
+/**
+ * The mode of a session a person creates choosing none (*New*, a dialog's
+ * default): never a way to read an answer.
+ */
 export const DEFAULT_SESSION_MODE: SessionMode = 'team';
 
 /**
- * A mode as a runtime or ai-agents said it (`mode`): the one place where a
- * session answered with no mode is read as `team`. A sentence for a mode
- * that is none.
+ * A mode as a runtime or ai-agents said it (`mode`): every session answer
+ * says one. A sentence for an answer that says none, and for a mode that is
+ * none.
  */
 export function modeOf(value: unknown): SessionMode {
   if (value === undefined || value === null || value === '') {
-    return DEFAULT_SESSION_MODE;
+    throw new Error(
+      'A session says its mode (team or session); this one says none.',
+    );
   }
   if (!(SESSION_MODES as readonly unknown[]).includes(value)) {
     throw new Error(

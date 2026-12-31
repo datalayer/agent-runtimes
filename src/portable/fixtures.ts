@@ -171,6 +171,7 @@ export function activityFixture(): Record<string, unknown> {
         opened_by: 'o-1',
         woken_by: '',
         state: 'ended',
+        mode: 'team',
         agent: 'inbox-triage',
         harness: '',
         name: 'The inbox, Thursday',

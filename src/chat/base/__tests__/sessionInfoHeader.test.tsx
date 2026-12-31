@@ -194,6 +194,7 @@ describe('SessionInfoPanel', () => {
       session_uid: 'B',
       name: 'Invoices',
       state: 'open',
+      mode: 'team',
       agent: { name: 'Accountant' },
       runs_as: { uid: 'org-1', handle: 'pharmacie', name: '' },
       person: { uid: 'ada', name: 'Ada' },
@@ -242,7 +243,7 @@ describe('SessionInfoPanel', () => {
     expect(screen.getByText('ai-agents-env')).toBeTruthy();
     expect(screen.getByText('Collaborators')).toBeTruthy();
     expect(screen.queryByText('People')).toBeNull();
-    // Its mode, from the same read: team when the answer says none.
+    // Its mode, from the same read.
     expect(
       document
         .querySelector('[data-session-info] [data-session-mode]')
@@ -331,6 +332,7 @@ describe('SessionInfoButton', () => {
       session_uid: 'B',
       name,
       state: 'open',
+      mode: 'team',
       agent: { name: 'Accountant' },
       runs_as: { uid: 'org-1', handle: 'pharmacie', name: '' },
       person: { uid: 'ada', name: 'Ada' },

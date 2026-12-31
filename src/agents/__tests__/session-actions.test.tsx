@@ -58,6 +58,7 @@ import { sessionRowOf } from '../../portable/activity';
 const SESSION: SessionFacts = sessionRowOf({
   uid: 'e67a52b2',
   state: 'open',
+  mode: 'team',
   turn: 'idle',
   held: true,
   agent: 'shield-mvp-claude-code',
@@ -302,6 +303,7 @@ describe('the agent.session.action point', () => {
     const cloned = sessionRowOf({
       uid: 'c1a9f0e3',
       state: 'paused',
+      mode: 'team',
       turn: 'idle',
       held: false,
       agent: 'shield-mvp-claude-code',

@@ -42,6 +42,7 @@ const session = (uid: string, lastActivityAt: string, state = 'open') => ({
   scope: 'ada',
   title: '',
   state,
+  mode: 'team',
   turns: 1,
   usage: {},
   opened_at: lastActivityAt,

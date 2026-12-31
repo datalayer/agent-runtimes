@@ -41,6 +41,7 @@ const ROW = {
   scope: '01jq',
   name: 'Tea',
   state: 'open',
+  mode: 'team',
   turns: 2,
   usage: { requests: 2, input_tokens: 40 },
   opened_at: '2026-12-02T10:00:00Z',
@@ -155,7 +156,10 @@ describe('what the runtime answers', () => {
     expect(agentSessionInfoOf({ ...ROW, address: undefined }).address).toBe(
       `${AGENT}:${SESSION}`,
     );
-    // Its mode as the runtime says it; a sentence for one that is none.
+    // Its mode as the runtime says it; a sentence for none, and for one that is none.
+    expect(() => agentSessionInfoOf({ ...ROW, mode: undefined })).toThrow(
+      'A session says its mode (team or session); this one says none.',
+    );
     expect(agentSessionInfoOf({ ...ROW, mode: 'session' }).mode).toBe(
       'session',
     );
@@ -628,6 +632,7 @@ describe('the platform’s ended sessions', () => {
             agent_uid: AGENT,
             session_uid: SESSION,
             state: 'ended',
+            mode: 'team',
             agent: 'assistant',
             agent_spec_id: 'assistant',
             agentspec_uid: '',

@@ -36,6 +36,7 @@ const answered = {
   session_uid: '01MAX83WY06HMY05DK5HVNFQJS',
   name: 'Invoices of December',
   state: 'open',
+  mode: 'team',
   agent: {
     agentspec_uid: 'spec',
     spec_id: 'accountant',
@@ -112,14 +113,16 @@ const answered = {
 };
 
 describe('a session’s mode', () => {
-  it('is team or session, team when the answer says none, and a sentence for another', () => {
+  it('is team or session, and a sentence for an answer that says none or another', () => {
     expect(SESSION_MODES).toEqual(['team', 'session']);
     expect(DEFAULT_SESSION_MODE).toBe('team');
     expect(modeOf('team')).toBe('team');
     expect(modeOf('session')).toBe('session');
-    expect(modeOf(undefined)).toBe('team');
-    expect(modeOf(null)).toBe('team');
-    expect(modeOf('')).toBe('team');
+    for (const none of [undefined, null, '']) {
+      expect(() => modeOf(none)).toThrow(
+        'A session says its mode (team or session); this one says none.',
+      );
+    }
     expect(() => modeOf('shared')).toThrow(
       /A session's mode is one of team, session, not "shared"/,
     );
@@ -137,10 +140,13 @@ describe('a session’s mode', () => {
     expect(Object.keys(SESSION_MODE_WORDS)).toEqual([...SESSION_MODES]);
   });
 
-  it('rides on the session’s information, read as team when unsaid', () => {
+  it('rides on the session’s information, which is refused when it says none', () => {
     expect(sessionInfoOf(answered).mode).toBe('team');
     expect(sessionInfoOf({ ...answered, mode: 'session' }).mode).toBe(
       'session',
+    );
+    expect(() => sessionInfoOf({ ...answered, mode: undefined })).toThrow(
+      /this one says none/,
     );
     expect(() => sessionInfoOf({ ...answered, mode: 'solo' })).toThrow(
       /A session's mode is one of/,
