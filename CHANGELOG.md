@@ -7,6 +7,20 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.37
+
+- **A turn posted from one line goes on after its poster left.** `agent sessions join --say` and `agent runtimes say` ask that the turn goes on (`goes_on` on the post): it is no longer cancelled when the command's connection ends or times out, and what the agent says is kept in the session. A visitor's turn never goes on, and Stop ends it as before. A timeout says so, in one sentence that names `agent sessions show` and `agent approvals ls`.
+- **A held call is said while the turn runs.** `agent sessions join --say` prints `<tool> waits on your approval: agent approvals approve <id>` as soon as a call of the turn waits. `agent mcp call` on a held call says in one sentence that it waits, and names `agent approvals ls` (exit 3).
+- **An agent shared with you is opened from the CLI.** `agent --connect <uid>` and `agent sessions new <uid>` open a session of yours on an agent shared with you, reached through its address. A runtime that serves a deployment opens a session of it for a request that names none.
+- **`agent sessions import <agent uid> <file>` takes a cloud agent.**
+- **A paused session says how it is resumed.** `agent sessions join` of a session Datalayer lists as paused answers `agent sessions resume <address>`.
+- **`agent sessions ls` is faster and says whose its local rows are.** The catalogue's names are read one file at a time (7.5 s to 3.5 s measured). The local sessions are this machine's, whoever is signed in: the listing says so.
+- **`agent approvals watch` writes each line as it comes** when piped or sent to a file.
+- **An always-on agent waiting on its limit reads `waiting`** in `agent ls`, `agent get`, `agent runtimes ls` and `agent runtimes get`.
+- **`agent rm` reads a delete that was not confirmed once**, and no longer prints an empty reason. Given the uid of an agent already deleted whose deployment is still listed, it takes that deployment down and frees its address.
+- **`agent specs deploy --spend-limit` says which settings changed.**
+- **Mentions.** A mention that names nobody is said once, after the post. An invited agent of the same person reads `same_account` true.
+
 ## 1.14.36
 
 - **An agent calls its team tools.** Every call of a team tool (`team_reply`, `team_ask`, `team_board_add`…) failed its turn with *Nobody has said what `team_reply` does*: the toolset the runtime holds for its agent (`datalayer-teams`) was classed nowhere and belongs to no connection. Its tools are classed in the catalogue (agentspecs 0.5.56: the readers read, the others write, none sends), given to the agent whatever it connects to, and done without asking in the agent's own team, with nobody present too; a rule that names the tool decides that tool, a rule a person adds to a running session still asks before one that writes, and an organization's Shield document hears the call as a read or a write. A team tool that reaches the rules under its bare name is decided the same. See [Agents in a session](https://agent-runtimes.datalayer.tech/sessions/agents#a-turn-of-an-agent-team).
