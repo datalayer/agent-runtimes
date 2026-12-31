@@ -6,7 +6,7 @@
 Claude Code, Codex and OpenCode run in a runtime as harness agents
 (`adapters.acp_agent.ACPAgent`, over ACP): made by the same create route,
 with sessions of their own. A mention is handed over with a mention token
-ai-agents signs for an agent's deployment (`agent_teams.mentions.a2a`), and
+ai-agents signs for an agent's deployment (`agent_teams.mentions.turns`), and
 the session it opens runs as that deployment. A harness agent made on a
 runtime with ``--harness`` is no deployment: a mention token for it, valid
 as it is, is answered that no such agent is here, and nothing runs. A
@@ -23,8 +23,8 @@ from typing import Any, Dict, Iterator, List
 
 import pytest
 from agent_teams.mentions import relay
-from agent_teams.mentions.a2a import mention_call
 from agent_teams.mentions.tokens import Poster
+from agent_teams.mentions.turns import turn_call
 from fastapi.testclient import TestClient
 
 from agent_runtimes.adapters.acp_agent import WORKSPACE_VARIABLE, ACPAgent
@@ -114,24 +114,19 @@ def test_a_hosted_native_agent_never_deployed_takes_no_mention_over_a2a(
         yield {}  # pragma: no cover - never handed
 
     relay.use(hand_off=hand_off)
-    sent = mention_call(
+    sent = turn_call(
         ring.sign,
         agent_uid=coder,
         session=live.address,
+        mode="team",
+        request_id="r-harness-1",
         message_id="m-harness-1",
         text=f"From Ada in session {live.address}: @{CODER} hello",
         poster=Poster(uid="ada", name="Ada", handle="ada"),
-        agent_runs_as={"kind": "user", "handle": "ada"},
         runs_as="ada",
         verified=True,
     )
-    turn = {
-        "session": live.address,
-        "mode": "team",
-        "request_id": "r-harness-1",
-        "message_id": "m-harness-1",
-        "text": f"From Ada in session {live.address}: @{CODER} hello",
-    }
+    turn = sent.body
     held = set(held_sessions._SESSIONS)
     # ai-agents sends it from another machine: not the machine itself.
     machine = hosted._transport.client

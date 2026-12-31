@@ -11,7 +11,8 @@ and reads its answer in the response: it **tells** the runtime one turn, and
 the runtime answers at the MCP server.
 
 **The turn, told** (``POST {api}/agents/{agent_uid}/team/turns``, `TURNS_PATH`).
-ai-agents sends what the turn needs and nothing is asked back:
+ai-agents sends what the turn needs (`agent_teams.mentions.turns.TeamTurn`)
+and nothing is asked back:
 
 - ``session`` and ``mode``: where the message was sent, in which mode;
 - ``request_id``: what ``team_reply`` answers; ``message_id``: the message;
@@ -24,9 +25,13 @@ ai-agents sends what the turn needs and nothing is asked back:
   platform, which posts a late answer with a notice. It is not said to the
   agent, so a turn told again reads the same.
 
-Its one credential is the mention token ai-agents signs for this agent, this
-session, this message and this text (`agent_teams.mentions.tokens`),
-verified here with ai-agents' published keys: no call per turn. A person's
+Its one credential is the mention token ai-agents signs for this agent and
+the whole of this turn (`agent_teams.mentions.tokens`): the session as the
+token says it (upper case), the message, the request, the mode, the text,
+the context, the session to continue and the deadline. It is verified here
+with ai-agents' published keys, and the turn told is the one that was signed
+or nothing runs (`agent_teams.mentions.turns.signs`: one field changed,
+added or taken out on the way is refused, 401): no call per turn. A person's
 sign-in, the runtime's own token and the pod's secret are refused as any
 text that is no mention token. A token presented twice runs nothing (409),
 and a turn told again under a new token is answered the turn it was.
@@ -82,7 +87,13 @@ import logging
 import re
 from typing import Any, AsyncIterator, Dict, List, Set, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field
+from agent_teams.mentions.contract import MODES, TURNS_PATH
+from agent_teams.mentions.turns import (
+    CONTEXT_ID_IN_SESSION_MODE,
+    CONTEXT_IN_TEAM_MODE,
+    TeamTurn,
+    signs,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,16 +106,6 @@ __all__ = [
     "take",
     "use_client",
 ]
-
-#: Where the platform tells an agent's runtime one turn, under the API prefix.
-TURNS_PATH = "/agents/{agent_uid}/team/turns"
-
-#: The two modes of a session.
-MODES = ("team", "session")
-
-#: The longest text and context a turn is told with, in characters.
-MAX_TEXT = 32000
-MAX_CONTEXT = 200000
 
 #: The longest answer posted: what the MCP server takes.
 MAX_ANSWER = 8000
@@ -128,54 +129,13 @@ NO_TOKEN = (
     "A turn is told with a mention token signed by ai-agents: none was presented."
 )
 OTHER_TURN = "The mention token was signed for another turn than the one told."
-OTHER_TEXT = "The mention token was signed for another text."
 TWICE = "This mention token was presented already: a turn runs once."
 NOT_SIGNED_IN = (
     "This runtime runs no agent of the platform's: it has no key to answer in a "
     "team with, so no turn is started."
 )
-CONTEXT_IN_TEAM_MODE = (
-    "A turn carries a context in session mode alone: in team mode an agent's "
-    "context is its own session."
-)
 FAILED = "I could not answer this message: my turn failed ({why})."
 NOTHING = "I could not answer this message: my turn ended with nothing to say."
-
-
-class TeamTurn(BaseModel):
-    """
-    One turn, as the platform tells it.
-
-    Attributes
-    ----------
-    session : str
-        The session the message was sent in, ``<AGENT_ULID>:<SESSION_ULID>``.
-    mode : str
-        ``team`` or ``session``.
-    request_id : str
-        What ``team_reply`` answers.
-    message_id : str
-        The message of the session.
-    text : str
-        The message, quoted under its provenance header.
-    context : str
-        Session mode: what the agent has not read of the session.
-    context_id : str
-        Team mode: the agent's own session to continue, ``""`` to open one.
-    deadline : float
-        When its answer is late, in epoch seconds; 0 for none said.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    session: str = Field(min_length=1, max_length=64)
-    mode: str = Field(pattern="^(team|session)$")
-    request_id: str = Field(min_length=1, max_length=128)
-    message_id: str = Field(min_length=1, max_length=128)
-    text: str = Field(min_length=1, max_length=MAX_TEXT)
-    context: str = Field(default="", max_length=MAX_CONTEXT)
-    context_id: str = Field(default="", max_length=64)
-    deadline: float = 0.0
 
 
 # --- what answers ------------------------------------------------------------------------------
@@ -719,17 +679,15 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     )
 
     mention = await _presented(agent_uid, request)
-    if (
-        mention.session != turn.session.strip().upper()
-        or mention.message_id != turn.message_id
-    ):
+    if not signs(mention, turn):
+        # Every field of the turn is the one that was signed, or nothing runs.
         raise HTTPException(status_code=401, detail=OTHER_TURN)
-    if not mention.says(turn.text):
-        raise HTTPException(status_code=401, detail=OTHER_TEXT)
     whole = turn.mode == "session"
     if turn.context and not whole:
         raise HTTPException(status_code=422, detail=CONTEXT_IN_TEAM_MODE)
-    context_id = "" if whole else turn.context_id.strip().upper()
+    if turn.context_id and whole:
+        raise HTTPException(status_code=422, detail=CONTEXT_ID_IN_SESSION_MODE)
+    context_id = turn.context_id
     if context_id and not _ULID.fullmatch(context_id):
         raise HTTPException(
             status_code=422,
