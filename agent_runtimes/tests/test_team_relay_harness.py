@@ -145,7 +145,10 @@ def test_a_hosted_native_agent_never_deployed_takes_no_mention_over_a2a(
     finally:
         hosted._transport.client = machine
     assert refused.status_code == 404, refused.text
-    assert refused.json()["detail"] == f"No agent {coder} is on this runtime."
+    # It is on this runtime, a machine's own, and serves no deployment: said so.
+    assert refused.json()["detail"].startswith(
+        f"The agent {coder} serves no deployment on this runtime"
+    )
     assert signed_in.status_code == 401, signed_in.text
     # No session was opened, and nothing was relayed.
     assert set(held_sessions._SESSIONS) == held
