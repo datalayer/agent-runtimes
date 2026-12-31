@@ -80,6 +80,7 @@ from agent_runtimes.agents.plugins import (
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
 from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
+from agent_runtimes.sessions.shared import SHARED_TO_READ
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
 
@@ -2116,13 +2117,6 @@ async def _may_drive(
     return False
 
 
-#: Said to somebody a session is shared with to read, who posts in it.
-SHARED_TO_READ = (
-    "This session is shared with you to read: you post nothing in it. "
-    "Ask its person or the agent's owner to share it with you to write in."
-)
-
-
 def _shared_writes(address: str, caller: Caller) -> bool:
     """Whether a session shared with a caller is shared to be written in, as
     the platform's last answer still trusted says it (`_standing` just
@@ -2940,28 +2934,55 @@ async def _opened(
 # token for the turn: the session holds no sign-in of the poster.
 
 
+#: Why a mention of an agent that serves no deployment, or names no person, runs nothing.
+MENTION_AS_DEPLOYED = (
+    "A mention runs an agent as it is deployed, for the person who posted it."
+)
+#: Why a mention of an agent with no deployment by anybody but its owner runs nothing.
+MENTION_OF_ITS_OWNER = (
+    "This agent serves no deployment: it runs on its owner's runtime, as its "
+    "owner, and takes its owner's mention alone. Deployed, it takes a mention "
+    "of whoever its owner lets in."
+)
+
+
 async def _mentioned_acts_as(
     instance: Mapping[str, Any], poster: Caller
 ) -> Dict[str, str]:
-    """In whose name a mention's session runs: the deployment's principal.
+    """In whose name a mention's session runs: the deployment's principal,
+    or, for an agent that serves no deployment, its owner.
 
     ai-agents checked that the poster may open the agent before it signed
     the mention, so nothing is asked again here. The principal's token is
     the one this runtime holds; nothing of the poster's stands in for it.
+
+    An agent that serves no deployment has no principal: its owner runs it
+    as an agent (``agent run``) on a runtime of theirs, and it runs as that
+    person, metered on the token this runtime was given for them. So it
+    takes the mention of this runtime's owner alone
+    (`callers.runtime_owner_uid`, read here: nothing is asked), and never a
+    Preview's, which runs with its person's token narrowed to its grants:
+    a mention carries no token of its poster's.
     """
+    from agent_runtimes.agents.callers import runtime_owner_uid
     from agent_runtimes.agents.principal import (
         PrincipalTokenMissing,
         deployment_of,
         ensure_principal_token,
     )
+    from agent_runtimes.agents.session_kinds import session_kind
     from agent_runtimes.agents.sessions import SessionRefused
 
     deployment = deployment_of(instance)
-    if not deployment or poster.kind != "person" or not poster.uid:
-        raise HTTPException(
-            status_code=403,
-            detail="A mention runs an agent as it is deployed, for the person who posted it.",
-        )
+    if poster.kind != "person" or not poster.uid:
+        raise HTTPException(status_code=403, detail=MENTION_AS_DEPLOYED)
+    if not deployment:
+        if session_kind(instance.get("agentspec_uid")) != "runtime-agent":
+            raise HTTPException(status_code=403, detail=MENTION_AS_DEPLOYED)
+        owner = runtime_owner_uid()
+        if not owner or owner != poster.uid:
+            raise HTTPException(status_code=403, detail=MENTION_OF_ITS_OWNER)
+        return _in_the_name_of(instance, poster)
     try:
         await ensure_principal_token(deployment, None)
     except PrincipalTokenMissing as missing:
@@ -3008,7 +3029,8 @@ async def open_mentioned(
     Parameters
     ----------
     agent_uid : str
-        The agent mentioned, a deployment this runtime serves.
+        The agent mentioned: a deployment this runtime serves, or the agent
+        its owner runs here with no deployment.
     body : StartSessionRequest
         The opening: the mention as its opener, its turn's id.
     request : Request
@@ -3027,8 +3049,8 @@ async def open_mentioned(
     Raises
     ------
     HTTPException
-        When the agent is not here, is not deployed, or holds no token of
-        its principal.
+        When the agent is not here, holds no token of its principal, or
+        serves no deployment and is mentioned by another than its owner.
     """
     from agent_runtimes.agents.sessions import SessionRefused, session_app
 

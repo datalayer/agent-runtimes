@@ -1126,3 +1126,74 @@ def test_join_say_exits_1_when_a_named_agent_was_not_run(
     assert [
         line for line in joined.output.splitlines() if line.startswith("agent: Heard")
     ][-1].endswith("Go on")
+
+
+def test_join_say_says_an_at_word_that_names_nobody_before_it_posts(
+    relayed: Team,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent sessions join --say "@word …"` whose word is on no list of who
+    may be named: said in one line from the list already read, before the
+    message is posted as written; the session's own agent answers, exit 0.
+    A list that was not read says its refusal once, and no name is said to
+    be nobody's."""
+    import queue
+    import threading
+    from concurrent.futures import Future
+
+    from typer.testing import CliRunner
+
+    from agent_runtimes.chat.mentions import MentionsRefused
+    from agent_runtimes.commands import sessions as command
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-join-nobody")
+    place = RuntimePlace(
+        base="http://testserver",
+        agent_uid=agent_uid_of("notes-assistant"),
+        headers=as_("bob"),
+        client=remote,
+    )
+    listed: "Future[List[Any]]" = Future()
+    listed.set_result(
+        [{"agent_uid": "01JRESEARCHER0000000000000", "mention": "@researcher"}]
+    )
+    reads: List[Any] = []
+
+    def later(*a: Any, **k: Any) -> Any:
+        reads.append(a)
+        return listed
+
+    ready = threading.Event()
+    ready.set()
+    monkeypatch.setattr(command, "_token", lambda: "bob")
+    monkeypatch.setattr(command, "reached_session", lambda *a, **k: (place, None))
+    monkeypatch.setattr(command, "_mentionable_later", later)
+    monkeypatch.setattr(command, "hear_said", lambda *a, **k: (queue.Queue(), ready))
+    monkeypatch.setattr(command, "UNLISTED_QUIET_S", 0.1)
+    before = len(owned.models["notes-assistant"].prompts)
+    joined = CliRunner().invoke(
+        command.app, ["join", live.address, "--say", "@reseacher normalize this"]
+    )
+    assert joined.exit_code == 0, joined.output
+    line = command.NAMES_NO_OTHER.format(name="reseacher")
+    said = " ".join(joined.output.split())
+    assert said.count(line) == 1
+    # Said before the post: the answer of the session's own agent comes after.
+    assert said.index(line) < said.rindex("agent: Heard")
+    assert len(owned.models["notes-assistant"].prompts) == before + 1
+    # The list was read once, for the mentions: nothing more for this line.
+    assert len(reads) == 1
+
+    refused: "Future[List[Any]]" = Future()
+    refused.set_exception(MentionsRefused("team_members needs the scope [teams:read]."))
+    listed = refused
+    again = CliRunner().invoke(
+        command.app, ["join", live.address, "--say", "@reseacher normalize this"]
+    )
+    said = " ".join(again.output.split())
+    assert said.count("team_members needs the scope [teams:read].") == 1
+    assert "names no other agent" not in said

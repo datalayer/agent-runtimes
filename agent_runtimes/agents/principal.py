@@ -131,6 +131,7 @@ __all__ = [
     "kernel_holds_owner_secrets",
     "launched_app",
     "launched_ai_agents_url",
+    "launched_agent",
     "launched_for",
     "owner_of",
     "preview_grants",
@@ -336,24 +337,42 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
     Raises
     ------
     ValueError
-        When it names no deployment, it comes with no secret, or this process
-        cannot be kept from its user.
+        When it names no deployment, it comes with no secret, it names
+        another Agent than the one this runtime was launched for
+        (``DATALAYER_AGENT_UID``), or this process cannot be kept from its
+        user. Nothing is kept of a proof that is refused.
     """
     from datalayer_core.utils.urls import DatalayerURLs
 
     from agent_runtimes.agents.callers import _unverified_claims  # noqa: PLC0415
+    from agent_runtimes.guardrails.managed_policies import (  # noqa: PLC0415
+        AGENT_UID_VARIABLE,
+        runtime_policies,
+    )
 
     token = (proof or "").strip()
-    deployment = str(_unverified_claims(token).get("deployment_uid") or "").strip()
+    claims = _unverified_claims(token)
+    deployment = str(claims.get("deployment_uid") or "").strip()
     if not deployment:
         raise ValueError("This proof names no deployment.")
     secret = (pod_secret or "").strip()
     if not secret:
         raise ValueError("A proof comes with the pod's secret.")
+    # The Agent it was launched for, when the proof says it. A proof minted
+    # by an Operator older than the claim says none, and is taken as it
+    # always was: the two images are not rolled together.
+    agent = str(claims.get("agent_uid") or "").strip().upper()
+    told = (os.environ.get(AGENT_UID_VARIABLE) or "").strip().upper()
+    if agent and told and agent != told:
+        raise ValueError(
+            f"This proof names the agent {agent}, and this runtime was launched "
+            f"for the agent {told}: the proof is not kept."
+        )
     give_pod_secret(secret)
     _PROOF.update(
         token=token,
         deployment_uid=deployment,
+        agent_uid=agent,
         ai_agents_url=(DatalayerURLs.from_environment().ai_agents_url or "").rstrip(
             "/"
         ),
@@ -364,6 +383,9 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
     from agent_runtimes.mcp.auth.agent_key import warm_up  # noqa: PLC0415
 
     warm_up()
+    # Its policies are the Agent's from now on: read again for it, off this
+    # call, when they were read before the proof said which Agent it is.
+    runtime_policies().read_for_agent()
     # What happens in its teams, for the pages of its sessions: read from the
     # MCP server with the same key, once a session is held.
     from agent_runtimes.sessions.team_events import (  # noqa: PLC0415
@@ -397,6 +419,19 @@ def launched_for() -> str:
     person's own runtime's do.
     """
     return _PROOF.get("deployment_uid", "")
+
+
+def launched_agent() -> str:
+    """The Agent this runtime was launched for, as its proof says, or ``""``.
+
+    The Operator's Agent (its ULID, upper case), from the moment the runtime
+    holds its proof: a runtime taken from the pool is made before it is
+    anybody's, so nothing in its environment says which Agent it runs.
+    ``""`` without a proof, and with one that names no Agent (minted by an
+    Operator older than the claim): what the environment says, if anything,
+    is then all that is known (`managed_policies.agent_of_runtime`).
+    """
+    return _PROOF.get("agent_uid", "")
 
 
 def launched_ai_agents_url() -> str:

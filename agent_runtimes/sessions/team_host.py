@@ -9,8 +9,8 @@ This runtime does, and says here what agent-teams asks of it: who a caller
 is and what they may run, the session's messages, its ui socket, its turns
 run once, the runtime's own agents never deployed (`sessions.mentioned`),
 the agents attached to a session (`sessions.attached`), where ai-agents
-publishes the keys a mention token is verified with, and which agents it is
-the deployment of. A turn the platform tells this runtime is not asked of
+publishes the keys a mention token is verified with, and which agents it
+takes a team turn for (`RuntimeHost.turn_refusal`). A turn the platform tells this runtime is not asked of
 the host: it is taken by `sessions.team_turns`, and answered through the
 team tools.
 
@@ -51,6 +51,16 @@ def _keys_read_safely(url: str) -> bool:
     if parts.scheme == "https":
         return bool(parts.hostname)
     return parts.scheme == "http" and is_loopback(parts.hostname)
+
+
+#: Said of an agent nobody made on this runtime, or made without sessions.
+NO_AGENT = "No agent {agent} is on this runtime."
+#: Said of an agent held here with no deployment that takes no team turn here.
+NOT_ITS_TURN = (
+    "The agent {agent} serves no deployment on this runtime: it takes a team "
+    "turn only as an agent its owner runs (agent run) on a runtime of the "
+    "platform's launched for no deployment."
+)
 
 
 class RuntimeHost:
@@ -239,9 +249,75 @@ class RuntimeHost:
             return ""
         return told + KEYS_PATH
 
+    def turn_refusal(self, agent_uid: str) -> str:
+        """
+        Say why this runtime takes no team turn for an agent, ``""`` when it does.
+
+        Read in this process alone: nothing is asked of anybody on a turn.
+
+        An agent made here, with sessions, that **serves a deployment** takes
+        its turns: they run as the deployment's principal, with the token
+        this runtime holds for it.
+
+        An agent that **serves no deployment** has no principal: its turn
+        runs as its owner, on its owner's runtime. It takes one only when
+        all of these hold, and whose mention it then takes is its owner's
+        alone (`routes.agentspecs._mentioned_acts_as`):
+
+        - this runtime is one of the platform's (``DATALAYER_RUNTIME_ID``):
+          a machine's own agents are mentioned from the session they are
+          named in (`sessions.mentioned`), never told a turn;
+        - it was launched for no deployment and serves none
+          (`mentioned.is_served_here`): a deployment's runtime answers for
+          its deployment's agent and no other;
+        - the agent is run as an agent (``agent run``), not a Preview: a
+          Preview runs with its person's token narrowed to its grants, and
+          a turn carries no token of anybody's;
+        - when the Operator said which Agent this runtime runs
+          (`managed_policies.agent_of_runtime`), it is this one.
+
+        Parameters
+        ----------
+        agent_uid : str
+            The agent a mention token is for, as the route names it.
+
+        Returns
+        -------
+        str
+            ``""``, or the sentence the turn is refused with (404), naming
+            the agent as it was sent.
+        """
+        from ..agents.principal import deployment_of
+        from ..agents.session_kinds import session_kind
+        from ..agents.sessions import SessionRefused, session_app
+        from ..guardrails.managed_policies import agent_of_runtime
+        from .agents import agent_id_of, sessions_of
+        from .mentioned import is_served_here
+        from .platform import runtime_uid
+
+        agent_id = agent_id_of(agent_uid)
+        if not agent_id or sessions_of(agent_id) is None:
+            return NO_AGENT.format(agent=agent_uid)
+        try:
+            # What a session of it would be a session of, as the session API reads it.
+            _, instance = session_app(agent_id)
+        except SessionRefused:
+            return NO_AGENT.format(agent=agent_uid)
+        if deployment_of(instance):
+            return ""
+        own = agent_of_runtime().upper()
+        if (
+            not runtime_uid()
+            or not is_served_here(agent_uid)
+            or session_kind(instance.get("agentspec_uid")) != "runtime-agent"
+            or (own and own != str(agent_uid).strip().upper())
+        ):
+            return NOT_ITS_TURN.format(agent=agent_uid)
+        return ""
+
     def runs_agent(self, agent_uid: str) -> bool:
         """
-        Whether this runtime is the deployment of an agent.
+        Whether this runtime takes a team turn for an agent (`turn_refusal`).
 
         Parameters
         ----------
@@ -252,21 +328,10 @@ class RuntimeHost:
         -------
         bool
             True for an agent made here, with sessions, that serves a
-            deployment: an agent never deployed takes no mention over A2A.
+            deployment, and for the agent its owner runs on this runtime of
+            the platform's with no deployment.
         """
-        from ..agents.principal import deployment_of
-        from ..agents.sessions import SessionRefused, session_app
-        from .agents import agent_id_of, sessions_of
-
-        agent_id = agent_id_of(agent_uid)
-        if not agent_id or sessions_of(agent_id) is None:
-            return False
-        try:
-            # What a session of it would be a session of, as the session API reads it.
-            _, instance = session_app(agent_id)
-        except SessionRefused:
-            return False
-        return bool(deployment_of(instance))
+        return not self.turn_refusal(agent_uid)
 
 
 _HOST = RuntimeHost()

@@ -21,6 +21,8 @@ import re
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Iterator, List, Tuple
 
+import anyio
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -190,6 +192,56 @@ def test_add_is_one_call_with_what_was_said(server: Server) -> None:
         )
     ]
     assert result.output.startswith("Added: #2")
+    # The assignee is said as it was typed, never by its id, and no call reads it.
+    assert "for @researcher" in result.output and RESEARCHER not in result.output
+
+
+def test_a_mention_the_server_says_with_its_at_is_said_once(server: Server) -> None:
+    server.answers["board_list"] = {"items": [ITEM], "more": False, "cursor": 0}
+    server.answers["team_members"] = {
+        "members": [
+            {"agent_uid": RESEARCHER, "name": "Researcher", "mention": "@researcher"}
+        ]
+    }
+    result = runner.invoke(sessions.app, ["board", ADDRESS])
+    assert result.exit_code == 0, result.output
+    assert "for @researcher" in result.output and "@@" not in result.output
+
+
+def test_add_and_assign_say_the_name_the_answer_carries(server: Server) -> None:
+    carried = {**FREE, "assignee": RESEARCHER, "assignee_name": "@researcher-2"}
+    server.answers["board_add"] = carried
+    server.answers["board_update"] = carried
+    added = runner.invoke(
+        sessions.app, ["board", "add", ADDRESS, "Write", "--assign", RESEARCHER]
+    )
+    assigned = runner.invoke(
+        sessions.app, ["board", "assign", ADDRESS, "item-2", "@researcher"]
+    )
+    for result in (added, assigned):
+        assert result.exit_code == 0, result.output
+        assert "for @researcher-2" in result.output
+        assert RESEARCHER not in result.output
+    # One call each: no name is read for them.
+    assert [tool for tool, _ in server.calls] == ["board_add", "board_update"]
+
+
+def test_an_id_typed_with_no_name_carried_stays_an_id(server: Server) -> None:
+    server.answers["board_add"] = {**FREE, "assignee": RESEARCHER}
+    result = runner.invoke(
+        sessions.app,
+        ["board", "add", ADDRESS, "Write", "--assign", RESEARCHER.lower()],
+    )
+    assert f"for {RESEARCHER}" in result.output and "@" not in result.output
+
+
+def test_an_item_that_ended_says_no_note_of_who_gave_it_back() -> None:
+    given_back = {**FREE, "note": "Released by Ann."}
+    assert "(Released by Ann.)" in session_board.item_line(given_back, {})
+    for outcome in ("cancelled", "done"):
+        ended = {**given_back, "state": "done", "outcome": outcome}
+        line = session_board.item_line(ended, {})
+        assert "Released by" not in line and outcome in line
 
 
 def test_assign_release_and_cancel_are_one_call_each(server: Server) -> None:
@@ -269,6 +321,40 @@ def test_an_unreached_server_is_one_line_and_exits_1(server: Server) -> None:
     result = runner.invoke(sessions.app, ["board", ADDRESS])
     assert result.exit_code == 1
     assert "The MCP server was not reached: no answer at the address" in result.output
+
+
+@pytest.mark.parametrize(
+    "lost",
+    [
+        httpx.ReadTimeout("timed out"),
+        httpx.RemoteProtocolError("Server disconnected"),
+        anyio.ClosedResourceError(),
+        TimeoutError(),
+    ],
+)
+def test_a_request_not_answered_is_one_sentence_and_exits_1(
+    server: Server, lost: Exception
+) -> None:
+    server.answers["board_list"] = lost
+    result = runner.invoke(sessions.app, ["board", ADDRESS])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert (
+        f"The MCP server did not answer the request ({type(lost).__name__}"
+        in result.output
+    )
+    assert "Traceback" not in result.output
+
+
+def test_a_refusal_with_brackets_is_printed_as_it_was_said(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import typer
+
+    sentence = "No session [red]01JS[/red] of yours: see [the list]."
+    with pytest.raises(typer.Exit):
+        sessions._exit(sessions.SessionsRefused(sentence))
+    assert sentence in " ".join(capsys.readouterr().err.split())
 
 
 def test_signed_out_opens_no_session(

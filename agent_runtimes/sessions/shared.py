@@ -42,6 +42,7 @@ __all__ = [
     "MAX_REMEMBERED",
     "READ",
     "REMEMBERED_SECONDS",
+    "SHARED_TO_READ",
     "WRITE",
     "Share",
     "forget_shared",
@@ -56,6 +57,12 @@ READ = "view"
 
 #: Read it and post in it.
 WRITE = "execute"
+
+#: Said by a runtime to somebody a session is shared with to read, who posts in it.
+SHARED_TO_READ = (
+    "This session is shared with you to read: you post nothing in it. "
+    "Ask its person or the agent's owner to share it with you to write in."
+)
 
 #: The levels a session is shared at, as the platform says them.
 LEVELS = (READ, WRITE)

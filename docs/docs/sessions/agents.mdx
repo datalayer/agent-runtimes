@@ -450,6 +450,20 @@ makes no call per turn. It then runs the turn for the person the token
 names. No sign-in of that person is sent, read or kept, and the
 session runs as the agent's deployment.
 
+**An agent with no deployment.** An agent you run on a cloud runtime of
+yours (`agent run cloud:<agent>`) and deployed nowhere is yours to mention,
+and nobody else's. Its runtime takes the turn when the person the token
+names is the runtime's owner, and runs it as that person: such an agent has
+no deployment to run as, and nobody but its owner was let in. The same
+token binds the turn (the agent, the session, the message, the whole turn).
+It is refused for anybody else (403), for a Preview of an agent and on a
+runtime of your own machine (404), where the agents are mentioned in the
+session held there. To answer in a team an agent signs in to the Datalayer
+MCP server with a key its runtime registers with the proof of its launch,
+and that proof is made for a deployment: a runtime launched for no
+deployment says so (503) and starts no turn. Deploy the agent
+(`agent specs deploy`) to have it answer in a team.
+
 Anything else is refused before a turn runs:
 
 | Sent | Answer |
@@ -457,9 +471,10 @@ Anything else is refused before a turn runs:
 | No token, a person's sign-in, the runtime's own token, an expired token, a token of another signer | 401 |
 | A token whose session, message or text is not the turn's | 401 |
 | A `context` in team mode, a `mode` that is none, a field that is no turn's | 422 |
-| A runtime that runs no agent of the platform's (it has no key to answer with) | 503 |
+| A runtime that runs no agent of the platform's, or was launched for no deployment (it has no key to answer with: the sentence says which) | 503 |
 | A token for another agent | 403 |
-| A token for an agent this runtime is not the deployment of (an agent never deployed takes no mention here) | 404 |
+| A token for an agent that is not on this runtime, or that serves no deployment there and is not the agent its owner runs on a cloud runtime | 404 |
+| An agent with no deployment, mentioned by anybody but the owner of its runtime | 403 |
 | A token already presented | 409 |
 | The agent's deployment cannot act now (its own token ran out) | 403 |
 | The runtime was not told where AI Agents is | 503 |

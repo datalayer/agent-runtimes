@@ -67,6 +67,7 @@ def called(monkeypatch: pytest.MonkeyPatch) -> List[tuple]:
     monkeypatch.setattr(cli, "run_prompts", run_prompts)
     monkeypatch.setattr(sessions_command, "_token", lambda: "the-token")
     monkeypatch.setattr(sessions_command, "every_session", lambda token: list(ROWS))
+    monkeypatch.setattr(sessions_command, "_deployments_of", lambda token, uid: [])
     monkeypatch.setattr(
         sessions_command,
         "sessions_named",
@@ -248,6 +249,20 @@ def test_connect_takes_an_agent_s_ulid_for_a_new_session_on_it(
     assert "There is no agent 01NONEXISTENT" in missing.output
     # A session's ULID alone names no agent: the address is asked for.
     assert "<agent-ulid>:<session-ulid>" in missing.output
+
+    # Deployed, not always-on, and no runtime runs it: said with what starts it.
+    monkeypatch.setattr(cli, "_runtime_of_agent", lambda uid: "")
+    monkeypatch.setattr(
+        sessions_command,
+        "_deployments_of",
+        lambda token, uid: [{"agent_uid": uid, "state": "live", "slug": "notes"}],
+    )
+    deployed = runner.invoke(cli.app, ["--connect", "01deployed", "--prompt", "x"])
+    assert deployed.exit_code == 1
+    said = " ".join(deployed.output.split())
+    assert "Agent 01DEPLOYED is deployed and not always-on" in said
+    assert "`agent specs deploy 01DEPLOYED --always-on`" in said
+    assert "There is no agent" not in said
 
 
 def test_connect_with_prompt_reattaches_to_the_runtime_the_session_is_open_on(

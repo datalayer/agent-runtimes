@@ -12,6 +12,7 @@ refusal of the server is its sentence, exit 1.
 from __future__ import annotations
 
 import json
+import re
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Iterator, List, Tuple
 
@@ -70,11 +71,73 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
     session_board.use_connect(None)
 
 
-def test_help_names_the_three_verbs() -> None:
+def test_help_names_the_four_verbs() -> None:
     result = runner.invoke(sessions.app, ["wakeups", "--help"])
     assert result.exit_code == 0
-    for verb in ("ls", "renew", "rm"):
-        assert verb in result.output
+    said = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    for verb in ("ls", "add", "renew", "rm"):
+        assert verb in said
+
+
+def test_add_is_one_call_with_the_tools_own_arguments(server: Server) -> None:
+    other = {**WAKE, "wake_id": "wake-0", "note": "Something else"}
+    server.answers["team_wake"] = {"wake_ups": [other, WAKE], "ended": 0}
+    result = runner.invoke(
+        sessions.app,
+        [
+            "wakeups", "add", ADDRESS, "@researcher", "every 10m",
+            "--note", "Check the build", "--start", "2031-03-04T09:00",
+            "--end", "2031-03-04T18:00", "--timezone", "Europe/Brussels",
+        ],
+    )  # fmt: skip
+    assert result.exit_code == 0, result.output
+    assert server.opened == 1
+    assert server.calls == [
+        (
+            "team_wake",
+            {
+                "session": ADDRESS,
+                "action": "set",
+                "member": "researcher",
+                "when": "every 10m",
+                "note": "Check the build",
+                "start": "2031-03-04T09:00",
+                "end": "2031-03-04T18:00",
+                "timezone": "Europe/Brussels",
+            },
+        )
+    ]
+    # The wake-up set, said as `ls` says one, its member as it was typed.
+    assert result.output.startswith("Set: @researcher  every 10m  due 2031-03-04")
+    assert result.output.strip().endswith("wake-1")
+    assert RESEARCHER not in result.output
+
+
+def test_add_says_what_was_asked_when_the_answer_lists_it_not(server: Server) -> None:
+    server.answers["team_wake"] = {"wake_ups": [], "ended": 0}
+    result = runner.invoke(
+        sessions.app,
+        ["wakeups", "add", ADDRESS, "researcher", "in 20m", "--note", "Look again"],
+    )
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "Set: @researcher  in 20m"
+
+
+def test_add_needs_a_note_and_a_refusal_is_the_servers_sentence(
+    server: Server,
+) -> None:
+    unsaid = runner.invoke(
+        sessions.app, ["wakeups", "add", ADDRESS, "researcher", "in 20m"]
+    )
+    assert unsaid.exit_code == 2 and server.calls == []
+    sentence = "You hold 10 wake-ups pending in this session, the most: end one first."
+    server.answers["team_wake"] = MCPToolError("team_wake", sentence)
+    refused = runner.invoke(
+        sessions.app,
+        ["wakeups", "add", ADDRESS, "researcher", "in 20m", "--note", "Look again"],
+    )
+    assert refused.exit_code == 1
+    assert sentence in refused.output and "team_wake:" not in refused.output
 
 
 def test_ls_with_none_pending_is_one_call(server: Server) -> None:

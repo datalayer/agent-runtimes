@@ -351,7 +351,8 @@ def _runtime_layers() -> Optional[List[Mapping[str, Any]]]:
     the runtime's token) and ``DATALAYER_IAM_URL``; asked for the account the
     first credential names, with the credential held now (a deployment's
     principal token, renewed by its keeper). On a runtime launched for an
-    Agent, the agent's layers (``DATALAYER_AGENT_UID``), never the account's.
+    Agent, the agent's layers (``DATALAYER_AGENT_UID``, else the Agent its
+    proof names: `agent_of_runtime`), never the account's.
     """
     from agent_runtimes.guardrails.managed_policies import (
         API_KEY_VARIABLE,

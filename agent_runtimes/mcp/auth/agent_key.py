@@ -440,10 +440,13 @@ def _register_with_ai_agents(agent_uid: str, deployment_uid: str) -> Register:
 def sign_in_of_this_runtime() -> Optional[AgentSignIn]:
     """The sign-in of the agent this runtime runs, or ``None`` on a runtime that runs none of the platform's.
 
-    Made once per process, with a new key: the runtime of an agent
-    (``DATALAYER_AGENT_UID``) launched for a deployment, which holds the
-    proof of its launch. Any other runtime (a person's own, a machine's)
-    has no agent to sign in as.
+    Made once per process, with a new key: the runtime of an Agent
+    (``DATALAYER_AGENT_UID``, else the Agent its proof names:
+    `managed_policies.agent_of_runtime`) launched for a deployment, which
+    holds the proof of its launch. Any other runtime (a person's own, a
+    machine's, one launched for an agent with no deployment: no proof is
+    minted for it, so it has nothing to register a key with) has no agent
+    to sign in as.
     """
     from agent_runtimes.agents.principal import launched_for  # noqa: PLC0415
     from agent_runtimes.guardrails.managed_policies import (  # noqa: PLC0415
