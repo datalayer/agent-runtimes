@@ -29,11 +29,14 @@ def create_skills_toolset(
     """
     Create an AgentSkillsToolset with the specified skills.
 
-    A skill's script is code run on the agent's computer: an agent whose
-    shell is off (``runs_scripts=False``) is lent its skills to read, never
-    to run. Its toolset has no ``run_skill_script``, no sandbox is made for
-    it, no skill lists a script, and a skill that has some says in a sentence
-    why the agent cannot run them (``skills_without_scripts``).
+    A skill's script is run by agent-skills: the file the skill declares,
+    with the arguments the agent gives as its command line, in the agent's
+    sandbox (``SandboxExecutor``). An agent that is not lent the runner
+    (``runs_scripts=False``: its agent spec names no skill and its shell is
+    off) reads its skills and runs none. Its toolset has no
+    ``run_skill_script``, no sandbox is made for it, no skill lists a script,
+    and a skill that has some says in a sentence why the agent cannot run
+    them (``skills_without_scripts``).
 
     Skills are loaded via two complementary mechanisms, tried in order:
 
@@ -75,8 +78,8 @@ def create_skills_toolset(
             ``AGENT_RUNTIMES_SKILLS_FOLDER=/mnt/shared-agent/skills`` in the
             Kubernetes pod to point at the shared volume.
         shared_sandbox: Optional shared sandbox for state persistence.
-        runs_scripts: Whether the agent may run its skills' scripts: its
-            shell is on, or it runs under no agent spec.
+        runs_scripts: Whether the agent is lent the runner of its skills'
+            scripts (``computer.computer_gives``), or runs under no agent spec.
 
     Returns:
         AgentSkillsToolset instance, or ``None`` if agent-skills is not
@@ -278,7 +281,7 @@ def create_skills_toolset(
             )
             logger.info(
                 "Created AgentSkillsToolset with %d skills, read only: "
-                "the agent's shell is off",
+                "the agent is not lent the runner of their scripts",
                 len(selected_skills),
             )
             return skills_toolset
@@ -315,28 +318,29 @@ def create_skills_toolset(
         return None
 
 
-#: What a skill with scripts says to an agent whose shell is off.
-NO_SHELL_FOR_SCRIPTS = (
-    "This agent cannot run this skill's scripts ({scripts}): a script is code "
-    "run on the agent's computer, and its shell is off "
-    "(`permissions.computer.shell` of its agent spec), so it has no "
-    "`run_skill_script` tool. Do what the skill describes yourself where its "
-    "instructions and resources are enough, and say this sentence's reason "
+#: What a skill with scripts says to an agent that is not lent their runner.
+NO_RUNNER_FOR_SCRIPTS = (
+    "This agent cannot run this skill's scripts ({scripts}): it has no "
+    "`run_skill_script` tool, which an agent is lent when its agent spec "
+    "names skills (`skills`) or turns its shell on "
+    "(`permissions.computer.shell`). Do what the skill describes yourself "
+    "where its instructions and resources are enough, and say this reason "
     "plainly where the request needs a script."
 )
 
-#: What the skills' instructions say after their usage, the shell off.
-NO_SHELL_FOR_SKILLS = (
-    "You have no `run_skill_script` tool: your shell is off, so your skills "
-    "are read (`list_skills`, `load_skill`, `read_skill_resource`), never run."
+#: What the skills' instructions say after their usage, the runner not lent.
+NO_RUNNER_FOR_SKILLS = (
+    "You have no `run_skill_script` tool: your agent spec names no skill and "
+    "your shell is off, so your skills are read (`list_skills`, `load_skill`, "
+    "`read_skill_resource`), never run."
 )
 
 
 def skill_without_scripts(skill: Any) -> Any:
-    """A skill as an agent with no shell is lent it: no script, and why."""
+    """A skill as an agent without the runner is lent it: no script, and why."""
     if not skill.scripts:
         return skill
-    reason = NO_SHELL_FOR_SCRIPTS.format(
+    reason = NO_RUNNER_FOR_SCRIPTS.format(
         scripts=", ".join(f"`{script.name}`" for script in skill.scripts)
     )
     return replace(skill, scripts=[], content=f"{reason}\n\n{skill.content}")
@@ -344,7 +348,7 @@ def skill_without_scripts(skill: Any) -> Any:
 
 @cache
 def skills_without_scripts(toolset: type) -> type:
-    """The skills toolset of an agent with no shell: nothing in it runs a script."""
+    """The skills toolset of an agent without the runner: nothing in it runs a script."""
 
     class SkillsWithoutScripts(toolset):  # type: ignore[misc, valid-type]
         async def get_tools(self, ctx: Any) -> dict[str, Any]:
@@ -356,7 +360,7 @@ def skills_without_scripts(toolset: type) -> type:
             instructions = await super().get_instructions(ctx)
             if not instructions:
                 return instructions
-            return f"{instructions}\n{NO_SHELL_FOR_SKILLS}"
+            return f"{instructions}\n{NO_RUNNER_FOR_SKILLS}"
 
     return SkillsWithoutScripts
 
