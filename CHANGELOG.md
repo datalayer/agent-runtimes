@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.31
+
+- **A session's own agent knows its name.** Named with another agent in a team session, it is told as an instruction of the turn what it is typed as (`SessionsCapability.before_model_request`), and answers for its own part.
+- **A message kept for other agents asks nothing of it later.** The message is stored quoted, as agents' posts are; people read it as typed. Needs agent-teams 1.1.18.
+
 ## 1.14.30
 
 - **A message that mentions only other agents no longer runs the session's own agent.** `@researcher find three papers` in a session of *Notes Assistant* ran a whole turn of Notes Assistant too, which answered something like *That question is for @researcher*: one model call with the whole conversation for each such message, counted against the spend limit of an always-on agent. Now the agents a message mentions answer it; the session's own agent answers a message that mentions nobody, one that names it (alone or with others), and a plain `@word` that names no agent. A message for other agents alone is kept in the conversation and told to everybody in the session; no model is called for the session's own agent and no turn of it is recorded. Every way a turn runs does the same: an AG-UI run and the sessions API (`LiveSession.forward`), a Vercel AI chat (`ChatTurn.stream`), an agent written in Python (its `@app.message` is not given the message). See [who answers a message](https://agent-runtimes.datalayer.tech/sessions/agents).
