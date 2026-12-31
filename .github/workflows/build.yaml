@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -108,8 +108,8 @@ jobs:
 
       # Unit and general, with coverage: what this part measured is kept as a
       # blob, and the parts are read as one report by the job after them.
-      - name: Run TypeScript tests (part ${{ matrix.shard }} of 5)
-        run: npx vitest run --coverage --coverage.reporter=json --project=unit --project=general --shard=${{ matrix.shard }}/5 --reporter=default --reporter=blob
+      - name: Run TypeScript tests (part ${{ matrix.shard }} of 7)
+        run: npx vitest run --coverage --coverage.reporter=json --project=unit --project=general --shard=${{ matrix.shard }}/7 --reporter=default --reporter=blob
 
       - name: Run the integration tests
         if: matrix.shard == 1
