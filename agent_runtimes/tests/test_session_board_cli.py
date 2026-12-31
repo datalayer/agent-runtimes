@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import queue
+import re
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Iterator, List, Tuple
 
@@ -86,7 +87,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
 def test_sessions_help_names_stop() -> None:
     result = runner.invoke(sessions.app, ["stop", "--help"])
     assert result.exit_code == 0
-    assert "--wake-ups" in result.output
+    assert "--wake-ups" in re.sub(r"\x1b\[[0-9;]*m", "", result.output)
 
 
 def test_help_names_the_five_verbs() -> None:

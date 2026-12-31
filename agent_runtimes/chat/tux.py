@@ -830,8 +830,8 @@ class CliTux:
                         if body.get("replayed") or set(self.roster.waiting) <= waited
                         else self.roster.waiting_lines()[-1:]
                     )
-                    for line in came:
-                        await run_in_terminal(lambda line=line: show(line))
+                    for waiting in came:
+                        await run_in_terminal(lambda waiting=waiting: show(waiting))
                     continue
                 if PRESENCE_KEY in body:
                     # Who came or left, in a quiet line; who was there as it

@@ -350,7 +350,7 @@ def skill_without_scripts(skill: Any) -> Any:
 def skills_without_scripts(toolset: type) -> type:
     """The skills toolset of an agent without the runner: nothing in it runs a script."""
 
-    class SkillsWithoutScripts(toolset):  # type: ignore[misc, valid-type]
+    class SkillsWithoutScripts(toolset):
         async def get_tools(self, ctx: Any) -> dict[str, Any]:
             tools = await super().get_tools(ctx)
             tools.pop("run_skill_script", None)
