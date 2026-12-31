@@ -143,7 +143,12 @@ class Served:
         self.tools = TeamTools()
         self.server = (
             build_host(
-                [self.tools, served.extension(TaskSettings(cancel_grace_seconds=0.2))]
+                [
+                    self.tools,
+                    served.extension(
+                        TaskSettings(cancel_grace_seconds=0.2, inline_seconds=0)
+                    ),
+                ]
             )
             .build()
             .server

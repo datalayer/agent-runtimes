@@ -174,10 +174,24 @@ class TaskHandle:
     error: dict[str, Any] | None = None
     #: What the task asks while `input_required`, by key.
     input_requests: dict[str, Any] | None = None
+    #: When the server last changed it, as it writes it (`lastUpdatedAt`).
+    last_updated_at: str | None = None
 
     @property
     def needs_input(self) -> bool:
         return self.status == "input_required"
+
+    def is_older_than(self, other: "TaskHandle") -> bool:
+        """Whether this state of the task was left behind by ``other``.
+
+        Both are the same server's words for one task, so its timestamps
+        compare as written; a state that says none is never older.
+        """
+        return bool(
+            self.last_updated_at
+            and other.last_updated_at
+            and self.last_updated_at < other.last_updated_at
+        )
 
     @property
     def waits_for(self) -> str | None:
@@ -240,6 +254,7 @@ def _handle_of(task: Any) -> TaskHandle:
         result=record("result"),
         error=record("error"),
         input_requests=record("inputRequests"),
+        last_updated_at=said("lastUpdatedAt"),
     )
 
 
@@ -680,7 +695,11 @@ async def await_task(
                 await watcher.wait_for_change(task_id, LAST_WORD_SECONDS)
                 seen = watcher.last_seen(task_id)
             if seen is not None and (watcher.follows(task_id) or seen.is_terminal):
-                handle = seen
+                # A state the stream sent before what was read since (the
+                # state it opens with, arriving after an answer was given)
+                # is left behind: what it asked is not answered twice.
+                if not seen.is_older_than(handle):
+                    handle = seen
                 continue
         else:
             pause = handle.poll_seconds

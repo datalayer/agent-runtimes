@@ -85,7 +85,9 @@ def ada(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _server() -> tuple[Any, Work]:
     work = Work()
-    extension = served.extension(TaskSettings(cancel_grace_seconds=0.2))
+    extension = served.extension(
+        TaskSettings(cancel_grace_seconds=0.2, inline_seconds=0)
+    )
     return build_host([work, extension]).build().server, work
 
 
