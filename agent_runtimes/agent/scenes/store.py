@@ -52,6 +52,10 @@ STUDIO_KEYS: Dict[str, str] = {
     "must_say": "mustSay",
     "must_not_say": "mustNotSay",
     "must_not_do": "mustNotDo",
+    "attached_to": "attachedTo",
+    "expect_outcome": "expectOutcome",
+    "length_s": "lengthS",
+    "pause_s": "pauseS",
 }
 
 
