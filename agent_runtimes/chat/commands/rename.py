@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 NAME = "rename"
 ALIASES: list[str] = []
-DESCRIPTION = "Rename this session (at most 200 characters; alone, takes its name back): its person's"
+DESCRIPTION = "Rename this session (at most 200 characters; alone, asks for the name): its person's"
 SHORTCUT = None
 GROUP = "Sessions"
 ARGS = (CommandArgSpec(name="name", description="The session's new name"),)

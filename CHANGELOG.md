@@ -11,6 +11,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 - **The `agents` program is removed.** It was the sessions picker under a second name. `agent --resume` alone opens that picker: your sessions on this machine and on Datalayer, to resume one (Enter), fork it (Ctrl-F), export it (Ctrl-X), delete it (Ctrl-D) or start over (Ctrl-N), or to start a new one. By command: `agent sessions ls` (`--json`, `--ended`), `agent --resume <address>`, `agent sessions fork|export|rm <address>` and `agent sessions new <agent>`. No alias is kept.
 - **`agent get` says what an always-on agent spent today**, and since when it counts: `Spent today: 2.10 credits since 14:05 UTC` when its limit was lowered during the day (`spent_today` and `spend_counted_from` in `--json`).
+- **`/rename` alone asks for the name on a line.** `/rename <name>` renames the session you are in (its person's alone, as the runtime decides), `/rename ""` takes the name back, and `/sessions rename <name>` is the same function. Outside the prompt: `agent sessions rename <address> <name>`.
 
 ## 1.14.37
 
