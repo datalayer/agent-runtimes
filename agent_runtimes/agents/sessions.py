@@ -1486,15 +1486,24 @@ class LiveSession:
 
     # --- what its code says, in the conversation ----------------------------------
 
-    def _said_by_person(self, text: str, message_id: str = "") -> None:
+    def _said_by_person(
+        self, text: str, message_id: str = "", *, for_others: bool = False
+    ) -> None:
         """The person's words, in the conversation, stamped with the turn's
         author (`sessions.authors`); saved as the turn ends.
+
+        One for other agents alone (``for_others``) is kept quoted, as
+        another agent's post is (`_kept_for_others`): its own agent's model
+        reads it, at its later turns, as data that asks nothing of it;
+        people read it as it was said.
         """
         said = ModelRequest(
             parts=[UserPromptPart(text)],
             metadata={"id": message_id or _new_id(), "agent": self.agent_spec},
         )
         stamp_asked([said])
+        if for_others:
+            _kept_for_others(said, text)
         self.history.messages.append(said)
         self._unsaved = True
 
@@ -2723,7 +2732,9 @@ class LiveSession:
             and await self._for_others(text, _id_of(said))
         ):
             # For other agents alone: its code is not given it, and it is
-            # kept in the conversation as its person said it.
+            # kept in the conversation quoted, as every model is to read it.
+            _kept_for_others(said, text)
+            self._unsaved = True
             self._say_for_others(_id_of(said))
             return
         spoken = heard_input()
@@ -3684,6 +3695,10 @@ class LiveSession:
         read. Whatever fails here leaves the session's own agent to answer,
         as it always did: nothing more is run than the poster asked.
 
+        Once a message of the session named somebody, its own agent is told
+        what it is typed as with each turn (`sessions.capability.tell_team`),
+        from what was read anyway.
+
         Parameters
         ----------
         text : str
@@ -3698,7 +3713,10 @@ class LiveSession:
         bool
             True when the agents it names answer it and its own agent does not.
         """
+        from agent_teams.mentions.envelope import own_agent_told
         from agent_teams.mentions.relay import OWN_AGENT, addressed
+
+        from agent_runtimes.sessions.capability import tell_team
 
         try:
             read = await addressed(self, text, request_poster(self))
@@ -3709,6 +3727,9 @@ class LiveSession:
                 redact(str(error)),
             )
             read = OWN_AGENT
+        # What its own agent is typed as, told to its model as an instruction
+        # of this turn: read with who the message is for, nothing more.
+        tell_team(own_agent_told(read.own))
         # A message with no id is relayed to nobody: its own agent answers it.
         self._relay_mentions(text, message_id, turn, read)
         return read.elsewhere and bool(message_id)
@@ -3795,11 +3816,22 @@ class LiveSession:
 
                 # Kept as the adapter would have kept it, saved and told to
                 # everybody as the turn ends (`_start_turn`).
-                self._said_by_person(asked, str(last.get("id") or ""))
+                self._said_by_person(
+                    asked, str(last.get("id") or ""), for_others=True
+                )
                 self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
                 self._say_for_others(str(last.get("id") or ""))
                 self.emit(RunFinishedEvent(thread_id=self.uid, run_id=self._run_id))
                 return None
+        else:
+            # Its turn goes on: its agent is told what the session holds it
+            # is typed as, nothing read.
+            from agent_teams.mentions.envelope import own_agent_told
+            from agent_teams.mentions.relay import own_names
+
+            from agent_runtimes.sessions.capability import tell_team
+
+            tell_team(own_agent_told(own_names(self)))
         persons = bearer
         bearer = self.run_token(bearer)
         raw = json.dumps(body).encode("utf-8")
@@ -4254,7 +4286,9 @@ class ChatTurn:
                     self.for_others = True
                     # Kept here, the adapter not run: in the store before
                     # the turn's end loads the conversation again.
-                    self.live._said_by_person(self.asked, self.run_id)
+                    self.live._said_by_person(
+                        self.asked, self.run_id, for_others=True
+                    )
                     await self.live._sync()
                     for chunk in _empty_chat_stream(_new_id()):
                         await said.put(chunk)
@@ -4411,6 +4445,41 @@ def _id_of(message: Any) -> str:
     return str((getattr(message, "metadata", None) or {}).get("id") or "")
 
 
+def _kept_for_others(said: ModelRequest, text: str) -> None:
+    """Keep, in place, a person's message for other agents alone as every
+    model reading the conversation is to read it: quoted under who posted it
+    and for which agents (`agent_teams.mentions.envelope.quoted_post`), as
+    another agent's post is, its metadata naming the agents
+    (`agent_teams.mentions.contract.FOR_AGENTS_KEY`). People read it as it
+    was said (`_said_words`).
+    """
+    from agent_teams.mentions.contract import FOR_AGENTS_KEY
+    from agent_teams.mentions.envelope import quoted_post
+    from agent_teams.mentions.names import named_in
+
+    names = named_in(text)
+    said.parts = [UserPromptPart(quoted_post(author_said(said) or {}, text, to=names))]
+    said.metadata = {**(said.metadata or {}), FOR_AGENTS_KEY: names}
+
+
+def _said_words(message: Any) -> str:
+    """What a person's or an agent's message says, as people read it: one
+    kept quoted for every model that reads it — another agent's post
+    (`agent_teams.mentions.relay`), a person's message for other agents alone
+    (`_kept_for_others`) — with its quote taken away.
+    """
+    from agent_teams.mentions.contract import FOR_AGENTS_KEY
+    from agent_teams.mentions.envelope import unquoted_post
+
+    words = _words_of(message)
+    metadata = getattr(message, "metadata", None) or {}
+    if (author_said(message) or {}).get("kind") == "agent" or metadata.get(
+        FOR_AGENTS_KEY
+    ):
+        return unquoted_post(words)
+    return words
+
+
 def _words_of(message: Any) -> str:
     """What a message says: a request's user prompts, a response's text."""
     if isinstance(message, ModelRequest):
@@ -4464,13 +4533,9 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
             # Who said it (`sessions.authors`): AG-UI's own ``name``, and the
             # whole author beside it; none for a message kept before.
             author = author_said(message)
-            words = _words_of(message)
-            if (author or {}).get("kind") == "agent":
-                # Kept quoted, for every model that reads it (`agent_teams.mentions.relay`):
-                # people read what the agent said.
-                from agent_teams.mentions.envelope import unquoted_post
-
-                words = unquoted_post(words)
+            # Kept quoted, for every model that reads it: people read what
+            # was said.
+            words = _said_words(message)
             shown.append(
                 UserMessage(
                     id=message_id,
