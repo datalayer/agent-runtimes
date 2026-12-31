@@ -294,9 +294,8 @@ class TeamEvents:
                 failures += 1
                 low, high = AGAIN_SECONDS
                 factor = 2 ** min(failures - 1, 6)
-                wait = min(
-                    MAX_AGAIN_SECONDS, random.uniform(low * factor, high * factor)
-                )
+                drawn = random.uniform(low * factor, high * factor)  # nosec B311 - spreads the retries
+                wait = min(MAX_AGAIN_SECONDS, drawn)
                 logger.info(
                     "The events of this runtime's teams are not read (%s): "
                     "again in %.0f s",
