@@ -373,14 +373,20 @@ export {
   type StreamOptions,
 } from './sessions';
 
-// A session's information in one read, and how its name is changed.
+// A session's information in one read, its mode, and how its name is changed.
 export {
   checkedName,
   creditsSaid,
+  DEFAULT_SESSION_MODE,
   durationSaid,
   faceSaid,
   levelSaid,
+  modeDescribed,
+  modeOf,
+  modeSaid,
   renameWayOf,
+  SESSION_MODE_WORDS,
+  SESSION_MODES,
   SESSION_NAME_LIMIT,
   sessionInfoOf,
   sessionPeopleOf,
@@ -388,6 +394,7 @@ export {
   tokensSaid,
   type SessionFace,
   type SessionInfo,
+  type SessionMode,
   type SessionPerson,
   type SessionPrincipal,
   type SessionRuntime,

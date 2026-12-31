@@ -24,6 +24,7 @@ INFO: Dict[str, Any] = {
     "person": {"uid": "U1", "handle": "ann", "name": "Ann"},
     "you": {"standing": "person", "level": "execute"},
     "state": "open",
+    "mode": "session",
     "turns": 2,
     "duration_seconds": 75,
     "usage": {"total_tokens": 1000, "input_tokens": 900, "output_tokens": 100},
@@ -50,6 +51,8 @@ def test_info_draws_the_session_and_says_json(monkeypatch: pytest.MonkeyPatch) -
     drawn = runner.invoke(sessions.app, ["info", ADDRESS])
     assert drawn.exit_code == 0, drawn.output
     assert "Team drill" in drawn.output and "bob" in drawn.output
+    # Its mode, in words: what an agent invited into it reads.
+    assert "Session mode" in drawn.output
     said = runner.invoke(sessions.app, ["info", ADDRESS, "--json"])
     assert json.loads(said.output)["turns"] == 2
     assert asked == [("tok", ADDRESS), ("tok", ADDRESS)]

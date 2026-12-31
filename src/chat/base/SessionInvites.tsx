@@ -4,9 +4,12 @@
  */
 
 /**
- * *Add an agent*, in a session's Share: a person's own Claude Code, Codex
- * or Copilot is invited into the session, reads the whole session and posts
- * in it as "Ann's Claude Code". The page twin of `agent sessions invite`.
+ * *Add an agent*, in a session's Share: a person's own native agent (Claude
+ * Code, Codex, VS Code Copilot, OpenCode, Cursor) or another is invited into
+ * the session and posts in it as "Ann's Claude Code". What it reads is the
+ * session's mode: in team mode the messages addressed to it, in session
+ * mode the whole session, which it sends to its person's model provider;
+ * the form says so. The page twin of `agent sessions invite`.
  *
  * Whoever may share the session picks the agent, for whom (themselves or one
  * of the session's writers) and for how long, and is shown the setup to copy
@@ -40,11 +43,16 @@ import {
 } from '@primer/react';
 import {
   CopilotIcon,
+  CursorIcon,
   KeyIcon,
   PlugIcon,
   StopIcon,
 } from '@primer/octicons-react';
-import { ClaudeCodeIcon, CodexIcon } from '@datalayer/icons-react';
+import {
+  ClaudeCodeIcon,
+  CodexIcon,
+  OpencodeIcon,
+} from '@datalayer/icons-react';
 import {
   Box,
   Card,
@@ -52,6 +60,8 @@ import {
   Notice,
 } from '@datalayer/primer-addons';
 import type { PresentPerson } from '../../portable/sessionPresence';
+import type { SessionMode } from '../../portable/sessionInfo';
+import { SessionModeLabel } from './SessionModeLabel';
 import {
   INVITE_CLIENTS,
   INVITE_HOURS,
@@ -60,6 +70,7 @@ import {
   attachedClientSaid,
   inviteConfigs,
   inviteStateOf,
+  type InviteConfig,
   type InviteState,
   type SessionInvite,
 } from '../../portable/teamMentions';
@@ -90,7 +101,13 @@ export type SessionWriter = { uid: string; name: string };
 /** What the section says. */
 export const SESSION_INVITE_WORDS = {
   title: 'Add an agent',
-  lead: 'Your own Claude Code, Codex or Copilot, on your machine or a writer’s, joins this session. It reads the whole session and posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
+  lead: 'Your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor), on your machine or a writer’s, joins this session. It posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
+  /** What the invited agent reads, by the session's mode. */
+  reads: {
+    team: 'In team mode, the invited agent reads the messages addressed to it and its own.',
+    session:
+      'In session mode, the invited agent reads the whole session and sends it to its person’s model provider.',
+  } satisfies Record<SessionMode, string>,
   client: 'Agent',
   forWhom: 'For',
   me: 'Me',
@@ -102,8 +119,6 @@ export const SESSION_INVITE_WORDS = {
   approve: 'Approve the machine',
   approveHint:
     'Its person runs this once on the machine the agent runs on, signed in (`datalayer sign in`): it shows what will read the session, asks, and approves the key made on that machine. The setup holds the session’s address and nothing secret.',
-  readsAll:
-    'The agent reads the whole session, from its first message, and every message written while it is attached.',
   setup: 'Copy this setup',
   setupWhere: {
     'Claude Code': 'Paste it in a terminal.',
@@ -111,6 +126,12 @@ export const SESSION_INVITE_WORDS = {
       'Paste it at the end of ~/.codex/config.toml, in place of an earlier datalayer_session block.',
     'VS Code (.vscode/mcp.json)':
       'Paste it in .vscode/mcp.json of your folder, then start the server from that file.',
+    'OpenCode (opencode.json)':
+      'Merge it into opencode.json of your folder, or ~/.config/opencode/opencode.json.',
+    'Cursor (~/.cursor/mcp.json)':
+      'Merge it into ~/.cursor/mcp.json, or .cursor/mcp.json of your folder.',
+    Command:
+      'No setup is known for this agent: add it as an MCP server over stdio that runs this command.',
   } as Record<string, string>,
   setupHint:
     'It starts `agent sessions attach` on a machine where `agent` is installed: the agent joins with a key made on that machine, once its person approved it.',
@@ -147,6 +168,8 @@ function ClientMark({
   if (client === 'claude-code') return <ClaudeCodeIcon size={size} colored />;
   if (client === 'codex') return <CodexIcon size={size} />;
   if (client === 'copilot') return <CopilotIcon size={size} />;
+  if (client === 'opencode') return <OpencodeIcon size={size} />;
+  if (client === 'cursor') return <CursorIcon size={size} />;
   return <PlugIcon size={size} />;
 }
 
@@ -155,6 +178,9 @@ const CLIENT_WHERE: Record<string, string> = {
   'claude-code': 'claude mcp add',
   codex: '~/.codex/config.toml',
   copilot: 'VS Code mcp.json',
+  opencode: 'opencode.json',
+  cursor: '.cursor/mcp.json',
+  other: 'Any MCP client',
 };
 
 const LABEL_VARIANT: Record<
@@ -203,6 +229,26 @@ export function approveCommand(
 }
 
 /**
+ * The setups shown for an invite: its client's config first, then the
+ * others'. For another agent no config is made up: the command its MCP
+ * server runs, with the client the invite names.
+ */
+export function setupsOf(
+  invite: Pick<SessionInvite, 'session' | 'client'>,
+  program = 'agent',
+): InviteConfig[] {
+  if (invite.client === 'other') {
+    return [
+      {
+        title: 'Command',
+        text: `${program} sessions attach ${invite.session.toUpperCase()} --client other`,
+      },
+    ];
+  }
+  return inviteConfigs(invite.session, invite.client, program);
+}
+
+/**
  * The session's *Add an agent*: the form, the invite made with
  * its setup, and the open invites with Revoke. Drawn for whoever may share
  * the session.
@@ -213,8 +259,14 @@ export function SessionInvites({
   listed,
   present = [],
   program = 'agent',
+  mode,
 }: {
   ways: SessionInviteWays;
+  /**
+   * The session's mode, as the host already read it of the session: it says
+   * what the invited agent reads.
+   */
+  mode: SessionMode;
   /** The session's other writers, whose own agent may be invited too. */
   writers?: readonly SessionWriter[];
   /** The invites' read, when the host started it already (as Share opened). */
@@ -272,9 +324,7 @@ export function SessionInvites({
     const state = inviteStateOf(one, now);
     return state === 'waiting' || state === 'attached';
   });
-  const configs = made
-    ? inviteConfigs(made.invite.session, made.invite.client, program)
-    : [];
+  const configs = made ? setupsOf(made.invite, program) : [];
   const approval = made ? approveCommand(made.invite, program) : '';
   const shown = configs[Math.min(shownConfig, configs.length - 1)];
 
@@ -348,6 +398,15 @@ export function SessionInvites({
           {SESSION_INVITE_WORDS.lead}
         </Text>
       </Box>
+      <Notice
+        tone={mode === 'session' ? 'attention' : 'neutral'}
+        data-session-invites-reads={mode}
+      >
+        <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+          <SessionModeLabel mode={mode} />
+          <Text sx={{ fontSize: 1 }}>{SESSION_INVITE_WORDS.reads[mode]}</Text>
+        </Box>
+      </Notice>
       {refusal ? (
         <Notice tone="danger" icon={StopIcon} data-session-invites-refused="">
           {refusal}
@@ -497,7 +556,7 @@ export function SessionInvites({
               {SESSION_INVITE_WORDS.approveHint}
             </Text>
             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              {SESSION_INVITE_WORDS.readsAll}
+              {SESSION_INVITE_WORDS.reads[mode]}
             </Text>
           </Box>
           <Box display="flex" justifyContent="flex-end">

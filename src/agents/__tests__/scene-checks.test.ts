@@ -35,10 +35,15 @@ import {
   transcriptLineOf,
 } from '../agents/sceneChecks';
 import {
+  TEXT_KEYS,
+  sceneAsWritten,
+  sceneOfData,
   sceneOfYaml,
   sceneTextProblems,
+  sceneWithDerived,
   sceneYamlOf,
 } from '../agents/sceneYaml';
+import { SCENE_CATALOGUE } from '../../specs/scenes';
 
 type Case = { name: string; yaml: string; says: string[] };
 const table = JSON.parse(
@@ -260,6 +265,98 @@ describe('the pieces of the reading', () => {
   it('writes back what it read: a scene that plays reads the same after a round trip', () => {
     const spec = specOf(named('a scene that plays').yaml);
     expect(specOf(sceneYamlOf(spec))).toEqual(spec);
+  });
+
+  it('spells every key the catalogue’s generator spells: none is written as the spec spells it', () => {
+    const generator = readFileSync(
+      join(
+        __dirname,
+        '..',
+        '..',
+        '..',
+        'scripts',
+        'codegen',
+        'generate_scenes.py',
+      ),
+      'utf8',
+    );
+    const camel = /^CAMEL = \{\n([\s\S]*?)^\}/m.exec(generator)?.[1] ?? '';
+    const spelled = Object.fromEntries(
+      [...camel.matchAll(/"(\w+)": "(\w+)"/g)].map(([, text, spec]) => [
+        text,
+        spec,
+      ]),
+    );
+    expect(Object.keys(spelled).length).toBeGreaterThan(0);
+    expect(TEXT_KEYS).toEqual(spelled);
+  });
+
+  it('writes every scene of the catalogue as a scene file, and reads it back the same', () => {
+    const scenes = Object.entries(SCENE_CATALOGUE);
+    expect(scenes.length).toBeGreaterThan(0);
+    // The catalogue fills a member's colour from its agent: some scene has one.
+    expect(
+      scenes.some(([, spec]) => spec.cast.some(one => one.persona.color)),
+    ).toBe(true);
+    for (const [id, spec] of scenes) {
+      const written = sceneAsWritten(spec);
+      // What is not written by hand is in no scene file: agentspecs refuses it.
+      expect(Object.keys(written)).not.toContain('setup');
+      expect(Object.keys(written)).not.toContain('played');
+      expect(JSON.stringify(written.cast ?? [])).not.toContain('"color"');
+      const read = sceneOfYaml(sceneYamlOf(spec));
+      expect(read.problem, id).toBeUndefined();
+      // The same scene: its cast, what happens in it and where it plays,
+      // as a scene read from its item has them (`sceneOfData`).
+      const whole0 = sceneOfData(spec);
+      expect(read.spec!.name, id).toBe(spec.name);
+      expect(
+        read.spec!.cast.map(one => one.member),
+        id,
+      ).toEqual(spec.cast.map(one => one.member));
+      expect(sceneAsWritten(read.spec!).script, id).toEqual(
+        sceneAsWritten(whole0).script,
+      );
+      expect(sceneAsWritten(read.spec!).stage, id).toEqual(
+        sceneAsWritten(whole0).stage,
+      );
+      // Written and read once more, it is written the same: a reading adds
+      // what a scene leaves unsaid (its language) once, and nothing after.
+      const again = sceneOfYaml(sceneYamlOf(read.spec!));
+      expect(again.problem, id).toBeUndefined();
+      expect(sceneAsWritten(again.spec!), id).toEqual(
+        sceneAsWritten(read.spec!),
+      );
+      // And what is not written is carried back from the scene it was read from.
+      const whole = sceneWithDerived(read.spec!, spec);
+      expect(
+        whole.cast.map(one => one.persona.color),
+        id,
+      ).toEqual(spec.cast.map(one => one.persona.color));
+      expect(whole.setup, id).toEqual(spec.setup ?? []);
+      expect(whole.played, id).toEqual(spec.played);
+    }
+  });
+
+  it('carries a member’s colour back only while it is the same member of the same agent', () => {
+    const [spec] = Object.values(SCENE_CATALOGUE).filter(one =>
+      one.cast.some(member => member.persona.color),
+    );
+    const read = sceneOfYaml(sceneYamlOf(spec)).spec!;
+    const index = spec.cast.findIndex(member => member.persona.color);
+    expect(read.cast[index].persona.color).toBeUndefined();
+    expect(sceneWithDerived(read, spec).cast[index].persona.color).toBe(
+      spec.cast[index].persona.color,
+    );
+    const recast = {
+      ...read,
+      cast: read.cast.map((member, at) =>
+        at === index ? { ...member, agent: 'another:1', ref: '' } : member,
+      ),
+    };
+    expect(
+      sceneWithDerived(recast, spec).cast[index].persona.color,
+    ).toBeUndefined();
   });
 });
 

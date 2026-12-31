@@ -194,6 +194,18 @@ def _client_name(client: str) -> str:
 #: The client a driven local agent attaches as, by its ``--target``.
 LOCAL_CLIENTS = {"": "datalayer", "agentcore": "agentcore"}
 
+#: What an invited agent reads of a session, by the session's mode: said when it is invited.
+INVITED_READS = {
+    "team": (
+        "The session is in team mode: the agent reads the messages addressed to it "
+        "and its own, and posts in it."
+    ),
+    "session": (
+        "The session is in session mode: the agent reads the whole session, sends it "
+        "to its person's model provider, and posts in it."
+    ),
+}
+
 #: The messages of its conversation a driven local agent keeps: the last turns.
 LOCAL_HISTORY = 40
 
@@ -1044,7 +1056,12 @@ def invite(
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the answer as JSON."),
 ) -> None:
-    """Invite your own agent, or a collaborator's, into a session: it reads the whole session.
+    """Invite your own agent, or a collaborator's, into a session, in team mode or session mode.
+
+    A native agent enters a session only by an invite. What it reads is the
+    session's mode: in team mode, the messages addressed to it and its own;
+    in session mode, the whole session, which it sends to its person's
+    model provider: the invite is your consent to that.
 
     Prints the config to paste into the agent: the `claude mcp add` command
     for Claude Code (and how to start it with the session's mentions pushed
@@ -1062,8 +1079,7 @@ def invite(
     (--for me) and claude-code, codex or copilot; a config it cannot merge
     safely is left as it is, and the config is printed to paste.
 
-    The attached agent reads the whole session and posts in it, as
-    *Ann's Claude Code*; it never mentions, approves, shares or renames.
+    The attached agent posts in the session as *Ann's Claude Code*; it never mentions, approves, shares or renames.
     --list says the invites, --revoke <uid> ends one at once.
     """
     from agent_teams.mentions import invites
@@ -1148,10 +1164,20 @@ def invite(
         print(json.dumps(made, indent=1))
         return
     kept = made["invite"]
+    reads = INVITED_READS.get(str(kept.get("mode")))
+    if reads is None:
+        # Never read as team mode: what the agent reads of the session is said, or nothing is.
+        _refused(
+            ValueError(
+                f"The invite {kept.get('uid')} says no mode ({kept.get('mode')!r}): every "
+                "session is in team or session mode, said when it is created."
+            )
+        )
+        return
     sponsor = kept.get("sponsor") or {}
     console.print(
         f"Invited {client} of {sponsor.get('name') or sponsor.get('uid') or 'you'} into session "
-        f"{address.upper()}, until {kept.get('expires')}. It reads the whole session and posts in it.",
+        f"{address.upper()}, until {kept.get('expires')}. {reads}",
         markup=False,
         highlight=False,
     )

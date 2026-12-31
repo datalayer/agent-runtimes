@@ -11,7 +11,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  ATTACHED_CLIENTS,
   attachedClientAvatarUrl,
+  attachedClientOf,
+  attachedClientSaid,
+  INVITE_CLIENTS,
   inviteConfigs,
   inviteStateOf,
   invitesPath,
@@ -52,6 +56,19 @@ describe('team mentions contract', () => {
         ).map(one => [one.title, one.text]),
       ).toEqual(expected);
     }
+    // Each agent a page offers a setup for leads with its own, under its own name.
+    expect(Object.keys(FIXTURE.configs)).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+    ]);
+    for (const client of ['codex', 'copilot', 'opencode', 'cursor']) {
+      const [lead] = inviteConfigs(FIXTURE.address, client, FIXTURE.program);
+      expect(lead.text).toContain(client);
+      expect(lead.text).not.toContain('claude-code');
+    }
     // The address and the client, and nothing secret.
     expect(JSON.stringify(FIXTURE.configs)).not.toMatch(/dlai_|token|key/i);
   });
@@ -71,11 +88,13 @@ describe('team mentions contract', () => {
       invited_by_uid: 'u',
       expires: '2030-01-01T00:00:00Z',
       revoked: false,
+      mode: 'session',
     });
     expect(invite).toMatchObject({
       uid: 'I1',
       client: 'codex',
       sponsor: { name: 'Ann' },
+      mode: 'session',
     });
     const now = Date.parse('2029-01-01T00:00:00Z');
     expect(inviteStateOf(invite!, now)).toBe('waiting');
@@ -85,7 +104,9 @@ describe('team mentions contract', () => {
     );
     expect(inviteStateOf({ ...invite!, revoked: true }, now)).toBe('revoked');
     expect(inviteStateOf({ ...invite!, ended: true }, now)).toBe('ended');
-    expect(sessionInviteOf({ uid: 'I3', ended: true })?.ended).toBe(true);
+    expect(
+      sessionInviteOf({ uid: 'I3', ended: true, mode: 'team' })?.ended,
+    ).toBe(true);
     // No machine approved yet, then the one its sponsor approved.
     expect(invite).toMatchObject({
       approved: false,
@@ -93,15 +114,52 @@ describe('team mentions contract', () => {
     });
     const approved = sessionInviteOf({
       uid: 'I4',
+      mode: 'team',
       approved: true,
       key: { fingerprint: 'kLmN', label: 'ann-laptop', d: 'never read' },
     });
     expect(approved?.approved).toBe(true);
     expect(approved?.key).toEqual({ fingerprint: 'kLmN', label: 'ann-laptop' });
     expect(sessionInviteOf({})).toBeNull();
-    expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
-      'other',
+    // An invite says its session's mode: one that says none is refused, not read as team.
+    expect(() => sessionInviteOf({ uid: 'I5' })).toThrow('says none');
+    expect(() => sessionInviteOf({ uid: 'I5', mode: 'solo' })).toThrow(
+      'one of team, session',
     );
+    expect(
+      sessionInviteOf({ uid: 'I2', client: 'cursor', mode: 'team' })?.client,
+    ).toBe('cursor');
+    expect(
+      sessionInviteOf({ uid: 'I2', client: 'emacs', mode: 'team' })?.client,
+    ).toBe('other');
+  });
+
+  it('names what an invite is made for: the native agents, then another', () => {
+    expect(INVITE_CLIENTS.map(one => [one.client, one.label])).toEqual([
+      ['claude-code', 'Claude Code'],
+      ['codex', 'Codex'],
+      ['copilot', 'VS Code Copilot'],
+      ['opencode', 'OpenCode'],
+      ['cursor', 'Cursor'],
+      ['other', 'Other'],
+    ]);
+    expect(ATTACHED_CLIENTS).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+      'datalayer',
+      'agentcore',
+      'other',
+    ]);
+    expect(attachedClientOf('opencode')).toBe('opencode');
+    expect(attachedClientOf('emacs')).toBeNull();
+    expect(attachedClientSaid('cursor')).toBe('Cursor');
+    expect(attachedClientSaid('copilot')).toBe('VS Code Copilot');
+    // Another, and an agent of the platform, are called an agent.
+    expect(attachedClientSaid('other')).toBe('Agent');
+    expect(attachedClientSaid('datalayer')).toBe('Agent');
   });
 
   it('draws each native agent’s mark, none for another', () => {

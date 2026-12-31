@@ -1801,10 +1801,8 @@ class LiveSession:
             if not ended and self._queue is queue and self._task is not None:
                 self._task.cancel()
 
-    def _may_go_on(self) -> None:
-        """Refuse a turn of a session that is paused or ended, being paused,
-        or whose turn runs.
-        """
+    def _may_be_acted_in(self) -> None:
+        """Refuse what is done in a session that is paused or ended, or being paused."""
         if self._pausing:
             raise SessionRefused(
                 409, f"Session {self.uid} is being paused: resume it to go on."
@@ -1818,6 +1816,12 @@ class LiveSession:
                 409,
                 f"Session {self.uid} ended; an ended session is not resumed — clone it to go on from it.",
             )
+
+    def _may_go_on(self) -> None:
+        """Refuse a turn of a session that is paused or ended, being paused,
+        or whose turn runs.
+        """
+        self._may_be_acted_in()
         if self.turn in ("running", "waiting"):
             raise SessionRefused(
                 409,
@@ -1825,6 +1829,83 @@ class LiveSession:
                 + ("answering" if self.turn == "running" else "waiting for an answer")
                 + ": wait, or stop it.",
             )
+
+    def _enter_turn(
+        self,
+        author: Any,
+        remembering: str,
+        token: str,
+        *,
+        woken_by: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Enter the session in the context under way: its record, who posts,
+        whose memory, what the conversation switched, a visitor's limits.
+
+        What a turn's task does first (`_start_turn`), and what a person does
+        in the session outside a turn (`acted_in`): both are decided as the
+        session's, by the same rules.
+        """
+        from agent_runtimes.agents.callers import is_host_visitor
+        from agent_runtimes.agents.memory import remember_for
+        from agent_runtimes.agents.switches import enter_conversation_switches
+        from agent_runtimes.agents.visitors import (
+            enter_battle_run,
+            enter_visitor_run,
+            use_turn_token,
+        )
+
+        host_visitor = is_host_visitor(self.opened_by)
+        visitor = self.opened_by.kind == "visitor" and not host_visitor
+        enter_posting(author)
+        # Every turn runs in its session, the first and each one after:
+        # what reads the run's session — its memory above all — has it,
+        # an agent with no record of its own in its run too. The turn that
+        # opens a session a trigger woke says so here: this is where the
+        # session's record begins.
+        self.recorder.start(self.uid, woken_by=woken_by, facts=self.facts())
+        # It remembers for whoever opened the session, each person apart,
+        # a visitor not signed in nothing — a turn the agent's owner posts
+        # after joining in the opener's memories, with the opener's token.
+        remember_for(self.opened_by, remembering)
+        # What this conversation switched, for its turn alone: never the
+        # agent's, which every conversation with it shares.
+        enter_conversation_switches(self.agent_id, self.switches)
+        # A visitor's turn is marked as one, and reads only; its models
+        # are called as the deployment's principal, its owner paying.
+        use_turn_token(token if visitor else "")
+        # A visitor's turn of a catalogue Battle reaches its books with
+        # the Battle's key, its token naming the Battle.
+        enter_battle_run(self.opened_by.battle if visitor else "")
+        # An embed's visitor is nobody the platform knows: their turn
+        # only reads, and asks nobody, as a visitor's.
+        if self.opened_by.kind == "embed":
+            enter_visitor_run(f"embed:{self.opened_by.visit}")
+        # A host's visitor too: only reading, an approval refused
+        # in the visitor's sentence rather than addressed to anybody.
+        if host_visitor:
+            enter_visitor_run(f"host:{self.opened_by.visit}:{self.opened_by.uid}")
+
+    async def acted_in(self, work: Callable[[], Awaitable[Any]]) -> Any:
+        """What a person does in the session outside a turn, done as the
+        session's: an MCP App's tool call (`mcp.apps`).
+
+        ``work`` runs in a task of its own with the session entered
+        (`_enter_turn`), so what decides a tool call of a turn decides it the
+        same way. No turn is taken and nothing is streamed: a session that is
+        answering is acted in too. Refused in a session that is paused, ended
+        or being paused.
+        """
+        self._may_be_acted_in()
+        # The caller's token, set by the route, as a turn reads it.
+        token = get_request_user_jwt() or ""
+        remembering = self.memory_token(token)
+        author = author_of(request_poster(self))
+
+        async def entered() -> Any:
+            self._enter_turn(author, remembering, token)
+            return await work()
+
+        return await asyncio.get_running_loop().create_task(entered())
 
     def _start_turn(
         self,
@@ -1884,42 +1965,7 @@ class LiveSession:
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
-            from agent_runtimes.agents.memory import remember_for
-            from agent_runtimes.agents.switches import enter_conversation_switches
-            from agent_runtimes.agents.visitors import (
-                enter_battle_run,
-                enter_visitor_run,
-                use_turn_token,
-            )
-
-            enter_posting(author)
-            # Every turn runs in its session, the first and each one after:
-            # what reads the run's session — its memory above all — has it,
-            # an agent with no record of its own in its run too. The turn that
-            # opens a session a trigger woke says so here: this is where the
-            # session's record begins.
-            self.recorder.start(self.uid, woken_by=woken_by, facts=self.facts())
-            # It remembers for whoever opened the session, each person apart,
-            # a visitor not signed in nothing — a turn the agent's owner posts
-            # after joining in the opener's memories, with the opener's token.
-            remember_for(self.opened_by, remembering)
-            # What this conversation switched, for its turn alone: never the
-            # agent's, which every conversation with it shares.
-            enter_conversation_switches(self.agent_id, self.switches)
-            # A visitor's turn is marked as one, and reads only; its models
-            # are called as the deployment's principal, its owner paying.
-            use_turn_token(token if visitor else "")
-            # A visitor's turn of a catalogue Battle reaches its books with
-            # the Battle's key, its token naming the Battle.
-            enter_battle_run(self.opened_by.battle if visitor else "")
-            # An embed's visitor is nobody the platform knows: their turn
-            # only reads, and asks nobody, as a visitor's.
-            if self.opened_by.kind == "embed":
-                enter_visitor_run(f"embed:{self.opened_by.visit}")
-            # A host's visitor too: only reading, an approval refused
-            # in the visitor's sentence rather than addressed to anybody.
-            if host_visitor:
-                enter_visitor_run(f"host:{self.opened_by.visit}:{self.opened_by.uid}")
+            self._enter_turn(author, remembering, token, woken_by=woken_by)
             cancelled = False
             failed = ""
             try:
@@ -4886,6 +4932,7 @@ async def new_session(
     name: str = "",
     runs_on: Optional[Mapping[str, Any]] = None,
     locality: str = "",
+    mode: str = "",
 ) -> LiveSession:
     """A session of the agent an agent extends on this runtime, opened in
     the agent's store and held by uid.
@@ -4893,13 +4940,15 @@ async def new_session(
     ``user`` is the user the host's server signed, embedded
     (`host_user_of`): verified before it is made. ``locality`` says what
     the session is when it is not the agent's own (a cloud session
-    transferred to a local agent).
+    transferred to a local agent). ``mode`` is its mode, ``team`` or
+    ``session``, fixed for its life: ``team`` when none is said.
 
     Raises
     ------
     SessionRefused
         For a uid that is not a ULID, or is taken (held, or kept in the
-        store); settings its inputs refuse; an agent that keeps no sessions.
+        store); a mode that is none; settings its inputs refuse; an agent
+        that keeps no sessions.
     """
     sessions = sessions_of(agent_id)
     if sessions is None:
@@ -4946,6 +4995,7 @@ async def new_session(
             name=name,
             session_uid=uid,
             locality=locality or None,
+            mode=mode or None,
         )
         history = await sessions.conversation(uid)
     except SessionsRefused as refused:

@@ -98,9 +98,6 @@ def creation_spy(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setattr(
         agents_route, "register_a2a_agent", lambda *_args, **_kwargs: None
     )
-    monkeypatch.setattr(
-        agents_route, "register_mcp_ui_agent", lambda *_args, **_kwargs: None
-    )
     monkeypatch.setattr(agents_route, "get_agui_app", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
         agents_route, "create_skills_toolset", lambda **_kwargs: _DummyToolset()

@@ -1,0 +1,204 @@
+<!--
+  ~ Copyright (c) 2025-2026 Datalayer, Inc.
+  ~ Distributed under the terms of the Modified BSD License.
+-->
+
+<!--
+  Modelled on the `basic-server-react` example of MCP Apps
+  (https://github.com/modelcontextprotocol/ext-apps, Apache-2.0 / MIT):
+  the same four actions, written anew without a framework or a build.
+-->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Server time</title>
+    <style>
+      :root {
+        --fg: #1f2328;
+        --muted: #59636e;
+        --border: #d1d9e0;
+        --subtle: #f6f8fa;
+        --accent: #0969da;
+        --on-accent: #ffffff;
+      }
+      :root[data-theme='dark'] {
+        --fg: #f0f6fc;
+        --muted: #9198a1;
+        --border: #3d444d;
+        --subtle: #151b23;
+        --accent: #4493f8;
+        --on-accent: #0d1117;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        color: var(--fg);
+        font:
+          14px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        max-width: 520px;
+      }
+      section {
+        display: grid;
+        gap: 8px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--accent);
+      }
+      input,
+      textarea {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--fg);
+        font: inherit;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 54px;
+      }
+      button {
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      #status {
+        margin: 0;
+        min-height: 1.5em;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <div class="row">
+          <strong>Server time</strong>
+          <code id="time">Waiting for the tool's result…</code>
+        </div>
+        <div class="row">
+          <button id="get-time" type="button">Get server time</button>
+        </div>
+      </section>
+      <section>
+        <div class="row">
+          <textarea id="message" aria-label="Message">What time is it on the server now?</textarea>
+          <button id="send-message" type="button">Send message</button>
+        </div>
+      </section>
+      <section>
+        <div class="row">
+          <input
+            id="link"
+            type="url"
+            aria-label="Link"
+            value="https://modelcontextprotocol.io/"
+          />
+          <button id="open-link" type="button">Open link</button>
+        </div>
+      </section>
+      <p id="status" role="status"></p>
+    </main>
+    <script type="module">
+      import { App } from 'https://unpkg.com/@modelcontextprotocol/ext-apps@2.2.0/app-with-deps';
+
+      const time = document.getElementById('time');
+      const status = document.getElementById('status');
+      const say = text => {
+        status.textContent = text;
+      };
+      const textOf = result =>
+        result?.content?.find(part => part.type === 'text')?.text ?? '';
+
+      const app = new App({ name: 'Server time', version: '1.0.0' });
+
+      // The result of the call the model made: the host hands it to the app.
+      app.ontoolresult = result => {
+        time.textContent = textOf(result) || 'No time in the result.';
+      };
+
+      const applyContext = context => {
+        if (context?.theme) {
+          document.documentElement.dataset.theme = context.theme;
+        }
+      };
+      app.onhostcontextchanged = applyContext;
+
+      // The tool, called again by the app: the host relays it to the server.
+      document.getElementById('get-time').addEventListener('click', async () => {
+        try {
+          const result = await app.callServerTool({
+            name: 'get_time',
+            arguments: {},
+          });
+          time.textContent = textOf(result) || 'No time in the result.';
+          say(result.isError ? 'The server refused the call.' : '');
+        } catch (error) {
+          say(`The tool was not called: ${error?.message ?? error}`);
+        }
+      });
+
+      // Said in the conversation as the person in front of the app.
+      document
+        .getElementById('send-message')
+        .addEventListener('click', async () => {
+          const text = document.getElementById('message').value.trim();
+          if (!text) {
+            return;
+          }
+          try {
+            const { isError } = await app.sendMessage({
+              role: 'user',
+              content: [{ type: 'text', text }],
+            });
+            say(isError ? 'The host did not take the message.' : 'Sent.');
+          } catch (error) {
+            say(`The message was not sent: ${error?.message ?? error}`);
+          }
+        });
+
+      // Opened by the host, in a new tab: the frame itself opens nothing.
+      document.getElementById('open-link').addEventListener('click', async () => {
+        const url = document.getElementById('link').value.trim();
+        try {
+          const { isError } = await app.openLink({ url });
+          say(isError ? 'The host did not open the link.' : 'Opened.');
+        } catch (error) {
+          say(`The link was not opened: ${error?.message ?? error}`);
+        }
+      });
+
+      await app.connect();
+      applyContext(app.getHostContext());
+    </script>
+  </body>
+</html>

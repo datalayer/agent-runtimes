@@ -56,12 +56,11 @@ from mcp.types import (
     TaskStatusNotificationParams,
 )
 
-logger = logging.getLogger(__name__)
+# The extension's id is the one the reactor's MCP server serves it under: read
+# from it, so the client declares what the server looks for and nothing else.
+from reactor_mcp_server.extensions.tasks import TASKS_EXTENSION as TASKS_EXTENSION
 
-#: The extension the Datalayer server advertises. Declared by this client so
-#: the server knows `CreateTaskResult` will be understood rather than read as
-#: a tool's output by something that has never heard of a task.
-TASKS_EXTENSION = "io.datalayer/tasks"
+logger = logging.getLogger(__name__)
 
 #: The statuses from which nothing more happens.
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})

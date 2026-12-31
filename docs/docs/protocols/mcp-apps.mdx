@@ -3,30 +3,303 @@ sidebar_position: 18
 title: MCP Apps
 ---
 
-# MCP Apps: not implemented
+# MCP Apps: a tool that ships its interface
 
-[MCP Apps](https://blog.modelcontextprotocol.io/posts/2025-11-21-mcp-apps) is an
-extension of the [Model Context Protocol](./mcp) for servers that provide
-agent interfaces. Agent Runtimes does not speak it, and this page says what
-is there.
+[MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) is the
+extension of the [Model Context Protocol](./mcp) (`io.modelcontextprotocol/ui`)
+by which a server ships an interface with a tool. The tool's
+`_meta.ui.resourceUri` names a `ui://` resource, an HTML page served as
+`text/html;profile=mcp-app`. The host draws the page in a sandboxed frame
+where the tool call is, sends it the tool's input and result, and answers
+what the page asks of its server. Agent Runtimes hosts MCP Apps: the runtime
+is the client of the servers and the relay of their apps, and the chat draws
+them.
 
-| | |
-| --- | --- |
-| Version | none spoken |
-| Package | `@modelcontextprotocol/ext-apps` `^0.2.2` is declared in `package.json`, and nothing imports it |
-| Routes | none |
-| Plugin | none: it would be an `mcp.extension.*` point of the [MCP](./mcp) plugin |
+| | Python (the runtime) | TypeScript (the chat) |
+| --- | --- | --- |
+| What it does | declares the extension to every server, carries a call's app to the chat, relays what the app asks | draws the app in a sandboxed frame, on the MCP Apps SDK's `AppBridge` |
+| Module | `agent_runtimes.mcp.apps`, `agent_runtimes.routes.mcp_apps` | `@datalayer/agent-runtimes/lib/agents/plugins/mcp-apps` |
+| Packages | `mcp>=2.4.1,<3` | `@modelcontextprotocol/ext-apps` `^2.2.0`, `@modelcontextprotocol/client` `^2.6.0` |
+| Plugin | — | `McpAppsPlugin` (`@datalayer/agent-plugin-mcp-apps`), in the preset |
 
-## Enable it
+An agent whose MCP server ships apps needs nothing more than the server: no
+entry in its spec, no host code. The host says once where its sandbox is
+served ([below](#the-one-configuration-value)).
 
-It cannot be enabled. In an agent spec, `mcp-apps` is a renderer name that validation
-answers with *is not enabled*:
+## A server that ships an app
 
-```yaml
-ui:
-  - plugin: app-page
-    renderer: mcp-apps
+With the MCP Python SDK (`mcp` 2.4.1), a server binds a tool to a page with
+`mcp.server.apps.Apps`:
+
+```python
+from datetime import datetime, timezone
+
+from mcp.server.apps import Apps, client_supports_apps
+from mcp.server.mcpserver import Context, MCPServer
+
+CLOCK_HTML = """<!doctype html>
+<html>
+  <body>
+    <p id="time"></p>
+    <!-- The page's script: an App of @modelcontextprotocol/ext-apps that
+         reads the tool's result and calls get_time again on a click. -->
+  </body>
+</html>"""
+
+apps = Apps()
+
+
+@apps.tool(resource_uri="ui://clock/app.html", description="Current time")
+def get_time(ctx: Context) -> str:
+    now = datetime.now(timezone.utc).isoformat()
+    if not client_supports_apps(ctx):
+        return f"It is {now} (UTC)."
+    return now
+
+
+apps.add_html_resource("ui://clock/app.html", CLOCK_HTML)
+
+mcp = MCPServer("clock", extensions=[apps])
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http")
 ```
 
-For an interface in an agent's answer today, use [A2UI](./a2ui), or
-[MCP-UI](./mcp-ui) resources.
+- `@apps.tool(resource_uri=…)` writes `_meta.ui.resourceUri` on the tool;
+  `visibility=["app"]` keeps a tool for the page alone, `["model"]` for the
+  model alone, and both is the default.
+- `add_html_resource(uri, html, csp=…, permissions=…, prefers_border=…)`
+  serves the page as `text/html;profile=mcp-app`. `csp` (`ResourceCsp`) names
+  the domains the page may connect to and load from; `permissions`
+  (`ResourcePermissions`) the camera, microphone, geolocation or clipboard it
+  asks of its frame.
+- A tool still answers words: the model reads them, and so does a host that
+  draws no app.
+
+Give the server to an agent as any MCP server (see [MCP](./mcp#enable-it)).
+
+## What the runtime does
+
+- **It declares the extension.** `DisplayMCPToolset` adds
+  `io.modelcontextprotocol/ui`, with the page type
+  `text/html;profile=mcp-app`, to what its client declares at `initialize`
+  (`mcp.client.extension.advertise`), for every MCP server it connects to. A
+  server that answers text alone to a client without the extension answers
+  with its interface.
+- **It carries a call's app to the chat.** A call of a tool that names a page
+  reaches the chat as a display beside the result,
+  `_meta["reactor.ui/display"]`, of type
+  `application/vnd.datalayer.mcp-app+json`:
+
+  ```json
+  {
+    "type": "application/vnd.datalayer.mcp-app+json",
+    "version": 1,
+    "id": "<tool call id>",
+    "text": "<what the model read>",
+    "data": {
+      "serverId": "clock",
+      "resourceUri": "ui://clock/app.html",
+      "toolName": "get_time",
+      "toolInput": {},
+      "result": { "content": [{ "type": "text", "text": "…" }] }
+    }
+  }
+  ```
+
+  It travels as every tool's display does: on the [AG-UI](./ag-ui) stream, on
+  the [Vercel AI](./vercel-ai) stream and in a reloaded history, with no event
+  and no request of its own. The model reads the tool's text result, as
+  before, and never the page's markup.
+- **It relays what the app asks**, to the server the app came from and to no
+  other ([the routes](#relay-routes)).
+
+`serverId` is the id of the server's toolset: the id the agent's configuration
+gives the server. A toolset built in code needs an explicit `id`; without one
+the app has no server to be relayed to, and the chat receives the tool's
+result alone.
+
+## What the chat does
+
+`McpAppsPlugin` contributes one renderer, for
+`application/vnd.datalayer.mcp-app+json`, and is in the Agent workspace's
+preset. Where the tool call is in the conversation, it:
+
+1. reads the page from its server, through the runtime (`resources/read`),
+   once for a server and an address;
+2. draws it in two frames, as the specification asks of a web host: an outer
+   frame loads the host's **sandbox proxy** from another origin, with
+   `sandbox="allow-scripts allow-same-origin allow-forms"`, and the proxy
+   draws the page inside it;
+3. sends the page the tool's input, its result, and where it is drawn (the
+   theme, the inline display mode, a maximum height of 900 pixels, the
+   locale, the time zone);
+4. answers what the page asks, and follows the height it says its content
+   has.
+
+The frame and the MCP Apps SDK are loaded when an app is first drawn: a
+conversation that draws none fetches neither.
+
+### The one configuration value
+
+The host says where its sandbox proxy is served, once, at start-up:
+
+```ts
+import { configureMcpAppsSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/mcp-apps';
+
+configureMcpAppsSandbox('https://apps.datalayer.run/sandbox.html');
+```
+
+`https://apps.datalayer.run/sandbox.html` is the proxy Datalayer hosts; the
+local examples serve their own on `http://127.0.0.1:8770/sandbox.html`. The
+address must be an absolute `http(s)` URL on an origin that is not the page's
+own: anything else is refused when it is configured. There is no default
+([the text fallback](#the-text-fallback)).
+
+## Relay routes
+
+A page in its frame reaches nothing by itself. Its `tools/call` and
+`resources/read` come to the chat, and the chat posts them to the runtime with
+the server of the tool call that drew the app. The bodies are MCP's own
+params, the answers MCP's own results.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /api/v1/mcp/apps/{agent_id}` | — | `{apps: […]}`: each tool of the agent's servers that has a page (`serverId`, `toolName`, `title`, `description`, `inputSchema`, `resourceUri`, `visibility`) |
+| `POST /api/v1/mcp/apps/{agent_id}/{server_id}/tools/call` | `{name, arguments}` | the `CallToolResult` |
+| `POST /api/v1/mcp/apps/{agent_id}/{server_id}/resources/read` | `{uri}` | the `ReadResourceResult` |
+| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call` | `{name, arguments}` | the `CallToolResult` |
+| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read` | `{uri}` | the `ReadResourceResult` |
+
+The first three are the routes of a runtime's own agents, addressed by name
+and answered to the runtime's owner. The last two are for an app drawn in a
+[session](/sessions/) of an agent: whoever may write in the session may ask,
+and the call is decided in that session, with the token of the person in
+front of the app. A relayed call is not a turn: nothing is said in the
+conversation.
+
+A tool call an app makes is decided as any tool call of the agent: its rules,
+the [Shield](/shield/)'s mediator, its approvals (the person is asked when the
+rules say so), its guardrails, its record.
+
+| Asked | Answered |
+| --- | --- |
+| A server that is not the agent's, or an agent that does not run here | `404` |
+| A tool its server hides from apps (`_meta.ui.visibility` without `"app"`), or a tool the agent is not given | `403` |
+| Arguments that are not an object | `422` |
+| A tool call the agent's rules, approvals or guardrails refuse | `200`, a tool result marked `isError` whose text is the reason |
+| A `ui://` page | read without a decision: it is what the host draws |
+| Any other resource | decided as a call named `resources/read` on the server, with the address as its argument; `403` with the reason when refused |
+| An agent run by a harness | `409`: its harness calls its tools |
+| A server that fails | `502`, the failure in a sentence |
+
+## What an app can do, and cannot
+
+An app's page is markup of an MCP server, and is not trusted.
+
+- **Another origin.** The sandbox proxy is served from an origin that is not
+  the host's, which keeps the page away from the host's cookies, storage and
+  DOM. A proxy on the page's own origin is refused.
+- **The page's content security policy.** The domains the page declares
+  (`_meta.ui.csp`) are sent to the proxy as `?csp=`, and the proxy's server
+  applies them as an HTTP header: a page reaches the domains it declared and
+  no other. The frame's `allow` attribute is made from the page's declared
+  permissions (`_meta.ui.permissions`), and holds nothing else.
+- **Its own server only.** A relay is made for one server and cannot name
+  another. The runtime finds that server among the toolsets a run of the
+  agent would have: its selection, what its spec allows, the token of whoever
+  asks.
+- **The agent's decisions.** A tool call from an app passes what any tool
+  call of the agent passes; an app is no way around a rule or an approval.
+- **Visibility.** A tool its server keeps from apps is refused before
+  anything is decided.
+
+What the host answers:
+
+| The app asks | The host |
+| --- | --- |
+| `tools/call` | relays it to the app's server, through the runtime |
+| `resources/read` | relays it to the app's server, through the runtime |
+| `ui/message` | says the text in the conversation as the person, who sees it; text only, and the app is not told the answer |
+| `ui/open-link` | opens an `http(s)` address in a new tab, with no opener; any other address is refused |
+| logging | writes it to the browser's console |
+| a size change | follows the height, up to the maximum |
+
+Nothing else is answered, and the host's capabilities say so: no listing of
+the server's resources or prompts, no sampling, no downloads, no update of
+the model's context. The only display mode is inline.
+
+## The text fallback
+
+The chat draws the tool call as it draws any, with the tool's text result and
+the reason under it, when:
+
+- the host named no sandbox (*This page draws no MCP App: it was not told
+  where its sandbox is served.*);
+- the page cannot be read, or what its server answers is not one
+  `text/html;profile=mcp-app` page;
+- the tool call failed.
+
+Nothing is ever drawn on the page's own origin instead.
+
+## A chat outside the Agent workspace
+
+In the Agent workspace the plugin reads the agent's runtime, its session and
+the chat's `send` from the workspace. A host that draws a chat elsewhere makes
+its own instance and says both:
+
+```tsx
+import { createMcpAppsPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/mcp-apps';
+
+const mcpApps = createMcpAppsPlugin({
+  runtime: {
+    serverUrl: 'http://127.0.0.1:8765',
+    agentId: 'clock',
+    // session: { agentUid, sessionUid }, for an app drawn in a session
+    // token: the person's token
+  },
+  say: text => {
+    send(text);
+    return true;
+  },
+});
+```
+
+- `runtime` is where what the apps ask is relayed: the agent-runtimes server,
+  the agent by its name, and, with `session`, the session the calls are
+  decided in. It may be a function that answers it when an app is first
+  drawn.
+- `say` says a text in the conversation as the person (an app's
+  `ui/message`), and answers `false` when the chat cannot take it.
+
+The module also exports the parts: `McpAppFrame`, `relayOf(runtime,
+serverId)`, `relayUrlOf`, `pageOf` and `forgetAppPages()`, for a host that
+signs somebody else in.
+
+## Examples
+
+- `examples/protocols/mcp-apps/` holds MCP servers that each ship an app (a
+  basic app, a QR code, a system monitor, a map or a PDF viewer, a budget
+  allocator), and a local sandbox server on
+  `http://127.0.0.1:8770/sandbox.html`.
+- The examples app has a group **MCP Apps** (`src/examples`):
+  `McpAppsHostExample`, and one example for each server.
+
+## What it does not do yet
+
+- An app is drawn inline only: no fullscreen, no picture in picture.
+- An app is drawn by a tool call of the model. `GET /api/v1/mcp/apps/{agent_id}`
+  lists an agent's apps, and the chat has no launcher that draws one without
+  a call.
+- An agent run by a [harness](/harnesses/) hosts no app.
+- In an agent spec's `ui`, the renderer name `mcp-apps` says a UI plugin may
+  be exposed through MCP Apps. The apps of this page come from the agent's
+  MCP servers and need no entry there.
+
+## Related
+
+- [MCP](./mcp), [MCP and A2A](./mcp-and-a2a)
+- [A2UI](./a2ui), the other way an answer draws an interface
+- [The MCP Apps extension](https://modelcontextprotocol.io/docs/extensions/apps)
+- Tests: `agent_runtimes/tests/test_mcp_apps.py`,
+  `src/agents/__tests__/mcp-apps.test.ts`

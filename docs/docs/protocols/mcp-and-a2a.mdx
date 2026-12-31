@@ -15,10 +15,11 @@ moves with the change that moves a row.
 
 | Package | Pin | Protocol version |
 | --- | --- | --- |
-| Python `mcp` | `mcp>=2,<3` | `2026-07-28` (`mcp.types.LATEST_PROTOCOL_VERSION`) |
+| Python `mcp` | `mcp>=2.4.1,<3` | `2026-07-28` (`mcp.types.LATEST_PROTOCOL_VERSION`) |
 | Python `fastmcp-slim[client]` | `>=4.0.0b3,<5` | the transports of the MCP client |
 | Python `pydantic-ai-slim[mcp]` | `>=2.35.0,<2.60` | `MCPToolset`, which `DisplayMCPToolset` extends |
-| TypeScript `@modelcontextprotocol/sdk` | `^1.32.1` | `2025-11-25` (`MCP_SPECIFICATION_VERSION` in `src/protocols/mcp`) |
+| TypeScript `@modelcontextprotocol/client`, `/server`, `/core` | `^2.6.0` | `2025-11-25` (`MCP_SPECIFICATION_VERSION` in `src/protocols/mcp`) |
+| TypeScript `@modelcontextprotocol/ext-apps` | `^2.2.0` | MCP Apps, `io.modelcontextprotocol/ui` (the host's `AppBridge`) |
 | Python `fasta2a` | `>=2.1.1,<2.2` (extra `a2a`) | A2A 1.0, JSON-RPC binding |
 | Python `a2a-sdk` | `>=0.3.0,<0.4.0` | used by tests only, to validate agent cards |
 | TypeScript `@a2a-js/sdk` | `^1.3.0` | A2A 1.0 method names |
@@ -33,7 +34,7 @@ TypeScript `2025-11-25`. The Python server answers a TypeScript client at
 agent-runtimes is an MCP **client**, for tools. It serves no MCP
 server of its own in either language, beyond the stdio shim a harness is lent
 onto the gateway (`mcp/lent_stdio.py`): `/api/v1/mcp/proxy/…` is a REST proxy
-and `/api/v1/mcp-ui/…` an agent chat transport.
+and `/api/v1/mcp/apps/…` the relay of the [MCP Apps](./mcp-apps) the chat draws.
 
 | Feature | Python client | TypeScript client | Server (either) |
 | --- | --- | --- | --- |
@@ -48,7 +49,7 @@ and `/api/v1/mcp-ui/…` an agent chat transport.
 | Logging, progress, cancellation, completions | no | no | no |
 | Tasks | library only (`mcp/tasks.py`: call as a task, get, cancel, list, status) | no | no |
 | Authorization | OAuth 2.1 flow (`mcp/auth/`: RFC 9728 and 8414 discovery, dynamic registration, PKCE, client ID metadata documents) behind `routes/mcp_auth.py`; the bearer sent comes from headers (the gateway's, a configured header) | no | — |
-| MCP UI (`ui://`) | — | drawn from activity messages (`MCPUIPlugin`); `text/html` and remote DOM refused by design | `ui://` resources built for the `mcp-ui` chat transport (`transports/mcp_ui.py`), not an MCP server |
+| [MCP Apps](./mcp-apps) (`io.modelcontextprotocol/ui`) | declared to every server (`mcp/apps.py`, `DisplayMCPToolset`); a call's app carried to the chat as a display; what the app asks relayed to its server (`routes/mcp_apps.py`) | drawn in a sandboxed frame by the chat (`src/agents/plugins/mcp-apps`, on `@modelcontextprotocol/ext-apps`); `McpClient` does not declare it | no |
 
 On Datalayer, an agent reaches MCP servers through the **MCP
 gateway**, which holds the credentials and decides each call (the `pap` and
@@ -101,7 +102,7 @@ extension's schema describes these three fields.
 3. **MCP OAuth** stores a token after the flow but does not attach a stored
    token when connecting: on Datalayer the gateway holds credentials instead.
 4. **MCP tasks** are library code that only tests call.
-5. **The TypeScript MCP client** (`McpClient`, on `@modelcontextprotocol/sdk`)
+5. **The TypeScript MCP client** (`McpClient`, on `@modelcontextprotocol/client`)
    is a library: no page of the package uses it yet.
 6. **Two MCP versions** across the SDKs (`2026-07-28`, `2025-11-25`).
 7. **A2A server**: JSON-RPC only (no HTTP+JSON binding, which PACT 1.0

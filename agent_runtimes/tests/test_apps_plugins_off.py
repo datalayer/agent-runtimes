@@ -132,7 +132,7 @@ class TestTheSetupNotes:
         ]
 
     def test_a_plugin_with_no_blocks_or_unknown_takes_nothing_off(self) -> None:
-        assert plugins_off_setup_notes(interface(["Table"]), ["mcp-ui", "nope"]) == []
+        assert plugins_off_setup_notes(interface(["Table"]), ["mcp-apps", "nope"]) == []
         assert unknown_plugins_off(["a2ui-surface", "chat", "a2ui", "nope"]) == [
             "a2ui",
             "nope",

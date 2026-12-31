@@ -21,6 +21,13 @@ A call whose result carries a display returns a ``ToolReturn``:
 
 A result without a display passes through as pydantic-ai maps it.
 
+A tool that ships an MCP App (its ``_meta.ui.resourceUri`` names a ``ui://``
+page) answers the same way: pydantic-ai keeps the server's whole result beside
+what the model reads, and the toolset hands it to the page as a display
+(``agent_runtimes.mcp.apps.app_display``), which the chat's ``mcp-apps``
+renderer draws. The toolset's client declares the MCP Apps extension to its
+server at ``initialize``.
+
 A server that no longer knows the toolset's session (its process restarted,
 its replica changed, or it reaped the session as idle) answers 404 "Session
 not found". The MCP spec says the client then opens a new session; the SDK's
@@ -49,10 +56,12 @@ import personal_agent_protocol.ui  # noqa: F401
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import McpError, ToolError
 from mcp.types import INVALID_REQUEST, TextContent
+from pydantic_ai._mcp_apps import MCP_APP_METADATA_KEY
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import ToolReturn, ToolReturnPart
 from reactor.ui import DISPLAY_META_KEY, DISPLAY_TYPES, DisplayWire
 
+from agent_runtimes.mcp.apps import app_display, apps_extension
 from agent_runtimes.mcp.held_calls import HELD_META_KEY
 
 __all__ = [
@@ -66,6 +75,7 @@ __all__ = [
     "mcp_server_of",
     "model_view_of",
     "page_meta",
+    "page_view",
     "returned",
     "session_lost",
 ]
@@ -262,6 +272,67 @@ def page_meta(part: object) -> dict[str, Any] | None:
     return None if display is None else {DISPLAY_META_KEY: display}
 
 
+def page_view(view: Any, meta: dict[str, Any]) -> dict[str, Any]:
+    """
+    A result as the page receives it: the model's, with ``_meta`` beside it.
+
+    Parameters
+    ----------
+    view : Any
+        The result as the model reads it: a display's model view (an object),
+        or what a tool that ships an MCP App answered (words, a list).
+    meta : dict[str, Any]
+        ``{"reactor.ui/display": …}``.
+
+    Returns
+    -------
+    dict[str, Any]
+        An object's own fields with ``_meta``; anything else under ``result``
+        with ``_meta``, since only an object carries one.
+    """
+    if isinstance(view, dict):
+        return {**view, "_meta": meta}
+    return {"result": view, "_meta": meta}
+
+
+def _with_app(value: Any, tool_name: str, ctx: Any) -> Any:
+    """
+    A call's result, its MCP App handed to the page as a display.
+
+    Parameters
+    ----------
+    value : Any
+        What pydantic-ai's toolset returned: for a tool that ships an app, a
+        ``ToolReturn`` whose metadata holds the MCP Apps record.
+    tool_name : str
+        The tool, as its server names it.
+    ctx : Any
+        The run's context: its ``tool_call_id`` is the display's id.
+
+    Returns
+    -------
+    Any
+        The same return with the record replaced by the app's display
+        (``_meta["reactor.ui/display"]`` for the page); ``value`` itself for
+        a tool without an app. A server whose toolset has no id of its own
+        cannot be reached by the app's host: the model's value alone.
+    """
+    if not isinstance(value, ToolReturn) or not isinstance(value.metadata, dict):
+        return value
+    record = value.metadata.get(MCP_APP_METADATA_KEY)
+    if record is None:
+        return value
+    if not record.get("toolset_id"):
+        return value.return_value
+    display = app_display(
+        record,
+        tool_name=tool_name,
+        tool_call_id=str(getattr(ctx, "tool_call_id", "") or ""),
+        value=value.return_value,
+    )
+    return dataclasses.replace(value, metadata={DISPLAY_META_KEY: display})
+
+
 #: How long an MCP server has to answer its handshake, in seconds, when the
 #: toolset is not told otherwise. pydantic-ai's own default is 5 s, and a cold
 #: gateway worker takes 7 to 10 s to start and answer `initialize`: in 5 s
@@ -361,6 +432,18 @@ class DisplayMCPToolset(MCPToolset):
             return result
 
         self.client.call_tool = call_tool
+
+    def _build_client(self, *, auth: Any, headers: Any) -> Any:
+        """Build pydantic-ai's client for the server, declaring MCP Apps to it.
+
+        The extension is one of the client's own (``Client(extensions=...)``,
+        which pydantic-ai's builder does not take): added to what the client
+        declares at ``initialize``, before it has connected.
+        """
+        client = super()._build_client(auth=auth, headers=headers)
+        client._extensions_arg = [*(client._extensions_arg or ()), apps_extension()]
+        client._session_kwargs.update(client._build_extension_kwargs())
+        return client
 
     def _once_more_on_a_lost_session(self, request: Any) -> Any:
         """``request`` on the client, asked again once in a new session when
@@ -483,7 +566,26 @@ class DisplayMCPToolset(MCPToolset):
         finally:
             _caught.reset(token)
         if not caught:
-            return value
+            return _with_app(value, name, ctx)
         if len(caught) > 1:
             raise RuntimeError(f"Tool {name!r} answered with {len(caught)} displays")
         return returned(caught[0])
+
+    async def call_tool_for_app(
+        self, name: str, arguments: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Call a tool for an MCP App's page as pydantic-ai does, as a call of
+        this toolset: a display its result carries is the page's already
+        (the result goes to the app whole), and a token whose execution has
+        ended is renewed as for the model's calls.
+        """
+        token = _caught.set([])
+        try:
+            return await super().call_tool_for_app(name, arguments)
+        except ConnectionNotRenewed as not_renewed:
+            return {
+                "content": [{"type": "text", "text": str(not_renewed)}],
+                "isError": True,
+            }
+        finally:
+            _caught.reset(token)

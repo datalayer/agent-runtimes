@@ -34,6 +34,7 @@ import {
   type RecordsContext,
   type SessionRow,
 } from '../../agents/records';
+import { modeSaid } from '../../../portable/sessionInfo';
 
 /** What the feed says. */
 export const AGENT_ACTIVITY_WORDS = {
@@ -91,9 +92,10 @@ function Session({
     `${session.uid}:${context.token}`,
     open,
   );
-  // The session as the record lists it: its state, its agent, where it comes from.
+  // The session as the record lists it: its state, its mode, its agent, where it comes from.
   const facts = [
     sessionStateSaid(session),
+    modeSaid(session.mode),
     sessionAgentSaid(session),
     sessionLineageSaid(session),
   ].filter(Boolean);

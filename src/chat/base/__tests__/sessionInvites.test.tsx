@@ -25,6 +25,7 @@ import {
   SessionInvites,
   inviteIsHere,
   type SessionInviteWays,
+  setupsOf,
 } from '../SessionInvites';
 import type { PresentPerson } from '../../../portable/sessionPresence';
 import {
@@ -46,6 +47,7 @@ const invite = (over: Partial<SessionInvite> = {}): SessionInvite => ({
   expires: new Date(Date.now() + 3_600_000).toISOString(),
   revoked: false,
   ended: false,
+  mode: 'team',
   ...over,
 });
 
@@ -71,7 +73,7 @@ describe('SessionInvites', () => {
       invite({ uid: 'I2', revoked: true }),
       invite({ uid: 'I3', expires: '2000-01-01T00:00:00Z' }),
     ]);
-    themed(<SessionInvites ways={ways} />);
+    themed(<SessionInvites mode="team" ways={ways} />);
     await waitFor(() =>
       expect(
         document.querySelector('[data-session-invite="I1"]'),
@@ -84,7 +86,13 @@ describe('SessionInvites', () => {
 
   it('takes the host’s read when it started one', async () => {
     const ways = waysOf([]);
-    themed(<SessionInvites ways={ways} listed={Promise.resolve([invite()])} />);
+    themed(
+      <SessionInvites
+        mode="team"
+        ways={ways}
+        listed={Promise.resolve([invite()])}
+      />,
+    );
     await waitFor(() =>
       expect(
         document.querySelector('[data-session-invite="I1"]'),
@@ -96,7 +104,11 @@ describe('SessionInvites', () => {
   it('makes an invite for a writer and shows the client’s setup first, then how its machine is approved: no code', async () => {
     const ways = waysOf([]);
     themed(
-      <SessionInvites ways={ways} writers={[{ uid: 'bob', name: 'Bob' }]} />,
+      <SessionInvites
+        mode="team"
+        ways={ways}
+        writers={[{ uid: 'bob', name: 'Bob' }]}
+      />,
     );
     await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
     fireEvent.click(
@@ -129,9 +141,92 @@ describe('SessionInvites', () => {
     expect(document.querySelector('[data-session-invite-made]')).toBeNull();
   });
 
+  it('offers the native agents, then another, each invited as itself', async () => {
+    const ways = waysOf([]);
+    themed(<SessionInvites mode="team" ways={ways} />);
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+    const offered = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-session-invite-client]'),
+    );
+    expect(offered.map(one => one.dataset.sessionInviteClient)).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+      'other',
+    ]);
+    expect(offered.map(one => one.textContent)).toEqual([
+      expect.stringContaining('Claude Code'),
+      expect.stringContaining('Codex'),
+      expect.stringContaining('VS Code Copilot'),
+      expect.stringContaining('OpenCode'),
+      expect.stringContaining('Cursor'),
+      expect.stringContaining('Other'),
+    ]);
+    fireEvent.click(
+      document.querySelector('[data-session-invite-client="opencode"]')!,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.make));
+    });
+    expect(ways.invite).toHaveBeenCalledWith({
+      client: 'opencode',
+      sponsorUid: '',
+      hours: INVITE_HOURS,
+    });
+    expect(
+      document.querySelector('[data-session-invite-approve-value]')
+        ?.textContent,
+    ).toBe('agent sessions setup A:S --client opencode');
+    // Its own setup, with its own client: never another agent's command.
+    const setup = document.querySelector('[data-session-invite-config]')
+      ?.textContent as string;
+    expect(setup).toContain('"$schema": "https://opencode.ai/config.json"');
+    expect(setup).toContain('"--client",\n          "opencode"');
+    expect(setup).not.toContain('claude');
+  });
+
+  it('makes up no setup for another agent: the command, with the client the invite names', () => {
+    expect(setupsOf({ session: 'a:s', client: 'other' })).toEqual([
+      { title: 'Command', text: 'agent sessions attach A:S --client other' },
+    ]);
+    expect(SESSION_INVITE_WORDS.setupWhere.Command).toContain(
+      'No setup is known for this agent',
+    );
+    for (const client of ['opencode', 'cursor'] as const) {
+      const [lead] = setupsOf({ session: 'a:s', client });
+      expect(lead.text).toContain(client);
+      expect(lead.text).not.toContain('claude-code');
+      expect(SESSION_INVITE_WORDS.setupWhere[lead.title]).toBeTruthy();
+    }
+  });
+
+  it('says what the invited agent reads in the session’s mode: the whole session, sent to its person’s model provider, in session mode', async () => {
+    const team = themed(<SessionInvites mode="team" ways={waysOf([])} />);
+    const reads = () =>
+      document.querySelector<HTMLElement>('[data-session-invites-reads]')!;
+    expect(reads().dataset.sessionInvitesReads).toBe('team');
+    expect(reads().textContent).toContain(SESSION_INVITE_WORDS.reads.team);
+    expect(reads().textContent).not.toContain('model provider');
+    expect(reads().querySelector('[data-session-mode]')?.textContent).toContain(
+      'Team mode',
+    );
+    team.unmount();
+    themed(<SessionInvites ways={waysOf([])} mode="session" />);
+    expect(reads().dataset.sessionInvitesReads).toBe('session');
+    expect(reads().textContent).toContain(
+      'In session mode, the invited agent reads the whole session and sends it to its person’s model provider.',
+    );
+    expect(reads().querySelector('[data-session-mode]')?.textContent).toContain(
+      'Session mode',
+    );
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+  });
+
   it('refuses too long an invite before any call', async () => {
     const ways = waysOf([]);
-    themed(<SessionInvites ways={ways} />);
+    themed(<SessionInvites mode="team" ways={ways} />);
     fireEvent.change(document.querySelector('[data-session-invite-hours]')!, {
       target: { value: '500' },
     });
@@ -146,7 +241,7 @@ describe('SessionInvites', () => {
 
   it('revokes an attached invite and closes its agent’s connection', async () => {
     const ways = waysOf([invite({ agent_uid: 'G1' })]);
-    themed(<SessionInvites ways={ways} />);
+    themed(<SessionInvites mode="team" ways={ways} />);
     await waitFor(() =>
       expect(
         document.querySelector('[data-session-invite="I1"]'),
@@ -169,7 +264,7 @@ describe('SessionInvites', () => {
         throw new Error('The runtime did not answer.');
       }),
     };
-    themed(<SessionInvites ways={ways} />);
+    themed(<SessionInvites mode="team" ways={ways} />);
     await waitFor(() =>
       expect(
         document.querySelector('[data-session-invite="I1"]'),
@@ -215,7 +310,7 @@ describe('SessionInvites', () => {
       invite({ uid: 'I2', client: 'codex' }),
       invite({ uid: 'I3', client: 'copilot', agent_uid: 'AG3' }),
     ]);
-    themed(<SessionInvites ways={ways} present={[agent()]} />);
+    themed(<SessionInvites mode="team" ways={ways} present={[agent()]} />);
     await waitFor(() =>
       expect(
         document.querySelector('[data-session-invite="I1"]'),

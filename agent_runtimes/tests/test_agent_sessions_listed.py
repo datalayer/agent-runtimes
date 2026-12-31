@@ -65,6 +65,7 @@ def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
         agentspec_uid="agent:marketer",
         state=state,
         agent_uid=AGENT,
+        mode="team",
     )
     return Paused(**{**facts, **more})
 
@@ -213,7 +214,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
     assert len({len(line) for line in lines}) == 1, "aligned"
     # The agent's ULID and the session's, each whole in its column.
     assert (
-        f"|   1 | marketer | {AGENT} | {UID} | paused |     4 | 3h  | {LONG} |"
+        f"|   1 | marketer | {AGENT} | {UID} | paused | team |     4 | 3h  | {LONG} |"
         in lines[2]
     )
     # A pipe in a title is escaped: the row keeps its cells.
@@ -268,26 +269,33 @@ def _uids_are_whole(lines: List[str]) -> None:
 #: no line of :func:`_mixed` is shorter.
 LEAST = 119
 
+#: The least with the Mode column: under it, Mode is left out.
+WITH_MODE = LEAST + len("Mode | ")
 
-@pytest.mark.parametrize("width", [LEAST, 130, 140, 170, 200])
+#: The columns without Mode: what a terminal narrower than that draws.
+NO_MODE = [name for name in COLUMNS if name != "Mode"]
+
+
+@pytest.mark.parametrize("width", [LEAST, 122, WITH_MODE, 137, 147, 177, 207])
 def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     width: int,
 ) -> None:
     lines = table_lines(_mixed(), width)
     assert {len(line) for line in lines} == {width}, "one line a row, the width taken"
     header = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    assert header == list(COLUMNS)
+    # The mode is drawn once a row fits with it.
+    assert header == (list(COLUMNS) if width >= WITH_MODE else NO_MODE)
     _uids_are_whole(lines)
     agents, titles = _column(lines, "Agent"), _column(lines, "Name")
     # "(unnamed)" is never cut.
     assert titles[1] == "(unnamed)" and titles[3] == "Short"
-    if width >= 130:
+    if width >= 137:
         # The title's column its 20 before the agent's name has more than its
         # least (a cut never ends on a space).
         assert len(titles[0]) >= 19 and len(titles[2]) >= 19
-    if width >= 140:
+    if width >= 147:
         assert len(agents[0]) >= 19
-    if width >= 170:
+    if width >= 177:
         # Nothing but the long title is cut, and the title takes all that is
         # left.
         assert agents[0] == "coding-agent-claude-code"
@@ -301,7 +309,7 @@ def test_in_a_narrower_terminal_a_row_wraps_and_no_uid_is_cut(width: int) -> Non
     width (the terminal wraps it) rather than a uid being cut."""
     lines = table_lines(_mixed(), width)
     assert {len(line) for line in lines} == {LEAST}, "aligned, longer than the width"
-    assert [cell.strip() for cell in lines[0].strip("|").split("|")] == list(COLUMNS)
+    assert [cell.strip() for cell in lines[0].strip("|").split("|")] == NO_MODE
     _uids_are_whole(lines)
     agents, titles = _column(lines, "Agent"), _column(lines, "Name")
     # What gives is the agent's name and the title, to their least.
@@ -316,7 +324,7 @@ def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 160)[2]
-    assert f"| marketer | {AGENT} | {UID} | paused |     4 | 3h " in wide
+    assert f"| marketer | {AGENT} | {UID} | paused | team |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 160)[2].rstrip().endswith("| Short |")
     # Narrower, the agent's name gives first, and no ULID is cut.
     narrow = table_lines(_cells([LONG, "Short"]), 100)[2]
@@ -330,9 +338,10 @@ def test_under_80_columns_turns_is_left_out_when_a_row_does_not_fit() -> None:
         ]
 
     # Two whole ULIDs never fit under 80: Turns is left out there, kept from 80.
-    assert header(_mixed(), 82) == list(COLUMNS)
-    assert header(_mixed(), 80) == list(COLUMNS)
-    without = [name for name in COLUMNS if name != "Turns"]
+    # Mode gives before it, at any width.
+    assert header(_mixed(), 82) == NO_MODE
+    assert header(_mixed(), 80) == NO_MODE
+    without = [name for name in NO_MODE if name != "Turns"]
     for width in (79, 72, 64):
         lines = table_lines(_mixed(), width)
         assert header(_mixed(), width) == without
@@ -340,7 +349,8 @@ def test_under_80_columns_turns_is_left_out_when_a_row_does_not_fit() -> None:
         assert {len(line) for line in lines} == {LEAST - len("Turns | ")}
     # A row of short uids that fits keeps Turns, and loses it once it does not.
     short = [cells_of_row(_row("local-one", agent_uid="", name=LONG), 1, NOW)]
-    assert header(short, 79) == list(COLUMNS)
+    assert header(short, 79) == NO_MODE
+    assert header(short, 90) == list(COLUMNS)
     assert all(len(line) == 79 for line in table_lines(short, 79))
     assert header(short, 72) == without
     assert all(len(line) == 72 for line in table_lines(short, 72))
@@ -477,6 +487,7 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "turns": 1,
         "started_at": "2026-11-12T11:00:00+00:00",
         "name": "",
+        "mode": "session",
     }
     # Its address is split: the agent's ULID, then the session's.
     assert cells_of_session(session, 3, NOW) == [
@@ -485,6 +496,7 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         AGENT,
         UID,
         "paused",
+        "session",
         "1",
         "1h",
         "(unnamed)",

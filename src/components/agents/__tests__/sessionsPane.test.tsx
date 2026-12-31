@@ -4,8 +4,9 @@
  */
 
 /**
- * The sessions pane beside a chat (`SessionsPane`): New at the top, each
- * live session with its name, turns, last activity and address, the
+ * The sessions pane beside a chat (`SessionsPane`): New at the top (in team
+ * mode, or in the mode chosen beside it), each live session with its name,
+ * its mode, turns, last activity and address, the
  * current one marked, a row's menu with Rename, Fork, Export and Delete
  * (asked in the row first), the ended ones under their heading opened read
  * only with Fork, and a refusal shown as said.
@@ -51,6 +52,7 @@ const info = (
   scope: 'ada',
   name: '',
   state: 'open',
+  mode: 'team',
   turns: 3,
   usage: {},
   openedAt: '2026-12-02T10:00:00Z',
@@ -69,6 +71,7 @@ const ended: EndedSession = {
   agentSpecId: 'assistant',
   agentspecUid: '',
   name: 'Last week',
+  mode: 'team',
   turns: 7,
   endedAt: '2026-11-25T10:00:00Z',
   why: 'Ended by you.',
@@ -123,6 +126,8 @@ describe('the sessions pane', () => {
     expect(rows[1].textContent).toContain(SESSIONS_PANE_WORDS.paused);
     fireEvent.click(container.querySelector('[data-sessions-new]')!);
     expect(on.onNew).toHaveBeenCalledTimes(1);
+    // New starts a conversation in team mode, the default.
+    expect(on.onNew).toHaveBeenCalledWith('team');
     fireEvent.click(container.querySelector(`[data-session-switch="${S2}"]`)!);
     expect(on.onSwitch).toHaveBeenCalledWith(S2);
   });
@@ -136,6 +141,7 @@ describe('the sessions pane', () => {
       ['rename', 'fork', 'export', 'delete'].map(id => Boolean(action(id))),
     ).toEqual([true, true, true, true]);
     fireEvent.click(action('fork'));
+    // A plain fork says no mode: its source's.
     expect(on.onFork).toHaveBeenCalledWith(S1);
 
     fireEvent.click(container.querySelector(`[data-session-menu="${S1}"]`)!);
@@ -165,6 +171,63 @@ describe('the sessions pane', () => {
     fireEvent.change(input, { target: { value: 'Coffee' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(on.onRename).toHaveBeenCalledWith(S1, 'Coffee');
+  });
+
+  it('says each session’s mode in its row, the ended ones too', () => {
+    const { container } = draw({
+      sessions: [info(S1, { name: 'Tea' }), info(S2, { mode: 'session' })],
+    });
+    const modeOfRow = (selector: string) =>
+      container.querySelector(`${selector} [data-session-mode]`);
+    expect(
+      modeOfRow(`[data-session-row="${S1}"]`)?.getAttribute(
+        'data-session-mode',
+      ),
+    ).toBe('team');
+    const shared = modeOfRow(`[data-session-row="${S2}"]`)!;
+    expect(shared.getAttribute('data-session-mode')).toBe('session');
+    expect(shared.getAttribute('aria-label')).toBe(
+      'Session mode: One shared session: every agent in it reads the whole of it.',
+    );
+    expect(
+      modeOfRow(`[data-ended-session-row="${ended.address}"]`)?.getAttribute(
+        'data-session-mode',
+      ),
+    ).toBe('team');
+  });
+
+  it('starts a new conversation in the mode chosen beside New', () => {
+    const { container, on } = draw();
+    fireEvent.click(container.querySelector('[data-sessions-new-mode]')!);
+    const choices = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-sessions-new-in]'),
+    );
+    expect(choices.map(one => one.dataset.sessionsNewIn)).toEqual([
+      'team',
+      'session',
+    ]);
+    expect(choices[1].textContent).toContain('Session mode');
+    expect(choices[1].textContent).toContain(
+      'One shared session: every agent in it reads the whole of it.',
+    );
+    fireEvent.click(choices[1]);
+    expect(on.onNew).toHaveBeenCalledWith('session');
+  });
+
+  it('forks a session into the other mode from its row’s menu', () => {
+    const { container, on } = draw({
+      sessions: [info(S1, { name: 'Tea' }), info(S2, { mode: 'session' })],
+    });
+    fireEvent.click(container.querySelector(`[data-session-menu="${S1}"]`)!);
+    const other = () =>
+      document.querySelector<HTMLElement>('[data-session-action="fork-mode"]')!;
+    expect(other().textContent).toContain('Fork in session mode');
+    fireEvent.click(other());
+    expect(on.onFork).toHaveBeenCalledWith(S1, 'session');
+    fireEvent.click(container.querySelector(`[data-session-menu="${S2}"]`)!);
+    expect(other().textContent).toContain('Fork in team mode');
+    fireEvent.click(other());
+    expect(on.onFork).toHaveBeenCalledWith(S2, 'team');
   });
 
   it('offers Share on a row’s menu when the host shares sessions, and never without', () => {

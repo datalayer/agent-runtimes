@@ -122,6 +122,10 @@ export const TEXT_KEYS: Readonly<Record<string, string>> = {
   must_say: 'mustSay',
   must_not_say: 'mustNotSay',
   must_not_do: 'mustNotDo',
+  attached_to: 'attachedTo',
+  expect_outcome: 'expectOutcome',
+  length_s: 'lengthS',
+  pause_s: 'pauseS',
 };
 
 const SPEC_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -153,19 +157,60 @@ function respelled(
  * the last rehearsal played (`played`, what *Live* is read from). agentspecs
  * refuses both in a scene file — they are read off a scene, never into one —
  * so the text does not write them, and an edit of the text does not erase
- * them (`sceneWithDerived`).
+ * them (`sceneWithDerived`). A cast member's colour is of the same kind: the
+ * catalogue fills `cast[].persona.color` from its agent, and agentspecs
+ * refuses it in a scene file.
  */
 export const SCENE_DERIVED_KEYS = ['setup', 'played'] as const;
 
-/** The spec with what is not written by hand carried over from another: the one the text was read from. */
+/**
+ * The spec with what is not written by hand carried over from another, the
+ * one the text was read from: its setup, its last rehearsal played, and the
+ * colour of each member that is still the same member of the same agent.
+ */
 export const sceneWithDerived = (
   spec: SceneSpec,
   from: SceneSpec,
 ): SceneSpec => ({
   ...spec,
+  cast: spec.cast.map(member => {
+    const color = from.cast.find(
+      one =>
+        one.member === member.member &&
+        one.agent === member.agent &&
+        one.ref === member.ref,
+    )?.persona.color;
+    return color
+      ? { ...member, persona: { ...member.persona, color } }
+      : member;
+  }),
   setup: from.setup ?? [],
   ...(from.played ? { played: from.played } : {}),
 });
+
+/**
+ * The scene as it is written, spelled as agentspecs spells it and compact:
+ * what the text says (`sceneYamlOf`) and what a designer's document holds.
+ * What is not written by hand is left out, at the top (`SCENE_DERIVED_KEYS`)
+ * and in the cast (each member's `persona.color`), so it reads as a scene
+ * file: `sceneOfYaml` accepts it, and `sceneWithDerived` carries the rest
+ * back.
+ */
+export function sceneAsWritten(spec: SceneSpec): Record<string, unknown> {
+  const written = Object.fromEntries(
+    Object.entries(spec).filter(
+      ([key]) => !(SCENE_DERIVED_KEYS as readonly string[]).includes(key),
+    ),
+  );
+  const cast = spec.cast.map(member => {
+    const { color: _filled, ...persona } = member.persona;
+    return { ...member, persona };
+  });
+  return respelled(compactScene({ ...written, cast }), SPEC_KEYS) as Record<
+    string,
+    unknown
+  >;
+}
 
 /**
  * The scene as YAML, spelled as agentspecs spells it: the text under the
@@ -174,14 +219,7 @@ export const sceneWithDerived = (
  * (`SCENE_DERIVED_KEYS`).
  */
 export function sceneYamlOf(spec: SceneSpec): string {
-  const written = Object.fromEntries(
-    Object.entries(spec).filter(
-      ([key]) => !(SCENE_DERIVED_KEYS as readonly string[]).includes(key),
-    ),
-  );
-  return stringify(respelled(compactScene(written), SPEC_KEYS), {
-    lineWidth: 0,
-  });
+  return stringify(sceneAsWritten(spec), { lineWidth: 0 });
 }
 
 /**

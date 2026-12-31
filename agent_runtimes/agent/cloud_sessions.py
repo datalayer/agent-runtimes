@@ -446,6 +446,7 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
         "last_activity_at": last_activity,
         "paused_at": _moment(answer.get("paused_at")),
         "name": str(answer.get("name") or ""),
+        "mode": _mode_of(answer),
         "turns": int(answer.get("turns") or 0),
         # What the runtime counted of it, as it reported it to the Operator.
         "usage": dict(answer.get("usage") or {}),
@@ -463,6 +464,26 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
         # ``test`` for a session a test opened: the web lists real use only.
         "purpose": str(answer.get("purpose") or ""),
     }
+
+
+def _mode_of(answer: Mapping[str, Any]) -> str:
+    """The mode the Operator says a session is in: every session says one.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        When the answer says none, or a word that is no mode.
+    """
+    from agent_teams.mentions.contract import MODES
+
+    mode = answer.get("mode")
+    if mode not in MODES:
+        raise CloudSessionsRefused(
+            f"Session {answer.get('address') or answer.get('session_uid')} says no "
+            f"mode ({mode!r}): every session is in {' or '.join(MODES)} mode, "
+            "said when it is created."
+        )
+    return str(mode)
 
 
 async def live_sessions(token: str, state: str = "") -> List[Dict[str, Any]]:

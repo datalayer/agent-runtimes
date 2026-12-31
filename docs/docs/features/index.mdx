@@ -33,7 +33,7 @@ See [Harnesses](/harnesses/) and [The Shield](/shield/).
 
 - **To reach an agent**: AG-UI, the Vercel AI SDK, ACP and A2A (served, and
   called as a client).
-- **Generative UI**: A2UI and MCP-UI.
+- **Generative UI**: A2UI and MCP Apps.
 - **Tools**: MCP, local servers over stdio and remote servers over Streamable
   HTTP.
 - **Agent protocols**, each a Reactor plugin: Web Bot Auth (with a draft TAP
@@ -264,7 +264,7 @@ See the [Programmatic Tools](/programmatic-tools) documentation for MCP server c
 | Extension | Purpose |
 |-----------|---------|
 | **A2UI** | Agent-to-UI bidirectional communication |
-| **MCP-UI** | Interface resources in an agent's answers |
+| **MCP Apps** | The interface an MCP server ships with a tool, drawn in the chat in a sandboxed frame |
 
 See the [Protocols](/protocols) documentation for integration guides.
 
@@ -331,7 +331,7 @@ We've chosen Pydantic AI as our initial foundation, but we're open to expanding 
 | **Agentspecs** | Custom agents built from standardized specifications |
 | **Agent Framework** | Pydantic AI (more frameworks based on community feedback) |
 | **MCP Servers** | Local (stdio) and remote (Streamable HTTP) servers, from the catalogue or `mcp.json` |
-| **Extensions** | A2UI, MCP-UI |
+| **Extensions** | A2UI, MCP Apps |
 | **Streaming** | Real-time SSE and WebSocket streaming |
 | **UI** | React components with Primer design system |
 | **Observability** | OpenTelemetry integration |

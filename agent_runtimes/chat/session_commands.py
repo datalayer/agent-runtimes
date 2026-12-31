@@ -259,6 +259,10 @@ def info_panel(
             if part
         ),
     )
+    from agent_runtimes.sessions.capability import MODE_WORDS
+
+    mode = MODE_WORDS[str(info["mode"])]
+    facts.add_row("Mode", f"{mode['label']} — {mode['description']}")
     facts.add_row("Run as", face_said(info.get("runs_as")))
     facts.add_row(
         "State",

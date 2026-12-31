@@ -50,7 +50,8 @@ import {
 } from '../../portable/teamMentions';
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
-import type { SessionInfo } from '../../portable/sessionInfo';
+import type { SessionInfo, SessionMode } from '../../portable/sessionInfo';
+import { SessionModeLabel } from './SessionModeLabel';
 import { SessionNameEditor } from './SessionNameEditor';
 import {
   channelSaid,
@@ -98,6 +99,12 @@ export type ChatSessionHeader = {
   address?: string;
   /** Its name, drawn first on the bar; unsaid, no name is drawn. */
   name?: string;
+  /**
+   * Its mode, as the host already read it of the session (a runtime's
+   * `AgentSessionInfo.mode`, the platform's `SessionInfo.mode`): drawn after
+   * its name; unsaid, no mode is drawn.
+   */
+  mode?: SessionMode;
   /**
    * Renames it, said only to its person (`you.may_rename`): its name is
    * then edited in place. Throws the refusal's sentence.
@@ -274,7 +281,7 @@ export function SessionCollaborators({
 
 /**
  * The session's part of the chat's title bar: its name (renamed in place by
- * its person), who it is for, and the (i) of its information — each drawn
+ * its person), its mode, who it is for, and the (i) of its information — each drawn
  * only when the host says it.
  */
 export function SessionHeaderBar({
@@ -302,6 +309,7 @@ export function SessionHeaderBar({
       {header.name !== undefined ? (
         <SessionNameEditor name={header.name} rename={header.rename} />
       ) : null}
+      {header.mode ? <SessionModeLabel mode={header.mode} /> : null}
       <SessionCollaborators
         members={header.members}
         present={present}

@@ -79,6 +79,7 @@ from agent_runtimes.agents.plugins import (
     rules_for,
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
+from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
 
@@ -1422,6 +1423,13 @@ class StartSessionRequest(BaseModel):
         "", description="Its uid (a ULID), when the caller names it"
     )
     name: str = Field("", description="Its name, when the caller gives one")
+    mode: str = Field(
+        "",
+        description=(
+            "Its mode, fixed for its life: `team` (each agent keeps a session of "
+            "its own) or `session` (one shared session); `team` when unsaid"
+        ),
+    )
     woken_by: Dict[str, Any] = Field(
         default_factory=dict, description="What woke it, when nobody opened it (R-14)"
     )
@@ -2893,6 +2901,7 @@ async def _opened(
             user=user,
             name=body.name,
             runs_on=runs_on,
+            mode=body.mode,
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
         live.keep_opener_token(authorized.caller, bearer)
@@ -3308,12 +3317,26 @@ class NameRequest(BaseModel):
 
     name: str = Field("", description="At most 200 characters; empty takes it back")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _mode_is_fixed(cls, data: Any) -> Any:
+        """A session's mode is never changed: said in a sentence, not as an unknown field."""
+        if isinstance(data, dict) and "mode" in data:
+            raise ValueError(
+                "A session's mode is said when it is created and fixed for its "
+                "life: fork the session into the other mode "
+                "(`agent sessions fork <address> --mode team|session`)."
+            )
+        return data
+
 
 @router.put("/{agent_uid}/sessions/{session_uid}")
 async def rename_session(
     agent_uid: str, session_uid: str, body: NameRequest, request: Request
 ) -> Dict[str, Any]:
-    """Rename a session: at most 200 characters, 422 over it."""
+    """Rename a session: at most 200 characters, 422 over it. Its mode is
+    fixed: a body that says one is refused (422) in a sentence.
+    """
     from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
     from agent_runtimes.sessions import SessionsRefused
@@ -3414,6 +3437,9 @@ class ForkRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field("", description="The fork's name; the source's unsaid")
+    mode: str = Field(
+        "", description="The fork's mode, `team` or `session`; the source's unsaid"
+    )
 
 
 async def _within_budget(source: Any, operation: str, caller: Caller) -> None:
@@ -3441,7 +3467,7 @@ async def fork_session(
 ) -> Dict[str, Any]:
     """Fork a session: a new session of the same agent, open, sharing the
     history up to ``at`` messages (all of them unsaid) rather than copying
-    it; the source goes on as it was.
+    it, in the mode said (its source's unsaid); the source goes on as it was.
     """
     from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import (
@@ -3490,7 +3516,11 @@ async def fork_session(
         )
     try:
         forked = await sessions.fork(
-            session_uid, at=body.at, name=body.name, scope=scope
+            session_uid,
+            at=body.at,
+            name=body.name,
+            scope=scope,
+            mode=body.mode or None,
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
@@ -4252,6 +4282,81 @@ async def session_page(
     live, _ = await _held(agent_uid, session_uid, request)
     try:
         return _stream(live.run_page(body.inputs, head=live.session_event()))
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+@router.post("/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call")
+async def session_app_tool_call(
+    agent_uid: str,
+    session_uid: str,
+    server_id: str,
+    body: AppToolCall,
+    request: Request,
+) -> Dict[str, Any]:
+    """A tool call an MCP App drawn in the session makes, relayed to the
+    server the app came from and to no other (`mcp.apps.app_tool_call`):
+    decided in the session, as a tool call of its turns is — its rules, the
+    Shield's mediator, the person asked when they say so — with the token of
+    whoever is in front of the app. Not a turn: nothing is said in the
+    conversation. The body is MCP's ``tools/call`` params, ``{name,
+    arguments}``; the answer the ``CallToolResult``, a refusal one marked
+    ``isError``.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+    from agent_runtimes.mcp.apps import app_tool_call
+
+    # Whoever writes in the session acts in it: its driver, the agent's owner
+    # who joined, somebody it is shared with to write.
+    live, bearer = await _held(agent_uid, session_uid, request, shared=True)
+    try:
+        return await relayed(
+            live.acted_in(
+                lambda: app_tool_call(
+                    live.agent_id,
+                    server_id,
+                    body.name,
+                    body.arguments,
+                    bearer=live.run_token(bearer),
+                    conversation=live.uid,
+                )
+            )
+        )
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+@router.post("/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read")
+async def session_app_resource_read(
+    agent_uid: str,
+    session_uid: str,
+    server_id: str,
+    body: AppResourceRead,
+    request: Request,
+) -> Dict[str, Any]:
+    """An MCP App's page, or a resource the app asks for, read from the
+    server the app came from (`mcp.apps.app_resource_read`). The body is
+    MCP's ``resources/read`` params, ``{uri}``; the answer the
+    ``ReadResourceResult``.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+    from agent_runtimes.mcp.apps import app_resource_read
+
+    # Whoever writes in the session acts in it: its driver, the agent's owner
+    # who joined, somebody it is shared with to write.
+    live, bearer = await _held(agent_uid, session_uid, request, shared=True)
+    try:
+        return await relayed(
+            live.acted_in(
+                lambda: app_resource_read(
+                    live.agent_id,
+                    server_id,
+                    body.uri,
+                    bearer=live.run_token(bearer),
+                    conversation=live.uid,
+                )
+            )
+        )
     except SessionRefused as refused:
         raise _refused(refused) from None
 

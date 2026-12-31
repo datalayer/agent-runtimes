@@ -57,24 +57,20 @@ jobs:
     timeout-minutes: 45
     env:
       NODE_OPTIONS: '--max-old-space-size=8192'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each picture is a test of its own, on a page of its own: three jobs
+        # each take a third of them (`--fully-parallel` lets a part hold tests
+        # of one file; a job still draws one picture at a time). The baselines
+        # are taken by one job, so its artifact holds them all.
+        shard: ${{ inputs.accept && fromJSON('["1/1"]') || fromJSON('["1/3", "2/3", "3/3"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.x'
-
-      - name: Cache npm downloads
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-22.x-${{ hashFiles('**/package.json') }}
-          restore-keys: npm-${{ runner.os }}-22.x-
-
-      - name: Install dependencies
-        run: npm install --workspaces --include-workspace-root --no-audit --no-fund
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
 
       - name: Find Chrome
         run: |
@@ -85,7 +81,7 @@ jobs:
 
       - name: Compare the pictures
         if: ${{ !inputs.accept }}
-        run: npm run test:pictures
+        run: npm run test:pictures -- --fully-parallel --shard=${{ matrix.shard }}
 
       - name: Accept the pictures as the new baselines
         if: ${{ inputs.accept }}
@@ -95,7 +91,7 @@ jobs:
         if: ${{ failure() && !inputs.accept }}
         uses: actions/upload-artifact@v4
         with:
-          name: pictures-differences
+          name: pictures-differences-${{ strategy.job-index }}
           path: pictures/test-results/
           retention-days: 14
 

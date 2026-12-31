@@ -18,8 +18,7 @@ uses to reach an agent, and helps you choose.
 | Vercel AI | UI | `ai` 7, through Pydantic AI | server, client | [Vercel AI](./vercel-ai) |
 | ACP, Agent Client Protocol | UI | 1 | server, client | [ACP](./acp) |
 | A2UI | UI | v0.9 | writes and renders surfaces | [A2UI](./a2ui) |
-| MCP-UI | UI | `mcp-ui-server` 1.0, `@mcp-ui/client` 5 | builds resources; a chat route | [MCP-UI](./mcp-ui) |
-| MCP Apps | UI | not implemented | — | [MCP Apps](./mcp-apps) |
+| MCP Apps | UI | `io.modelcontextprotocol/ui`: `mcp` 2.4.1, `@modelcontextprotocol/ext-apps` 2.2 | host: declares the extension, draws the apps, relays what they ask | [MCP Apps](./mcp-apps) |
 | A2A, Agent2Agent | Transport | 1.0 | server, client | [A2A](./a2a) |
 | MCP, Model Context Protocol | Transport | 2026-07-28 (Python), 2025-11-25 (TypeScript) | client | [MCP](./mcp) |
 | Web Bot Auth | Identity | `draft-ietf-webbotauth-httpsig-protocol-00` | signer, verifier, key directory | [Web Bot Auth](./web-bot-auth) |
@@ -53,7 +52,7 @@ PACT, beside the Personal Agent Protocol's
 
 Runtime protocols define how clients and agents communicate. Every agent is served
 over one of AG-UI, Vercel AI and A2A, chosen with `--protocol` or `transport`, and
-over ACP and the MCP-UI chat routes in any case.
+over ACP in any case.
 
 ## Protocol Comparison
 
@@ -190,25 +189,21 @@ Extension protocols let an answer be an interface.
 An answer describes a surface as messages, and the page renders components from
 them. See [A2UI](./a2ui).
 
-## MCP-UI
-
-Interface resources (`ui://`) inside an answer, with chat routes under
-`/api/v1/mcp-ui`. The chat refuses what would run a server's or a model's markup.
-See [MCP-UI](./mcp-ui).
-
 ## MCP Apps
 
-An extension of MCP for full agent experiences. It is not implemented here:
-the package declares `@modelcontextprotocol/ext-apps` and nothing uses it. See
-[MCP Apps](./mcp-apps).
+An MCP server ships an interface with a tool: a `ui://` page the chat draws in
+a sandboxed frame where the tool call is. The runtime declares the extension
+to its servers and relays what the page asks, to the server it came from, as a
+tool call of the agent. See [MCP Apps](./mcp-apps).
 
 ## Comparison
 
-| Feature | A2UI | MCP-UI | MCP Apps |
-|---------|------|--------|----------|
-| **State here** | Implemented | Implemented, HTML refused | Not implemented |
-| **Carried by** | another protocol's answer | a tool's result | — |
-| **Content** | Declarative components | `ui://` resources | — |
+| Feature | A2UI | MCP Apps |
+|---------|------|----------|
+| **State here** | Implemented | Implemented |
+| **Carried by** | another protocol's answer | a tool call's result, as a display beside it |
+| **Content** | Declarative components, rendered by the host | An HTML page of the MCP server (`ui://`), in a sandboxed frame on another origin |
+| **What it asks back** | An action, sent to the agent | Tool calls and resources of its own server, through the runtime |
 
 ## Related Resources
 
@@ -218,4 +213,4 @@ the package declares `@modelcontextprotocol/ext-apps` and nothing uses it. See
 - [Agent Client Protocol](https://agentclientprotocol.com)
 - [AG-UI](https://docs.ag-ui.com)
 - [A2UI](https://a2ui.org)
-- [MCP Apps blog post](https://blog.modelcontextprotocol.io/posts/2025-11-21-mcp-apps)
+- [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps)

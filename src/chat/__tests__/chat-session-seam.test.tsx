@@ -95,6 +95,7 @@ const STREAMED_RUN = sse([
 const SESSION_ROW = {
   uid: 's1',
   state: 'open',
+  mode: 'team',
   turn: 'idle',
   held: true,
   agent: AGENT,

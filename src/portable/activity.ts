@@ -16,6 +16,7 @@
  */
 
 import { RUN_END_WORDS } from './records';
+import { modeOf, type SessionMode } from './sessionInfo';
 
 export type RecordKind =
   | 'session'
@@ -181,6 +182,8 @@ export type SessionRow = {
   openedBy: string;
   wokenBy: string;
   state: SessionState;
+  /** Its mode (`mode`), fixed since it was created: what an invited agent reads. */
+  mode: SessionMode;
   /** The runtime's turn phase of an open session; `''` from the platform. */
   turn: SessionTurn | '';
   /** Whether the runtime asked holds it; `null` from the platform. */
@@ -290,6 +293,7 @@ export function sessionRowOf(raw: Record<string, unknown>): SessionRow {
     openedBy: opener || said(raw.scope),
     wokenBy: said(raw.woken_by),
     state: state as SessionState,
+    mode: modeOf(raw.mode),
     turn: turn as SessionTurn | '',
     held: typeof raw.held === 'boolean' ? raw.held : null,
     agent: said(raw.agent) || said(raw.agent_spec_id),

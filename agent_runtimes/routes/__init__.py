@@ -65,11 +65,10 @@ from .identity import router as identity_router
 from .inference_relay import router as inference_relay_router
 from .library import router as library_router
 from .mcp import router as mcp_router
+from .mcp_apps import router as mcp_apps_router
 from .mcp_auth import router as mcp_auth_router
 from .mcp_lent import router as mcp_lent_router
 from .mcp_proxy import router as mcp_proxy_router
-from .mcp_ui import register_mcp_ui_agent, unregister_mcp_ui_agent
-from .mcp_ui import router as mcp_ui_router
 from .notifications import router as notifications_router
 from .owner import router as owner_router
 from .protocols import router as protocols_router
@@ -118,15 +117,14 @@ __all__ = [
     "handoff_router",
     "inference_relay_router",
     "library_router",
+    "mcp_apps_router",
     "mcp_lent_router",
     "mcp_proxy_router",
     "mcp_auth_router",
     "mcp_router",
-    "mcp_ui_router",
     "register_a2a_agent",
     "register_agui_agent",
     "register_agui_thread",
-    "register_mcp_ui_agent",
     "register_vercel_agent",
     "sandbox_router",
     "set_a2a_app",
@@ -140,7 +138,6 @@ __all__ = [
     "unregister_a2a_agent",
     "unregister_agui_agent",
     "unregister_agui_thread",
-    "unregister_mcp_ui_agent",
     "unregister_vercel_agent",
     "vercel_ai_router",
 ]

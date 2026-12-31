@@ -501,9 +501,9 @@ const EXTENSIONS: { value: Extension; label: string; description: string }[] = [
     description: 'Agent-to-UI plugin',
   },
   {
-    value: 'mcp-ui',
-    label: 'MCP-UI',
-    description: 'MCP UI resources extension',
+    value: 'mcp-apps',
+    label: 'MCP Apps',
+    description: 'The apps MCP servers ship with their tools',
   },
 ];
 
@@ -1107,7 +1107,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   // Determine which extensions are enabled based on transport
   const isExtensionEnabled = (ext: Extension): boolean => {
-    if (transport === 'ag-ui') return true; // Both mcp-ui and a2ui enabled
+    if (transport === 'ag-ui') return true; // Both mcp-apps and a2ui enabled
     if (transport === 'a2a') return ext === 'a2ui'; // Only a2ui enabled
     return false; // All others disabled
   };

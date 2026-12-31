@@ -9,14 +9,12 @@
  * memory), and the models AI inference routes.
  */
 
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
+  InMemoryTransport,
+  Server,
   type CallToolResult,
   type Tool,
-} from '@modelcontextprotocol/sdk/types.js';
+} from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { McpClient } from '../../../../protocols/mcp/client';
 import { AI_MODEL_CATALOGUE } from '../../../../specs/models';
@@ -52,7 +50,7 @@ function filesServer(written: Record<string, string>): Server {
       instructions: 'The file tools work in /home/me/notes.',
     },
   );
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
+  server.setRequestHandler('tools/list', () => ({
     tools: [
       {
         name: 'list_files',
@@ -74,7 +72,7 @@ function filesServer(written: Record<string, string>): Server {
       },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, request => {
+  server.setRequestHandler('tools/call', request => {
     const args = (request.params.arguments ?? {}) as Record<string, string>;
     if (String(args.path).startsWith('..')) {
       return {
@@ -205,7 +203,7 @@ function askingServer(files: Record<string, string>) {
     { name: 'datalayer-docs', version: '1.0.0' },
     { capabilities: { tools: {} } },
   );
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
+  server.setRequestHandler('tools/list', () => ({
     tools: [
       {
         name: 'write_file',
@@ -223,7 +221,7 @@ function askingServer(files: Record<string, string>) {
       },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, request => {
+  server.setRequestHandler('tools/call', request => {
     const args = (request.params.arguments ?? {}) as Record<string, string>;
     calls.push({ ...args });
     const exists = args.path in files;

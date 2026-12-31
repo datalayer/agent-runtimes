@@ -550,6 +550,7 @@ def test_the_lists_are_read_from_the_operator_and_the_owner_s_listing(
             "session_uid": "S1",
             "agent_uid": "01AAA",
             "state": "open",
+            "mode": "team",
             "name": "Quarterly numbers",
             "runs": {"kind": "agent", "agentSpecId": "assistant"},
             "placement": {"engine": "datalayer", "runtimeUid": "01raaa"},

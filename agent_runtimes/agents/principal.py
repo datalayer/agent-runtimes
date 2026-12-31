@@ -359,6 +359,11 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
         ),
         runtimes_url=(DatalayerURLs.from_environment().runtimes_url or "").rstrip("/"),
     )
+    # Its agent's key for the MCP server's team tools: made, registered with
+    # this proof and signed in now, off this call.
+    from agent_runtimes.mcp.auth.agent_key import warm_up  # noqa: PLC0415
+
+    warm_up()
     return deployment
 
 
@@ -367,6 +372,9 @@ def forget_runtime_proof() -> None:
     _PROOF.clear()
     _LAUNCHED_APP.clear()
     _LAUNCHED_BY_OWNER.clear()
+    from agent_runtimes.mcp.auth.agent_key import forget_sign_in  # noqa: PLC0415
+
+    forget_sign_in()
 
 
 def launched_for() -> str:

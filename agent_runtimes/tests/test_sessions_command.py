@@ -98,6 +98,7 @@ def test_ls_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 -
         "Agent UID",
         "Session UID",
         "State",
+        "Mode",
         "Turns",
         "Age",
         "Name",
@@ -107,10 +108,11 @@ def test_ls_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 -
     by_uid = {row[3]: row for row in rows[2:]}
     assert {row[2] for row in rows[2:]} == {agent_uid_of("notes-assistant")}
     assert by_uid[uid("session-k001")][4] == "paused, local"
-    assert by_uid[uid("session-k001")][5] == "1"
-    assert by_uid[uid("session-k001")][7] == "Refactor the billing module"
+    assert by_uid[uid("session-k001")][5] == "team"
+    assert by_uid[uid("session-k001")][6] == "1"
+    assert by_uid[uid("session-k001")][8] == "Refactor the billing module"
     assert by_uid[uid("session-k002")][4] == "open, local"
-    assert by_uid[uid("session-k002")][7] == "Two"
+    assert by_uid[uid("session-k002")][8] == "Two"
     listed = runner.invoke(
         command.app, ["ls", "--agent", agent_uid_of("notes-assistant"), "--json"]
     )
@@ -191,3 +193,58 @@ def test_new_rename_fork_export_delete_import(
         every.exit_code == 1
         and "`--yes` deletes one session, never all." in every.output
     )
+
+
+def test_new_and_fork_say_the_mode_and_every_listing_shows_it(
+    fake: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    agent = agent_uid_of("notes-assistant")
+    plain = runner.invoke(command.app, ["new", agent, "--name", "Plain"])
+    assert plain.exit_code == 0, plain.output
+    assert "team mode). Go on with it: agent --connect " in plain.output
+    shared = runner.invoke(
+        command.app, ["new", agent, "--name", "Shared", "--mode", "session"]
+    )
+    assert shared.exit_code == 0, shared.output
+    assert "session mode). Go on with it: agent --connect " in shared.output
+    address = shared.output.split("Opened ")[1].split(" ")[0]
+    # A word that is no mode is refused before anything is asked of the runtime.
+    wrong = runner.invoke(command.app, ["new", agent, "--mode", "solo"])
+    assert wrong.exit_code == 1
+    assert "A session's mode is team or session, not 'solo'" in wrong.output
+    # The listing, piped: a Mode column after the state.
+    listed = runner.invoke(command.app, ["ls", "--agent", agent])
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in listed.output.strip().splitlines()
+        if line.startswith("|")
+    ]
+    mode = rows[0].index("Mode")
+    assert rows[0][mode - 1] == "State"
+    assert {row[rows[0].index("Name")]: row[mode] for row in rows[2:]} == {
+        "Plain": "team",
+        "Shared": "session",
+    }
+    as_json = runner.invoke(command.app, ["ls", "--agent", agent, "--json"])
+    assert {
+        one["name"]: one["mode"] for one in json.loads(as_json.output)["sessions"]
+    } == {"Plain": "team", "Shared": "session"}
+    shown = runner.invoke(command.app, ["show", address])
+    assert "mode       session" in shown.output
+    # A fork takes its source's mode, or the one said: the other mode.
+    same = runner.invoke(command.app, ["fork", address])
+    assert same.exit_code == 0, same.output
+    assert "(session mode, " in same.output
+    other = runner.invoke(command.app, ["fork", address, "--mode", "team"])
+    assert other.exit_code == 0, other.output
+    assert "(team mode, " in other.output
+    assert runner.invoke(command.app, ["fork", address, "--mode", "x"]).exit_code == 1
+    # The source keeps its mode; nothing renames it into another.
+    assert "mode       session" in runner.invoke(command.app, ["show", address]).output
+    changed = remote.put(
+        f"{S()}/{address.rpartition(':')[2]}",
+        headers=as_("ada"),
+        json={"name": "Shared", "mode": "team"},
+    )
+    assert changed.status_code == 422 and "fixed for its life" in changed.text

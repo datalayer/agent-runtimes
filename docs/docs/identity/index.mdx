@@ -169,6 +169,49 @@ async def get_metrics(ctx: RunContext) -> dict:
     # Use headers for API calls; on a 401, call service.forget() and retry once.
 ```
 
+### Type 5: An Agent on Datalayer Signs In to the Datalayer MCP Server
+
+**Use case**: An agent that Datalayer runs takes part in a team. What it sends there is the agent's own act, so it reaches the team tools of the Datalayer MCP server as itself, with no person's token.
+
+The runtime does this by itself: there is nothing to configure in the agent spec.
+
+| Step | What the runtime does |
+| --- | --- |
+| A key | Makes an Ed25519 key pair in memory when it is given the proof of its launch. The key is written to no file, put in no environment variable and never logged. A runtime that starts again makes a new one |
+| Registration | Sends the public half once to Datalayer, with the proof of its launch. Datalayer keeps its thumbprint for the agent that runtime runs |
+| Sign-in | Asks the identity service for a token with the OAuth client credentials grant (`io.modelcontextprotocol/oauth-client-credentials`), authenticated by an assertion signed with the key (`private_key_jwt`, RFC 7523) and no secret |
+| The token | Lasts 5 minutes, is for the MCP server only (`resource`, RFC 8707) with the scopes `teams:read teams:message`, and is bound to the key (DPoP, RFC 9449). There is no refresh token: the runtime signs in again 60 seconds before the end |
+| Each call | Carries the token and a new proof of the key for that request. A copied token is useless without the key |
+
+The assertion, as the identity service reads it:
+
+| Field | Value |
+| --- | --- |
+| Header | `alg` `EdDSA`, the public key as `jwk` |
+| `iss`, `sub` | `agent:<agent uid>` |
+| `aud` | The identity service's issuer, `<IAM>/api/iam/v1/oauth` |
+| `iat`, `exp` | 5 minutes at most |
+| `jti` | Unique: an assertion is used once |
+
+What this changes for the tools an agent is given:
+
+- The team tools (`?only=teams`) are reached by the toolset `datalayer-teams`, signed in as the agent.
+- Every other connection to the Datalayer MCP server, made with a person's token or with a run's, asks for none of the team tools (`?without=teams`).
+- A runtime that runs no agent of Datalayer's (your own machine, a runtime launched for no deployment) has no agent to sign in as, and is not given the team tools this way.
+
+One sign-in serves every call for 5 minutes, whatever their number. A call adds one local signature and no request to anybody.
+
+```python
+from agent_runtimes.mcp.auth.agent_key import sign_in_of_this_runtime
+
+sign_in = sign_in_of_this_runtime()  # None on a runtime that runs no agent of Datalayer's
+if sign_in is not None:
+    token = await sign_in.token()  # held, or asked again 60 seconds before its end
+    headers = await sign_in.headers("POST", "https://mcp.datalayer.run/mcp?only=teams")
+```
+
+`agent_runtimes.mcp.datalayer_gateway.team_toolset()` builds the toolset with this sign-in (`AgentKeyAuth`, an `httpx.Auth`); a `401` drops the token held and the call is made once more with a new one.
+
 ## Provider Setup Guides
 
 This section provides step-by-step instructions for setting up identity with common providers.

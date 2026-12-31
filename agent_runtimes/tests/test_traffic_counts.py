@@ -737,6 +737,10 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         _answer=None,
         _asked=None,
     )
+    # The turn enters its session as a session's does.
+    live._enter_turn = lambda *args, **kwargs: sessions.LiveSession._enter_turn(
+        cast(Any, live), *args, **kwargs
+    )
     monkeypatch.setattr("agent_runtimes.agents.memory.remember_for", lambda *args: None)
     heard = asyncio.Event()
 

@@ -38,7 +38,6 @@ jobs:
     uses: ./.github/workflows/reusable-typescript.yaml
     with:
       node-version: '22.x'
-      install-command: 'npm install --workspaces --include-workspace-root --no-audit --no-fund'
       build-command: 'npm run build'
       run-format-check: false
       run-lint: false

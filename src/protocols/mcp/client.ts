@@ -4,7 +4,7 @@
  */
 
 /**
- * An MCP client in TypeScript, on the official `@modelcontextprotocol/sdk`,
+ * An MCP client in TypeScript, on the official `@modelcontextprotocol/client`,
  * and what it reads from a
  * server's answers — the twin of `agent_runtimes.protocols.mcp.reading`.
  *
@@ -19,15 +19,15 @@
  * @module protocols/mcp/client
  */
 
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import type {
-  CallToolResult,
-  GetPromptResult,
-  ReadResourceResult,
-  Tool,
-} from '@modelcontextprotocol/sdk/types.js';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type CallToolResult,
+  type GetPromptResult,
+  type ReadResourceResult,
+  type Tool,
+  type Transport,
+} from '@modelcontextprotocol/client';
 
 /** A listed tool as a client reads it. */
 export interface McpToolReading {
@@ -95,7 +95,8 @@ export function callReading(result: CallToolResult): McpCallReading {
     text: result.content
       .flatMap(part => (part.type === 'text' ? [part.text] : []))
       .join('\n'),
-    structured: result.structuredContent ?? null,
+    structured:
+      (result.structuredContent as Record<string, unknown> | undefined) ?? null,
   };
 }
 
@@ -137,10 +138,7 @@ export type McpServerAddress =
  * structured answer checked against the tool's output schema).
  */
 export class McpClient {
-  private constructor(
-    private readonly client: Client,
-    private readonly agreed: () => string | undefined,
-  ) {}
+  private constructor(private readonly client: Client) {}
 
   /** Connected to `server`, said to it as `name` at `version`. */
   static async connect(
@@ -156,21 +154,14 @@ export class McpClient {
               ? { headers: server.headers }
               : undefined,
           });
-    // The SDK hands the version agreed at initialize to the transport alone.
-    let agreed: string | undefined;
-    const setProtocolVersion = transport.setProtocolVersion?.bind(transport);
-    transport.setProtocolVersion = (protocolVersion: string) => {
-      agreed = protocolVersion;
-      setProtocolVersion?.(protocolVersion);
-    };
     const client = new Client({ name, version });
     await client.connect(transport);
-    return new McpClient(client, () => agreed);
+    return new McpClient(client);
   }
 
   /** The protocol version agreed with the server. */
   get protocolVersion(): string {
-    const version = this.agreed();
+    const version = this.client.getNegotiatedProtocolVersion();
     if (!version) {
       throw new Error('The MCP client is not connected.');
     }

@@ -19,12 +19,14 @@ env:
   npm_config_fetch_retry_maxtimeout: '120000'
 
 jobs:
+  # lib/ and dist/: `tsc -b`, the package's own bundle, and what is checked of them.
   typescript-build:
-    name: TypeScript Build & Test
+    name: TypeScript Build
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: '--max-old-space-size=8192'
     strategy:
+      fail-fast: false
       matrix:
         # Node 24 on main: a pull request waits for one runtime, not two.
         node-version: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
@@ -32,32 +34,50 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
         with:
           node-version: ${{ matrix.node-version }}
+          save: 'true'
 
-      - name: Cache npm downloads
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-${{ matrix.node-version || '22.x' }}-${{ hashFiles('**/package.json') }}
-          restore-keys: npm-${{ runner.os }}-${{ matrix.node-version || '22.x' }}-
-
-      - name: Install TypeScript dependencies
-        run: npm install --workspaces --include-workspace-root --no-audit --no-fund
-
+      # `npm run build` without its last step: the embed is built beside it,
+      # in a job of its own.
       - name: Build TypeScript
-        run: npm run build
+        run: |
+          npm run clean
+          npx gulp resources-to-lib
+          npx tsc -b
+          node scripts/fully-specify-lib.mjs
+          npx vite build
 
       # What release.yaml refuses before it packs: a relative import of lib/
       # that names no file of the tarball, or one Node cannot load as written.
       - name: Check the tarball carries what lib/ imports
         run: npm run check:pack
 
-      # The build makes the `<datalayer-agent>` embed too, as the
-      # release does: it prints every file's size and fails over the initial
-      # load's budget (vite.embed.config.ts), so a pull request sees what it costs.
+      # `tsc -b` in the build has checked the package; the workspaces here,
+      # rather than in a workflow of their own that installs and builds again.
+      - name: Type check the workspaces
+        run: npm run type-check --workspaces --if-present
+
+  # The `<datalayer-agent>` embed, as the release builds it: it prints every
+  # file's size and fails over the initial load's budget (vite.embed.config.ts),
+  # so a pull request sees what it costs.
+  typescript-embed:
+    name: TypeScript Embed
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
+
+      - name: Build the embed bundle
+        run: npm run build:embed
+
       - name: Check the embed bundle
         run: |
           set -euo pipefail
@@ -65,33 +85,87 @@ jobs:
           test -s dist-embed/datalayer-agent-main.js
           test -s dist-embed/datalayer-agent.css
 
-      # `tsc -b` in the build has checked the package; the workspaces here,
-      # rather than in a workflow of their own that installs and builds again.
-      - name: Type check the workspaces
-        run: npm run type-check --workspaces --if-present
+  # The tests read src/, not what the build makes: they run beside the build
+  # rather than after it, in parts, each a share of the test files.
+  typescript-tests:
+    name: TypeScript Tests
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Run TypeScript tests
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      # Unit and general, with coverage: what this part measured is kept as a
+      # blob, and the parts are read as one report by the job after them.
+      - name: Run TypeScript tests (part ${{ matrix.shard }} of 7)
+        run: npx vitest run --coverage --coverage.reporter=json --project=unit --project=general --shard=${{ matrix.shard }}/7 --reporter=default --reporter=blob
+
+      - name: Run the integration tests
+        if: matrix.shard == 1
         env:
           TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
-        # Unit and general once, with coverage; then integration — what `test:all`
-        # and `test:coverage` ran between them, without running the first two twice.
-        run: |
-          npm run test:coverage
-          npm run test:integration
+        run: npm run test:integration
+
+      - name: Keep what this part measured
+        if: matrix.node-version == '22.x'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest-reports/
+          include-hidden-files: true
+          retention-days: 1
+
+  # One coverage report of the parts, as `npm run test:coverage` prints it.
+  typescript-coverage:
+    name: TypeScript Coverage
+    runs-on: ubuntu-latest
+    needs: [typescript-tests]
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
+
+      - name: Fetch what the parts measured
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-blob-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      - name: Report the coverage of the whole
+        run: npx vitest run --merge-reports --coverage --project=unit --project=general
 
   build-status:
     name: Build Status
     runs-on: ubuntu-latest
-    needs: [typescript-build]
+    needs: [typescript-build, typescript-embed, typescript-tests, typescript-coverage]
     if: always()
     steps:
       - name: Check build status
         run: |
-          if [[ "${{ needs.typescript-build.result }}" == "success" ]]; then
-            echo "✅ All builds passed"
+          if [[ "${{ needs.typescript-build.result }}" == "success" && "${{ needs.typescript-embed.result }}" == "success" && "${{ needs.typescript-tests.result }}" == "success" && "${{ needs.typescript-coverage.result }}" == "success" ]]; then
+            echo "✅ The build and the tests passed"
             exit 0
           else
-            echo "❌ Some builds failed"
+            echo "❌ Something failed"
             echo "TypeScript build: ${{ needs.typescript-build.result }}"
+            echo "TypeScript embed: ${{ needs.typescript-embed.result }}"
+            echo "TypeScript tests: ${{ needs.typescript-tests.result }}"
+            echo "TypeScript coverage: ${{ needs.typescript-coverage.result }}"
             exit 1
           fi

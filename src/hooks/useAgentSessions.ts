@@ -34,6 +34,7 @@ import type {
   EndedSessionsClient,
 } from '../portable/sessions';
 import { messagesOfExport } from '../portable/thread';
+import type { SessionMode } from '../portable/sessionInfo';
 import type { ChatMessage } from '../types/messages';
 import { generateSessionUid } from '../types/messages';
 
@@ -287,13 +288,18 @@ export function useAgentSessions({
     [again],
   );
 
-  /** A new session, opened silent under a new ULID, made current. */
+  /** A new session, opened silent under a new ULID, made current; in `mode` when one is said (fixed from then on), else in the runtime's default. */
   const open = useCallback(
-    (name = ''): Promise<string | undefined> =>
+    (name = '', mode?: SessionMode): Promise<string | undefined> =>
       run(async () => {
         const uid = generateSessionUid();
         await client.start(
-          { opener: '', sessionUid: uid, ...(name ? { name } : {}) },
+          {
+            opener: '',
+            sessionUid: uid,
+            ...(name ? { name } : {}),
+            ...(mode ? { mode } : {}),
+          },
           { onEvent: () => undefined },
         );
         setCurrent(uid);
@@ -307,14 +313,14 @@ export function useAgentSessions({
     [client, run],
   );
 
-  /** A fork of a live session, made current. */
+  /** A fork of a live session, made current; in `mode` when one is said, else in its source's. */
   const fork = useCallback(
-    (uid: string, name?: string) =>
+    (uid: string, name?: string, mode?: SessionMode) =>
       run(async () => {
-        const forked = await client.fork(
-          uid,
-          name === undefined ? {} : { name },
-        );
+        const forked = await client.fork(uid, {
+          ...(name === undefined ? {} : { name }),
+          ...(mode ? { mode } : {}),
+        });
         setCurrent(forked.sessionUid);
         return forked;
       }),

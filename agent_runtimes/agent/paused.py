@@ -106,6 +106,9 @@ class Paused:
     locality: str = ""
     """What the session says it is, ``local`` or ``cloud``: a cloud session
     transferred to a local agent stays ``cloud``."""
+    mode: str = ""
+    """The session's mode, ``team`` or ``session``, as its session says it;
+    ``""`` for a row that is no session of an agent (a team run)."""
 
     @property
     def session_address(self) -> str:
@@ -366,6 +369,7 @@ def paused_of(
                 deployment_paused=bool(deployment)
                 and str(deployment.get("state") or "live") == "paused",
                 locality=str(session.get("locality") or where),
+                mode=str(session.get("mode") or ""),
             )
         )
     return rows
@@ -454,6 +458,7 @@ async def _local_described(root: Optional[Path]) -> List[Dict[str, Any]]:
                     "agent": str(kept.get("agent") or info.agent_spec_id or spec_id),
                     "opened_at": info.opened_at,
                     "locality": info.locality,
+                    "mode": info.mode,
                 }
             )
     return described

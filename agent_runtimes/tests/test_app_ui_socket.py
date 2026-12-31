@@ -201,6 +201,8 @@ def test_two_tabs_on_one_session_each_receive_every_op(
         ("bob", uid("session-ws-003"), 4403),
         ("ada", uid("session-not-here"), 4403),
     ],
+    # Ids of their own: a uid made at import differs in every worker of a parallel run.
+    ids=["expired", "another-person", "another-session"],
 )
 def test_a_hello_that_is_not_the_sessions_is_refused(
     runtime: Runtime,  # noqa: F811 - the fixture

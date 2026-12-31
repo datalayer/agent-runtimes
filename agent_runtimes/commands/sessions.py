@@ -707,7 +707,7 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
     """A row of everyone's sessions as `ls --everyone` says it: its address,
     whose it is (``owner_uid``, ``yours``), whether you join it (another
     person's open one; the runtime says it of those it holds), its state,
-    turns and name.
+    mode, turns and name.
     """
     yours = bool(row.get("yours"))
     state = str(row.get("state") or "")
@@ -721,6 +721,7 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
             row["joinable"] if "joinable" in row else not yours and state == "open"
         ),
         "state": state,
+        "mode": str(row.get("mode") or ""),
         "turns": int(row.get("turns") or 0),
         "name": str(row.get("name") or ""),
         "runs_on": dict(row.get("runs_on") or {}),
@@ -844,6 +845,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
                 else ()
             ),
             row["state"],
+            row["mode"],
             "yes" if row["joinable"] else "",
             str(row["turns"]),
             row["name"],
@@ -855,6 +857,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
         "Whose",
         *(("Shared by", "You") if shared else ()),
         "State",
+        "Mode",
         "Joinable",
         "Turns",
         "Name",
@@ -893,6 +896,7 @@ def ended_rows(agent: str) -> List[Dict[str, Any]]:
             "agent": str(row.get("agent_spec_id") or row.get("agent") or ""),
             "turns": int(row.get("turns") or 0),
             "name": str(row.get("name") or ""),
+            "mode": str(row.get("mode") or ""),
             "started_at": str(row.get("ended_at") or ""),
             "ended_at": str(row.get("ended_at") or ""),
             "why": str(row.get("why") or ""),
@@ -1483,6 +1487,7 @@ def session_of_kept(kept: Dict[str, Any]) -> Dict[str, Any]:
         "uid": kept.get("session_uid"),
         "locality": "cloud",
         "name": kept.get("name") or details.get("name") or "",
+        "mode": kept.get("mode") or details.get("mode"),
         "state": kept.get("kind") or kept.get("state"),
         "turn": "idle",
         "held": False,
@@ -1530,6 +1535,7 @@ def session_line(session: Dict[str, Any]) -> str:
             str(session.get("address") or session.get("uid") or ""),
             f"{session.get('locality', ''):<5}",
             f"{session.get('state', ''):<6}",
+            f"{session['mode']} mode" if session.get("mode") else "",
             str(session.get("agent") or session.get("agent_spec_id") or ""),
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
@@ -1578,6 +1584,7 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
         f"address    {session.get('address') or session.get('uid')}",
         f"locality   {session.get('locality')}",
         f"name       {session.get('name') or '(none)'}",
+        f"mode       {session.get('mode')}",
         f"state      {session.get('state')}  turn {session.get('turn', 'idle')}  held {'yes' if session.get('held') else 'no'}",
         f"agent      {session.get('agent') or session.get('agent_spec_id')}"
         + (f"  harness {session['harness']}" if session.get("harness") else ""),
@@ -1977,6 +1984,7 @@ def _listed_rows(
             "agent": row.agent,
             "turns": row.turns,
             "name": row.name,
+            "mode": row.mode,
             "started_at": row.started_at,
             "opened_at": row.started_at,
             "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id}
@@ -2186,9 +2194,22 @@ def new(
         ..., help="The agent: an agentspec id, or an agent's ULID."
     ),
     name: str = typer.Option("", "--name", help="Its name."),
+    mode: str = typer.Option(
+        "team",
+        "--mode",
+        help=(
+            "Its mode, fixed for its life: team (each agent keeps its own "
+            "session; agents work together by messages) or session (one shared "
+            "session every agent in it reads whole)."
+        ),
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Open a new session of an agent.
+    """Open a new session of an agent, in team mode or in session mode.
+
+    The mode is said here and never changed: `agent sessions fork
+    <address> --mode <other>` makes a session in the other mode from the
+    conversation so far.
 
     In this machine's files for a local agent (nothing runs until
     `agent --connect <address>`), on the runtime ``--server`` names, or,
@@ -2197,23 +2218,38 @@ def new(
     """
     _quiet()
     try:
+        mode = _mode_said(mode)
         if not _on_a_runtime(server):
             server = _cloud_runtime_of(agent) or None
         if _on_a_runtime(server):
             agent_uid = runtime_agent_uid(server, agent, _token())
             opened = _run(
-                runtime_place(server or "", agent_uid, _token()).open(name=name)
+                runtime_place(server or "", agent_uid, _token()).open(
+                    name=name, mode=mode
+                )
             )
         else:
-            opened = _run(local_place(agent).open(name=name))
+            opened = _run(local_place(agent).open(name=name, mode=mode))
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
-        f"Opened {opened.get('address')} ({opened.get('locality')}). "
+        f"Opened {opened.get('address')} ({opened.get('locality')}, {opened['mode']} mode). "
         f"Go on with it: {_go_on(str(opened.get('state') or 'open'), str(opened.get('address')))}",
         markup=False,
     )
+
+
+def _mode_said(mode: str) -> str:
+    """The mode `--mode` says, checked before anything is asked of a runtime."""
+    from agent_teams.mentions.contract import MODES
+
+    if mode not in MODES:
+        raise SessionsRefused(
+            f"A session's mode is {' or '.join(MODES)}, not {mode!r}: --mode "
+            f"{'|'.join(MODES)}."
+        )
+    return mode
 
 
 def _cloud_runtime_of(agent: str) -> str:
@@ -2611,18 +2647,30 @@ def fork(
         None, "--at", help="How many of its messages the fork keeps; all unsaid."
     ),
     name: str = typer.Option("", "--name", help="The fork's name."),
+    mode: str = typer.Option(
+        "",
+        "--mode",
+        help="The fork's mode, team or session; its source's when not said.",
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Fork a session: a new session of the same agent sharing its history up to a message."""
+    """Fork a session: a new session of the same agent sharing its history up to a message.
+
+    A session's mode is fixed: `--mode` makes the fork in the other mode,
+    from the conversation so far.
+    """
     _quiet()
     try:
+        mode = _mode_said(mode) if mode else ""
         place = place_of_address(address, server=server, token=_token())
-        forked = _run(place.fork(address.rpartition(":")[2], at=at, name=name))
+        forked = _run(
+            place.fork(address.rpartition(":")[2], at=at, name=name, mode=mode)
+        )
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
-        f"Forked as {forked.get('address')} ({forked.get('turns')} turn{'s' if forked.get('turns') != 1 else ''}). "
+        f"Forked as {forked.get('address')} ({forked['mode']} mode, {forked.get('turns')} turn{'s' if forked.get('turns') != 1 else ''}). "
         f"Go on from it: {_go_on(str(forked.get('state') or 'open'), str(forked.get('address')))}",
         markup=False,
     )

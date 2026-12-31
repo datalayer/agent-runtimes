@@ -5,8 +5,8 @@
 
 /**
  * A session's information, as ai-agents answers it in one read
- * (`GET /api/ai-agents/v1/agents/sessions/{address}/info`): its name and
- * state, its agent and the account it runs as, its person, when it was
+ * (`GET /api/ai-agents/v1/agents/sessions/{address}/info`): its name,
+ * state and mode, its agent and the account it runs as, its person, when it was
  * opened and last active, its turns and tokens, the runtime it runs on, who
  * it is shared with and the agent's collaborators — for anybody who may read
  * the session. Who is in it now is not part of it: a chat knows that from its
@@ -19,6 +19,64 @@
  *
  * @module portable/sessionInfo
  */
+
+/**
+ * A session's mode, said when it is created and fixed for its life: `team`
+ * (separate agents, each with a session of its own, that work together by
+ * messages) or `session` (one shared session, read whole by every agent in
+ * it). It says what an invited agent reads.
+ */
+export const SESSION_MODES = ['team', 'session'] as const;
+export type SessionMode = (typeof SESSION_MODES)[number];
+
+/**
+ * The mode of a session a person creates choosing none (*New*, a dialog's
+ * default): never a way to read an answer.
+ */
+export const DEFAULT_SESSION_MODE: SessionMode = 'team';
+
+/**
+ * A mode as a runtime or ai-agents said it (`mode`): every session answer
+ * says one. A sentence for an answer that says none, and for a mode that is
+ * none.
+ */
+export function modeOf(value: unknown): SessionMode {
+  if (value === undefined || value === null || value === '') {
+    throw new Error(
+      'A session says its mode (team or session); this one says none.',
+    );
+  }
+  if (!(SESSION_MODES as readonly unknown[]).includes(value)) {
+    throw new Error(
+      `A session's mode is one of ${SESSION_MODES.join(', ')}, not ${JSON.stringify(value)}.`,
+    );
+  }
+  return value as SessionMode;
+}
+
+/** Each mode in plain words: what it is called, and what it is in a line. */
+export const SESSION_MODE_WORDS: Record<
+  SessionMode,
+  { label: string; description: string }
+> = {
+  team: {
+    label: 'Team mode',
+    description:
+      'Each agent keeps its own session; agents work together by messages.',
+  },
+  session: {
+    label: 'Session mode',
+    description: 'One shared session: every agent in it reads the whole of it.',
+  },
+};
+
+/** A mode's name: `Team mode`, `Session mode`. */
+export const modeSaid = (mode: SessionMode): string =>
+  SESSION_MODE_WORDS[mode].label;
+
+/** A mode in a line. */
+export const modeDescribed = (mode: SessionMode): string =>
+  SESSION_MODE_WORDS[mode].description;
 
 /** The most characters a session's name has. */
 export const SESSION_NAME_LIMIT = 200;
@@ -73,6 +131,8 @@ export type SessionInfo = {
   sessionUid: string;
   name: string;
   state: 'open' | 'paused' | 'ended';
+  /** Its mode (`mode`), fixed since it was created. */
+  mode: SessionMode;
   agent: {
     agentspecUid: string;
     specId: string;
@@ -191,6 +251,7 @@ export function sessionInfoOf(raw: unknown): SessionInfo {
     sessionUid: text(raw.session_uid),
     name: text(raw.name),
     state: state as SessionInfo['state'],
+    mode: modeOf(raw.mode),
     agent: {
       agentspecUid: text(agent.agentspec_uid),
       specId: text(agent.spec_id),

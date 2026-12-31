@@ -22,7 +22,11 @@
  * @module portable/sessionPresence
  */
 
-import type { AttachedClient, Sponsor } from './teamMentions';
+import {
+  attachedClientOf,
+  type AttachedClient,
+  type Sponsor,
+} from './teamMentions';
 
 /** The key of a `meta` op's body that carries a session's presence, and the op's id. */
 export const PRESENCE_KEY = 'presence';
@@ -103,19 +107,12 @@ export function presentPersonOf(raw: unknown): PresentPerson | null {
   };
 }
 
-const ATTACHED_CLIENTS: readonly AttachedClient[] = [
-  'claude-code',
-  'codex',
-  'copilot',
-  'other',
-];
-
 /** What a presence says more of an attached agent: its kind, client and sponsor; nothing for anybody else. */
 function attachedOf(
   said: Record<string, unknown>,
 ): Pick<PresentPerson, 'kind' | 'client' | 'sponsor'> {
-  const client = said.client as AttachedClient;
-  if (said.kind !== 'agent' || !ATTACHED_CLIENTS.includes(client)) {
+  const client = attachedClientOf(said.client);
+  if (said.kind !== 'agent' || !client) {
     return {};
   }
   const sponsor =

@@ -40,7 +40,7 @@ def test_ui_plugins_name_only_renderers_of_the_catalogue() -> None:
     from agent_runtimes.specs.ui import UI_CATALOGUE
     from agent_runtimes.specs.ui_renderers import UI_RENDERER_CATALOGUE
 
-    assert set(UI_RENDERER_CATALOGUE) == {"a2ui", "mcp-apps", "mcp-ui"}
+    assert set(UI_RENDERER_CATALOGUE) == {"a2ui", "mcp-apps"}
     assert not set(UI_CATALOGUE) & set(UI_RENDERER_CATALOGUE)
     for spec in UI_CATALOGUE.values():
         assert set(spec.renderers) <= set(UI_RENDERER_CATALOGUE), spec.id

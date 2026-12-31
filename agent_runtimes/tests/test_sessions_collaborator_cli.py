@@ -51,7 +51,7 @@ class Place:
 
     async def fork(self, session_uid: str, **kw: Any) -> Dict[str, Any]:
         self.done.append(("fork", self.base, session_uid))
-        return {"address": f"{AGENT_UID}:{new_ulid()}", "turns": 1}
+        return {"address": f"{AGENT_UID}:{new_ulid()}", "turns": 1, "mode": "team"}
 
 
 @pytest.fixture()
@@ -100,6 +100,7 @@ def collaborator(
                         "session_uid": SESSION_UID,
                         "agent_uid": AGENT_UID,
                         "state": "open",
+                        "mode": "team",
                         "runtime_uid": RUNTIME_UID,
                         "runs": {"kind": "agent", "deploymentUid": DEPLOYMENT},
                     }

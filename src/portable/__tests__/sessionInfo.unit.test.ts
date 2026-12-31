@@ -11,9 +11,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkedName,
+  DEFAULT_SESSION_MODE,
   durationSaid,
   faceSaid,
+  modeDescribed,
+  modeOf,
+  modeSaid,
   renameWayOf,
+  SESSION_MODE_WORDS,
+  SESSION_MODES,
   SESSION_NAME_LIMIT,
   sessionInfoOf,
   sessionPeopleOf,
@@ -30,6 +36,7 @@ const answered = {
   session_uid: '01MAX83WY06HMY05DK5HVNFQJS',
   name: 'Invoices of December',
   state: 'open',
+  mode: 'team',
   agent: {
     agentspec_uid: 'spec',
     spec_id: 'accountant',
@@ -104,6 +111,48 @@ const answered = {
     },
   ],
 };
+
+describe('a session’s mode', () => {
+  it('is team or session, and a sentence for an answer that says none or another', () => {
+    expect(SESSION_MODES).toEqual(['team', 'session']);
+    expect(DEFAULT_SESSION_MODE).toBe('team');
+    expect(modeOf('team')).toBe('team');
+    expect(modeOf('session')).toBe('session');
+    for (const none of [undefined, null, '']) {
+      expect(() => modeOf(none)).toThrow(
+        'A session says its mode (team or session); this one says none.',
+      );
+    }
+    expect(() => modeOf('shared')).toThrow(
+      /A session's mode is one of team, session, not "shared"/,
+    );
+  });
+
+  it('is said in plain words, with what it is in a line', () => {
+    expect(modeSaid('team')).toBe('Team mode');
+    expect(modeSaid('session')).toBe('Session mode');
+    expect(modeDescribed('team')).toBe(
+      'Each agent keeps its own session; agents work together by messages.',
+    );
+    expect(modeDescribed('session')).toBe(
+      'One shared session: every agent in it reads the whole of it.',
+    );
+    expect(Object.keys(SESSION_MODE_WORDS)).toEqual([...SESSION_MODES]);
+  });
+
+  it('rides on the session’s information, which is refused when it says none', () => {
+    expect(sessionInfoOf(answered).mode).toBe('team');
+    expect(sessionInfoOf({ ...answered, mode: 'session' }).mode).toBe(
+      'session',
+    );
+    expect(() => sessionInfoOf({ ...answered, mode: undefined })).toThrow(
+      /this one says none/,
+    );
+    expect(() => sessionInfoOf({ ...answered, mode: 'solo' })).toThrow(
+      /A session's mode is one of/,
+    );
+  });
+});
 
 describe('sessionInfoOf', () => {
   it('reads the whole answer', () => {

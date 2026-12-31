@@ -61,7 +61,12 @@ TURN = ModelMessagesTypeAdapter.dump_python(
 
 
 @pytest.fixture
-def agents() -> Iterator[None]:
+def agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # A tracker of the test's own: an agent another test left registered in
+    # the process's would be what ``default`` resolves to.
+    from agent_runtimes.context import usage
+
+    monkeypatch.setattr(usage, "_usage_tracker", usage.AgentUsageTracker())
     remember_agentspec_instance(
         SHIPPED, {"agentspec_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
     )

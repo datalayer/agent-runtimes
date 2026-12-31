@@ -33,6 +33,7 @@ def _info(**more: Any) -> Dict[str, Any]:
         "address": ADDRESS,
         "name": "Orders",
         "state": "open",
+        "mode": "team",
         "agent": {"spec_id": "desk", "name": "Desk", "slug": "desk", "always_on": True},
         "runs_as": _face("acme"),
         "person": _face("bob"),
@@ -168,6 +169,7 @@ def test_info_draws_one_panel_from_one_read_the_connected_ones_lit(ai_agents):
     for words in (
         ADDRESS,
         "Orders",
+        "Team mode",
         "Desk",
         "@desk",
         "always on",

@@ -226,12 +226,12 @@ embedded alike:
   bold, lists, tables, code, maths and links are drawn as before. A link
   opens in a new tab with `rel="noreferrer"` (no opener); a `javascript:`
   link is not kept.
-- **No MCP UI markup.** The MCP UI renderer (`createMCPUIRenderer`) draws a
-  resource of `text/html` and a `uiElement` built from a tool's props as a
-  sentence in their place (`MCP_UI_NOT_DRAWN`), with no fallback. Its text,
-  images, JSON and files are shown as before. A host holding an origin of its
-  own for such pages registers its own renderer for the type
-  (`registerMimeTypeRenderer`).
+- **An MCP server's page on another origin.** The page an MCP server ships
+  with a tool ([MCP Apps](/protocols/mcp-apps)) is drawn in a sandboxed frame
+  served from an origin that is not the page's, under the content security
+  policy the page declared, and never on the page's own origin: a host that
+  named no sandbox draws the tool's text result, with the reason. What the
+  page asks goes to the server it came from, as a tool call of the agent.
 - **Its files are downloads.** `GET …/computer/file` answers
   `application/octet-stream`, `Content-Disposition: attachment` with its name
   in ASCII and in full (RFC 6266), `X-Content-Type-Options: nosniff`,

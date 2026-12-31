@@ -44,6 +44,7 @@ const info = (
   scope: 'ada',
   name: '',
   state: 'open',
+  mode: 'team',
   turns: 1,
   usage: {},
   openedAt: '2026-12-02T10:00:00Z',
@@ -75,6 +76,7 @@ const endedRow: EndedSession = {
   agentSpecId: 'assistant',
   agentspecUid: '',
   name: 'Tea',
+  mode: 'team',
   turns: 1,
   endedAt: '2026-12-01T10:00:00Z',
   why: 'Ended by you.',
@@ -270,6 +272,19 @@ describe('useAgentSessions', () => {
     await waitFor(() =>
       expect(result.current.current).toBe(`${S1.slice(0, 25)}F`),
     );
+
+    // A mode is said when one is chosen: at creation, and for a fork.
+    await act(async () => {
+      opened = await result.current.open('', 'session');
+    });
+    expect(w.client.start).toHaveBeenLastCalledWith(
+      { opener: '', sessionUid: opened, mode: 'session' },
+      expect.objectContaining({ onEvent: expect.any(Function) }),
+    );
+    await act(async () => {
+      await result.current.fork(S1, undefined, 'session');
+    });
+    expect(w.client.fork).toHaveBeenLastCalledWith(S1, { mode: 'session' });
   });
 
   it('deletes with the export answered, the next most recent made current; says a refusal', async () => {

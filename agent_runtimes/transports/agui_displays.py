@@ -25,9 +25,13 @@ from ag_ui.core import BaseEvent, ToolCallResultEvent
 from pydantic_ai.messages import FunctionToolResultEvent
 from pydantic_ai.ui.ag_ui import AGUIAdapter, AGUIEventStream
 
-from ..mcp.displays import page_meta
+from ..mcp.displays import page_meta, page_view
 
-__all__ = ["DisplayAGUIAdapter", "DisplayAGUIEventStream", "with_page_meta"]
+__all__ = [
+    "DisplayAGUIAdapter",
+    "DisplayAGUIEventStream",
+    "with_page_meta",
+]
 
 
 def with_page_meta(content: str, meta: dict[str, Any]) -> str:
@@ -37,20 +41,21 @@ def with_page_meta(content: str, meta: dict[str, Any]) -> str:
     Parameters
     ----------
     content : str
-        The result as the model reads it, as AG-UI serialized it: a display's
-        model view, an object.
+        The result as the model reads it, as AG-UI serialized it: JSON for an
+        object or a list, else its words.
     meta : dict[str, Any]
         ``{"reactor.ui/display": …}``.
 
     Returns
     -------
     str
-        The same object with ``_meta``, as JSON.
+        :func:`page_view` of it, as JSON.
     """
-    view = json.loads(content)
-    if not isinstance(view, dict):
-        raise TypeError(f"A display's model view is an object, not {type(view)!r}")
-    return json.dumps({**view, "_meta": meta})
+    try:
+        view = json.loads(content)
+    except ValueError:
+        view = content
+    return json.dumps(page_view(view, meta))
 
 
 @dataclass

@@ -90,7 +90,7 @@ from ..tools.decisions import (
     decisions_info,
     tools_with_decisions,
 )
-from ..transports import AGUITransport, MCPUITransport, VercelAITransport
+from ..transports import AGUITransport, VercelAITransport
 from ..types import (
     BUILTIN_HARNESSES,
     Agentspec,
@@ -101,7 +101,6 @@ from ..types import (
 from .a2a import A2AAgentCard, register_a2a_agent, unregister_a2a_agent
 from .acp import AgentCapabilities, AgentInfo, _agents, register_agent, unregister_agent
 from .agui import get_agui_app, register_agui_agent, unregister_agui_agent
-from .mcp_ui import register_mcp_ui_agent, unregister_mcp_ui_agent
 from .vercel_ai import register_vercel_agent, unregister_vercel_agent
 
 logger = logging.getLogger(__name__)
@@ -3925,14 +3924,6 @@ async def _create_agent(
 
         # ACP is already registered above
 
-        # Also register with MCP-UI for tools
-        try:
-            mcp_ui_adapter = MCPUITransport(agent)
-            register_mcp_ui_agent(agent_id, mcp_ui_adapter)
-            logger.info(f"Registered agent with MCP-UI: {agent_id}")
-        except Exception as e:
-            logger.warning(f"Could not register with MCP-UI: {e}")
-
         logger.info(f"Created agent: {agent_id} ({request.name})")
 
         # Emit initial 0-value OTEL data points so timeseries charts show the
@@ -4817,11 +4808,6 @@ async def delete_agent(
         unregister_a2a_agent(agent_id)
     except Exception as e:
         logger.warning(f"Could not unregister from A2A: {e}")
-
-    try:
-        unregister_mcp_ui_agent(agent_id)
-    except Exception as e:
-        logger.warning(f"Could not unregister from MCP-UI: {e}")
 
     # Unregister from context session
     try:

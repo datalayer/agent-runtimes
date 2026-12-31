@@ -78,7 +78,9 @@ export {
   SessionHeaderBar,
   type SessionMember,
 } from './base/SessionCollaborators';
-// A session's Share: invite your own agent (Claude Code, Codex, Copilot); it joins with its machine's key.
+// A session's mode (team or session), as a small label wherever a session is shown.
+export { SESSION_MODE_ICONS, SessionModeLabel } from './base/SessionModeLabel';
+// A session's Share: invite your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor) or another; it says what the agent reads in the session's mode.
 export {
   SESSION_INVITE_WORDS,
   SessionInvites,

@@ -46,7 +46,7 @@ Everything else is on the documentation site, **[agent-runtimes.datalayer.tech](
 - [Agents](https://agent-runtimes.datalayer.tech/agents/): an agent spec or a Python `app.py` run, deployed at its address and embedded in a page; [the examples](https://agent-runtimes.datalayer.tech/agents/examples).
 - [Sessions](https://agent-runtimes.datalayer.tech/sessions/): several sessions on one agent, local or on Datalayer, resumed, forked, exported and imported.
 - [Harnesses](https://agent-runtimes.datalayer.tech/harnesses/) and [the Shield](https://agent-runtimes.datalayer.tech/shield/): Claude Code, Codex, OpenCode and pi over ACP, inside the boundary, the rules, the audit and the trace.
-- [Protocols](https://agent-runtimes.datalayer.tech/protocols/): AG-UI, the Vercel AI SDK, ACP, A2A, A2UI, MCP-UI, MCP and the agent protocols.
+- [Protocols](https://agent-runtimes.datalayer.tech/protocols/): AG-UI, the Vercel AI SDK, ACP, A2A, A2UI, MCP Apps, MCP and the agent protocols.
 - [Programmatic Tools](https://agent-runtimes.datalayer.tech/programmatic-tools/): MCP servers, skills, the code sandbox and Codemode.
 - [Identity](https://agent-runtimes.datalayer.tech/identity/) and [Hooks](https://agent-runtimes.datalayer.tech/hooks/): guardrails, tool approvals, budgets, monitoring and OpenTelemetry.
 - [Chat](https://agent-runtimes.datalayer.tech/chat/): the React chat components, the floating assistant, voice and presence.

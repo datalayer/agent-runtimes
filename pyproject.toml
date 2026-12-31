@@ -32,7 +32,7 @@ dependencies = [
     "datalayer_reactor>=1.5.1",
     # An agent's MCP server at its address (`agent_runtimes.addresses.mcp`): one tool
     # per operation of its openapi, contributed to Reactor's MCP server.
-    "reactor_mcp_server>=1.3.9",
+    "reactor_mcp_server>=1.5.14",
     # PAP is a runtime protocol capability, not an example-only dependency: the
     # 1.0 protocol, the one version a runtime speaks, as a personal agent and as
     # a company; `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.53",
+    "agentspecs>=0.5.54",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -82,7 +82,7 @@ dependencies = [
     # 1.1.14: its bridge says the waits it holds open on the session's
     # socket (`contract.WAIT_FRAME`), and a post is checked first, then
     # admitted where it is kept (`Safeguard.check`).
-    "agent-teams[mentions]>=1.1.18,<2",
+    "agent-teams[mentions]>=1.1.22,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports
@@ -126,7 +126,11 @@ dependencies = [
     # as 4 (mcp 2): the fastmcp-slim floor below is what pins the mcp 2 line,
     # and it has to name the pre-release explicitly for pip to consider it.
     # See https://py.sdk.modelcontextprotocol.io/v2/migration/
-    "mcp>=2,<3",
+    # 2.4.1: a client declares the extensions it supports with
+    # `ClientExtension` instances (`mcp.client.extension.advertise`), how the
+    # runtime tells a server it hosts MCP Apps (`mcp.apps`); the server side of
+    # MCP Apps is `mcp.server.apps`, used by the examples' servers.
+    "mcp>=2.4.1,<3",
     "fastmcp-slim[client]>=4.0.0b3,<5",
     # OTEL: floors, and no ceiling below the next major.
     #
@@ -239,7 +243,6 @@ voice = [
 ui = [
     "ag-ui-protocol>=0.1.19,<1",  # 1.0 drops ThinkingEndEvent and the thinking events transports/agui_stream.py writes
     "agent-client-protocol>=0.7.1",
-    "mcp-ui-server>=1.0.0,<1.1.0",
 ]
 # The A2UI reference packages: `a2ui-core` holds the protocol's catalogs (the
 # v0.9 basic catalog the renderer registers) and validation, `a2ui-agent-sdk`
@@ -343,6 +346,10 @@ test = [
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
+    # A developer's own run on every core, a module's tests on one worker:
+    # `pytest -n logical --dist loadfile` (psutil counts the cores). CI deals
+    # the modules to pytest processes itself (.github/scripts/pytest-parts.sh).
+    "pytest-xdist[psutil]>=3.8.0",
     "pytest_jupyter>=0.10.1",
     "pytest-tornasync",
     "python-dotenv>=1.1.1",

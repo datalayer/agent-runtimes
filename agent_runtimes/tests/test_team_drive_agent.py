@@ -937,6 +937,7 @@ def test_an_invite_of_a_local_agent_says_the_command_that_runs_it(
                 "uid": "01JINVITE00000000000000000",
                 "expires": "2027-01-02T18:00:00+00:00",
                 "sponsor": {"uid": "ann", "name": "Ann"},
+                "mode": "team",
             }
         }
 

@@ -148,6 +148,114 @@ export const STAGE_INITIAL_MEMORY: Readonly<
       }
     }
   ],
+  "ai-analytics-operations": [
+    {
+      "id": "analysis-plan",
+      "kind": "document",
+      "title": "Analysis plan",
+      "content": "# Analysis plan\n\n## The question\n\nWhat did the new onboarding change in activation?\n\n## What each one brings\n\n- The **Product Manager**: the question, and the product metrics.\n- The **Field Researcher**: what customers say of the new onboarding.\n- The **Data Engineer**: the onboarding events, loaded and cleaned.\n- The **Statistician**: what holds, and how sure.\n- The **Analyst**: the notebook, the dataset and the recommendation.\n\n## How it is settled\n\nEight weeks of generated data: four before the change, four after. Activation is compared before and after, then split by step. A difference counts when its interval does not hold zero.\n"
+    },
+    {
+      "id": "sources",
+      "kind": "spreadsheet",
+      "title": "Data sources",
+      "content": {
+        "columns": [
+          "Source",
+          "Holds",
+          "Brought by",
+          "Span"
+        ],
+        "rows": [
+          [
+            "Product metrics",
+            "sign-ups, activation, retention",
+            "Product Manager",
+            "8 weeks"
+          ],
+          [
+            "Events warehouse",
+            "onboarding events, sessions",
+            "Data Engineer",
+            "generated each episode"
+          ],
+          [
+            "Field survey",
+            "answers about the new onboarding",
+            "Field Researcher",
+            "generated each episode"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "kick-off",
+      "kind": "deck",
+      "title": "Kick-off",
+      "content": {
+        "slides": [
+          {
+            "title": "One question",
+            "body": "What did the new onboarding change in activation?"
+          },
+          {
+            "title": "Three sources",
+            "body": "The product metrics, the onboarding events and the field survey. All generated, nothing real."
+          },
+          {
+            "title": "How we decide",
+            "body": "Before against after, then step by step. We say how sure we are, and who argued what."
+          }
+        ]
+      }
+    },
+    {
+      "id": "baseline",
+      "kind": "notebook",
+      "title": "Activation, the baseline",
+      "content": {
+        "cells": [
+          {
+            "cell_type": "markdown",
+            "id": "baseline-1",
+            "metadata": {},
+            "source": "# Activation, the baseline\nGenerated data: the four weeks before the new onboarding."
+          },
+          {
+            "cell_type": "code",
+            "id": "baseline-2",
+            "metadata": {},
+            "source": "before = metrics[metrics[\"period\"] == \"before\"]\nprint(len(before[\"week\"].unique()), \"weeks\")",
+            "execution_count": 1,
+            "outputs": [
+              {
+                "output_type": "stream",
+                "name": "stdout",
+                "text": "4 weeks"
+              }
+            ]
+          },
+          {
+            "cell_type": "code",
+            "id": "baseline-3",
+            "metadata": {},
+            "source": "before[\"activated\"].mean().round(2)",
+            "execution_count": 2,
+            "outputs": [
+              {
+                "output_type": "stream",
+                "name": "stdout",
+                "text": "0.31"
+              }
+            ]
+          }
+        ],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 5
+      }
+    }
+  ],
   "ai-cloud-operations": [
     {
       "id": "runbook",
@@ -271,114 +379,6 @@ export const STAGE_INITIAL_MEMORY: Readonly<
                 "output_type": "stream",
                 "name": "stdout",
                 "text": "11100 USD spent, 1100 USD above the budget of 10000"
-              }
-            ]
-          }
-        ],
-        "metadata": {},
-        "nbformat": 4,
-        "nbformat_minor": 5
-      }
-    }
-  ],
-  "collaborative-data-analysis": [
-    {
-      "id": "analysis-plan",
-      "kind": "document",
-      "title": "Analysis plan",
-      "content": "# Analysis plan\n\n## The question\n\nWhat did the new onboarding change in activation?\n\n## What each one brings\n\n- The **Product Manager**: the question, and the product metrics.\n- The **Field Researcher**: what customers say of the new onboarding.\n- The **Data Engineer**: the onboarding events, loaded and cleaned.\n- The **Statistician**: what holds, and how sure.\n- The **Analyst**: the notebook, the dataset and the recommendation.\n\n## How it is settled\n\nEight weeks of generated data: four before the change, four after. Activation is compared before and after, then split by step. A difference counts when its interval does not hold zero.\n"
-    },
-    {
-      "id": "sources",
-      "kind": "spreadsheet",
-      "title": "Data sources",
-      "content": {
-        "columns": [
-          "Source",
-          "Holds",
-          "Brought by",
-          "Span"
-        ],
-        "rows": [
-          [
-            "Product metrics",
-            "sign-ups, activation, retention",
-            "Product Manager",
-            "8 weeks"
-          ],
-          [
-            "Events warehouse",
-            "onboarding events, sessions",
-            "Data Engineer",
-            "generated each episode"
-          ],
-          [
-            "Field survey",
-            "answers about the new onboarding",
-            "Field Researcher",
-            "generated each episode"
-          ]
-        ]
-      }
-    },
-    {
-      "id": "kick-off",
-      "kind": "deck",
-      "title": "Kick-off",
-      "content": {
-        "slides": [
-          {
-            "title": "One question",
-            "body": "What did the new onboarding change in activation?"
-          },
-          {
-            "title": "Three sources",
-            "body": "The product metrics, the onboarding events and the field survey. All generated, nothing real."
-          },
-          {
-            "title": "How we decide",
-            "body": "Before against after, then step by step. We say how sure we are, and who argued what."
-          }
-        ]
-      }
-    },
-    {
-      "id": "baseline",
-      "kind": "notebook",
-      "title": "Activation, the baseline",
-      "content": {
-        "cells": [
-          {
-            "cell_type": "markdown",
-            "id": "baseline-1",
-            "metadata": {},
-            "source": "# Activation, the baseline\nGenerated data: the four weeks before the new onboarding."
-          },
-          {
-            "cell_type": "code",
-            "id": "baseline-2",
-            "metadata": {},
-            "source": "before = metrics[metrics[\"period\"] == \"before\"]\nprint(len(before[\"week\"].unique()), \"weeks\")",
-            "execution_count": 1,
-            "outputs": [
-              {
-                "output_type": "stream",
-                "name": "stdout",
-                "text": "4 weeks"
-              }
-            ]
-          },
-          {
-            "cell_type": "code",
-            "id": "baseline-3",
-            "metadata": {},
-            "source": "before[\"activated\"].mean().round(2)",
-            "execution_count": 2,
-            "outputs": [
-              {
-                "output_type": "stream",
-                "name": "stdout",
-                "text": "0.31"
               }
             ]
           }

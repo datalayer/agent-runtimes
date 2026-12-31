@@ -8,11 +8,6 @@ on:
         required: false
         type: string
         default: '22.x'
-      install-command:
-        description: 'Command to install dependencies'
-        required: false
-        type: string
-        default: 'npm install'
       build-command:
         description: 'Command to build the project'
         required: false
@@ -68,21 +63,12 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Use Node.js ${{ inputs.node-version }}
-      uses: actions/setup-node@v6
+    # The root and its workspaces, installed once a day and found by the
+    # jobs after.
+    - name: Set up Node.js and node_modules
+      uses: ./.github/actions/setup-node-modules
       with:
         node-version: ${{ inputs.node-version }}
-
-    - name: Cache npm downloads
-      uses: actions/cache@v4
-      with:
-        path: ~/.npm
-        key: npm-${{ runner.os }}-${{ inputs.node-version }}-${{ hashFiles('**/package.json') }}
-        restore-keys: npm-${{ runner.os }}-${{ inputs.node-version }}-
-
-    - name: Install dependencies
-      run: ${{ inputs.install-command }}
-      working-directory: ${{ inputs.working-directory }}
 
     # - name: Install Playwright browsers
     #   run: npx playwright install --with-deps
@@ -96,24 +82,16 @@ jobs:
         TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
         DATALAYER_TEST_RUN_EXPENSIVE: ${{ secrets.TEST_DATALAYER_API_KEY != '' && 'true' || 'false' }}
 
-    - name: Check code formatting
+    # The root is a workspace too (`workspaces: [".", "examples/*"]`): once,
+    # with the others, rather than by itself and then again with them.
+    - name: Check code formatting (the root and its workspaces)
       if: inputs.run-format-check
-      run: npm run format:check
+      run: npm run format:check --workspaces --if-present
       working-directory: ${{ inputs.working-directory }}
 
-    - name: Check code formatting (all workspaces)
-      if: inputs.run-format-check
-      run: npm run format:check:all
-      working-directory: ${{ inputs.working-directory }}
-
-    - name: Run ESLint
+    - name: Run ESLint (the root and its workspaces)
       if: inputs.run-lint
-      run: npm run lint
-      working-directory: ${{ inputs.working-directory }}
-
-    - name: Run ESLint (all workspaces)
-      if: inputs.run-lint
-      run: npm run lint:all
+      run: npm run lint --workspaces --if-present
       working-directory: ${{ inputs.working-directory }}
 
     - name: Run TypeScript type checking

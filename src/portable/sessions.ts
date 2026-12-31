@@ -29,7 +29,13 @@ import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
-import { checkedName, sessionInfoOf, type SessionInfo } from './sessionInfo';
+import {
+  checkedName,
+  modeOf,
+  sessionInfoOf,
+  type SessionInfo,
+  type SessionMode,
+} from './sessionInfo';
 import {
   invitesPath,
   sessionInviteOf,
@@ -112,6 +118,8 @@ export type AgentSessionInfo = {
   /** The name its person gave it, else the first turn's first line; `''` until one is. */
   name: string;
   state: AgentSessionState;
+  /** Its mode (`mode`), fixed since it was created: what an invited agent reads. */
+  mode: SessionMode;
   /** The person's turns so far. */
   turns: number;
   /** What the conversation has cost so far, Pydantic AI's `RunUsage` as JSON. */
@@ -219,6 +227,7 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
     scope: said(raw.scope),
     name: said(raw.name),
     state: state as AgentSessionState,
+    mode: modeOf(raw.mode),
     turns: Number(raw.turns) || 0,
     usage: isRecord(raw.usage) ? raw.usage : {},
     openedAt: said(raw.opened_at) || said(raw.started_at),
@@ -342,6 +351,8 @@ export type SessionStart = {
   sessionUid?: string;
   /** Its name, when the caller gives one. */
   name?: string;
+  /** Its mode, fixed from then on; unsaid, the runtime's default (`team`). */
+  mode?: SessionMode;
   /** The instance it runs as, checked against the agent's. */
   deploymentUid?: string;
   agentspecUid?: string;
@@ -500,6 +511,7 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
           opener: start.opener,
           ...(start.sessionUid ? { session_uid: start.sessionUid } : {}),
           ...(start.name ? { name: start.name } : {}),
+          ...(start.mode ? { mode: start.mode } : {}),
           ...(start.deploymentUid
             ? { deployment_uid: start.deploymentUid }
             : {}),
@@ -593,15 +605,20 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
         throw error;
       }
     },
-    /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */
+    /**
+     * Fork: a new session of the same agent sharing the history so far (its
+     * first `at` messages), open; in `mode` when one is said, else in its
+     * source's.
+     */
     fork: async (
       uid: string,
-      options: { at?: number; name?: string } = {},
+      options: { at?: number; name?: string; mode?: SessionMode } = {},
     ): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(
         await json(`${at(uid)}/fork`, 'POST', {
           ...(options.at === undefined ? {} : { at: options.at }),
           name: options.name ?? '',
+          ...(options.mode ? { mode: options.mode } : {}),
         }),
       ),
     /** The conversation exported whole. */
@@ -720,6 +737,8 @@ export type EndedSession = {
   agentSpecId: string;
   agentspecUid: string;
   name: string;
+  /** The mode it had (`mode`). */
+  mode: SessionMode;
   turns: number;
   endedAt: string;
   /** Why it ended, in a sentence. */
@@ -750,6 +769,7 @@ export function endedSessionOf(raw: unknown): EndedSession {
     agentSpecId: said(raw.agent_spec_id) || said(raw.agent),
     agentspecUid: said(raw.agentspec_uid),
     name: said(raw.name),
+    mode: modeOf(raw.mode),
     turns: Number(raw.turns) || 0,
     endedAt: said(raw.ended_at),
     why: said(raw.why),

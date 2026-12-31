@@ -542,3 +542,81 @@ def test_a_runtime_on_this_machine_keeps_a_session_from_its_first_turn(
         apps.sessions.forget_sessions()
         apps.opening.use_opener(None)
         monkeypatch.undo()
+
+
+def test_a_session_says_its_mode_from_its_creation_and_keeps_it(folder: Path) -> None:
+    """Team mode unless one is said; said once, kept by a rename, a pause, a
+    save and an export; a change is refused in a sentence that names the fork."""
+    sessions = SessionsCapability(agent_uid=AGENT, store=FileConversationStore(folder))
+
+    async def go() -> None:
+        plain = await sessions.open(scope="ada")
+        shared = await sessions.open(scope="ada", mode="session", name="Shared")
+        assert plain.mode == "team" and plain.as_dict()["mode"] == "team"
+        assert shared.mode == "session" and shared.as_dict()["mode"] == "session"
+        assert (await sessions.rename(shared.address, "Renamed")).mode == "session"
+        assert (
+            await sessions.set_details(shared.address, state="paused")
+        ).mode == "session"
+        assert [one.mode for one in await sessions.list(scope="ada")].count(
+            "session"
+        ) == 1
+        assert (await sessions.export(shared.address))["details"]["mode"] == "session"
+        for change in (sessions.set_details, sessions.touch):
+            with pytest.raises(SessionsRefused) as refused:
+                await change(shared.session_uid, mode="team")
+            assert refused.value.status == 409
+            assert "fixed for its life" in refused.value.reason
+            assert f"fork {shared.address} --mode team" in refused.value.reason
+        # Said again as it is, nothing is refused.
+        assert (
+            await sessions.set_details(shared.address, mode="session")
+        ).mode == "session"
+        with pytest.raises(SessionsRefused) as wrong:
+            await sessions.open(scope="ada", mode="shared")
+        assert wrong.value.status == 422 and "team, session" in wrong.value.reason
+
+    _run(go())
+
+
+def test_a_fork_takes_its_sources_mode_or_the_one_said(folder: Path) -> None:
+    sessions = SessionsCapability(agent_uid=AGENT, store=FileConversationStore(folder))
+
+    async def go() -> None:
+        source = await sessions.open(scope="ada", mode="session")
+        same = await sessions.fork(source.address)
+        other = await sessions.fork(source.address, mode="team")
+        assert (same.mode, other.mode) == ("session", "team")
+        # The source is as it was.
+        assert (await sessions.get(source.address)).mode == "session"
+        with pytest.raises(SessionsRefused) as wrong:
+            await sessions.fork(source.address, mode="solo")
+        assert wrong.value.status == 422
+
+    _run(go())
+
+
+def test_a_kept_session_that_says_no_mode_is_an_error_never_read_as_team(
+    folder: Path,
+) -> None:
+    sessions = SessionsCapability(agent_uid=AGENT, store=FileConversationStore(folder))
+
+    async def go() -> None:
+        opened = await sessions.open(scope="ada")
+        record = await sessions.store.read_record(opened.session_uid)
+        metadata = {k: v for k, v in dict(record.metadata).items() if k != "mode"}
+        await sessions.store.update(opened.session_uid, metadata=metadata)
+        with pytest.raises(SessionsRefused) as refused:
+            await sessions.get(opened.address)
+        assert refused.value.status == 422 and "says no mode" in refused.value.reason
+        # An export with no mode is refused as it is imported.
+        exported = await sessions.export(
+            (await sessions.open(scope="ada", mode="session")).address
+        )
+        exported["details"].pop("mode")
+        exported["session_uid"] = new_ulid()
+        with pytest.raises(SessionsRefused) as unsaid:
+            await sessions.import_(exported, scope="ada")
+        assert unsaid.value.status == 422 and "says no mode" in unsaid.value.reason
+
+    _run(go())

@@ -102,10 +102,10 @@ describe('the Stage catalogue', () => {
     );
     expect(demo.map(stage => stage.id).sort()).toEqual([
       'ai-accounting-operations',
+      'ai-analytics-operations',
       'ai-cloud-operations',
       'buy-from-a-shop',
       'coding-agent-behind-the-shield',
-      'collaborative-data-analysis',
       'crop-monitoring',
       'disaster-assessment',
       'month-end-close',

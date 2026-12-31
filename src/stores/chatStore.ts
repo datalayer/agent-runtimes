@@ -37,7 +37,7 @@ export interface ChatConfig {
   defaultProvider?: 'datalayer' | 'openai' | 'anthropic' | 'self-hosted';
 
   /** Default protocol type */
-  defaultProtocol?: 'ag-ui' | 'vercel-ai' | 'a2a' | 'acp' | 'mcp-ui';
+  defaultProtocol?: 'ag-ui' | 'vercel-ai' | 'a2a' | 'acp';
 
   /** API base URL for inference */
   apiBaseUrl?: string;

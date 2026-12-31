@@ -81,6 +81,30 @@ export const AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1: StageSpec = {
   emoji: '💶',
 };
 
+export const AI_ANALYTICS_OPERATIONS_STAGE_0_0_1: StageSpec = {
+  id: 'ai-analytics-operations',
+  version: '0.0.1',
+  name: 'AI Analytics Operations',
+  description:
+    'A researcher, an engineer, a statistician and a product manager argue over why activation dropped and produce the data; the Analyst writes the analysis, the dataset, who argued what and the recommendation.',
+  scene: 'ai-analytics-operations:0.0.1',
+  agent: '',
+  battle: '',
+  benchmark: '',
+  deployments: {
+    analyst: 'ai-analytics-operations-stage',
+    'product-manager': 'ai-analytics-operations-stage',
+    'field-researcher': 'ai-analytics-operations-stage',
+    'data-engineer': 'ai-analytics-operations-stage',
+    statistician: 'ai-analytics-operations-stage',
+  },
+  public: true,
+  enabled: true,
+  tags: ['example', 'demo', 'scene'],
+  icon: 'graph',
+  emoji: '📊',
+};
+
 export const AI_CLOUD_OPERATIONS_STAGE_0_0_1: StageSpec = {
   id: 'ai-cloud-operations',
   version: '0.0.1',
@@ -147,30 +171,6 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1: StageSpec = {
   tags: ['example', 'demo', 'scene'],
   icon: 'code',
   emoji: '🔒',
-};
-
-export const COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1: StageSpec = {
-  id: 'collaborative-data-analysis',
-  version: '0.0.1',
-  name: 'Collaborative Data Analysis',
-  description:
-    'A researcher, an engineer, a statistician and a product manager argue over why activation dropped and produce the data; the Analyst writes the analysis, the dataset, who argued what and the recommendation.',
-  scene: 'collaborative-data-analysis:0.0.1',
-  agent: '',
-  battle: '',
-  benchmark: '',
-  deployments: {
-    analyst: 'collaborative-data-analysis-stage',
-    'product-manager': 'collaborative-data-analysis-stage',
-    'field-researcher': 'collaborative-data-analysis-stage',
-    'data-engineer': 'collaborative-data-analysis-stage',
-    statistician: 'collaborative-data-analysis-stage',
-  },
-  public: true,
-  enabled: true,
-  tags: ['example', 'demo', 'scene'],
-  icon: 'graph',
-  emoji: '📊',
 };
 
 export const CROP_MONITORING_STAGE_0_0_1: StageSpec = {
@@ -420,10 +420,10 @@ export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   'accountant-permissions': ACCOUNTANT_PERMISSIONS_STAGE_0_0_1,
   accounting: ACCOUNTING_STAGE_0_0_1,
   'ai-accounting-operations': AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1,
+  'ai-analytics-operations': AI_ANALYTICS_OPERATIONS_STAGE_0_0_1,
   'ai-cloud-operations': AI_CLOUD_OPERATIONS_STAGE_0_0_1,
   'buy-from-a-shop': BUY_FROM_A_SHOP_STAGE_0_0_1,
   'coding-agent-behind-the-shield': CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
-  'collaborative-data-analysis': COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1,
   'crop-monitoring': CROP_MONITORING_STAGE_0_0_1,
   'disaster-assessment': DISASTER_ASSESSMENT_STAGE_0_0_1,
   'month-end-close': MONTH_END_CLOSE_STAGE_0_0_1,

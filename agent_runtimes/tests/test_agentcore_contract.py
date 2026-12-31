@@ -184,7 +184,8 @@ def run_input(text: str, thread: str = UID) -> Dict[str, Any]:
 # --- The padding rule ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("uid", [UID, OTHER])
+# Ids of their own: a uid made at import differs in every worker of a parallel run.
+@pytest.mark.parametrize("uid", [UID, OTHER], ids=["a-uid", "another-uid"])
 def test_a_session_uid_goes_to_agentcore_and_back_whole(uid: str) -> None:
     sid = session_uid_to_agentcore(uid)
     assert AGENTCORE_MIN <= len(sid) <= AGENTCORE_MAX
@@ -205,7 +206,9 @@ def test_what_is_not_a_session_uid_is_refused(uid: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "sid", ["", UID, "f" * 40, PADDING, PADDING + "short", "x" + SID]
+    "sid",
+    ["", UID, "f" * 40, PADDING, PADDING + "short", "x" + SID],
+    ids=["empty", "bare-uid", "forty-f", "padding", "padding-short", "x-before"],
 )
 def test_what_the_rule_did_not_make_is_not_a_session(sid: str) -> None:
     with pytest.raises(ValueError, match="is not a Datalayer session"):

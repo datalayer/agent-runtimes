@@ -55,6 +55,7 @@ describe('activity', () => {
       uid: 'e67a52b2',
       agentspec_uid: 'app-1',
       state: 'open',
+      mode: 'team',
       turn: 'running',
       held: true,
       agent: 'shield-mvp-codex',
@@ -76,6 +77,7 @@ describe('activity', () => {
     const imported = sessionRowOf({
       uid: '7d2c4b10',
       state: 'paused',
+      mode: 'team',
       lineage: {
         forked_from: null,
         imported_from: {
@@ -95,14 +97,17 @@ describe('activity', () => {
       'Imported from a file exported 2026-10-21',
     );
     expect(sessionStateSaid(imported)).toBe('Paused');
-    expect(sessionLineageSaid(sessionRowOf({ uid: 'a', state: 'ended' }))).toBe(
-      '',
-    );
+    expect(
+      sessionLineageSaid(
+        sessionRowOf({ uid: 'a', state: 'ended', mode: 'team' }),
+      ),
+    ).toBe('');
     // Fail fast: no reader maps `stopped` to anything.
     // A session of a deployment that runs on AWS AgentCore.
     const onAgentCore = sessionRowOf({
       uid: 'c',
       state: 'open',
+      mode: 'team',
       runs_on: {
         kind: 'agentcore',
         arn: 'arn:aws:bedrock-agentcore:us-east-1:111122223333:runtime/r-1',
@@ -113,7 +118,12 @@ describe('activity', () => {
       arn: 'arn:aws:bedrock-agentcore:us-east-1:111122223333:runtime/r-1',
     });
     expect(() =>
-      sessionRowOf({ uid: 'd', state: 'open', runs_on: { kind: 'moon' } }),
+      sessionRowOf({
+        uid: 'd',
+        state: 'open',
+        mode: 'team',
+        runs_on: { kind: 'moon' },
+      }),
     ).toThrow(/AWS AgentCore/);
     expect(() => sessionRowOf({ uid: 'a', state: 'stopped' })).toThrow(
       'There is no session state "stopped" (session a): one of open, paused, ended.',
@@ -131,6 +141,7 @@ describe('activity', () => {
       scope: 'user-1',
       name: 'The close',
       state: 'open',
+      mode: 'team',
       turns: 3,
       usage: {},
       opened_at: '2026-12-23T10:00:00Z',
@@ -192,12 +203,21 @@ describe('activity', () => {
     });
     expect(
       sessionPageOf({
-        sessions: [{ uid: 'a', state: 'open' }],
+        sessions: [{ uid: 'a', state: 'open', mode: 'team' }],
         has_more: true,
       }),
     ).toMatchObject({
       hasMore: true,
     });
+    // A row says its session's mode; a row that says none is refused.
+    expect(sessionRowOf(kept).mode).toBe('team');
+    expect(() => sessionRowOf({ ...kept, mode: undefined })).toThrow(
+      'A session says its mode (team or session); this one says none.',
+    );
+    expect(sessionRowOf({ ...kept, mode: 'session' }).mode).toBe('session');
+    expect(() => sessionRowOf({ ...kept, mode: 'solo' })).toThrow(
+      /A session's mode is one of team, session/,
+    );
   });
 
   it('merges pages: completed from all without repeats, the last page’s offset', () => {

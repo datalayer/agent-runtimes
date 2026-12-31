@@ -73,11 +73,11 @@ from .routes import (
     identity_router,
     inference_relay_router,
     library_router,
+    mcp_apps_router,
     mcp_auth_router,
     mcp_lent_router,
     mcp_proxy_router,
     mcp_router,
-    mcp_ui_router,
     notifications_router,
     owner_router,
     protocols_router,
@@ -249,7 +249,6 @@ async def _create_and_register_cli_agent(
     from .routes.acp import AgentCapabilities, AgentInfo, register_agent
     from .routes.agui import get_agui_app, register_agui_agent
     from .routes.configure import _codemode_state
-    from .routes.mcp_ui import register_mcp_ui_agent
     from .services import (
         create_codemode_toolset,
         create_shared_sandbox,
@@ -259,7 +258,7 @@ async def _create_and_register_cli_agent(
         tools_requiring_approval_ids,
         wire_skills_into_codemode,
     )
-    from .transports import AGUITransport, MCPUITransport
+    from .transports import AGUITransport
 
     logger.info(
         f"Creating agent '{agent_id}' with codemode={enable_codemode}, "
@@ -1036,14 +1035,6 @@ async def _create_and_register_cli_agent(
             logger.info(f"Registered agent with A2A: {agent_id}")
         except Exception as e:
             logger.warning(f"Could not register with A2A: {e}")
-
-    # Register with MCP-UI for tools (always, regardless of protocol)
-    try:
-        mcp_ui_adapter = MCPUITransport(agent)
-        register_mcp_ui_agent(agent_id, mcp_ui_adapter)
-        logger.info(f"Registered agent with MCP-UI: {agent_id}")
-    except Exception as e:
-        logger.warning(f"Could not register with MCP-UI: {e}")
 
     logger.info(
         f"✓ Successfully created and registered CLI agent: {agent_id} (protocol: {protocol})"
@@ -1865,6 +1856,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(mcp_auth_router, prefix=config.api_prefix)
     app.include_router(mcp_proxy_router, prefix=config.api_prefix)
     app.include_router(mcp_lent_router, prefix=config.api_prefix)
+    app.include_router(mcp_apps_router, prefix=config.api_prefix)
     app.include_router(inference_relay_router, prefix=config.api_prefix)
     app.include_router(sandbox_router, prefix=config.api_prefix)
     # A skill's file kept in the owner's Space, from the pod's loopback.
@@ -1879,7 +1871,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(evals_adapters_router, prefix=config.api_prefix)
     app.include_router(vercel_ai_router, prefix=config.api_prefix)
     app.include_router(agui_router, prefix=config.api_prefix)
-    app.include_router(mcp_ui_router, prefix=config.api_prefix)
     app.include_router(a2a_protocol_router, prefix=config.api_prefix)
     app.include_router(protocols_router, prefix=config.api_prefix)
     app.include_router(a2ui_router, prefix=config.api_prefix)
@@ -1916,7 +1907,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 "mcp_servers": f"{config.api_prefix}/mcp/servers",
                 "vercel_ai": f"{config.api_prefix}/vercel-ai/chat",
                 "ag_ui": f"{config.api_prefix}/ag-ui/",
-                "mcp_ui": f"{config.api_prefix}/mcp-ui/",
                 "a2a": f"{config.api_prefix}/a2a/",
                 "a2ui": f"{config.api_prefix}/a2ui/",
             },

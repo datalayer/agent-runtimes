@@ -41,6 +41,7 @@ const ROW = {
   scope: '01jq',
   name: 'Tea',
   state: 'open',
+  mode: 'team',
   turns: 2,
   usage: { requests: 2, input_tokens: 40 },
   opened_at: '2026-12-02T10:00:00Z',
@@ -142,6 +143,7 @@ describe('what the runtime answers', () => {
       scope: '01jq',
       name: 'Tea',
       state: 'open',
+      mode: 'team',
       turns: 2,
       usage: { requests: 2, input_tokens: 40 },
       openedAt: '2026-12-02T10:00:00Z',
@@ -153,6 +155,16 @@ describe('what the runtime answers', () => {
     });
     expect(agentSessionInfoOf({ ...ROW, address: undefined }).address).toBe(
       `${AGENT}:${SESSION}`,
+    );
+    // Its mode as the runtime says it; a sentence for none, and for one that is none.
+    expect(() => agentSessionInfoOf({ ...ROW, mode: undefined })).toThrow(
+      'A session says its mode (team or session); this one says none.',
+    );
+    expect(agentSessionInfoOf({ ...ROW, mode: 'session' }).mode).toBe(
+      'session',
+    );
+    expect(() => agentSessionInfoOf({ ...ROW, mode: 'both' })).toThrow(
+      /A session's mode is one of team, session, not "both"/,
     );
     expect(() => agentSessionInfoOf({ ...ROW, state: 'ended' })).toThrow(
       /There is no session state "ended".*one of open, paused/,
@@ -277,6 +289,9 @@ describe('an agent’s sessions client', () => {
     ]);
     expect(asked[2].body).toEqual({ name: 'Coffee' });
     expect(asked[3].body).toEqual({ name: 'Tea (2)' });
+    // A fork says its mode only when one is chosen: unsaid, its source's.
+    await sessions.fork(SESSION, { at: 2, mode: 'session' });
+    expect(asked[7].body).toEqual({ at: 2, name: '', mode: 'session' });
     // The import is filed under the address's session uid, whatever the file said.
     expect(asked[5].body).toEqual({ ...EXPORT, session_uid: FORKED });
     expect(new Set(asked.map(a => a.auth))).toEqual(new Set(['Bearer tok']));
@@ -309,6 +324,17 @@ describe('an agent’s sessions client', () => {
       method: 'POST',
       url: `https://r/agent-runtimes/rt/api/v1/agents/${AGENT}/sessions/${SESSION}/resume`,
       body: {},
+    });
+    // The mode is said at creation, when one is chosen.
+    expect(asked[0].body).not.toHaveProperty('mode');
+    await sessions.start(
+      { opener: '', sessionUid: SESSION, mode: 'session' },
+      { onEvent: () => undefined },
+    );
+    expect(asked[2].body).toEqual({
+      opener: '',
+      session_uid: SESSION,
+      mode: 'session',
     });
   });
 
@@ -606,6 +632,7 @@ describe('the platform’s ended sessions', () => {
             agent_uid: AGENT,
             session_uid: SESSION,
             state: 'ended',
+            mode: 'team',
             agent: 'assistant',
             agent_spec_id: 'assistant',
             agentspec_uid: '',
@@ -637,6 +664,7 @@ describe('the platform’s ended sessions', () => {
         agentSpecId: 'assistant',
         agentspecUid: '',
         name: 'Tea',
+        mode: 'team',
         turns: 2,
         endedAt: '2026-12-02T11:00:00Z',
         why: 'Ended by you.',
