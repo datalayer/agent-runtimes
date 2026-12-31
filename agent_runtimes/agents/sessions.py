@@ -3816,9 +3816,7 @@ class LiveSession:
 
                 # Kept as the adapter would have kept it, saved and told to
                 # everybody as the turn ends (`_start_turn`).
-                self._said_by_person(
-                    asked, str(last.get("id") or ""), for_others=True
-                )
+                self._said_by_person(asked, str(last.get("id") or ""), for_others=True)
                 self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
                 self._say_for_others(str(last.get("id") or ""))
                 self.emit(RunFinishedEvent(thread_id=self.uid, run_id=self._run_id))
@@ -4286,9 +4284,7 @@ class ChatTurn:
                     self.for_others = True
                     # Kept here, the adapter not run: in the store before
                     # the turn's end loads the conversation again.
-                    self.live._said_by_person(
-                        self.asked, self.run_id, for_others=True
-                    )
+                    self.live._said_by_person(self.asked, self.run_id, for_others=True)
                     await self.live._sync()
                     for chunk in _empty_chat_stream(_new_id()):
                         await said.put(chunk)
