@@ -48,7 +48,7 @@ MARKET_STAGES = ("security-operations-audit",)
 LIVE_STAGES = (
     "ai-cloud-operations",
     "ai-accounting-operations",
-    "collaborative-data-analysis",
+    "ai-analytics-operations",
 )
 
 
@@ -268,7 +268,7 @@ def test_each_market_stage_starts_its_four_tabs_on_an_item_of_its_market() -> No
     said = {
         "ai-cloud-operations": ("11,100 USD", "111122223333"),
         "ai-accounting-operations": ("25,000 EUR", "1,000 EUR"),
-        "collaborative-data-analysis": ("new onboarding", "activation"),
+        "ai-analytics-operations": ("new onboarding", "activation"),
     }
     for scene_id, words in said.items():
         keeper = stage_plan_of(scene_of(scene_id)).keeper

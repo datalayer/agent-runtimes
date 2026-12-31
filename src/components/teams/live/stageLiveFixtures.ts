@@ -622,7 +622,7 @@ const ACCOUNTING_POSITIONS: Record<string, { x: number; y: number }> = {
   'general-ledger': { x: 0.88, y: 0.75 },
 };
 
-/** Collaborative Data Analysis: the scene's cast, props and places. */
+/** AI Analytics Operations: the scene's cast, props and places. */
 const DATA_CAST: StageCastMember[] = [
   member(
     'analyst',
@@ -1503,22 +1503,22 @@ export const ACCOUNTING_STAGE_FIXTURE: StageFixture = {
   ]),
 };
 
-/** Collaborative Data Analysis: a team discusses, the Analyst answers with data. */
+/** AI Analytics Operations: a team discusses, the Analyst answers with data. */
 export const DATA_STAGE_FIXTURE: StageFixture = {
-  name: 'collaborative-data-analysis',
+  name: 'ai-analytics-operations',
   pace: FIXTURE_PACE,
   snapshot: snapshotOf(
     DATA_CAST,
     DATA_PROPS,
     DATA_POSITIONS,
-    'collaborative-data-analysis',
+    'ai-analytics-operations',
   ),
   episode: [
     episode(
       'start',
       'Does the new onboarding keep customers?',
       3,
-      'collaborative-data-analysis',
+      'ai-analytics-operations',
     ),
     beat('question', 'A question, and what each one brings'),
     cue('product-manager', 'A question, and what each one brings'),
@@ -1639,7 +1639,7 @@ export const DATA_STAGE_FIXTURE: StageFixture = {
     episode('end', 'Does the new onboarding keep customers?', 3),
     warmingUp(),
   ],
-  memory: docs('collaborative-data-analysis', [
+  memory: docs('ai-analytics-operations', [
     {
       id: 'onboarding',
       kind: 'notebook',
@@ -1709,5 +1709,5 @@ export const DATA_STAGE_FIXTURE: StageFixture = {
 export const STAGE_FIXTURES = {
   'ai-cloud-operations': CLOUD_STAGE_FIXTURE,
   'ai-accounting-operations': ACCOUNTING_STAGE_FIXTURE,
-  'collaborative-data-analysis': DATA_STAGE_FIXTURE,
+  'ai-analytics-operations': DATA_STAGE_FIXTURE,
 } as const;

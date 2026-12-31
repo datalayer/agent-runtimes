@@ -38,8 +38,8 @@ const HOME_SCENES: Record<string, [string, string[]]> = {
 /** The live market stages: played continuously, five beats each, on the minimal backdrop. */
 const MARKET_SCENES = [
   'ai-accounting-operations',
+  'ai-analytics-operations',
   'ai-cloud-operations',
-  'collaborative-data-analysis',
 ];
 
 /** The demo stages: the home page's four, a native agent behind the Shield, a Shopper buying from a shop, and the market stages. */
