@@ -1027,6 +1027,11 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 tool_name,
                 decision_for(self.app, tool_name, classes=classes, besides=besides),
             )
+        # A team tool that reached the rules under its bare name, its toolset
+        # unsaid: last, after every server the agent connects to and every
+        # tool of its own, so no other tool of that name is taken for it.
+        if _serves(TEAMS_SERVER_ID, tool_name):
+            return Enforced(tool_name, self._decide_team(tool_name, args))
         return Enforced(tool_name, _unclassed(tool_name))
 
     def _decide_host(self, tool_name: str) -> Decision:

@@ -464,6 +464,22 @@ async def test_a_rule_that_names_a_team_tool_decides_it() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_team_tool_under_its_bare_name_is_decided_the_same() -> None:
+    """Its toolset unsaid (run1's log named a bare `team_reply`): the same
+    classes and the same decision, after every tool of the agent's own."""
+    harness = Harness(TRIAGE)
+    await harness.call("team_reply", TEAM_SAID)
+    decided = harness.recorded[-1].decision
+    assert decided.tool == "datalayer-teams.team_reply"
+    assert (decided.classes, decided.behaviour) == (("write",), "do_it")
+    assert decided.because == TEAM_TOOL
+    await harness.call("team_board_list", {})
+    assert harness.recorded[-1].decision.classes == ("read",)
+    with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):
+        await harness.call("team_added_tomorrow", {})
+
+
+@pytest.mark.asyncio
 async def test_a_team_tool_nobody_classed_is_left_to_the_person() -> None:
     harness = Harness(TRIAGE)
     with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):

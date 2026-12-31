@@ -950,6 +950,59 @@ async def runtime_proof(body: RuntimeProofRequest, request: Request) -> Dict[str
     return {"success": True, "deployment": deployment}
 
 
+class AgentProofRequest(BaseModel):
+    """What the companion gives a runtime its owner runs an Agent on, with no deployment."""
+
+    proof: str = Field(
+        ...,
+        description="The proof the Operator minted for this runtime and its "
+        "Agent, naming no deployment",
+    )
+    pod_secret: str = Field(
+        ...,
+        description="What the companion holds, and is told by from now on",
+    )
+
+
+@router.put("/agent-proof")
+async def agent_proof(body: AgentProofRequest, request: Request) -> Dict[str, Any]:
+    """Keep the proof that this runtime runs an Agent its owner launched with
+    no deployment.
+
+    The runtime serves no deployment by it: it registers its Agent's key for
+    the MCP server's team tools with it, and nothing else changes. Only the
+    pod itself gives it, with the pod's secret: a call passed on by a proxy,
+    a browser's page, or one that does not send the secret already held, is
+    refused. Nobody reads it back: this route answers the Agent it names.
+    See `agent_runtimes.agents.principal.give_agent_proof`.
+    """
+    from agent_runtimes.agents.callers import (
+        from_a_browser,
+        headers_of,
+        is_forwarded,
+    )
+    from agent_runtimes.agents.principal import give_agent_proof
+
+    headers = headers_of(request.scope)
+    if (
+        is_forwarded(headers)
+        or from_a_browser(headers)
+        or not is_the_pod(
+            request.client.host if request.client else None,
+            request.headers.get(POD_SECRET_HEADER),
+        )
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the runtime's own pod gives it its proof.",
+        )
+    try:
+        agent = give_agent_proof(body.proof, body.pod_secret)
+    except ValueError as refused:
+        raise HTTPException(status_code=422, detail=str(refused)) from None
+    return {"success": True, "agent_uid": agent}
+
+
 class HandedContextsRequest(BaseModel):
     """What the companion gives a runtime launched for an agent: its owner's contexts."""
 

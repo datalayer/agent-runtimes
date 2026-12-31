@@ -472,10 +472,11 @@ token binds the turn (the agent, the session, the message, the whole turn).
 It is refused for anybody else (403), for a Preview of an agent and on a
 runtime of your own machine (404), where the agents are mentioned in the
 session held there. To answer in a team an agent signs in to the Datalayer
-MCP server with a key its runtime registers with the proof of its launch,
-and that proof is made for a deployment: a runtime launched for no
-deployment says so (503) and starts no turn. Deploy the agent
-(`agent specs deploy`) to have it answer in a team.
+MCP server with a key its runtime registers with the proof of its launch.
+A runtime you run an agent on with no deployment is given a proof that
+names the runtime and the agent, and no deployment: it registers the
+agent's key with it, and the runtime stays yours alone. A runtime that
+holds no proof says so (503) and starts no turn.
 
 Anything else is refused before a turn runs:
 
@@ -484,7 +485,7 @@ Anything else is refused before a turn runs:
 | No token, a person's sign-in, the runtime's own token, an expired token, a token of another signer | 401 |
 | A token whose session, message or text is not the turn's | 401 |
 | A `context` in team mode, a `mode` that is none, a field that is no turn's | 422 |
-| A runtime that runs no agent of the platform's, or was launched for no deployment (it has no key to answer with: the sentence says which) | 503 |
+| A runtime that runs no agent of the platform's, or holds no proof of its launch (it has no key to answer with: the sentence says which) | 503 |
 | A token for another agent | 403 |
 | A token for an agent that is not on this runtime, or that serves no deployment there and is not the agent its owner runs on a cloud runtime | 404 |
 | An agent with no deployment, mentioned by anybody but the owner of its runtime | 403 |

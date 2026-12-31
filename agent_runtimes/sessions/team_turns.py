@@ -135,9 +135,8 @@ NOT_SIGNED_IN = (
     "team with, so no turn is started."
 )
 NO_PROOF = (
-    "This runtime was launched for no deployment, so it holds no proof of its "
-    "launch to register its agent's key with: it has no key to answer in a team "
-    "with, so no turn is started."
+    "This runtime holds no proof of its launch to register its agent's key "
+    "with: it has no key to answer in a team with, so no turn is started."
 )
 NO_AGENT_SAID = (
     "This runtime was not told which Agent it runs, at its launch or by its "
@@ -207,14 +206,14 @@ def _no_key() -> str:
     Returns
     -------
     str
-        The sentence a turn is refused with (503): no proof of a launch for
-        a deployment, no Agent said, else that it runs no agent of the
-        platform's.
+        The sentence a turn is refused with (503): no proof of its launch
+        (a deployment's, or the one of the Agent its owner runs on it with
+        none), no Agent said, else that it runs no agent of the platform's.
     """
-    from ..agents.principal import launched_for
+    from ..agents.principal import holds_a_runtime_proof
     from ..guardrails.managed_policies import agent_of_runtime
 
-    if not launched_for():
+    if not holds_a_runtime_proof():
         return NO_PROOF
     if not agent_of_runtime():
         return NO_AGENT_SAID

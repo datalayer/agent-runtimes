@@ -1676,6 +1676,15 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
 
+        # The key its agent signed in to the team tools with is forgotten by
+        # ai-agents as it goes: one bounded call, on a runtime that registered one.
+        try:
+            from .mcp.auth.agent_key import unregister_key
+
+            await unregister_key()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("The runtime's key was not forgotten: %s", exc)
+
         # A managed runtime's receipts sent to the gateway before it goes, a
         # bounded wait: what is still unsent stays in the log, sent by the
         # next process of this log.

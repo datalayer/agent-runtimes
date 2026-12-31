@@ -197,7 +197,8 @@ What this changes for the tools an agent is given:
 
 - The team tools (`?only=teams`) are reached by the toolset `datalayer-teams`, signed in as the agent.
 - Every other connection to the Datalayer MCP server, made with a person's token or with a run's, asks for none of the team tools (`?without=teams`).
-- A runtime that runs no agent of Datalayer's (your own machine, a runtime launched for no deployment) has no agent to sign in as, and is not given the team tools this way.
+- An agent you run on a cloud runtime with no deployment signs in the same way: its runtime is given a proof that names the runtime and the agent, registers the key with it, and asks for the key to be forgotten as it stops.
+- A runtime that runs no agent of Datalayer's (your own machine) has no agent to sign in as, and is not given the team tools this way.
 
 One sign-in serves every call for 5 minutes, whatever their number. A call adds one local signature and no request to anybody.
 
