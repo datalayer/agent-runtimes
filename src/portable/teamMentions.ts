@@ -66,8 +66,29 @@ export function isMessageId(value: string): boolean {
 /** How the relay reaches a mentioned agent. */
 export type Reach = 'runtime' | 'a2a' | 'attached';
 
-/** The native agent (Claude Code, Codex, VS Code Copilot) an attached agent is. */
-export type AttachedClient = 'claude-code' | 'codex' | 'copilot' | 'other';
+/**
+ * What an agent that joined a session by an invite is: a native agent
+ * (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor), an agent of the
+ * platform (`datalayer`), an AWS AgentCore seat (`agentcore`) or another.
+ */
+export const ATTACHED_CLIENTS = [
+  'claude-code',
+  'codex',
+  'copilot',
+  'opencode',
+  'cursor',
+  'datalayer',
+  'agentcore',
+  'other',
+] as const;
+export type AttachedClient = (typeof ATTACHED_CLIENTS)[number];
+
+/** A client as it was said; `null` for what is none. */
+export function attachedClientOf(raw: unknown): AttachedClient | null {
+  return (ATTACHED_CLIENTS as readonly unknown[]).includes(raw)
+    ? (raw as AttachedClient)
+    : null;
+}
 
 /** The person an attached agent is the agent of, on whose plan it runs. */
 export interface Sponsor {
@@ -164,19 +185,25 @@ export type AgentWorkingOp =
 
 // ─── Invites, as a page makes them ─────────────────────────────────────────
 
-/** The native agents an invite is made for, in the order a person picks them. */
+/** What an invite is made for, in the order a person picks them: the native agents, then another. */
 export const INVITE_CLIENTS: readonly {
-  client: Exclude<AttachedClient, 'other'>;
+  client: Exclude<AttachedClient, 'datalayer' | 'agentcore'>;
   label: string;
 }[] = [
   { client: 'claude-code', label: 'Claude Code' },
   { client: 'codex', label: 'Codex' },
-  { client: 'copilot', label: 'Copilot' },
+  { client: 'copilot', label: 'VS Code Copilot' },
+  { client: 'opencode', label: 'OpenCode' },
+  { client: 'cursor', label: 'Cursor' },
+  { client: 'other', label: 'Other' },
 ];
 
 /** What an attached agent is called: `Claude Code`; `Agent` for another. */
 export function attachedClientSaid(client: string): string {
-  return INVITE_CLIENTS.find(one => one.client === client)?.label ?? 'Agent';
+  return (
+    INVITE_CLIENTS.find(one => one.client === client && one.client !== 'other')
+      ?.label ?? 'Agent'
+  );
 }
 
 /** The name an agent's config gives the session's MCP server. */
@@ -286,9 +313,7 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
     uid,
     session: textOf(said.session),
     sponsor: { uid: textOf(sponsor.uid), name: textOf(sponsor.name) },
-    client: (['claude-code', 'codex', 'copilot'].includes(client)
-      ? client
-      : 'other') as AttachedClient,
+    client: attachedClientOf(client) ?? 'other',
     agent_uid: textOf(said.agent_uid),
     approved: said.approved === true,
     key: {

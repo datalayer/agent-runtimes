@@ -129,6 +129,69 @@ describe('SessionInvites', () => {
     expect(document.querySelector('[data-session-invite-made]')).toBeNull();
   });
 
+  it('offers the native agents, then another, each invited as itself', async () => {
+    const ways = waysOf([]);
+    themed(<SessionInvites ways={ways} />);
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+    const offered = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-session-invite-client]'),
+    );
+    expect(offered.map(one => one.dataset.sessionInviteClient)).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+      'other',
+    ]);
+    expect(offered.map(one => one.textContent)).toEqual([
+      expect.stringContaining('Claude Code'),
+      expect.stringContaining('Codex'),
+      expect.stringContaining('VS Code Copilot'),
+      expect.stringContaining('OpenCode'),
+      expect.stringContaining('Cursor'),
+      expect.stringContaining('Other'),
+    ]);
+    fireEvent.click(
+      document.querySelector('[data-session-invite-client="opencode"]')!,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.make));
+    });
+    expect(ways.invite).toHaveBeenCalledWith({
+      client: 'opencode',
+      sponsorUid: '',
+      hours: INVITE_HOURS,
+    });
+    expect(
+      document.querySelector('[data-session-invite-approve-value]')
+        ?.textContent,
+    ).toBe('agent sessions setup A:S --client opencode');
+  });
+
+  it('says what the invited agent reads in the session’s mode: the whole session, sent to its person’s model provider, in session mode', async () => {
+    const team = themed(<SessionInvites ways={waysOf([])} />);
+    const reads = () =>
+      document.querySelector<HTMLElement>('[data-session-invites-reads]')!;
+    // Team mode when the host says none: the default.
+    expect(reads().dataset.sessionInvitesReads).toBe('team');
+    expect(reads().textContent).toContain(SESSION_INVITE_WORDS.reads.team);
+    expect(reads().textContent).not.toContain('model provider');
+    expect(reads().querySelector('[data-session-mode]')?.textContent).toContain(
+      'Team mode',
+    );
+    team.unmount();
+    themed(<SessionInvites ways={waysOf([])} mode="session" />);
+    expect(reads().dataset.sessionInvitesReads).toBe('session');
+    expect(reads().textContent).toContain(
+      'In session mode, the invited agent reads the whole session and sends it to its person’s model provider.',
+    );
+    expect(reads().querySelector('[data-session-mode]')?.textContent).toContain(
+      'Session mode',
+    );
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+  });
+
   it('refuses too long an invite before any call', async () => {
     const ways = waysOf([]);
     themed(<SessionInvites ways={ways} />);

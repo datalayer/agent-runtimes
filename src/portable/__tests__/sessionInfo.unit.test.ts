@@ -11,9 +11,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkedName,
+  DEFAULT_SESSION_MODE,
   durationSaid,
   faceSaid,
+  modeDescribed,
+  modeOf,
+  modeSaid,
   renameWayOf,
+  SESSION_MODE_WORDS,
+  SESSION_MODES,
   SESSION_NAME_LIMIT,
   sessionInfoOf,
   sessionPeopleOf,
@@ -104,6 +110,43 @@ const answered = {
     },
   ],
 };
+
+describe('a session’s mode', () => {
+  it('is team or session, team when the answer says none, and a sentence for another', () => {
+    expect(SESSION_MODES).toEqual(['team', 'session']);
+    expect(DEFAULT_SESSION_MODE).toBe('team');
+    expect(modeOf('team')).toBe('team');
+    expect(modeOf('session')).toBe('session');
+    expect(modeOf(undefined)).toBe('team');
+    expect(modeOf(null)).toBe('team');
+    expect(modeOf('')).toBe('team');
+    expect(() => modeOf('shared')).toThrow(
+      /A session's mode is one of team, session, not "shared"/,
+    );
+  });
+
+  it('is said in plain words, with what it is in a line', () => {
+    expect(modeSaid('team')).toBe('Team mode');
+    expect(modeSaid('session')).toBe('Session mode');
+    expect(modeDescribed('team')).toBe(
+      'Each agent keeps its own session; agents work together by messages.',
+    );
+    expect(modeDescribed('session')).toBe(
+      'One shared session: every agent in it reads the whole of it.',
+    );
+    expect(Object.keys(SESSION_MODE_WORDS)).toEqual([...SESSION_MODES]);
+  });
+
+  it('rides on the session’s information, read as team when unsaid', () => {
+    expect(sessionInfoOf(answered).mode).toBe('team');
+    expect(sessionInfoOf({ ...answered, mode: 'session' }).mode).toBe(
+      'session',
+    );
+    expect(() => sessionInfoOf({ ...answered, mode: 'solo' })).toThrow(
+      /A session's mode is one of/,
+    );
+  });
+});
 
 describe('sessionInfoOf', () => {
   it('reads the whole answer', () => {

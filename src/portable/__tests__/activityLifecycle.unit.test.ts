@@ -198,6 +198,12 @@ describe('activity', () => {
     ).toMatchObject({
       hasMore: true,
     });
+    // A row says its session's mode: team when the answer says none.
+    expect(sessionRowOf(kept).mode).toBe('team');
+    expect(sessionRowOf({ ...kept, mode: 'session' }).mode).toBe('session');
+    expect(() => sessionRowOf({ ...kept, mode: 'solo' })).toThrow(
+      /A session's mode is one of team, session/,
+    );
   });
 
   it('merges pages: completed from all without repeats, the last page’s offset', () => {

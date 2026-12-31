@@ -103,12 +103,12 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       return this.agentSessions(runtimeUrl, agentUid).rename(sessionUid, name);
     }
 
-    /** Fork a session: a new one of the same agent sharing the history so far. */
+    /** Fork a session: a new one of the same agent sharing the history so far, in `options.mode` when said, else in its source's. */
     async forkAgentSession(
       runtimeUrl: string,
       agentUid: string,
       sessionUid: string,
-      options: { at?: number; name?: string } = {},
+      options: Parameters<AgentSessionsClient['fork']>[1] = {},
     ): Promise<AgentSessionInfo> {
       return this.agentSessions(runtimeUrl, agentUid).fork(sessionUid, options);
     }

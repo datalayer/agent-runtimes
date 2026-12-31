@@ -31,6 +31,8 @@ import {
   sessionInfoKeyOf,
 } from '../SessionInfo';
 import { sessionInfoOf } from '../../../portable/sessionInfo';
+import { SessionHeaderBar } from '../SessionCollaborators';
+import { SessionModeLabel } from '../SessionModeLabel';
 import { RuntimeRefusal } from '../../../portable/sessions';
 
 afterEach(cleanup);
@@ -240,6 +242,17 @@ describe('SessionInfoPanel', () => {
     expect(screen.getByText('ai-agents-env')).toBeTruthy();
     expect(screen.getByText('Collaborators')).toBeTruthy();
     expect(screen.queryByText('People')).toBeNull();
+    // Its mode, from the same read: team when the answer says none.
+    expect(
+      document
+        .querySelector('[data-session-info] [data-session-mode]')
+        ?.getAttribute('data-session-mode'),
+    ).toBe('team');
+    expect(
+      document.querySelector('[data-session-info-mode="team"]')?.textContent,
+    ).toBe(
+      'Each agent keeps its own session; agents work together by messages.',
+    );
     expect(
       document
         .querySelector('[data-session-info-person="user:bob"]')
@@ -250,6 +263,63 @@ describe('SessionInfoPanel', () => {
         .querySelector('[data-session-info-person="user:ada"]')
         ?.getAttribute('data-present'),
     ).toBeNull();
+  });
+});
+
+describe('a session’s mode', () => {
+  const info = (mode: string) =>
+    sessionInfoOf({
+      address: 'A:B',
+      agent_uid: 'A',
+      session_uid: 'B',
+      state: 'open',
+      mode,
+    });
+
+  it('is said in the session’s information, with what it is in a line', () => {
+    themed(<SessionInfoPanel info={info('session')} />);
+    const label = document.querySelector<HTMLElement>(
+      '[data-session-info] [data-session-mode="session"]',
+    )!;
+    expect(label.textContent).toBe('Session mode');
+    expect(label.getAttribute('title')).toBe(
+      'One shared session: every agent in it reads the whole of it.',
+    );
+    expect(label.getAttribute('aria-label')).toBe(
+      'Session mode: One shared session: every agent in it reads the whole of it.',
+    );
+    expect(
+      document.querySelector('[data-session-info-mode="session"]')?.textContent,
+    ).toBe('One shared session: every agent in it reads the whole of it.');
+  });
+
+  it('is drawn as its mark alone when compact, still said to a screen reader', () => {
+    themed(<SessionModeLabel mode="team" compact />);
+    const label = document.querySelector<HTMLElement>('[data-session-mode]')!;
+    expect(label.textContent).toBe('');
+    expect(label.querySelector('svg')).not.toBeNull();
+    expect(label.getAttribute('aria-label')).toBe(
+      'Team mode: Each agent keeps its own session; agents work together by messages.',
+    );
+  });
+
+  it('is said on the title bar after the name when the host says it, and not otherwise', () => {
+    const bar = (mode?: 'team' | 'session') =>
+      themed(
+        <SessionHeaderBar
+          header={{ sessionUid: 'B', members: [], name: 'Invoices', mode }}
+          present={[]}
+        />,
+      );
+    const none = bar();
+    expect(document.querySelector('[data-session-mode]')).toBeNull();
+    none.unmount();
+    bar('session');
+    const said = document.querySelector<HTMLElement>(
+      '[data-session-header-bar] [data-session-mode]',
+    )!;
+    expect(said.dataset.sessionMode).toBe('session');
+    expect(said.textContent).toBe('Session mode');
   });
 });
 

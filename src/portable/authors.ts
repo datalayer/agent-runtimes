@@ -13,7 +13,7 @@
 import type { MessageAuthor, MessageAuthorChannel } from '../types/messages';
 import {
   AGENT_AUTHOR_KIND,
-  type AttachedClient,
+  attachedClientOf,
   type RunsAs,
   type Sponsor,
 } from './teamMentions';
@@ -77,7 +77,7 @@ function agentAuthorOf(
     return null;
   }
   const sponsor = sponsorOf(raw.sponsor);
-  const client = clientOf(raw.client);
+  const client = attachedClientOf(raw.client);
   return {
     kind: AGENT_AUTHOR_KIND,
     uid,
@@ -106,19 +106,6 @@ function runsAsOf(raw: unknown): RunsAs | null {
     typeof handle === 'string' &&
     handle
     ? { kind: kind as RunsAs['kind'], handle }
-    : null;
-}
-
-const CLIENTS: readonly AttachedClient[] = [
-  'claude-code',
-  'codex',
-  'copilot',
-  'other',
-];
-
-function clientOf(raw: unknown): AttachedClient | null {
-  return CLIENTS.includes(raw as AttachedClient)
-    ? (raw as AttachedClient)
     : null;
 }
 

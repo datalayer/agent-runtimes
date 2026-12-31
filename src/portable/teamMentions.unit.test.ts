@@ -11,7 +11,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  ATTACHED_CLIENTS,
   attachedClientAvatarUrl,
+  attachedClientOf,
+  attachedClientSaid,
+  INVITE_CLIENTS,
   inviteConfigs,
   inviteStateOf,
   invitesPath,
@@ -100,8 +104,39 @@ describe('team mentions contract', () => {
     expect(approved?.key).toEqual({ fingerprint: 'kLmN', label: 'ann-laptop' });
     expect(sessionInviteOf({})).toBeNull();
     expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
+      'cursor',
+    );
+    expect(sessionInviteOf({ uid: 'I2', client: 'emacs' })?.client).toBe(
       'other',
     );
+  });
+
+  it('names what an invite is made for: the native agents, then another', () => {
+    expect(INVITE_CLIENTS.map(one => [one.client, one.label])).toEqual([
+      ['claude-code', 'Claude Code'],
+      ['codex', 'Codex'],
+      ['copilot', 'VS Code Copilot'],
+      ['opencode', 'OpenCode'],
+      ['cursor', 'Cursor'],
+      ['other', 'Other'],
+    ]);
+    expect(ATTACHED_CLIENTS).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+      'datalayer',
+      'agentcore',
+      'other',
+    ]);
+    expect(attachedClientOf('opencode')).toBe('opencode');
+    expect(attachedClientOf('emacs')).toBeNull();
+    expect(attachedClientSaid('cursor')).toBe('Cursor');
+    expect(attachedClientSaid('copilot')).toBe('VS Code Copilot');
+    // Another, and an agent of the platform, are called an agent.
+    expect(attachedClientSaid('other')).toBe('Agent');
+    expect(attachedClientSaid('datalayer')).toBe('Agent');
   });
 
   it('draws each native agent’s mark, none for another', () => {

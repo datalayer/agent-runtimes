@@ -4,8 +4,8 @@
  */
 
 /**
- * A session's information, from the (i) in the chat's title bar: its name
- * and address, its agent and the account it runs as, its state and timing,
+ * A session's information, from the (i) in the chat's title bar: its name,
+ * mode and address, its agent and the account it runs as, its state and timing,
  * its turns and tokens (and credits when known), the runtime it runs on, and
  * its collaborators — its person, whoever it is shared with and at what
  * level, the agent's collaborators for whoever may share it, and the agents
@@ -58,6 +58,7 @@ import {
   creditsSaid,
   durationSaid,
   faceSaid,
+  modeDescribed,
   sessionPeopleOf,
   standingSaid,
   tokensSaid,
@@ -68,6 +69,7 @@ import {
 import { agentSaidBy } from '../../portable/authors';
 import type { PresentPerson } from '../../portable/sessionPresence';
 import type { SessionAgent } from './SessionCollaborators';
+import { SessionModeLabel } from './SessionModeLabel';
 
 /** The words the panel says. */
 export const SESSION_INFO_WORDS = {
@@ -502,7 +504,7 @@ export function SessionInfoPanel({
       data-session-info={info.address}
       sx={{ maxHeight: '80vh', overflowY: 'auto' }}
     >
-      {/* Name, state and address: what the session is. */}
+      {/* Name, state, mode and address: what the session is. */}
       <Box display="flex" flexDirection="column" gap={1}>
         <Box display="flex" alignItems="center" gap={2}>
           <Text
@@ -520,6 +522,15 @@ export function SessionInfoPanel({
             {info.name || SESSION_INFO_WORDS.unnamed}
           </Text>
           <Label variant={STATE_VARIANT[info.state]}>{info.state}</Label>
+        </Box>
+        <Box display="flex" alignItems="center" gap={2}>
+          <SessionModeLabel mode={info.mode} />
+          <Text
+            sx={{ fontSize: 0, color: 'fg.muted', minWidth: 0 }}
+            data-session-info-mode={info.mode}
+          >
+            {modeDescribed(info.mode)}
+          </Text>
         </Box>
         <Address address={info.address} />
         <Text sx={{ fontSize: 0, color: 'fg.muted' }}>

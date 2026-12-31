@@ -4,10 +4,11 @@
  */
 
 /**
- * The sessions of one agent, beside its chat: *New* at the top, the live
- * sessions (name, turns, last activity, the address small), the current
- * one marked, each row with a menu — Rename, Fork, Export, Delete, and
- * Share when the host shares sessions — and, under their own heading, the
+ * The sessions of one agent, beside its chat: *New* at the top (in team
+ * mode; the mode is chosen from the menu beside it), the live sessions
+ * (name, mode, turns, last activity, the address small), the current
+ * one marked, each row with a menu — Rename, Fork (as it is, or in the other
+ * mode), Export, Delete, and Share when the host shares sessions — and, under their own heading, the
  * **ended** ones, which open as a read-only transcript with *Fork*. A
  * session another person shared with the reader says who shared it, and
  * offers Export alone.
@@ -24,6 +25,7 @@ import {
   ActionList,
   ActionMenu,
   Button,
+  ButtonGroup,
   Heading,
   IconButton,
   RelativeTime,
@@ -37,15 +39,30 @@ import {
   KebabHorizontalIcon,
   PeopleIcon,
   PlusIcon,
+  TriangleDownIcon,
 } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import type { AgentSessionInfo, EndedSession } from '../../portable/sessions';
+import {
+  DEFAULT_SESSION_MODE,
+  modeDescribed,
+  modeSaid,
+  SESSION_MODES,
+  type SessionMode,
+} from '../../portable/sessionInfo';
+import {
+  SESSION_MODE_ICONS,
+  SessionModeLabel,
+} from '../../chat/base/SessionModeLabel';
 
 /** What the pane says. */
 export const SESSIONS_PANE_WORDS = {
   heading: 'Sessions',
   new: 'New',
-  newHint: 'Start a new conversation with this agent; the others stay',
+  newHint:
+    'Start a new conversation with this agent, in team mode; the others stay',
+  newMode: 'Choose the mode of a new conversation',
+  newModeHint: 'A conversation keeps the mode it starts in.',
   none: 'No conversation yet: the first message starts one, or New does.',
   unnamed: 'A conversation',
   current: 'Current',
@@ -58,6 +75,8 @@ export const SESSIONS_PANE_WORDS = {
   fork: 'Fork',
   forkHint:
     'A new conversation that starts from this one; this one goes on as it was',
+  /** A fork into the other mode, named for it: `Fork in session mode`. */
+  forkIn: (mode: string): string => `Fork in ${mode.toLowerCase()}`,
   export: 'Export',
   exportHint: 'The whole conversation as a JSON file',
   share: 'Share',
@@ -95,10 +114,12 @@ export type SessionsPaneProps = {
   currentUid: string;
   /** The ended session open as a transcript, by its address; `''` when none. */
   viewingEnded?: string;
-  onNew: () => void;
+  /** A new session in `mode`: `team` from *New*, either from the menu beside it. */
+  onNew: (mode: SessionMode) => void;
   onSwitch: (uid: string) => void;
   onRename: (uid: string, name: string) => void;
-  onFork: (uid: string) => void;
+  /** Fork a session: in its own mode when none is said, else in `mode`. */
+  onFork: (uid: string, mode?: SessionMode) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
   /**
@@ -186,7 +207,7 @@ function LiveRow({
   words: SessionsPaneWords;
   onSwitch: (uid: string) => void;
   onRename: (uid: string, name: string) => void;
-  onFork: (uid: string) => void;
+  onFork: (uid: string, mode?: SessionMode) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
   onShare?: (uid: string) => void;
@@ -194,6 +215,7 @@ function LiveRow({
 }): JSX.Element {
   // Another person's, shared with the reader: read and written in, nothing else.
   const shared = session.shared === true;
+  const otherMode: SessionMode = session.mode === 'team' ? 'session' : 'team';
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(session.name);
   const [deleting, setDeleting] = useState(false);
@@ -279,6 +301,7 @@ function LiveRow({
               >
                 {shown}
               </Text>
+              <SessionModeLabel mode={session.mode} compact />
             </Box>
           )}
           <Text
@@ -349,6 +372,18 @@ function LiveRow({
                   {words.fork}
                   <ActionList.Description variant="block">
                     {words.forkHint}
+                  </ActionList.Description>
+                </ActionList.Item>
+              )}
+              {shared ? null : (
+                <ActionList.Item
+                  onSelect={() => onFork(session.sessionUid, otherMode)}
+                  data-session-action="fork-mode"
+                  data-session-fork-mode={otherMode}
+                >
+                  {words.forkIn(modeSaid(otherMode))}
+                  <ActionList.Description variant="block">
+                    {modeDescribed(otherMode)}
                   </ActionList.Description>
                 </ActionList.Item>
               )}
@@ -499,8 +534,15 @@ function EndedRow({
         </Text>
         <Text
           as="span"
-          sx={{ display: 'block', fontSize: 0, color: 'fg.muted' }}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            fontSize: 0,
+            color: 'fg.muted',
+          }}
         >
+          <SessionModeLabel mode={session.mode} compact />
           {words.turns(session.turns)}
           {session.endedAt ? (
             <>
@@ -581,16 +623,56 @@ export function SessionsPane({
         )}
         <Box display="flex" alignItems="center" gap={1}>
           {busy ? <Spinner size="small" /> : null}
-          <Button
-            size="small"
-            leadingVisual={PlusIcon}
-            onClick={onNew}
-            disabled={busy}
-            title={words.newHint}
-            data-sessions-new=""
-          >
-            {words.new}
-          </Button>
+          <ButtonGroup>
+            <Button
+              size="small"
+              leadingVisual={PlusIcon}
+              onClick={() => onNew(DEFAULT_SESSION_MODE)}
+              disabled={busy}
+              title={words.newHint}
+              data-sessions-new=""
+            >
+              {words.new}
+            </Button>
+            <ActionMenu>
+              <ActionMenu.Anchor>
+                <IconButton
+                  size="small"
+                  icon={TriangleDownIcon}
+                  aria-label={words.newMode}
+                  disabled={busy}
+                  data-sessions-new-mode=""
+                />
+              </ActionMenu.Anchor>
+              <ActionMenu.Overlay width="medium" align="end">
+                <ActionList>
+                  <ActionList.Group>
+                    <ActionList.GroupHeading>
+                      {words.newModeHint}
+                    </ActionList.GroupHeading>
+                    {SESSION_MODES.map(mode => {
+                      const Icon = SESSION_MODE_ICONS[mode];
+                      return (
+                        <ActionList.Item
+                          key={mode}
+                          onSelect={() => onNew(mode)}
+                          data-sessions-new-in={mode}
+                        >
+                          <ActionList.LeadingVisual>
+                            <Icon />
+                          </ActionList.LeadingVisual>
+                          {modeSaid(mode)}
+                          <ActionList.Description variant="block">
+                            {modeDescribed(mode)}
+                          </ActionList.Description>
+                        </ActionList.Item>
+                      );
+                    })}
+                  </ActionList.Group>
+                </ActionList>
+              </ActionMenu.Overlay>
+            </ActionMenu>
+          </ButtonGroup>
         </Box>
       </Box>
       {error ? (

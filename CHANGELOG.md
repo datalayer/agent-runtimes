@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## Unreleased
+
+- **Every place that shows a session says its mode.** A session is in team mode (each agent keeps its own session; agents work together by messages) or in session mode (one shared session: every agent in it reads the whole of it), said when it is created and fixed for its life. The mode is drawn as a small label (`SessionModeLabel`, from `chat`) in the session's information, on the chat's title bar when the host says it (`ChatSessionHeader.mode`), in each row of the sessions pane, the ended ones too, and in the activity feed. It rides on the answers already read (`mode` of a runtime's session, of the platform's session information and of its session rows): nothing more is asked. An answer that says no mode is read as `team` in one place (`modeOf`); a mode that is none is refused in a sentence.
+- **A new session and a fork choose their mode.** *New* in the sessions pane starts a session in team mode; the menu beside it starts one in either mode (`onNew(mode)`). A row's menu forks a session as it is, or into the other mode (`onFork(uid, mode)`). `agentSessionsClient().start({ mode })` and `.fork(uid, { mode })` send `mode` when one is chosen (a fork with none is in its source's), as do `useAgentSessions().open(name, mode)` and `.fork(uid, name, mode)`.
+- **An invite is made for OpenCode, Cursor or another agent too**, beside Claude Code, Codex and VS Code Copilot (`INVITE_CLIENTS`); an invited agent's client is one of `ATTACHED_CLIENTS` (`claude-code`, `codex`, `copilot`, `opencode`, `cursor`, `datalayer`, `agentcore`, `other`). *Add an agent* says what the invited agent reads in the session's mode (`SessionInvites`' `mode`): in session mode, the whole session, which it sends to its person's model provider.
+- New from `portable`: `SessionMode`, `SESSION_MODES`, `DEFAULT_SESSION_MODE`, `modeOf`, `modeSaid`, `modeDescribed`, `SESSION_MODE_WORDS`; `AgentSessionInfo`, `SessionInfo`, `SessionRow` and `EndedSession` each say `mode`. Copilot is labelled *VS Code Copilot*; `SESSION_INVITE_WORDS.readsAll` is replaced by `SESSION_INVITE_WORDS.reads`.
+
 ## 1.14.31
 
 - **A session's own agent knows its name.** Named with another agent in a team session, it is told as an instruction of the turn what it is typed as (`SessionsCapability.before_model_request`), and answers for its own part.
