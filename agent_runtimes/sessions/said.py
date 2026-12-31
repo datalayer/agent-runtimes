@@ -432,7 +432,8 @@ def said_of_post(data: Any) -> Optional[Dict[str, Any]]:
 
 def _post_key(body: Mapping[str, Any]) -> Optional[Tuple[str, str]]:
     """What tells an agent's message from another: its agent and its words.
-    ``None`` for a body that is no agent's message."""
+    ``None`` for a body that is no agent's message.
+    """
     said = body.get(SAID_KEY)
     if not isinstance(said, Mapping):
         return None

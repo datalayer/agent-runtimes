@@ -66,7 +66,7 @@ def _told(data: Any, event: str = POST_EVENT, channel: str = CHANNEL) -> str:
 
 
 class Line:
-    """ai-agents' WebSocket: what it was sent, and what it says."""
+    """The WebSocket of ai-agents: what it was sent, and what it says."""
 
     def __init__(self, says: List[str]) -> None:
         self.says = list(says)
@@ -222,4 +222,4 @@ def test_only_a_session_of_the_platforms_has_posts(
     assert posts_of("https://rt.test", "", AGENT, SESSION) is None
     followed = posts_of("https://rt.test", "tok", AGENT, SESSION)
     assert followed is not None
-    asyncio.run(followed.aclose())  # type: ignore[attr-defined]
+    asyncio.run(followed.aclose())

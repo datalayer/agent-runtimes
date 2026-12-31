@@ -412,7 +412,8 @@ _SIGN_IN: dict[str, AgentSignIn] = {}
 
 def _register_with_ai_agents(agent_uid: str, deployment_uid: str) -> Register:
     """How this runtime registers its key: with ai-agents, as it knew it when it was given its
-    proof. ``deployment_uid`` is empty for an Agent its owner runs with no deployment."""
+    proof. ``deployment_uid`` is empty for an Agent its owner runs with no deployment.
+    """
 
     async def register(jwk: dict[str, str]) -> None:
         from agent_runtimes.agents.principal import (  # noqa: PLC0415

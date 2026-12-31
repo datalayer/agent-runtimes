@@ -497,7 +497,8 @@ def decision_for(
 
 def rule_on_tool(app: AgentSpec, tool: str) -> Optional[Tuple[str, str]]:
     """The behaviour of the first rule that names a tool, with the rule's own
-    words; None when no rule names it. `tool` is `server.tool` or a tool id."""
+    words; None when no rule names it. `tool` is `server.tool` or a tool id.
+    """
     wanted = _normal(tool)
     for rule in app.rules:
         for target in rule.applies_to:

@@ -501,7 +501,8 @@ def give_agent_proof(proof: str, pod_secret: str) -> str:
 
 def holds_a_runtime_proof() -> bool:
     """Whether this runtime holds a proof of its launch: a deployment's, or
-    the one of the Agent its owner runs on it with no deployment."""
+    the one of the Agent its owner runs on it with no deployment.
+    """
     return bool(_PROOF.get("token"))
 
 

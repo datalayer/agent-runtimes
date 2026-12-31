@@ -159,7 +159,7 @@ def test_the_own_agent_is_no_unlisted_name_and_an_invited_one_is_refused_here() 
     }
     agents = read_mentionable("http://rt/x", {}, client=_client(200, body, []))
     assert agents == [RESEARCHER]
-    assert agents.own == {"drill-cloud"} and agents.invited == {"claude": why}  # type: ignore[attr-defined]
+    assert agents.own == {"drill-cloud"} and agents.invited == {"claude": why}
     text = "@drill-cloud ask @researcher, then @claude and @nobody"
     assert unlisted_names(text, agents) == ["claude", "nobody"]
     assert invited_names(text, agents) == [
