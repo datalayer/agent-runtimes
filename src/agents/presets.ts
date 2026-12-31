@@ -48,8 +48,8 @@ import {
   type ChatPresence,
 } from './plugins/chat';
 import { ChatHeaderPlugin } from './plugins/chat-header';
-import { A2uiSurfacePlugin } from './plugins/a2ui-surface';
-import { PapSignInPlugin } from './plugins/poppy-sign-in';
+import { createA2uiSurfacePlugin } from './plugins/a2ui-surface';
+import { createPapSignInPlugin } from './plugins/poppy-sign-in';
 import { BrowserSessionPlugin } from './plugins/browser-session';
 import { ShieldDisplaysPlugin } from './plugins/shield-displays';
 import { createMcpAppsPlugin } from './plugins/mcp-apps';
@@ -500,11 +500,13 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     ChatHeaderPlugin,
     // An agent whose spec binds a tool to the `a2ui-surface` renderer gets
     // its surfaces drawn and submitted without a line of host code. Idle
-    // for every other agent: it answers only for tools some spec bound.
-    A2uiSurfacePlugin,
+    // for every other agent: it answers only for tools some spec bound. An
+    // instance of this workspace's own, as the sign-in card's and the MCP
+    // Apps' below: each holds its workspace's `send`.
+    createA2uiSurfacePlugin(),
     // *Sign in at a company*, where the gateway's `pap_sign_in` answers: its
     // own renderer and binding, beside the surfaces rather than inside them.
-    PapSignInPlugin,
+    createPapSignInPlugin(),
     // *Sign in to LinkedIn* in the runtime's own browser, where its agents use
     // the linkedin server and it holds no session: nothing drawn otherwise —
     // a visitor gets it locked below instead.
