@@ -354,9 +354,9 @@ def test_each_session_is_resumed_where_it_lives(files: Path) -> None:
 
 
 def test_a_run_nobody_is_at_asks_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`agents` piped: the sessions printed, no launch row, nothing started."""
+    """The picker piped: the sessions printed, no launch row, nothing started."""
     from agent_runtimes.agent import launch
-    from agent_runtimes.commands import agents, sessions
+    from agent_runtimes.commands import sessions
 
     monkeypatch.setattr(launch, "interactive", lambda: False)
     drawn: List[Any] = []
@@ -366,7 +366,7 @@ def test_a_run_nobody_is_at_asks_nothing(monkeypatch: pytest.MonkeyPatch) -> Non
         lambda *args, **kwargs: drawn.append((args, kwargs)),
     )
     started: List[Any] = []
-    agents.pick_or_start(run=started.append)
+    sessions.pick_or_start(run=started.append)
     assert drawn == [((False, False), {})] and started == []
 
 
@@ -381,7 +381,7 @@ def test_a_picked_session_is_resumed_before_the_first_prompt() -> None:
     assert "tux.resume_at_start = resume" in source
     wiring = P(cli.__file__).read_text()
     assert "resume=resume_uid," in wiring
-    # `agent` alone draws no picker: the sessions are `agents`'.
+    # `agent` alone draws no picker: the sessions are `agent --resume`'s.
     assert "_offer_paused" not in wiring
 
 

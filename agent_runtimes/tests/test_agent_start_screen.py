@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The screen of `agents` is `agent sessions`' screen.
+"""The sessions picker, the screen of `agent --resume` alone.
 
-One function (`run_picker`) draws both, and `pick_or_start` is both: its
+One function (`run_picker`) draws it, and `pick_or_start` goes on with what is chosen: its
 launch rows come first — *Start a new session on Datalayer* with the default
 agentspec, highlighted, then *on this machine* — and under them the sessions
 exactly as `agent sessions` draws them. Enter on a launch row starts a new
@@ -178,9 +178,7 @@ def test_the_start_screen_in_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None
     assert _screen(monkeypatch, [], "") == (LOCAL, None)
 
 
-def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_runtimes.commands import agents
-
+def test_the_picker_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: List[Any] = []
 
     def screen(*args: Any, **kwargs: Any) -> Optional[Tuple[str, Any]]:
@@ -194,45 +192,36 @@ def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
     answers: List[Any] = [(CLOUD, None), ("resume", row), (LOCAL, None), None]
     ran: List[List[str]] = []
     # A new session on Datalayer: `agent` alone, the default agentspec there.
-    agents.pick_or_start(run=ran.append)
+    sessions.pick_or_start(run=ran.append)
     assert ran == [[]]
     assert [key for key, _ in asked[0]["launch"]] == [CLOUD, LOCAL]
     assert asked[0]["highlighted"] == CLOUD
     # A session: joined where it lives, by its address.
-    agents.pick_or_start(run=ran.append)
+    sessions.pick_or_start(run=ran.append)
     assert ran[-1] == ["--resume", row.session_address]
     assert row.session_address == f"{row.agent_uid}:{row.uid}"
     # On this machine.
-    agents.pick_or_start(run=ran.append)
+    sessions.pick_or_start(run=ran.append)
     assert ran[-1] == ["--local"]
     # Esc: nothing.
-    agents.pick_or_start(run=ran.append)
+    sessions.pick_or_start(run=ran.append)
     assert len(ran) == 3
     # Signed out: this machine only.
     monkeypatch.setattr(sessions, "_token", lambda: "")
     answers.append((LOCAL, None))
-    agents.pick_or_start(run=ran.append)
+    sessions.pick_or_start(run=ran.append)
     assert [key for key, _ in asked[-1]["launch"]] == [LOCAL]
 
 
-def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """`agents` alone draws the picker; `agent sessions` alone is `agent sessions ls`."""
+def test_agent_sessions_alone_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`agent sessions` alone is `agent sessions ls`; the picker is `agent --resume` alone."""
     from typer.testing import CliRunner
 
     from agent_runtimes.__main__ import app
-    from agent_runtimes.commands import agents
 
-    called: List[Any] = []
     listed: List[Any] = []
-    monkeypatch.setattr(
-        agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
-    )
     monkeypatch.setattr(sessions, "ls", lambda **kwargs: listed.append(kwargs))
-    assert CliRunner().invoke(agents.app, ["--json"]).exit_code == 0
     assert CliRunner().invoke(app, ["sessions"]).exit_code == 0
-    assert called == [(True, False)]
     assert listed == [
         {
             "local": False,
@@ -250,15 +239,15 @@ def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
 def test_a_picked_row_goes_on_as_the_agent_program(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """From `agents`, the process becomes `agent` (beside it), never `agents` again."""
+    """From another of its programs (`a`), the process becomes `agent` (beside it)."""
     import os
     import sys
 
-    agents_program = tmp_path / "agents"
+    other_program = tmp_path / "a"
     agent_program = tmp_path / "agent"
-    agents_program.write_text("")
+    other_program.write_text("")
     agent_program.write_text("")
-    monkeypatch.setattr(sys, "argv", [str(agents_program)])
+    monkeypatch.setattr(sys, "argv", [str(other_program)])
     assert sessions.agent_program() == str(agent_program)
     became: List[Any] = []
     monkeypatch.setattr(os, "execvp", lambda file, argv: became.append((file, argv)))
@@ -310,7 +299,6 @@ def test_the_sessions_picker_of_resume_alone_goes_on_under_its_welcome(
     import typer
 
     from agent_runtimes.chat import cli
-    from agent_runtimes.commands import agents
 
     gone: List[Any] = []
     monkeypatch.setattr(
@@ -320,7 +308,7 @@ def test_the_sessions_picker_of_resume_alone_goes_on_under_its_welcome(
             (arguments, welcomed, offered)
         ),
     )
-    monkeypatch.setattr(agents, "pick_or_start", lambda run: run(["--resume", "A:S"]))
+    monkeypatch.setattr(sessions, "pick_or_start", lambda run: run(["--resume", "A:S"]))
     for offered in (False, True):
         with pytest.raises(typer.Exit):
             cli._session_named(

@@ -11,8 +11,8 @@ last row), typing filters, Enter resumes the session where it lives, and one
 key each does the rest to the highlighted row — fork, export, delete, start
 over — each said in a one-line legend.
 
-`agents` draws the same screen (:func:`agent_runtimes.commands.
-sessions.run_picker` runs both): its launch rows first — *Start a new
+`agent --resume` alone draws this screen (:func:`agent_runtimes.commands.
+sessions.run_picker`) with launch rows first — *Start a new
 session on Datalayer* with the default agentspec, highlighted, then *on this
 machine* — and under them the sessions exactly as `agent sessions` lists
 them.
@@ -171,7 +171,7 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
 
 @dataclass(frozen=True)
 class Launch:
-    """A row above the sessions that starts a new one, as `agents` draws it."""
+    """A row above the sessions that starts a new one."""
 
     id: str
     label: str
@@ -185,7 +185,7 @@ ON_A_LAUNCH_ROW = "This row starts a new session: Enter starts it. The other key
 class Picker:
     """What is listed, filtered and highlighted.
 
-    ``launch`` rows, of `agents`, come first, above the sessions;
+    ``launch`` rows come first, above the sessions;
     the sessions are numbered from 1 under them, as `agent sessions` numbers
     them. ``index`` counts the launch rows, then the sessions.
     """
@@ -305,7 +305,7 @@ class Picker:
         number = self.number
         if number is None:
             # Filtering highlights the first session that matches; nothing
-            # typed, the first row (a launch row of `agents`).
+            # typed, the first row (a launch row).
             self.index = len(self.launch) if self.typed and self.visible() else 0
         elif 1 <= number <= len(self.visible()):
             self.index = len(self.launch) + number - 1

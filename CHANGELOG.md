@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.38
+
+- **The `agents` program is removed.** It was the sessions picker under a second name. `agent --resume` alone opens that picker: your sessions on this machine and on Datalayer, to resume one (Enter), fork it (Ctrl-F), export it (Ctrl-X), delete it (Ctrl-D) or start over (Ctrl-N), or to start a new one. By command: `agent sessions ls` (`--json`, `--ended`), `agent --resume <address>`, `agent sessions fork|export|rm <address>` and `agent sessions new <agent>`. No alias is kept.
+- **`agent get` says what an always-on agent spent today**, and since when it counts: `Spent today: 2.10 credits since 14:05 UTC` when its limit was lowered during the day (`spent_today` and `spend_counted_from` in `--json`).
+- **`/rename` alone asks for the name on a line.** `/rename <name>` renames the session you are in (its person's alone, as the runtime decides), `/rename ""` takes the name back, and `/sessions rename <name>` is the same function. Outside the prompt: `agent sessions rename <address> <name>`.
+- **What an MCP task asks is answered once.** With the reactor MCP server 1.5.17 (a short call answers inline, `reactor_mcp_server>=1.5.17`), the state a stream opens with could arrive after the answer was given, and the same request was answered a second time (`tasks/update` twice). A state older than the one already read (`lastUpdatedAt`) is left behind.
+
 ## 1.14.37
 
 - **A turn posted from one line goes on after its poster left.** `agent sessions join --say` and `agent runtimes say` ask that the turn goes on (`goes_on` on the post): it is no longer cancelled when the command's connection ends or times out, and what the agent says is kept in the session. A visitor's turn never goes on, and Stop ends it as before. A timeout says so, in one sentence that names `agent sessions show` and `agent approvals ls`.

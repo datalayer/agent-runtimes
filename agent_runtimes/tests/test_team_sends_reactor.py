@@ -211,7 +211,14 @@ def team(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
     monkeypatch.setattr(reactor_oauth, "get_access_token", lambda: token)
     tools = TeamTools()
     server = (
-        build_host([tools, served.extension(TaskSettings(cancel_grace_seconds=0.2))])
+        build_host(
+            [
+                tools,
+                served.extension(
+                    TaskSettings(cancel_grace_seconds=0.2, inline_seconds=0)
+                ),
+            ]
+        )
         .build()
         .server
     )

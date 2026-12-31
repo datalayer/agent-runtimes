@@ -52,7 +52,7 @@ def resume_line(tux: "CliTux", address: str, agent: str) -> str:
     on_datalayer = bool(getattr(tux, "cloud_runtime", None))
     start = f"agent{'' if on_datalayer else ' --local'} -a {agent}"
     return (
-        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"Resume it: `agent --resume` lists it; or `agent --resume {address}`; "
         f"or `{start}`, then `/resume {address}`."
     )
 

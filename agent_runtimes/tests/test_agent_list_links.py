@@ -145,3 +145,15 @@ def test_an_always_on_agent_its_keeper_holds_is_waiting() -> None:
         runtimes.phase_said(runtimes.row_of({**kept, "always_on": False})) == "pending"
     )
     assert runtimes.phase_said(runtimes.row_of({**kept, "waiting": ""})) == "pending"
+
+
+def test_agent_get_says_since_when_the_spend_of_the_day_counts() -> None:
+    from agent_runtimes.commands.agent_list import spent_says
+
+    assert spent_says({"spent_today": 12.3456, "spend_counted_from": None}) == (
+        "12.35 credits"
+    )
+    # 14:05 UTC on 31 December 2026: the moment its limit was lowered.
+    assert spent_says({"spent_today": 2.1, "spend_counted_from": 1798725900.0}) == (
+        "2.10 credits since 14:05 UTC"
+    )

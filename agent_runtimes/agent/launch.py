@@ -53,8 +53,8 @@ MAX_MINUTES = 480
 #: The environment an agent runs in on Datalayer unless another is chosen.
 DEFAULT_ENVIRONMENT = "ai-agents-env"
 
-#: The agentspec Agent Runtimes ships as the default: what ``agent``,
-#: ``agent run`` and ``agents`` start when no default agentspec was set.
+#: The agentspec Agent Runtimes ships as the default: what ``agent``
+#: and ``agent run`` start when no default agentspec was set.
 SHIPPED_AGENTSPEC = "assistant"
 
 #: The person's preferences for ``agent``: ``{"default_agentspec": "<id>"}``.
@@ -204,7 +204,7 @@ def choose_where(
     return answer
 
 
-#: The two places, as the question and the launch rows of `agents` name them.
+#: The two places, as the question and the launch rows of the picker name them.
 PLACES = {LOCAL: "On this machine", CLOUD: "On Datalayer"}
 
 #: What each place is, in a few words.
@@ -219,7 +219,7 @@ def start_choices(
     cloud_offered: bool = True,
     preferences: Optional[Path] = None,
 ) -> tuple[list[tuple[str, str]], str]:
-    """The launch rows `agents` draws above the sessions, as ``(id, label)``,
+    """The launch rows the picker draws above the sessions, as ``(id, label)``,
     and the one highlighted.
 
     *Start a new session on Datalayer* with the default agentspec (`CLOUD`),

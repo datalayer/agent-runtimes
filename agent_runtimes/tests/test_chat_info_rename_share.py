@@ -248,6 +248,55 @@ def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypa
     )
 
 
+def test_rename_alone_asks_for_the_name_and_two_quotes_take_it_back(monkeypatch):
+    import sys
+
+    from agent_runtimes.chat.commands import sessions as sessions_command
+
+    asked = []
+
+    class Answer:
+        def __init__(self, name):
+            self.name = name
+
+        def json(self):
+            return {"address": ADDRESS, "name": self.name}
+
+    def ask(tux, method, path, **kwargs):
+        asked.append(kwargs.get("json"))
+        return Answer(kwargs["json"]["name"])
+
+    answers = ["  Hensies, December ", ""]
+
+    async def ask_name(tux):
+        return answers.pop(0)
+
+    monkeypatch.setattr(sessions_shared, "ask", ask)
+    monkeypatch.setattr(sessions_shared, "current_uid", lambda tux: "S1")
+    monkeypatch.setattr(said, "ask_name", ask_name)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    tux = Tux()
+    # Alone: the name is asked on a line, and that one write renames.
+    asyncio.run(said.rename(tux, ""))
+    assert asked == [{"name": "Hensies, December"}]
+    assert tux.session_name == "Hensies, December"
+    # An empty answer renames nothing.
+    asyncio.run(said.rename(tux, ""))
+    assert len(asked) == 1 and said.NOTHING_RENAMED in tux.out.getvalue()
+    # Two quotes take the name back.
+    asyncio.run(said.rename(tux, '""'))
+    assert asked[-1] == {"name": ""} and tux.session_name == ""
+    assert f"{ADDRESS} has no name now." in tux.out.getvalue()
+    # `/sessions rename <name>` is the same function.
+    monkeypatch.setattr(sessions_command, "current_uid", lambda tux: "S1")
+    asyncio.run(sessions_command.execute(tux, "rename Orders"))
+    assert asked[-1] == {"name": "Orders"} and tux.session_name == "Orders"
+    # Nobody to ask: the usage, nothing written.
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    asyncio.run(said.rename(tux, ""))
+    assert len(asked) == 3 and said.RENAME_USAGE.strip() in tux.out.getvalue()
+
+
 def test_sharing_lists_who_with_role_and_permission_from_one_read(ai_agents):
     tux = Tux()
     asyncio.run(said.share(tux, ""))

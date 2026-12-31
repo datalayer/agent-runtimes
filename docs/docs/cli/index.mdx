@@ -5,7 +5,7 @@ title: Agent CLI
 
 # Agent CLI
 
-The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local --spec assistant` starts a local server with the `assistant` agent and chats with it in the terminal:
+The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands). Below, `agent --local --spec assistant` starts a local server with the `assistant` agent and chats with it in the terminal:
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
@@ -56,7 +56,7 @@ For several lines in one session, slash commands among them, see [Run without in
 
 ### Here, or on Datalayer
 
-`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. Signed in, `agent` starts with your sessions and your agents on Datalayer ([Your sessions and agents, at the start](#your-sessions-and-agents-at-the-start)); the sessions on this machine are listed by [`agents`](#agents-join-a-session-or-start-one).
+`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. Signed in, `agent` starts with your sessions and your agents on Datalayer ([Your sessions and agents, at the start](#your-sessions-and-agents-at-the-start)); the sessions on this machine are listed by [`agent --resume`](#agent---resume-join-a-session-or-start-one) alone.
 
 The default agentspec is the one you set with `agent specs set-default <id>` ([The default agentspec](#the-default-agentspec)); `--spec <agentspec>` (`-a`) names another for one launch. `agent` first asks one question: your sessions and your agents on Datalayer to go on with (below), *Launch default agent (🧾 Accountant)* when a default is set, and *Launch a new agent*, which lists the agentspecs, every enabled one selectable (the runtime reaches its model through Datalayer, not your keys). With no session, no agent of yours and no default, the list comes straight away. Launching an agent in the cloud then needs an environment that supports it, so you pick one, the default selected (`-e` names it without asking). The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 
@@ -660,7 +660,10 @@ with you, by its uid. Of an always-on agent of yours that does not run, it says
 why beside its limit: `Always on: yes, at most 50.0 credits a day (waiting: It
 has spent 61.36 of its 50.00 credits for today: its computer is started again
 tomorrow (UTC), or when you raise its limit.)`; `--json` says it as
-`always_on_state` and `always_on_why`. Such an agent's phase reads `waiting`, in
+`always_on_state` and `always_on_why`. Under it, `Spent today:` says what it
+spent today, and `since 14:05 UTC` when its limit was lowered during the day:
+its spend then counts from that moment (`spent_today` and `spend_counted_from`
+in `--json`). Such an agent's phase reads `waiting`, in
 `agent ls`, `agent get` and `agent runtimes ls`.
 
 An agent shared with you is opened by its uid: `agent --connect <uid>` opens a
@@ -1084,7 +1087,7 @@ your sign-in in one request each, people named at once.
 | In the prompt | What it does |
 | --- | --- |
 | `/info` | Draws the session in one panel: its address and name; its agent (name, `@slug`, always on) and the account it runs as; its state and what you are to it (its person, the agent's owner, or shared with you, to read or to write); when it was opened, last active or ended, and for how long; its turns; the tokens its runs used — input, output and reasoning, with the total, the requests and the tool calls — and the credits when its runtime said them; the runtime it runs on, its environment and its image. Under them, its people: who opened it, whom it is shared with and at what permission, the agent's other collaborators when you may share it, and whoever is connected now (people and agents), lit with `●`. Read by its person, the agent's owner and anybody it is shared with. |
-| `/rename <name>` | Renames the session, at most 200 characters; `/rename` alone takes the name back. The terminal's title says the new one at once, and every chat of the session shows it. Only the person who opened the session renames it: the agent's owner and the people it is shared with join it and never rename it. Outside a chat: `agent sessions rename <address> <name>`. |
+| `/rename <name>` | Renames the session, at most 200 characters; `/rename` alone asks for the name on a line, and `/rename ""` takes the name back. The terminal's title says the new one at once, and every chat of the session shows it. Only the person who opened the session renames it: the agent's owner and the people it is shared with join it and never rename it. Outside a chat: `agent sessions rename <address> <name>`. |
 | `/sharing` | Lists whom the session is shared with: who (name and `@handle`), their role (who opened it, or a collaborator — a person, a team or an organization) and their permission, `read` or `write`. |
 | `/sharing add <handle> [read\|write]` | Shares it with one of the agent's collaborators, at `write` unless `read` is said; named again, they move to the new permission. The person who opened the session and the agent's owner share it, within whom the agent's owner made its collaborators (`agent share`) and at no more than the agent gives them: anything else is refused in one sentence. |
 | `/sharing remove <handle>` | Shares it with them no more. |
@@ -1995,7 +1998,7 @@ $ agent specs search odoo invoice
 
 ### The default agentspec
 
-Your **default agentspec** is what `agent`, `agent run` and `agents` start when no agentspec is named. With none set, `agent` asks which agentspec to start, and `agent run`, `agents` and a launch nobody can be asked about start `assistant`, the shipped one.
+Your **default agentspec** is what `agent` and `agent run` start when no agentspec is named. With none set, `agent` asks which agentspec to start, and `agent run` and a launch nobody can be asked about start `assistant`, the shipped one.
 
 ```bash
 agent specs get-default            # shows it, and says when it is the shipped one
@@ -2198,14 +2201,14 @@ addressed `<agent_uid>:<session_uid>`: listed, paused and resumed — on this
 machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 [`agent sessions`](../sessions/cli.mdx) page; in short:
 
-- **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, goes on with it where it lives, as `agent --connect <address>` (open) or `agent --resume <address>` (paused) does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
+- **`agent --resume`** alone opens the sessions picker, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, goes on with it where it lives, as `agent --connect <address>` (open) or `agent --resume <address>` (paused) does; Esc leaves. See [`agent --resume`](#agent---resume-join-a-session-or-start-one).
 - **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <name>`, `rm` and `export [file]` act on the current one.
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the agent runs on with its other sessions, without asking, billed until its reservation ends — a session's pause is never its agent's — and the commands to go back to it or pause it (`agent runtimes pause <uid>`) are printed; on this machine the server stops with the prompt. It prints the way back.
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
 - **`/history`** lists this session's messages in order, who said each, and its tool calls: see [The history of a session](#the-history-of-a-session).
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there. From Datalayer, the agent it leaves runs on, as after `/pause`, and the command to pause it is printed.
-- **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker of `agents` — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --connect <address>`** with the open one named, **`agent --resume <address>`** with the paused one named, and `agent --resume` alone opens the picker.
+- **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --connect <address>`** with the open one named, **`agent --resume <address>`** with the paused one named, and `agent --resume` alone opens the picker.
 - **Outside the prompt**: `agent sessions ls`, `show`, `messages`, `join`, `new`, `rename`, `pause`, `resume`, `rm`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one (at the agent's address for your session of an agent shared with you), or on the runtime `--server` names. A paused or ended one is read as Datalayer keeps it. `agent sessions pause <address>` pauses that one session and its agent runs on, with its other sessions; `agent sessions resume <address>` opens it again, its conversation given back (`--criu` is refused on a session: a CRIU checkpoint is of a whole runtime).
 - **The agent's owner**: `agent sessions ls --everyone --agent <agent>` lists every person's sessions of it, whose each is and whether you join it; `agent sessions messages <address>` reads one, each message with who wrote it; `agent sessions join <address> --say "…"` posts in an open one as yourself.
 
@@ -2341,16 +2344,16 @@ agent runtimes rm "$UID" --json
 
 Standard error has the sentences (`Runtime … is pausing.`, `Session … opened.`), standard output the data. A pause that did not go through ends `agent runtimes pause … --wait` with `✗ Runtime … is running: it did not go through. <why>` and exit code 1; a resume the same way with `paused`.
 
-### `agents`: join a session, or start one
+### `agent --resume`: join a session, or start one
 
-`agents` is a program of its own, installed with `agent`: your sessions on this machine (the files of its agents) and on Datalayer (the Operator's) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --connect <address>` (open) or `agent --resume <address>` (paused) does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (fork, export, delete, start over).
+`agent --resume` alone opens the sessions picker: your sessions on this machine (the files of its agents) and on Datalayer (the Operator's) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --connect <address>` (open) or `agent --resume <address>` (paused) does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (fork, export, delete, start over).
 
 ```bash
-agents             # the picker: join a session, or start a new one
-agents --json      # the sessions as JSON, nothing started
+agent --resume             # the picker: join a session, or start a new one
+agent sessions ls --json   # the sessions as JSON, nothing started
 ```
 
-Signed out, only the sessions of this machine are listed, and only this machine is offered. Piped, the tables are printed and nothing starts. `agent sessions` alone and `agent --resume` alone open the same picker. The whole screen is described on the [`agent sessions`](../sessions/cli.mdx#agents-join-a-session-or-start-one) page.
+Signed out, only the sessions of this machine are listed, and only this machine is offered. Piped, the tables are printed and nothing starts. `agent sessions` alone is `agent sessions ls`. The whole screen is described on the [`agent sessions`](../sessions/cli.mdx#agent---resume-join-a-session-or-start-one) page.
 
 ### Slash Commands
 
@@ -2364,7 +2367,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/swap <agent>` | | Swap this session's agent in place; the new agent is told in a sentence |
 | `/history [all\|<n>]` | | This session's messages in order, who said each, each tool call on one line: the last 20; `/history all` lists every one, `/history <n>` says entry `n` whole. See [The history of a session](#the-history-of-a-session) |
 | `/info` | | This session in one panel: address, name, agent and the account it runs as, state, opened, last active (or ended) and duration, turns, tokens (input, output, reasoning, total, requests, tool calls), credits when its runtime said them, the runtime and its image, and its people — its person, whom it is shared with and at what level, the agent's other collaborators for whoever may share it — those connected now lit with `●`, agents included. One read on Datalayer. See [Information, name and sharing of a session](#information-name-and-sharing-of-a-session) |
-| `/rename <name>` | | Rename this session, at most 200 characters (`/rename` alone takes the name back); the terminal's title says it at once. Its person's alone |
+| `/rename <name>` | | Rename this session, at most 200 characters (`/rename` alone asks for the name, `/rename ""` takes it back); the terminal's title says it at once. Its person's alone |
 | `/sharing` | | Whom this session is shared with: who, role and permission (read or write); `/sharing add <handle> [read\|write]` and `/sharing remove <handle>` change it, for its person and the agent's owner, within the agent's collaborators |
 | `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
 | `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |

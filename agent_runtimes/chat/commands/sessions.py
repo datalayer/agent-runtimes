@@ -141,17 +141,6 @@ async def _fork(tux: "CliTux", uid: str) -> None:
     )
 
 
-async def _rename(tux: "CliTux", uid: str, name: str) -> None:
-    try:
-        renamed = ask(tux, "PUT", f"/{uid}", json={"name": name}).json()
-    except (RuntimeError, OSError) as refused:
-        tux.console.print(f"[red]{refused}[/red]")
-        return
-    _said(
-        tux, f"Renamed {renamed.get('address')}: {renamed.get('name') or '(unnamed)'}"
-    )
-
-
 async def _export(tux: "CliTux", uid: str, file: str = "") -> Optional[Path]:
     try:
         exported = ask(tux, "GET", f"/{uid}/conversation").json()
@@ -213,10 +202,10 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     if verb == "fork":
         await _fork(tux, uid)
     elif verb == "rename":
-        if not rest.strip():
-            _said(tux, "  /sessions rename <name>")
-            return None
-        await _rename(tux, uid, rest.strip())
+        # `/rename`, under its other name: one function renames.
+        from ..session_commands import rename
+
+        await rename(tux, rest)
     elif verb == "rm":
         await _delete(tux, uid)
     elif verb == "export":

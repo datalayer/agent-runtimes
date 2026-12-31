@@ -13,9 +13,11 @@ agent's collaborators for whoever says its sharing — those connected now lit,
 agents included (the runtime's presence, which the chat already reads), and
 its attached agents that are away, said so.
 
-``/rename <name>`` renames it, at most 200 characters (``/rename`` alone takes
-the name back), on the runtime that holds it: its person's alone. The
-terminal's title says the new one at once.
+``/rename <name>`` renames it, at most 200 characters, on the runtime that
+holds it: its person's alone. ``/rename`` alone asks for the name on a line
+(an empty answer renames nothing) and ``/rename ""`` takes the name back.
+``/sessions rename <name>`` is this same function. The terminal's title says
+the new one at once.
 
 ``/share`` lists whom it is shared with — each by handle or name, their
 role and their permission (read or write); ``/share add <handle> [read|write]``
@@ -394,8 +396,40 @@ def checked_name(said: str) -> str:
     return name
 
 
+#: What takes a session's name back, typed as the name.
+NO_NAME_TYPED = ('""', "''")
+NOTHING_RENAMED = "Nothing renamed."
+RENAME_USAGE = '  /rename <name> · /rename "" takes the name back'
+
+
+async def ask_name(tux: "CliTux") -> str:
+    """The name asked on a line of the terminal; ``""`` for none (an empty line, Ctrl+C, Ctrl+D)."""
+    from prompt_toolkit import PromptSession
+
+    try:
+        return str(await PromptSession().prompt_async("  Name: "))
+    except (KeyboardInterrupt, EOFError):
+        return ""
+
+
 async def rename(tux: "CliTux", argv: str = "") -> None:
-    """Rename this session on the runtime that holds it; the terminal's title says it at once."""
+    """Rename this session on the runtime that holds it; the terminal's title says it at once.
+
+    One write, nothing listed again. With no name, it is asked on a line in a
+    terminal (none answered renames nothing); ``""`` as the name takes it back.
+    """
+    import sys
+
+    if not str(argv or "").strip():
+        if not sys.stdin.isatty():
+            tux.console.print(RENAME_USAGE, markup=False, highlight=False)
+            return
+        argv = (await ask_name(tux)).strip()
+        if not argv:
+            tux.console.print(NOTHING_RENAMED, markup=False, highlight=False)
+            return
+    if argv.strip() in NO_NAME_TYPED:
+        argv = ""
     from .commands.sessions_shared import (
         NOT_A_SESSION,
         ask,

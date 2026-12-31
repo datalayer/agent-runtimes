@@ -121,12 +121,5 @@ def coder() -> None:
     main()
 
 
-def agents() -> None:
-    """Entry point for the `agents` program: your sessions, to join one or start one."""
-    from agent_runtimes.commands.agents import app as agents_app
-
-    agents_app(prog_name="agents")
-
-
 if __name__ == "__main__":
     main()
