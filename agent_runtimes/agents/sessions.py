@@ -4932,6 +4932,7 @@ async def new_session(
     name: str = "",
     runs_on: Optional[Mapping[str, Any]] = None,
     locality: str = "",
+    mode: str = "",
 ) -> LiveSession:
     """A session of the agent an agent extends on this runtime, opened in
     the agent's store and held by uid.
@@ -4939,13 +4940,15 @@ async def new_session(
     ``user`` is the user the host's server signed, embedded
     (`host_user_of`): verified before it is made. ``locality`` says what
     the session is when it is not the agent's own (a cloud session
-    transferred to a local agent).
+    transferred to a local agent). ``mode`` is its mode, ``team`` or
+    ``session``, fixed for its life: ``team`` when none is said.
 
     Raises
     ------
     SessionRefused
         For a uid that is not a ULID, or is taken (held, or kept in the
-        store); settings its inputs refuse; an agent that keeps no sessions.
+        store); a mode that is none; settings its inputs refuse; an agent
+        that keeps no sessions.
     """
     sessions = sessions_of(agent_id)
     if sessions is None:
@@ -4992,6 +4995,7 @@ async def new_session(
             name=name,
             session_uid=uid,
             locality=locality or None,
+            mode=mode or None,
         )
         history = await sessions.conversation(uid)
     except SessionsRefused as refused:

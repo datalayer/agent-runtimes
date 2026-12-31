@@ -42,6 +42,7 @@ def test_cloud_without_a_server_reads_the_operators_sessions(
                         "session_uid": uid("cloud-1"),
                         "agent_uid": uid("cloud-agent"),
                         "state": "paused",
+                        "mode": "team",
                         "name": "The autumn campaign",
                         "turns": 3,
                         "runs": {"kind": "agent", "agentSpecId": "marketer"},

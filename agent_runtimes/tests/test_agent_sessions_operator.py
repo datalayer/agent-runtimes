@@ -40,6 +40,7 @@ OPEN_ON_RUNTIME = {
     "runs": {"kind": "agent", "agentspecUid": "desk"},
     "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
     "state": "open",
+    "mode": "team",
     "runtime_uid": "01rt",
     "name": "Quarterly numbers",
     "turns": 4,
@@ -55,6 +56,7 @@ PAUSED_IN_AGENTCORE = {
         "agentcore": {"arn": "arn:aws:bedrock:x", "region": "us-east-1"},
     },
     "state": "paused",
+    "mode": "team",
     "runtime_uid": "",
     "name": "A plan",
     "turns": 2,
@@ -248,6 +250,7 @@ def test_placements_in_the_records_words() -> None:
             "teamRun": {"executionId": "ex-1", "seat": "s"},
         },
         "state": "paused",
+        "mode": "team",
         "last_activity_at": 0,
     }
     listed = cloud_sessions.as_listed(team)
@@ -268,6 +271,7 @@ def test_a_listed_session_carries_its_scope_usage_owner_and_opening() -> None:
         "runs": {"kind": "agent", "agentSpecId": "desk"},
         "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
         "state": "open",
+        "mode": "team",
         "name": "Drill",
         "turns": 4,
         "usage": {"input_tokens": 25064, "output_tokens": 58, "requests": 14},

@@ -5,7 +5,7 @@
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its agent's uid, its uid,
-its state, its agent, its turns, its age and its name. `agent sessions ls`
+its state, its mode, its agent, its turns, its age and its name. `agent sessions ls`
 lists the sessions of one agent together (`grouped_by_agent`), the agent
 said on its first row alone in a terminal (`ditto_agents`). It is a markdown
 table (`table_lines`) wherever it is drawn:
@@ -33,7 +33,17 @@ from agent_runtimes.agent.paused import Paused, _ago
 #: The columns, in order: the agent's name first, then its uid. The name is the last, and the one that is cut.
 #: The agent's ULID and the session's, each whole in a column of its own (their
 #: address is ``<agent uid>:<session uid>``).
-COLUMNS = ("#", "Agent", "Agent UID", "Session UID", "State", "Turns", "Age", "Name")
+COLUMNS = (
+    "#",
+    "Agent",
+    "Agent UID",
+    "Session UID",
+    "State",
+    "Mode",
+    "Turns",
+    "Age",
+    "Name",
+)
 
 #: The columns whose numbers are set to the right.
 RIGHT_COLUMNS = ("#", "Turns")
@@ -94,6 +104,7 @@ def cells_of_row(row: Paused, number: int, now: Optional[datetime] = None) -> Li
         # The session's state alone: a paused deployment is asked about
         # when the session is resumed, not marked here.
         f"{row.state}, {row.locality}" if row.locality else row.state,
+        row.mode,
         str(row.turns),
         age(row.started_at, now),
         _one_line(row.name) or NO_NAME,
@@ -104,7 +115,8 @@ def cells_of_session(
     session: Mapping[str, Any], number: int, now: Optional[datetime] = None
 ) -> List[str]:
     """A session as a runtime's API lists it, as the table's cells: its
-    address, its state and locality, its agent, its turns, its age and its name.
+    address, its state and locality, its mode, its agent, its turns, its age
+    and its name.
     """
     state = str(session.get("state") or "")
     locality = str(session.get("locality") or "")
@@ -120,6 +132,7 @@ def cells_of_session(
         agent_uid,
         session_uid,
         f"{state}, {locality}" if locality else state,
+        str(session.get("mode") or ""),
         str(int(session.get("turns") or 0)),
         age(str(session.get("started_at") or session.get("opened_at") or ""), now),
         _one_line(str(session.get("name") or "")) or NO_NAME,
@@ -214,8 +227,8 @@ def table_lines(
     With no ``width`` (piped), nothing is cut and nothing padded but to
     align: a GitHub-flavoured markdown table. With a ``width`` (a terminal's
     columns), a row is one line no longer than it: see :func:`_fit` for what
-    each column takes, and under :data:`NARROW` columns Turns is left out
-    when a row does not fit.
+    each column takes; Mode is left out when a row does not fit, and under
+    :data:`NARROW` columns Turns too.
     """
     names = list(COLUMNS)
 
@@ -237,6 +250,10 @@ def table_lines(
             return sum(widths) + 3 * (len(names) - 1) + 4 > width
 
         widths = _fit(natural(), names, width, floor)
+        if overflows():
+            # The mode is fixed and said by `show` and `/info`: it gives first.
+            names.remove("Mode")
+            widths = _fit(natural(), names, width, floor)
         if width < NARROW and overflows():
             names.remove("Turns")
             widths = _fit(natural(), names, width, floor)

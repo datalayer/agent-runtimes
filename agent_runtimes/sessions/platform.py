@@ -23,7 +23,7 @@ with no Runtimes URL, does nothing here.
   Operator's opening wants (`opening_of`): ``session_uid``, ``agent_uid``,
   ``runs {kind: agent, agentspecUid, deploymentUid, agentSpecId, harness}``,
   ``placement {engine: datalayer, runtimeUid}``, ``opened_by``, ``purpose``,
-  ``name``. One that came through the deployment says ``opened_by:
+  ``mode`` (``team`` or ``session``, fixed for the session's life), ``name``. One that came through the deployment says ``opened_by:
   principal:<uid>`` or ``host:<the person's uid>`` and ``owner:
   {principalUid}`` (the principal it runs as); the Operator, which verifies
   the proof, names the deployment's owner as the session's. Awaited before the session's
@@ -62,6 +62,7 @@ import os
 from typing import Any, Dict, Mapping, Optional, Set, Tuple
 
 from agent_runtimes.sessions.addresses import CLOUD
+from agent_runtimes.sessions.capability import kept_mode
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +205,7 @@ def credentials_of_session(live: Any, bearer: str) -> Dict[str, str]:
 def opening_of(live: Any) -> Dict[str, Any]:
     """What the Operator's opening takes (`agent_sessions.spec_of`), of a
     session this runtime holds: its uids, what it runs, where it runs, who
-    opened it, its purpose and its name.
+    opened it, its purpose, its mode and its name.
     """
     instance: Mapping[str, Any] = getattr(live, "instance", None) or {}
     runs: Dict[str, Any] = {"kind": "agent", "agentSpecId": str(live.agent_spec or "")}
@@ -229,6 +230,7 @@ def opening_of(live: Any) -> Dict[str, Any]:
         "placement": {"engine": "datalayer", "runtimeUid": runtime_uid()},
         "opened_by": opened_by,
         "purpose": str(instance.get("purpose") or ""),
+        "mode": live.info.mode,
     }
     if through:
         # Whose it is, is the Operator's to say, from the proof's deployment:
@@ -274,6 +276,7 @@ def opening_of_kept(
         "placement": {"engine": "datalayer", "runtimeUid": runtime_uid()},
         "opened_by": f"{kind}:{uid}" if through else uid,
         "purpose": str(instance.get("purpose") or details.get("purpose") or ""),
+        "mode": kept_mode(details.get("mode"), f"{agent_uid}:{session_uid}"),
     }
     if through:
         body["owner"] = {"principalUid": uid if kind == "principal" else ""}
@@ -284,9 +287,13 @@ def opening_of_kept(
 
 def fork_opening(source: Mapping[str, Any], forked: Any) -> Dict[str, Any]:
     """The opening of a fork, from its source's (`opening_of`, `opening_of_kept`):
-    the same agent, runs, place and opener, under the fork's uid and name.
+    the same agent, runs, place and opener, under the fork's uid, name and mode.
     """
-    body = {**dict(source), "session_uid": forked.session_uid}
+    body = {
+        **dict(source),
+        "session_uid": forked.session_uid,
+        "mode": forked.mode,
+    }
     body.pop("name", None)
     if forked.name:
         body["name"] = forked.name

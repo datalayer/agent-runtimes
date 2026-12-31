@@ -57,6 +57,7 @@ def _session(
         "session_uid": session_uid,
         "agent_uid": agent_uid,
         "state": state,
+        "mode": more.pop("mode", "team"),
         "name": more.pop("name", ""),
         "turns": more.pop("turns", 1),
         "runs": {"kind": "agent", "agentSpecId": "notes-assistant"},

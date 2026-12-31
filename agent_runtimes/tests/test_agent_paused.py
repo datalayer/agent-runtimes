@@ -196,6 +196,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: Path) -> None:
         runs_on="runtime",
         runs_on_id="local",
         locality="local",
+        mode="team",
     )
     assert by_uid["local-paused-1"].session_address == (
         f"{kept_agent_uid('assistant', files)}:{uid('local-paused-1')}"

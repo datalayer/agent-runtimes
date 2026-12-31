@@ -158,7 +158,7 @@ def test_a_wrong_client_or_too_long_an_invite_is_refused_before_any_call(
 ) -> None:
     """A wrong client or too long an invite is refused before any call."""
     with pytest.raises(invites.InvitesRefused, match="client is one of"):
-        asyncio.run(invites.invite("tok", ADDRESS, client="cursor"))
+        asyncio.run(invites.invite("tok", ADDRESS, client="emacs"))
     with pytest.raises(invites.InvitesRefused, match="168 hours"):
         asyncio.run(invites.invite("tok", ADDRESS, client="codex", hours=500))
     assert ai_agents == []
@@ -972,7 +972,7 @@ def test_attach_goes_to_the_runtime_ai_agents_names_without_a_lookup(cli: Cli) -
 
 def test_attach_says_which_agent_it_is(cli: Cli) -> None:
     """No client said, or one nobody knows, is refused before anything is asked."""
-    for args in (("attach", ADDRESS), ("attach", ADDRESS, "--client", "cursor")):
+    for args in (("attach", ADDRESS), ("attach", ADDRESS, "--client", "emacs")):
         done = cli.run(*args)
         assert done.exit_code == 1 and "--client claude-code" in done.stderr
         assert cli.calls == [] and not cli.keys.exists()

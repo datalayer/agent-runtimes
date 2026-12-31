@@ -244,7 +244,7 @@ def resuming_words(resuming: str, paused: bool = False) -> tuple[str, str]:
 def session_card(row: Any, now: Any = None) -> list[tuple[str, str]]:
     """The session gone on with, once it is read, as the parts of one line and
     each part's weight (``title``, ``state``, ``detail``): its title, whether it
-    is open or paused, its age, its turns, its agent, where it runs.
+    is open or paused, its mode, its age, its turns, its agent, where it runs.
     """
     from agent_runtimes.agent.session_table import age
 
@@ -253,6 +253,10 @@ def session_card(row: Any, now: Any = None) -> list[tuple[str, str]]:
     state = str(getattr(row, "state", "") or "")
     if state:
         parts.append((state, "state"))
+    mode = str(getattr(row, "mode", "") or "")
+    if mode:
+        # What an invited agent reads there: said as the session is connected.
+        parts.append((f"{mode} mode", "detail"))
     old = age(str(getattr(row, "started_at", "") or ""), now)
     if old:
         parts.append((old, "detail"))

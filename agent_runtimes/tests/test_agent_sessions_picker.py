@@ -137,6 +137,7 @@ def _rows(files: Path) -> List[Paused]:
                     "agent_uid": uid("the-cloud-agent"),
                     "agentspec_uid": "agent:marketer",
                     "state": "paused",
+                    "mode": "team",
                     "agent": "default",
                     "name": "The autumn campaign",
                     "turns": 4,
@@ -148,6 +149,7 @@ def _rows(files: Path) -> List[Paused]:
                     "agentspec_uid": "app-1",
                     "deployment_uid": "dep-1",
                     "state": "open",
+                    "mode": "team",
                     "agent": "desk",
                     "name": "Hi",
                     "started_at": "2026-11-10T09:00:00+00:00",
@@ -204,7 +206,7 @@ def test_two_groups_every_state_and_a_filter(files: Path) -> None:
     # A row says its uid, state, name, turns, when and title.
     line = picker.row_line(groups["cloud"][0], NOW)
     assert line == (
-        f"{groups['cloud'][0].session_address}  paused  default  4 turns  3 hours ago  — The autumn campaign"
+        f"{groups['cloud'][0].session_address}  paused  team mode  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
@@ -253,7 +255,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Agent | Agent UID | Session UID | State | Turns | Age | Name |".split()
+        == "| # | Agent | Agent UID | Session UID | State | Mode | Turns | Age | Name |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.
@@ -606,6 +608,7 @@ def test_a_session_is_deleted_where_it_is_kept(
                     "session_uid": session_uid,
                     "agent_uid": uid("the-cloud-agent"),
                     "state": "paused",
+                    "mode": "team",
                 }
             },
         )

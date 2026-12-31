@@ -157,6 +157,7 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
         for part in (
             row.session_address,
             f"{row.state:<6}",
+            f"{row.mode} mode" if row.mode else "",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
@@ -469,6 +470,7 @@ def listing_json(rows: List[Paused], *, signed_in: bool) -> Dict[str, Any]:
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
             "name": row.name,
+            "mode": row.mode,
             "turns": row.turns,
             "started_at": row.started_at,
             "where": row.where,

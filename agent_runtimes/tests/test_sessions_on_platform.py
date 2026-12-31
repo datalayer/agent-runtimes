@@ -160,6 +160,7 @@ def test_a_persons_opening_is_posted_to_runtimes_with_what_the_operator_wants(
         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
         "opened_by": "ada",
         "purpose": "test",
+        "mode": "team",
     }
     assert platform.on_platform()
 
@@ -581,6 +582,7 @@ def test_a_principals_opening_is_posted_with_the_runtimes_proof_and_no_bearer(
         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
         "opened_by": "principal:principal-7",
         "purpose": "",
+        "mode": "team",
         "owner": {"principalUid": "principal-7"},
     }
 
@@ -762,6 +764,7 @@ def test_a_fork_is_opened_on_the_platform_like_any_session(
         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
         "opened_by": "ada",
         "purpose": "test" if held else "",
+        "mode": "team",
         "name": "A fork",
     }
 
