@@ -78,19 +78,18 @@ jobs:
         env:
           TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
           DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
-        # On every logical core of the runner (`-n auto` counts the physical ones,
-        # half of them), a module's tests kept together on one worker and in
-        # their order; the 40 slowest are listed to be looked at. What the part
-        # covered is kept, and read with the other part's by the job after.
-        run: |
-          COVERAGE_FILE=.coverage.part${{ matrix.part }} pytest $(.github/scripts/pytest-shard.sh ${{ matrix.part }} 2) -n logical --dist loadfile --durations=40 --cov=agent_runtimes --cov-report=
+        # Four pytest processes at once, each with its own share of the part's
+        # modules, in their order (.github/scripts/pytest-parts.sh); the 40
+        # slowest of each are listed to be looked at. What each covered is
+        # kept, and read with the others' by the job after.
+        run: .github/scripts/pytest-parts.sh ${{ matrix.part }} 2 4 --durations=40 --cov=agent_runtimes --cov-report=
 
       - name: Keep what this part covered
         if: matrix.python-version == '3.13'
         uses: actions/upload-artifact@v4
         with:
           name: py-coverage-${{ matrix.part }}
-          path: .coverage.part${{ matrix.part }}
+          path: .coverage.part${{ matrix.part }}.*
           include-hidden-files: true
           retention-days: 1
 

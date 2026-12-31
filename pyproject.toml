@@ -82,7 +82,7 @@ dependencies = [
     # 1.1.14: its bridge says the waits it holds open on the session's
     # socket (`contract.WAIT_FRAME`), and a post is checked first, then
     # admitted where it is kept (`Safeguard.check`).
-    "agent-teams[mentions]>=1.1.21,<2",
+    "agent-teams[mentions]>=1.1.22,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports
@@ -346,7 +346,9 @@ test = [
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
-    # The suite runs on every core, a module's tests on one worker (`-n logical --dist loadfile`; psutil counts the cores).
+    # A developer's own run on every core, a module's tests on one worker:
+    # `pytest -n logical --dist loadfile` (psutil counts the cores). CI deals
+    # the modules to pytest processes itself (.github/scripts/pytest-parts.sh).
     "pytest-xdist[psutil]>=3.8.0",
     "pytest_jupyter>=0.10.1",
     "pytest-tornasync",

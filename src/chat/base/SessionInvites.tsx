@@ -60,10 +60,7 @@ import {
   Notice,
 } from '@datalayer/primer-addons';
 import type { PresentPerson } from '../../portable/sessionPresence';
-import {
-  DEFAULT_SESSION_MODE,
-  type SessionMode,
-} from '../../portable/sessionInfo';
+import type { SessionMode } from '../../portable/sessionInfo';
 import { SessionModeLabel } from './SessionModeLabel';
 import {
   INVITE_CLIENTS,
@@ -128,6 +125,12 @@ export const SESSION_INVITE_WORDS = {
       'Paste it at the end of ~/.codex/config.toml, in place of an earlier datalayer_session block.',
     'VS Code (.vscode/mcp.json)':
       'Paste it in .vscode/mcp.json of your folder, then start the server from that file.',
+    'OpenCode (opencode.json)':
+      'Merge it into opencode.json of your folder, or ~/.config/opencode/opencode.json.',
+    'Cursor (~/.cursor/mcp.json)':
+      'Merge it into ~/.cursor/mcp.json, or .cursor/mcp.json of your folder.',
+    Command:
+      'No setup is known for this agent: add it as an MCP server over stdio that runs this command.',
   } as Record<string, string>,
   setupHint:
     'It starts `agent sessions attach` on a machine where `agent` is installed: the agent joins with a key made on that machine, once its person approved it.',
@@ -225,6 +228,26 @@ export function approveCommand(
 }
 
 /**
+ * The setups shown for an invite: its client's config first, then the
+ * others'. For another agent no config is made up: the command its MCP
+ * server runs, with the client the invite names.
+ */
+export function setupsOf(
+  invite: Pick<SessionInvite, 'session' | 'client'>,
+  program = 'agent',
+): InviteConfig[] {
+  if (invite.client === 'other') {
+    return [
+      {
+        title: 'Command',
+        text: `${program} sessions attach ${invite.session.toUpperCase()} --client other`,
+      },
+    ];
+  }
+  return inviteConfigs(invite.session, invite.client, program);
+}
+
+/**
  * The session's *Add an agent*: the form, the invite made with
  * its setup, and the open invites with Revoke. Drawn for whoever may share
  * the session.
@@ -235,14 +258,14 @@ export function SessionInvites({
   listed,
   present = [],
   program = 'agent',
-  mode = DEFAULT_SESSION_MODE,
+  mode,
 }: {
   ways: SessionInviteWays;
   /**
    * The session's mode, as the host already read it of the session: it says
    * what the invited agent reads.
    */
-  mode?: SessionMode;
+  mode: SessionMode;
   /** The session's other writers, whose own agent may be invited too. */
   writers?: readonly SessionWriter[];
   /** The invites' read, when the host started it already (as Share opened). */
@@ -300,9 +323,7 @@ export function SessionInvites({
     const state = inviteStateOf(one, now);
     return state === 'waiting' || state === 'attached';
   });
-  const configs = made
-    ? inviteConfigs(made.invite.session, made.invite.client, program)
-    : [];
+  const configs = made ? setupsOf(made.invite, program) : [];
   const approval = made ? approveCommand(made.invite, program) : '';
   const shown = configs[Math.min(shownConfig, configs.length - 1)];
 

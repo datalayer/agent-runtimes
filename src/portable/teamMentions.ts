@@ -11,6 +11,8 @@
  * @module portable/teamMentions
  */
 
+import { modeOf, type SessionMode } from './sessionInfo';
+
 /** The kind of an author that is an agent in another's session. */
 export const AGENT_AUTHOR_KIND = 'agent';
 
@@ -168,6 +170,8 @@ export interface SessionInvite {
   revoked: boolean;
   /** Into a session that ended: it stands no more, whatever else it says. */
   ended: boolean;
+  /** The session's mode: what the invited agent reads of it. */
+  mode: SessionMode;
 }
 
 /** An agent at work on a mention in a session, since when (ISO). */
@@ -221,7 +225,10 @@ export interface InviteConfig {
 /**
  * The paste-ready configs that start the bridge in an agent, the
  * invited client's first: the Claude Code command and its channel start, the
- * Codex `config.toml` block, the VS Code `mcp.json` entry. The twin of
+ * Codex `config.toml` block, the VS Code `mcp.json` entry, the OpenCode
+ * `opencode.json` entry (a local server under `mcp.servers`, its command and
+ * arguments in one list) and the Cursor `mcp.json` entry (under
+ * `mcpServers`). The twin of
  * `agent_teams.mentions.invites.client_configs`, word for word
  * (`team-invite-configs.json` holds both to it). They hold the session's
  * address and nothing secret: the agent joins with a key made on its
@@ -264,17 +271,48 @@ export function inviteConfigs(
     null,
     2,
   );
+  const opencode = JSON.stringify(
+    {
+      $schema: 'https://opencode.ai/config.json',
+      mcp: {
+        servers: {
+          [ATTACHED_SERVER_NAME]: {
+            type: 'local',
+            command: [program, ...argsOf('opencode')],
+          },
+        },
+      },
+    },
+    null,
+    2,
+  );
+  const cursor = JSON.stringify(
+    {
+      mcpServers: {
+        [ATTACHED_SERVER_NAME]: {
+          type: 'stdio',
+          command: program,
+          args: argsOf('cursor'),
+        },
+      },
+    },
+    null,
+    2,
+  );
   const configs: InviteConfig[] = [
     { title: 'Claude Code', text: claude },
     { title: 'Codex (config.toml)', text: codex },
     { title: 'VS Code (.vscode/mcp.json)', text: vscode },
+    { title: 'OpenCode (opencode.json)', text: opencode },
+    { title: 'Cursor (~/.cursor/mcp.json)', text: cursor },
   ];
-  const lead =
-    client === 'codex'
-      ? 'Codex (config.toml)'
-      : client === 'copilot'
-        ? 'VS Code (.vscode/mcp.json)'
-        : 'Claude Code';
+  const first: Record<string, string> = {
+    codex: 'Codex (config.toml)',
+    copilot: 'VS Code (.vscode/mcp.json)',
+    opencode: 'OpenCode (opencode.json)',
+    cursor: 'Cursor (~/.cursor/mcp.json)',
+  };
+  const lead = first[client] ?? 'Claude Code';
   return [
     ...configs.filter(one => one.title === lead),
     ...configs.filter(one => one.title !== lead),
@@ -324,6 +362,8 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
     expires: textOf(said.expires),
     revoked: said.revoked === true,
     ended: said.ended === true,
+    // Said by every invite: none is read as team mode.
+    mode: modeOf(said.mode),
   };
 }
 

@@ -56,6 +56,19 @@ describe('team mentions contract', () => {
         ).map(one => [one.title, one.text]),
       ).toEqual(expected);
     }
+    // Each agent a page offers a setup for leads with its own, under its own name.
+    expect(Object.keys(FIXTURE.configs)).toEqual([
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+    ]);
+    for (const client of ['codex', 'copilot', 'opencode', 'cursor']) {
+      const [lead] = inviteConfigs(FIXTURE.address, client, FIXTURE.program);
+      expect(lead.text).toContain(client);
+      expect(lead.text).not.toContain('claude-code');
+    }
     // The address and the client, and nothing secret.
     expect(JSON.stringify(FIXTURE.configs)).not.toMatch(/dlai_|token|key/i);
   });
@@ -75,11 +88,13 @@ describe('team mentions contract', () => {
       invited_by_uid: 'u',
       expires: '2030-01-01T00:00:00Z',
       revoked: false,
+      mode: 'session',
     });
     expect(invite).toMatchObject({
       uid: 'I1',
       client: 'codex',
       sponsor: { name: 'Ann' },
+      mode: 'session',
     });
     const now = Date.parse('2029-01-01T00:00:00Z');
     expect(inviteStateOf(invite!, now)).toBe('waiting');
@@ -89,7 +104,9 @@ describe('team mentions contract', () => {
     );
     expect(inviteStateOf({ ...invite!, revoked: true }, now)).toBe('revoked');
     expect(inviteStateOf({ ...invite!, ended: true }, now)).toBe('ended');
-    expect(sessionInviteOf({ uid: 'I3', ended: true })?.ended).toBe(true);
+    expect(
+      sessionInviteOf({ uid: 'I3', ended: true, mode: 'team' })?.ended,
+    ).toBe(true);
     // No machine approved yet, then the one its sponsor approved.
     expect(invite).toMatchObject({
       approved: false,
@@ -97,18 +114,24 @@ describe('team mentions contract', () => {
     });
     const approved = sessionInviteOf({
       uid: 'I4',
+      mode: 'team',
       approved: true,
       key: { fingerprint: 'kLmN', label: 'ann-laptop', d: 'never read' },
     });
     expect(approved?.approved).toBe(true);
     expect(approved?.key).toEqual({ fingerprint: 'kLmN', label: 'ann-laptop' });
     expect(sessionInviteOf({})).toBeNull();
-    expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
-      'cursor',
+    // An invite says its session's mode: one that says none is refused, not read as team.
+    expect(() => sessionInviteOf({ uid: 'I5' })).toThrow('says none');
+    expect(() => sessionInviteOf({ uid: 'I5', mode: 'solo' })).toThrow(
+      'one of team, session',
     );
-    expect(sessionInviteOf({ uid: 'I2', client: 'emacs' })?.client).toBe(
-      'other',
-    );
+    expect(
+      sessionInviteOf({ uid: 'I2', client: 'cursor', mode: 'team' })?.client,
+    ).toBe('cursor');
+    expect(
+      sessionInviteOf({ uid: 'I2', client: 'emacs', mode: 'team' })?.client,
+    ).toBe('other');
   });
 
   it('names what an invite is made for: the native agents, then another', () => {
