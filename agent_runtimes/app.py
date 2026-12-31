@@ -615,6 +615,17 @@ async def _create_and_register_cli_agent(
             agent_id,
         )
 
+    # Its sessions, as any agent the runtime makes: under the ULID its
+    # agentspec keeps on this machine, or a new one on a cloud runtime. The
+    # agent's conversations are sessions (`agent`, `agent --prompt`), and an
+    # agent made without them is refused every one.
+    from .sessions import new_sessions
+
+    agent_kwargs["capabilities"] = [
+        *(agent_kwargs.get("capabilities") or []),
+        new_sessions(agent_id, str(getattr(agent_spec, "id", "") or agent_id)),
+    ]
+
     # Credentials are never shown to the model: last, so it
     # wraps every tool call innermost and reads every request last.
     # A content filter that leaves the model silent is answered with a
