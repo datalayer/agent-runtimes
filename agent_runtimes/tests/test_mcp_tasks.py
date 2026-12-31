@@ -148,6 +148,15 @@ class TestAsking:
         will understand it rather than read it as the tool's output."""
         assert client_extensions() == {TASKS_EXTENSION: {}}
 
+    def test_the_extension_is_named_as_the_reactor_s_mcp_server_serves_it(self):
+        """One id, the server's own: a client that declared another would be
+        answered the plain call, as one that declared nothing."""
+        from reactor_mcp_server.extensions import tasks as served
+
+        assert TASKS_EXTENSION is served.TASKS_EXTENSION
+        assert TASKS_EXTENSION == "io.modelcontextprotocol/tasks"
+        assert list(client_extensions()) == ["io.modelcontextprotocol/tasks"]
+
 
 # ---------------------------------------------------------------------------
 # Waiting

@@ -74,8 +74,10 @@ jobs:
         env:
           TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
           DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
+        # On every core of the runner, a module's tests kept together on one
+        # worker and in their order; the 40 slowest are listed to be looked at.
         run: |
-          pytest agent_runtimes/tests/ --cov=agent_runtimes --cov-report term-missing
+          pytest agent_runtimes/tests/ -n auto --dist loadfile --durations=40 --cov=agent_runtimes --cov-report term-missing
 
       - name: Validate Personal Agent Protocol examples
         run: python scripts/validate_poppy_examples.py
