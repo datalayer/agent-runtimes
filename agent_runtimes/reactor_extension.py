@@ -50,7 +50,7 @@ manifest = PluginManifest(
 #: that cannot load — a missing optional dependency, a broken provider — must
 #: cost the host a warning, not the whole command line. A group under a name
 #: the host has already (`mcp`, `works`) joins it, the host's own commands
-#: kept. `commands.agents` is not a group: it is the `agents` program.
+#: kept.
 __all__ = ["COMMAND_GROUPS", "plugin", "register_agent_cli_plugins"]
 
 #: The entry-point group the `agent` CLI reads for commands other

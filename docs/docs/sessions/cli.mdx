@@ -758,7 +758,7 @@ $ agent -a marketer
 > /pause
 Paused 01M8TC…:01M8TD… (marketer, 1 turn, local): its conversation is kept.
 Its memory was given 2 messages of the conversation.
-Resume it: `agents` lists it; or `agent --resume 01M8TC…:01M8TD…`; or `agent --local -a marketer`, then `/resume 01M8TC…:01M8TD…`.
+Resume it: `agent --resume` lists it; or `agent --resume 01M8TC…:01M8TD…`; or `agent --local -a marketer`, then `/resume 01M8TC…:01M8TD…`.
 $ agent -a marketer
 > /resume 01M8TC…:01M8TD…
 Resumed 01M8TC…:01M8TD… (marketer, local): 1 turn replayed. Your next message goes on with it; /pause, /swap and the /sessions family act on it.
@@ -771,15 +771,14 @@ ends with the commands to open a new session on the agent, go on with this
 one, or pause the agent (`agent runtimes pause <uid>`), which pauses every
 session on it; a paused agent is billed nothing. `agent --connect <address>`
 (open) or `agent --resume <address>` (paused), or the session picked in
-`agents`, goes on with the session on its runtime, or launches one when none
+`agent --resume` alone, goes on with the session on its runtime, or launches one when none
 runs it.
 
-## `agents`: join a session, or start one
+## `agent --resume`: join a session, or start one
 
-`agents` is a program of its own, installed with `agent`. It opens the
-screen `agent --resume` opens — the same groups, the same sentences under
-their names, the same table, filter and keys — with its **launch rows**
-first, above the sessions: *Start a new session on Datalayer* with your
+`agent --resume` alone opens the sessions picker: your sessions in two
+groups, *On this machine* and *On Datalayer*, each a table with a filter and
+keys, with its **launch rows** first, above the sessions: *Start a new session on Datalayer* with your
 default agentspec (`agent specs get-default`), highlighted, and *Start a new
 session on this machine*. Signed out, Datalayer is not offered.
 
@@ -796,8 +795,8 @@ session on this machine*. Signed out, Datalayer is not offered.
   (fork, export, delete, start over). **Esc** or **Ctrl-C** leaves.
 - With no session listed, the highlighted launch row starts at once. If
   Datalayer cannot be asked, one line says so and the screen lists the
-  sessions of this machine. Piped, or with `--json`, the two groups are
-  printed and nothing starts.
+  sessions of this machine. Piped, the two groups are
+  printed and nothing starts (`agent sessions ls --json` prints them as JSON).
 
 ## `agent plugins`
 

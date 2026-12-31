@@ -270,7 +270,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     assert said == [
         f"Paused {address} ({SPEC}, 2 turns, local): its conversation is kept.",
         "Its memory was given 4 messages of the conversation.",
-        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"Resume it: `agent --resume` lists it; or `agent --resume {address}`; "
         f"or `agent --local -a {SPEC}`, then `/resume {address}`.",
     ]
     # The prompt ends; nothing is left running on this machine.
@@ -335,7 +335,7 @@ def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
     address = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
     said = _run(pause, tux)
     assert said[-2] == (
-        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"Resume it: `agent --resume` lists it; or `agent --resume {address}`; "
         f"or `agent -a {SPEC}`, then `/resume {address}`."
     )
     # Kept by the platform while it is paused: where it is on the web.

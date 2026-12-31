@@ -295,19 +295,21 @@ class TestAgentSession:
 
 
 class TestPrograms:
-    """`agents` is a program of its own; the runtime CRUD group is `agent runtimes`."""
+    """There is no `agents` program; the runtime CRUD group is `agent runtimes`."""
 
-    def test_agents_is_a_program_and_agent_agents_is_gone(self) -> None:
+    def test_the_agents_program_and_agent_agents_are_gone(self) -> None:
         import tomllib
         from pathlib import Path
 
         from typer.testing import CliRunner
 
+        from agent_runtimes import main
         from agent_runtimes.__main__ import app
 
         pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
         scripts = tomllib.loads(pyproject.read_text())["project"]["scripts"]
-        assert scripts["agents"] == "agent_runtimes.main:agents"
+        assert "agents" not in scripts
+        assert not hasattr(main, "agents")
         runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
         runtimes = runner.invoke(app, ["runtimes", "--help"])
         assert runtimes.exit_code == 0
@@ -327,23 +329,6 @@ class TestPrograms:
         assert "--transport" in connect.output
         # `agent` is the chat: no `agent chat`, nor an alias of it.
         assert runner.invoke(app, ["chat", "--help"]).exit_code != 0
-
-    def test_the_agents_entry_runs_the_picker(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import sys
-
-        from agent_runtimes import main
-        from agent_runtimes.commands import agents
-
-        called: list = []
-        monkeypatch.setattr(
-            agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
-        )
-        monkeypatch.setattr(sys, "argv", ["agents", "--json"])
-        with pytest.raises(SystemExit) as done:
-            main.agents()
-        assert done.value.code == 0 and called == [(True, False)]
 
     def test_the_datalayer_cli_carries_the_runtimes_group(self) -> None:
         from agent_runtimes.reactor_extension import COMMAND_GROUPS

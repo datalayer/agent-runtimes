@@ -659,6 +659,32 @@ def always_on_says(always_on: bool, spend_limit: Any, record: Any) -> str:
     return said
 
 
+def spent_says(now_on: Mapping[str, Any]) -> str:
+    """What `agent get` says an always-on agent spent today.
+
+    Parameters
+    ----------
+    now_on : dict
+        What ai-agents answers of an always-on deployment: ``spent_today``
+        (credits) and ``spend_counted_from`` (seconds; the moment its owner
+        lowered its limit today, ``None`` otherwise).
+
+    Returns
+    -------
+    str
+        ``12.34 credits``, or ``2.10 credits since 14:05 UTC`` when its spend
+        counts from a moment of the day.
+    """
+    from datetime import datetime, timezone
+
+    said = f"{float(now_on.get('spent_today') or 0.0):.2f} credits"
+    since = now_on.get("spend_counted_from")
+    if since:
+        at = datetime.fromtimestamp(float(since), tz=timezone.utc)
+        said += f" since {at:%H:%M} UTC"
+    return said
+
+
 def get_agent_command(
     agent: str = typer.Argument(
         ..., help="The agent: its uid, its slug, or its address."
@@ -681,10 +707,16 @@ def get_agent_command(
         hosted = _hosted_by(client)
         view, deployment = _found(hosted, agent)
         people = read_people(hosted.http, client.urls.iam_url)
+        deployed = deployment or {}
+        # What it spent today is read for an always-on agent of the caller's alone: one call.
+        now_on = (
+            hosted.always_on(str(deployed["uid"]))
+            if deployed.get("always_on") and view.get("access") in (None, "", "owner")
+            else {}
+        )
     except (DeployRefused, HostedRefused, httpx.HTTPError, ValueError) as refused:
         _refuse(refused)
         return
-    deployed = deployment or {}
     row = {
         **row_of(view, deployment, people),
         "deployment_uid": str(deployed.get("uid") or ""),
@@ -696,6 +728,8 @@ def get_agent_command(
             (deployed.get("always_on_record") or {}).get("state") or ""
         ),
         "always_on_why": str((deployed.get("always_on_record") or {}).get("why") or ""),
+        "spent_today": now_on.get("spent_today"),
+        "spend_counted_from": now_on.get("spend_counted_from"),
         "addresses": addresses_of(deployed["slug"])
         if deployed.get("addresses")
         else {},
@@ -724,6 +758,7 @@ def get_agent_command(
                     deployed.get("always_on_record"),
                 ),
             ),
+            *([("Spent today", spent_says(now_on))] if now_on else []),
             ("Page", _address(row["slug"], False)),
             *((kind, url) for kind, url in row["addresses"].items()),
         ]

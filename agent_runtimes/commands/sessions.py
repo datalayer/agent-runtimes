@@ -3,12 +3,11 @@
 
 """Sessions: `agent sessions …`.
 
-With nothing else, `agent sessions` is the picker of `agents`
-(`agent_runtimes.commands.agents.pick_or_start`): your sessions in two
-groups, **On this machine** and **On Datalayer**, one to choose and resume
-where it lives, export, delete, fork or start over
-(`agent_runtimes.agent.picker`), or a new session to start; without a
-terminal, or with `--json`, the same two groups printed.
+With nothing else, `agent sessions` is `agent sessions ls`. `agent --resume`
+alone is the picker (`pick_or_start`): your sessions in two groups, **On
+this machine** and **On Datalayer**, one to choose and resume where it
+lives, export, delete, fork or start over (`agent_runtimes.agent.picker`),
+or a new session to start; without a terminal, the same two groups printed.
 
 A session is addressed ``<AGENT_ULID>:<SESSION_ULID>``. One on this machine
 is in the files of its agent (`LocalPlace`), acted on here with no runtime;
@@ -42,7 +41,17 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import typer
 from rich.console import Console
@@ -2022,7 +2031,7 @@ def start_over_command(row: Any) -> List[str]:
 
 
 def agent_program() -> str:
-    """The `agent` program: beside the one running (`agents`, `agent`,
+    """The `agent` program: beside the one running (`agent`, `a`,
     `agent-runtimes` are installed together), else the one on the PATH.
     """
     import shutil
@@ -2213,6 +2222,40 @@ def run_picker(
             said = str(refused)
 
 
+def pick_or_start(
+    as_json: bool = False,
+    everything: bool = False,
+    run: Optional[Callable[[List[str]], Any]] = None,
+) -> None:
+    """The picker of `agent --resume` alone: a session to join, or a new one to start.
+
+    In a terminal, the launch rows come first (`start_choices`): on
+    Datalayer with the default agentspec, highlighted, then on this machine;
+    signed out, this machine's only. What is chosen goes on as `agent`
+    (``run``, by default this process becoming it): ``--connect <address>``
+    for an open session, ``--resume <address>`` for a paused one, nothing
+    for a new one on Datalayer, ``--local`` for one here. With no session
+    listed, the highlighted launch row starts at once.
+    Without a terminal, or ``as_json``, the sessions are printed, nothing
+    started.
+    """
+    from agent_runtimes.agent.launch import LOCAL, interactive, start_choices
+
+    go_on = run or _run_loop
+    if as_json or not interactive():
+        run_picker(as_json, everything)
+        return
+    launch, highlighted = start_choices(cloud_offered=bool(_token()))
+    chosen = run_picker(as_json, everything, launch=launch, highlighted=highlighted)
+    if chosen is None:
+        return
+    picked, session = chosen
+    if session is not None:
+        go_on(resume_command(session))
+        return
+    go_on(["--local"] if picked == LOCAL else [])
+
+
 @app.callback()
 def sessions(
     ctx: typer.Context,
@@ -2222,7 +2265,7 @@ def sessions(
 ) -> None:
     """Your sessions. With nothing else: `agent sessions ls` (the user, 5 December 2026).
 
-    The picker is `agent --resume` alone, or `agents`. The verbs below act
+    The picker is `agent --resume` alone. The verbs below act
     on a session by its address.
     """
     if ctx.invoked_subcommand is None:

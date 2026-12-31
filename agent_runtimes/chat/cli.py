@@ -1222,11 +1222,11 @@ def _session_named(
         ON_THIS_MACHINE,
     )
     from agent_runtimes.agent.picker import why_not
-    from agent_runtimes.commands.agents import pick_or_start
     from agent_runtimes.commands.sessions import (
         SessionsRefused,
         _token,
         every_session,
+        pick_or_start,
         sessions_named,
     )
 
@@ -2096,7 +2096,7 @@ def main_callback(
         agent -a assistant -o json --prompt "List the open invoices"  # One JSON object per turn
 
     The agent runs on Datalayer unless --local says this machine; nothing is
-    asked. `agents` lists your sessions to go on with one.
+    asked. `agent --resume` alone lists your sessions to go on with one.
     """
     # If a subcommand was invoked, don't run the default behavior
     if ctx.invoked_subcommand is not None:
@@ -2284,7 +2284,7 @@ def main_callback(
 
     # Where it runs: on Datalayer with the default agentspec, unless
     # --local says this machine, where the agentspec is picked from the list
-    # this machine's keys allow. The sessions to go on with are `agents`'.
+    # this machine's keys allow. The sessions to go on with are `agent --resume`'s.
     from agent_runtimes.agent.launch import CLOUD, CLOUD_AGENT_NAME
 
     resume_uid: Optional[str] = None
