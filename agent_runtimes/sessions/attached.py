@@ -868,10 +868,10 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         (`Safeguard.admit`): nobody in the session is told.
     """
     from agent_teams.mentions.envelope import quoted_post
-    from agent_teams.mentions.relay import posting_lock, turns_over
 
     from agent_runtimes.agents.sessions import _new_id
     from agent_runtimes.sessions.authors import posting_as
+    from agent_runtimes.sessions.team_sends import posting_lock, turns_over
 
     if not posts_in(caller, live.address):
         raise AttachedRefused(403, NOT_ITS_SESSION)

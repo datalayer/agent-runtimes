@@ -332,7 +332,7 @@ def test_a_deadline_that_passes_while_the_answer_is_saved_ends_nothing(
 def test_a_deadline_that_passes_while_a_post_waits_its_turn_refuses_it(
     live: Live, clock: Clock
 ) -> None:
-    from agent_teams.mentions.relay import posting_lock
+    from agent_runtimes.sessions.team_sends import posting_lock
 
     async def run() -> None:
         caller = _attached(live.address)

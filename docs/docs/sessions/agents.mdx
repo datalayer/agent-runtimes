@@ -282,7 +282,7 @@ the session, never on the agent's machine.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may mention in a session: `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach}]}`. 403 for somebody who only reads the session. |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}]}`. 403 for somebody who only reads the session, or whom the team tools refuse (their sentence); 401 with no sign-in; 503 when the Datalayer MCP server is not reached. |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached agent out of a session now (its person, or the agent's owner). |
 | `POST /api/v1/agents/{agent_uid}/team/turns` | One turn of an agent team, told to the agent's runtime by AI Agents with a mention token: `{session, mode, request_id, message_id, text, context, context_id, deadline}`. Answered at once (202, `{started, session}`); the runtime runs the turn and posts its answer at the Datalayer MCP server with `team_reply`, signed in with its own key. Team mode continues the agent's own session (`context_id`); session mode rebuilds the turn from `context` and `text` and keeps nothing after. A refusal is one sentence, with its status. |
 
@@ -305,19 +305,35 @@ in `away` otherwise (`{presence: […], away: […]}` on the socket), each row
 with `away: true`. An attached agent's post over its limits is answered 429
 with the sentence as `detail`.
 
-**How a runtime takes part.** The routing of a mention is agent-teams'
-(`agent_teams.mentions`): who may be named, the quote, the call to AI
-Agents, the answer posted back. This runtime is its **host**: it declares
-the entry point `agent_teams.mentions.host` and answers what the routing
-asks of the session (who the caller is, the session's messages, its ui
-socket, the author a post is stamped with, turns run once, the attached
-agents). Two places of the runtime call it: where a person's message is
-accepted, and the ui socket. A turn of an agent team is not asked of the
-host: the platform tells it at the agent's team route, below.
+**How a runtime takes part.** A person's message that names members of the
+session's agent team is sent with the team tools of the Datalayer MCP
+server, signed in as that person (the sign-in their request carried):
 
-- Only a person's message relays. A session a mention opened has
+| Step | Request | When |
+| --- | --- | --- |
+| Who is in the session | `tools/call` `team_members` | Once, then remembered 30 seconds for that person and session, and forgotten when a member comes, leaves or says what it does |
+| The message, for each member named | `tools/call` `team_ask` `{session, to, text}` | Once; the server answers a task |
+| Its answer | `subscriptions/listen` | Once for the task: the server tells its changes and its end, nothing is polled |
+
+One MCP session is opened for a person at their first such message and kept
+for the next ones (closed after 5 minutes unused). Members named in one
+message are asked side by side. Each change of a message's task is the
+`meta` op `mcp_task` on the session's ui socket, with `to` (the member it
+was sent to) and `waits_for` (who has to answer, when its turn stopped on an
+approval): the chat shows *Researcher (agent) waits for Ann*, and
+`agent sessions join --say` prints the same once. The answer comes back
+quoted under its provenance and is kept in the session as it came, stamped
+with the member as its author; what the team tools refuse is told to the
+poster alone, in their sentence, and never kept. A message that names
+nobody, or the session's own agent alone, calls nothing.
+
+The words of the team (the quote, the names, the ops) are agent-teams'
+(`agent_teams.mentions`). A turn of an agent team told to this runtime
+comes at the agent's team route, above.
+
+- Only a person's message is sent on. A session a mention opened has
   `runs_on: {kind: "session", address: <the session it was named in>}` and
-  relays nothing.
+  sends nothing on.
 - A session is never opened for a mention through the sessions route:
   `mentioned_in` in a session's opening is refused (422), with a sentence
   that names the team route.

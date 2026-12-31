@@ -362,7 +362,16 @@ class McpServerUnreachable(RuntimeError):
 TASK_OP = "mcp_task"
 
 
-def task_told(conversation: str, server: str, handle: Any) -> None:
+def _waits_for(handle: Any) -> str:
+    """Who a task waits for: while it asks (``input_required``), and while it
+    works on a message whose member's turn stopped on somebody (the server
+    says ``waits for <who>`` of a task that is still ``working``)."""
+    if handle.is_terminal:
+        return ""
+    return handle.waits_for or ""
+
+
+def task_told(conversation: str, server: str, handle: Any, *, to: str = "") -> None:
     """
     Tell a conversation's page that a task one of its tool calls became changed.
 
@@ -382,6 +391,9 @@ def task_told(conversation: str, server: str, handle: Any) -> None:
         The id of the toolset the tool is of.
     handle : TaskHandle
         The task, as the server last said it.
+    to : str
+        The member of an agent team the task is a message to (its uid), said
+        in the op as ``to``: a page says who waits; ``""`` for any other task.
     """
     if not conversation:
         return
@@ -399,7 +411,8 @@ def task_told(conversation: str, server: str, handle: Any) -> None:
                 "server": server,
                 "status": handle.status,
                 "message": handle.status_message or "",
-                "waits_for": (handle.waits_for or "") if handle.needs_input else "",
+                "waits_for": _waits_for(handle),
+                **({"to": to} if to else {}),
             }
         }
         live.show_op(

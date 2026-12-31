@@ -180,6 +180,11 @@ def tell(
     from reactor.ui import MetaOp  # noqa: PLC0415
 
     address = str(data.get("session") or "").strip().upper()
+    if MEMBERS in changes:
+        # Who may be named there is read again by the next message or menu.
+        from agent_runtimes.sessions.team_sends import forget_members  # noqa: PLC0415
+
+        forget_members(address)
     told = 0
     for live in held():
         if address and not _is_of(live, address):

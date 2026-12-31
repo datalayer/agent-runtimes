@@ -1286,9 +1286,34 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
     return heard, ready
 
 
-#: How long `agent sessions join --say` hears nothing of a named agent before
-#: it reads, at the MCP server, whether its turn waits for a person.
-WAITS_CHECK_S = 10.0
+def _waits_line(body: Any, followed: Any) -> Tuple[str, str]:
+    """Who a named agent's turn waits for, as the session's socket tells it.
+
+    A message sent to a member is a task of the MCP server (``team_ask``),
+    told on the session's socket as it changes (the ``mcp_task`` op, with
+    the member it was sent ``to``): one that waits for somebody says who.
+
+    Returns
+    -------
+    tuple of str
+        The member's uid and the line to print; two empty strings for a body
+        that says no such thing of an agent still waited for.
+    """
+    task = body.get("mcp_task") if isinstance(body, Mapping) else None
+    if not isinstance(task, Mapping):
+        return "", ""
+    uid = str(task.get("to") or "").upper()
+    waits_for = " ".join(str(task.get("waits_for") or "").split())
+    if uid not in followed.waited or not (
+        waits_for or task.get("status") == "input_required"
+    ):
+        return "", ""
+    from agent_runtimes.commands.session_board import task_line
+
+    return uid, task_line(
+        {"task": "input_required", "waits_for": waits_for},
+        f"@{followed.waited[uid]}",
+    )
 
 
 def await_mentions(
@@ -1298,9 +1323,6 @@ def await_mentions(
     *,
     quiet_s: float = MENTION_QUIET_S,
     limit_s: Optional[float] = None,
-    requests: Sequence[Mapping[str, Any]] = (),
-    statuses: Any = None,
-    check_s: float = WAITS_CHECK_S,
 ) -> None:
     """Print what becomes of the agents a posted message names, until each
     answered or was refused (`sessions.said.MentionsFollowed`): an agent at
@@ -1309,14 +1331,10 @@ def await_mentions(
     none at work, is said on standard error; nothing waits past a mention's
     deadline.
 
-    ``requests`` are the messages the post sent to those agents, as the MCP
-    server named them (``{request_id, to}``). With them, a turn that stopped
-    on an approval is not waited for silently: after ``check_s`` of quiet,
-    and every ``check_s`` after, their state is read at the MCP server
-    (``statuses(address, requests)``, `session_board.request_statuses`: one
-    MCP session, one call per message still waited for, three at most), and
-    one whose task is ``input_required`` is said once, with who has to
-    answer. Without them nothing is read.
+    A turn that stopped on an approval is not waited for silently: the
+    message's task, told on the same socket, says who has to answer
+    (`_waits_line`), printed once for each agent. Nothing is read at the MCP
+    server for it.
     """
     import queue
     import time
@@ -1324,41 +1342,15 @@ def await_mentions(
     from agent_teams.mentions.contract import MENTION_DEADLINE_S
 
     limit = float(MENTION_DEADLINE_S if limit_s is None else limit_s)
-    started = last = checked = time.monotonic()
+    started = last = time.monotonic()
     # The agents whose turn was said to wait for a person: said once each.
     waiting: Dict[str, str] = {}
-
-    def check() -> None:
-        still = [
-            request
-            for request in requests
-            if str(request.get("to") or "").upper() in followed.waited
-            and str(request.get("to") or "").upper() not in waiting
-        ]
-        if not still:
-            return
-        from agent_runtimes.commands.session_board import request_statuses, task_line
-
-        try:
-            read = (statuses or request_statuses)(address, still)
-        except SessionsRefused:
-            # What the session's socket tells is still printed: nothing is said of this read.
-            return
-        for request, status in zip(still, read):
-            if status.get("task") != "input_required":
-                continue
-            uid = str(request.get("to") or "").upper()
-            waiting[uid] = task_line(status, f"@{followed.waited.get(uid, uid)}")
-            console.print(waiting[uid], markup=False, highlight=False)
 
     while not followed.settled:
         try:
             body = heard.get(timeout=0.2)
         except queue.Empty:
             now = time.monotonic()
-            if requests and now - max(last, checked) > check_s:
-                check()
-                checked = time.monotonic()
             if now - started > limit or (
                 not followed.working
                 and now - last > quiet_s
@@ -1369,6 +1361,11 @@ def await_mentions(
         if isinstance(body, Exception):
             errors.print(str(body), markup=False, highlight=False)
             break
+        uid, waits = _waits_line(body, followed)
+        if uid and uid not in waiting:
+            waiting[uid] = waits
+            last = time.monotonic()
+            console.print(waits, markup=False, highlight=False)
         line, quiet = followed.heard(body)
         if line:
             last = time.monotonic()
@@ -3010,16 +3007,7 @@ def join(
             from agent_runtimes.sessions.said import MentionsFollowed, uid_of_token
 
             await_mentions(
-                heard,
-                MentionsFollowed(mentioned, uid_of_token(token)),
-                address,
-                # The messages the post sent to the agents it names, when its
-                # answer says them: a turn that waits for a person is said.
-                requests=[
-                    request
-                    for request in answered.get("requests") or []
-                    if isinstance(request, Mapping)
-                ],
+                heard, MentionsFollowed(mentioned, uid_of_token(token)), address
             )
         elif away and heard is not None:
             from agent_runtimes.sessions.said import uid_of_token

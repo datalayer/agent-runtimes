@@ -7,8 +7,12 @@ platform tells an agent one turn of an agent team.
 ``GET {api_prefix}/agents/{agent_uid}/sessions/{session_uid}/mentionable``
 answers ``{"agents": [Mentionable, …]}`` to anybody who may post in the
 session: its person, the agent's owner who joined it, somebody it is shared
-with to write in. Somebody it is shared with to read is told why they
-mention nobody (403); anybody else is not told the session exists (404).
+with to write in. The agents are the session's members the caller may
+message, read with the caller's own sign-in from the team tools
+(``team_members``): each says whether it is present and what it is doing.
+Whoever the team tools refuse is told why in their sentence (403), a caller
+with no sign-in 401, a server not reached 503; anybody else is not told the
+session exists (404).
 
 ``POST {api_prefix}/agents/{agent_uid}/team/turns``: one turn of an agent
 team, told by ai-agents with a mention token (202). The runtime runs it and
@@ -41,19 +45,23 @@ router = APIRouter(prefix="/agents", tags=["mentions"])
 async def session_mentionable(
     agent_uid: str, session_uid: str, request: Request
 ) -> Dict[str, Any]:
-    """The agents the caller may mention in a session they may post in
-    (`agent_teams.mentions.mentionable.mentionable_for`), at most `MENTIONABLE_ROWS`.
+    """The agents the caller may name in a session they may post in: its
+    members, as the team tools say them to the caller
+    (`agent_runtimes.sessions.team_sends.mentionable`: ``team_members`` at
+    the Datalayer MCP server, with the caller's own sign-in, remembered half
+    a minute), at most `MENTIONABLE_ROWS`.
     """
-    from agent_teams.mentions.mentionable import NotListed, mentionable_for
+    from agent_teams.mentions.contract import MENTIONABLE_ROWS
 
     from agent_runtimes.routes.agentspecs import _held_by
+    from agent_runtimes.sessions.team_sends import TeamNotRead, mentionable
 
     live, _, caller = await _held_by(agent_uid, session_uid, request, shared=True)
     try:
-        agents = await mentionable_for(live, caller)
-    except NotListed as unread:
+        agents = await mentionable(live, caller)
+    except TeamNotRead as unread:
         raise HTTPException(status_code=unread.status, detail=unread.reason) from None
-    return {"agents": agents}
+    return {"agents": agents[:MENTIONABLE_ROWS]}
 
 
 @router.post(TURNS_PATH.removeprefix("/agents"), status_code=202)

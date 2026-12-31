@@ -112,8 +112,9 @@ What the runtime asks of the server for one such call:
 While the stream tells, nothing is polled. Each change of a task reaches the
 chat as one `meta` op on the session's ui socket, `mcp_task` (id
 `mcp_task:<task id>`): the task, its `status` (`working`, `input_required`,
-`completed`, `failed`, `cancelled`), what the server says of it, and who it
-waits for.
+`completed`, `failed`, `cancelled`), what the server says of it, who it
+waits for (`waits_for`), and, for a message sent to a member of the
+session's agent team, the member it was sent to (`to`).
 
 From Python, on any server that speaks the extension:
 

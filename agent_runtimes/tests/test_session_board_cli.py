@@ -345,52 +345,50 @@ class Followed:
         return None, False
 
 
+def _task(status: str, waits_for: str, to: str = RESEARCHER) -> Dict[str, Any]:
+    """A message's task, as the session's socket tells it (``mcp_task``)."""
+    return {
+        "mcp_task": {
+            "task_id": "t1",
+            "server": "datalayer-teams",
+            "status": status,
+            "message": f"waits for {waits_for}" if waits_for else "",
+            "waits_for": waits_for,
+            "to": to,
+        }
+    }
+
+
 def test_join_says_once_that_a_named_agent_waits_for_a_person(
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    asked: List[Any] = []
+    def statuses(*_: Any, **__: Any) -> Any:
+        raise AssertionError("nothing is read at the MCP server while following")
 
-    def statuses(address: str, requests: Any) -> List[Dict[str, Any]]:
-        asked.append((address, [dict(request) for request in requests]))
-        return [
-            {
-                "request_id": "r1",
-                "state": "read",
-                "task": "input_required",
-                "waits_for": "Ann",
-            }
-        ]
-
-    sessions.await_mentions(
-        queue.Queue(),
-        Followed(),
-        ADDRESS,
-        limit_s=0.9,
-        requests=[{"request_id": "r1", "to": RESEARCHER}],
-        statuses=statuses,
-        check_s=0.2,
-    )
+    monkeypatch.setattr(session_board, "request_statuses", statuses)
+    heard: Any = queue.Queue()
+    # Told as the task changes: at work, waiting (twice), and another agent's.
+    heard.put(_task("working", ""))
+    heard.put(_task("working", "Ann"))
+    heard.put(_task("input_required", "Ann"))
+    heard.put(_task("input_required", "Bob", to="01MSOMEBODYELSE00000000000"))
+    sessions.await_mentions(heard, Followed(), ADDRESS, limit_s=0.9)
     said = capsys.readouterr()
-    # Read once: an agent said to wait is not asked about again.
-    assert asked == [(ADDRESS, [{"request_id": "r1", "to": RESEARCHER}])]
     assert (
         said.out.count(
             "@researcher waits for Ann to answer an approval (input_required)"
         )
         == 1
     )
+    assert "Bob" not in said.out
     assert "No word of @researcher" not in said.err
 
 
-def test_join_reads_nothing_at_the_mcp_server_without_requests(
+def test_join_says_no_word_of_an_agent_nothing_is_heard_of(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    def statuses(address: str, requests: Any) -> List[Dict[str, Any]]:
-        raise AssertionError("nothing is read when the post named no request")
-
     followed = Followed()
     followed.working = set()
-    sessions.await_mentions(
-        queue.Queue(), followed, ADDRESS, quiet_s=0.3, statuses=statuses, check_s=0.1
-    )
+    sessions.await_mentions(queue.Queue(), followed, ADDRESS, quiet_s=0.3)
     assert "No word of @researcher yet" in capsys.readouterr().err
