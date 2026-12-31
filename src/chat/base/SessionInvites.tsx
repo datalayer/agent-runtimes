@@ -70,6 +70,7 @@ import {
   attachedClientSaid,
   inviteConfigs,
   inviteStateOf,
+  type InviteConfig,
   type InviteState,
   type SessionInvite,
 } from '../../portable/teamMentions';

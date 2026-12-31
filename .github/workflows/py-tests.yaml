@@ -39,11 +39,11 @@ jobs:
       # A Python that fails says so by itself: the others run to their end.
       fail-fast: false
       # In parallel; on a pull request the oldest and the newest Python, on
-      # main all three. Each in two parts, every other test module in each
+      # main all three. Each in three parts, every third test module in each
       # (.github/scripts/pytest-shard.sh): a part is a job of its own.
       matrix:
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.13"]') || fromJSON('["3.11", "3.12", "3.13"]') }}
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
 
       # The repository first: the system packages are installed by its script,
@@ -80,9 +80,11 @@ jobs:
           DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
         # Four pytest processes at once, each with its own share of the part's
         # modules, in their order (.github/scripts/pytest-parts.sh); the 40
-        # slowest of each are listed to be looked at. What each covered is
-        # kept, and read with the others' by the job after.
-        run: .github/scripts/pytest-parts.sh ${{ matrix.part }} 2 4 --durations=40 --cov=agent_runtimes --cov-report=
+        # slowest of each are listed to be looked at. Coverage is measured on
+        # the newest Python alone, where it costs little (the older ones trace
+        # every line, half as long again for the same report): what each
+        # process covered is kept, and read with the others' by the job after.
+        run: .github/scripts/pytest-parts.sh ${{ matrix.part }} 3 4 --durations=40 ${{ matrix.python-version == '3.13' && '--cov=agent_runtimes --cov-report=' || '' }}
 
       - name: Keep what this part covered
         if: matrix.python-version == '3.13'
