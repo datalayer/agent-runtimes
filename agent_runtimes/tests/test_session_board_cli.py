@@ -1,0 +1,396 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""A session's board from a terminal: `agent sessions board`, and a task that waits.
+
+The MCP server is a stand-in for `hosted_client.connect`: it counts the
+sessions opened and the tools called, and answers what the team tools
+answer. Each command opens one session and calls one tool; `ls` calls
+`team_members` too only when an item names a member. A refusal of the
+server is its sentence, exit 1. A message whose task is `input_required`
+is said with who has to answer, by `agent sessions request` and by
+`agent sessions join --say` while it waits.
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Dict, Iterator, List, Tuple
+
+import pytest
+from typer.testing import CliRunner
+
+from agent_runtimes.commands import session_board, sessions
+from agent_runtimes.mcp.hosted_client import MCPConnectError, MCPToolError
+
+runner = CliRunner()
+
+ADDRESS = "01JAGENT000000000000000000:01JSESSION0000000000000000"
+RESEARCHER = "01JRESEARCHER0000000000000"
+ITEM = {
+    "item_id": "item-1",
+    "seq": 1,
+    "title": "Read the report",
+    "state": "in_progress",
+    "assignee": RESEARCHER,
+    "holder": RESEARCHER,
+    "blocked_by": [],
+    "labels": ["q3"],
+    "lease_s": 900,
+}
+FREE = {"item_id": "item-2", "seq": 2, "title": "Write the summary", "state": "ready"}
+MEMBERS = {
+    "members": [
+        {"agent_uid": RESEARCHER, "name": "Researcher", "mention": "researcher"}
+    ]
+}
+
+
+class Server:
+    """What stands for the MCP server: its answers by tool, and what was asked."""
+
+    def __init__(self, answers: Dict[str, Any]) -> None:
+        self.answers = answers
+        self.opened: List[Dict[str, Any]] = []
+        self.calls: List[Tuple[str, Dict[str, Any]]] = []
+
+    async def call(self, tool: str, /, **arguments: Any) -> List[Any]:
+        self.calls.append((tool, arguments))
+        answer = self.answers[tool]
+        if isinstance(answer, Exception):
+            raise answer
+        if callable(answer):
+            answer = answer(arguments)
+        return [answer]
+
+    @asynccontextmanager
+    async def connect(self, url: Any = None, **how: Any) -> AsyncIterator["Server"]:
+        self.opened.append(how)
+        if "unreachable" in self.answers:
+            raise MCPConnectError("no answer at the address", status=None, attempts=1)
+        yield self
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
+    made = Server({})
+    monkeypatch.setattr(sessions, "_token", lambda: "a-token")
+    session_board.use_connect(made.connect)
+    yield made
+    session_board.use_connect(None)
+
+
+def test_help_names_the_five_verbs() -> None:
+    result = runner.invoke(sessions.app, ["board", "--help"])
+    assert result.exit_code == 0
+    for verb in ("ls", "add", "assign", "release", "cancel"):
+        assert verb in result.output
+
+
+def test_ls_is_one_session_and_one_call_when_no_item_names_a_member(
+    server: Server,
+) -> None:
+    server.answers["board_list"] = {"items": [FREE], "cursor": 2, "more": False}
+    result = runner.invoke(sessions.app, ["board", ADDRESS])
+    assert result.exit_code == 0, result.output
+    assert len(server.opened) == 1
+    assert server.opened[0] == {"toolsets": ["teams"], "only": True, "token": "a-token"}
+    assert [tool for tool, _ in server.calls] == ["board_list"]
+    assert server.calls[0][1] == {
+        "session": ADDRESS,
+        "state": "",
+        "assignee": "",
+        "label": "",
+        "after": 0,
+    }
+    assert "#2" in result.output and "Write the summary" in result.output
+    assert "item-2" in result.output
+
+
+def test_ls_names_members_with_one_more_call_and_says_the_next_page(
+    server: Server,
+) -> None:
+    server.answers["board_list"] = {"items": [ITEM, FREE], "cursor": 50, "more": True}
+    server.answers["team_members"] = MEMBERS
+    result = runner.invoke(
+        sessions.app,
+        [
+            "board",
+            "ls",
+            ADDRESS,
+            "--state",
+            "in_progress",
+            "--label",
+            "q3",
+            "--after",
+            "7",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(server.opened) == 1
+    assert [tool for tool, _ in server.calls] == ["board_list", "team_members"]
+    assert server.calls[0][1]["state"] == "in_progress"
+    assert server.calls[0][1]["label"] == "q3"
+    assert server.calls[0][1]["after"] == 7
+    assert "for @researcher" in result.output
+    assert "held by @researcher (15 min left)" in result.output
+    assert RESEARCHER not in result.output
+    assert f"More: agent sessions board ls {ADDRESS} --after 50" in result.output
+
+
+def test_ls_json_is_the_servers_answer_in_one_call(server: Server) -> None:
+    page = {"items": [ITEM], "cursor": 1, "more": False}
+    server.answers["board_list"] = page
+    result = runner.invoke(sessions.app, ["board", "ls", ADDRESS, "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == page
+    assert [tool for tool, _ in server.calls] == ["board_list"]
+
+
+def test_ls_refuses_a_state_that_is_none_before_any_call(server: Server) -> None:
+    result = runner.invoke(sessions.app, ["board", "ls", ADDRESS, "--state", "open"])
+    assert result.exit_code == 1
+    assert server.opened == [] and server.calls == []
+
+
+def test_add_is_one_call_with_what_was_said(server: Server) -> None:
+    server.answers["board_add"] = {**FREE, "assignee": RESEARCHER}
+    result = runner.invoke(
+        sessions.app,
+        [
+            "board", "add", ADDRESS, "Write the summary",
+            "--text", "Two pages.", "--assign", "researcher",
+            "--blocked-by", "item-1", "--label", "q3", "--label", "draft",
+        ],
+    )  # fmt: skip
+    assert result.exit_code == 0, result.output
+    assert len(server.opened) == 1
+    assert server.calls == [
+        (
+            "board_add",
+            {
+                "session": ADDRESS,
+                "title": "Write the summary",
+                "text": "Two pages.",
+                "assignee": "researcher",
+                "blocked_by": ["item-1"],
+                "labels": ["q3", "draft"],
+                "message_id": "",
+            },
+        )
+    ]
+    assert result.output.startswith("Added: #2")
+
+
+def test_assign_release_and_cancel_are_one_call_each(server: Server) -> None:
+    server.answers["board_update"] = {**FREE, "assignee": RESEARCHER}
+    server.answers["board_finish"] = lambda said: {
+        **FREE,
+        "state": "ready" if said["outcome"] == "released" else "done",
+        "outcome": "" if said["outcome"] == "released" else said["outcome"],
+    }
+    assigned = runner.invoke(
+        sessions.app, ["board", "assign", ADDRESS, "item-2", "@researcher"]
+    )
+    unassigned = runner.invoke(
+        sessions.app, ["board", "assign", ADDRESS, "item-2", "--nobody"]
+    )
+    released = runner.invoke(sessions.app, ["board", "release", ADDRESS, "item-2"])
+    cancelled = runner.invoke(
+        sessions.app,
+        ["board", "cancel", ADDRESS, "item-2", "--reason", "No longer needed"],
+    )
+    for result in (assigned, unassigned, released, cancelled):
+        assert result.exit_code == 0, result.output
+    assert len(server.opened) == 4
+    assert server.calls == [
+        (
+            "board_update",
+            {"session": ADDRESS, "item_id": "item-2", "assignee": "researcher"},
+        ),
+        ("board_update", {"session": ADDRESS, "item_id": "item-2", "assignee": ""}),
+        (
+            "board_finish",
+            {
+                "session": ADDRESS,
+                "item_id": "item-2",
+                "outcome": "released",
+                "result": "",
+            },
+        ),
+        (
+            "board_finish",
+            {
+                "session": ADDRESS,
+                "item_id": "item-2",
+                "outcome": "cancelled",
+                "result": "No longer needed",
+            },
+        ),
+    ]
+    assert assigned.output.startswith("Assigned: ")
+    assert unassigned.output.startswith("Unassigned: ")
+    assert released.output.startswith("Released: ")
+    assert (
+        cancelled.output.startswith("Cancelled: ") and "cancelled" in cancelled.output
+    )
+
+
+def test_assign_takes_a_member_or_nobody_not_both_nor_neither(server: Server) -> None:
+    neither = runner.invoke(sessions.app, ["board", "assign", ADDRESS, "item-2"])
+    both = runner.invoke(
+        sessions.app, ["board", "assign", ADDRESS, "item-2", "researcher", "--nobody"]
+    )
+    assert neither.exit_code == 1 and both.exit_code == 1
+    assert server.calls == []
+
+
+def test_a_refusal_is_the_servers_sentence_and_exits_1(server: Server) -> None:
+    sentence = "This item is held by another member: only its holder ends it."
+    server.answers["board_finish"] = MCPToolError("board_finish", sentence)
+    result = runner.invoke(sessions.app, ["board", "release", ADDRESS, "item-1"])
+    assert result.exit_code == 1
+    assert sentence in result.output
+    assert "board_finish:" not in result.output
+
+
+def test_an_unreached_server_is_one_line_and_exits_1(server: Server) -> None:
+    server.answers["unreachable"] = True
+    result = runner.invoke(sessions.app, ["board", ADDRESS])
+    assert result.exit_code == 1
+    assert "The MCP server was not reached: no answer at the address" in result.output
+
+
+def test_signed_out_opens_no_session(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sessions, "_token", lambda: "")
+    result = runner.invoke(sessions.app, ["board", ADDRESS])
+    assert result.exit_code == 1
+    assert "Sign in first" in result.output
+    assert server.opened == []
+
+
+# --- a task that waits for a person ---------------------------------------------------
+
+
+def test_task_line_says_who_has_to_answer() -> None:
+    waiting = {
+        "request_id": "r1",
+        "state": "read",
+        "task": "input_required",
+        "waits_for": "Ann  (owner)",
+    }
+    assert session_board.task_line(waiting, "@researcher") == (
+        "@researcher waits for Ann (owner) to answer an approval (input_required): "
+        "its time to answer does not run meanwhile."
+    )
+    assert "waits for a person" in session_board.task_line({**waiting, "waits_for": ""})
+    assert session_board.task_line(waiting).startswith("Message r1 waits for")
+    assert session_board.task_line(
+        {"request_id": "r1", "state": "read", "task": "working"}
+    ) == ("Message r1 is working on it.")
+    assert session_board.task_line(
+        {
+            "request_id": "r1",
+            "state": "refused",
+            "task": "failed",
+            "refusal": "It is away.",
+        }
+    ) == ("Message r1 was refused: It is away.")
+
+
+def test_request_is_one_call_and_says_the_wait(server: Server) -> None:
+    server.answers["team_request_status"] = {
+        "request_id": "r1",
+        "state": "read",
+        "task": "input_required",
+        "waits_for": "Ann",
+    }
+    result = runner.invoke(sessions.app, ["request", ADDRESS, "r1"])
+    assert result.exit_code == 0, result.output
+    assert len(server.opened) == 1
+    assert server.calls == [
+        ("team_request_status", {"session": ADDRESS, "request_id": "r1"})
+    ]
+    assert "waits for Ann to answer an approval (input_required)" in result.output
+
+
+def test_request_refused_exits_1(server: Server) -> None:
+    server.answers["team_request_status"] = {
+        "request_id": "r1",
+        "state": "refused",
+        "task": "failed",
+        "refusal": "Researcher is not running now.",
+    }
+    result = runner.invoke(sessions.app, ["request", ADDRESS, "r1"])
+    assert result.exit_code == 1
+    assert "was refused: Researcher is not running now." in result.output
+
+
+class Followed:
+    """`MentionsFollowed`, as `await_mentions` reads it: one agent waited for, at work."""
+
+    def __init__(self) -> None:
+        self.waited = {RESEARCHER: "researcher"}
+        self.working = {RESEARCHER}
+
+    @property
+    def settled(self) -> bool:
+        return not self.waited and not self.working
+
+    def heard(self, body: Any) -> Tuple[Any, bool]:
+        return None, False
+
+
+def test_join_says_once_that_a_named_agent_waits_for_a_person(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    asked: List[Any] = []
+
+    def statuses(address: str, requests: Any) -> List[Dict[str, Any]]:
+        asked.append((address, [dict(request) for request in requests]))
+        return [
+            {
+                "request_id": "r1",
+                "state": "read",
+                "task": "input_required",
+                "waits_for": "Ann",
+            }
+        ]
+
+    sessions.await_mentions(
+        queue.Queue(),
+        Followed(),
+        ADDRESS,
+        limit_s=0.9,
+        requests=[{"request_id": "r1", "to": RESEARCHER}],
+        statuses=statuses,
+        check_s=0.2,
+    )
+    said = capsys.readouterr()
+    # Read once: an agent said to wait is not asked about again.
+    assert asked == [(ADDRESS, [{"request_id": "r1", "to": RESEARCHER}])]
+    assert (
+        said.out.count(
+            "@researcher waits for Ann to answer an approval (input_required)"
+        )
+        == 1
+    )
+    assert "No word of @researcher" not in said.err
+
+
+def test_join_reads_nothing_at_the_mcp_server_without_requests(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def statuses(address: str, requests: Any) -> List[Dict[str, Any]]:
+        raise AssertionError("nothing is read when the post named no request")
+
+    followed = Followed()
+    followed.working = set()
+    sessions.await_mentions(
+        queue.Queue(), followed, ADDRESS, quiet_s=0.3, statuses=statuses, check_s=0.1
+    )
+    assert "No word of @researcher yet" in capsys.readouterr().err
