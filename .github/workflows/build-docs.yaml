@@ -1,15 +1,14 @@
 name: Build docs
 
+# Not run on pull requests nor on branch pushes, for CI time (the build takes
+# about 11 minutes). It runs on a release (the tag push that also starts
+# release.yaml: beside the publishing, which does not wait for it) and by hand,
+# from the Actions tab or with `gh workflow run build-docs.yaml --ref <branch>`.
+# The built site is the `docs-site` artifact of the run.
 on:
   push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - '.github/workflows/build-docs.yaml'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 concurrency:
