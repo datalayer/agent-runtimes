@@ -1764,6 +1764,11 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # A run sent to an agent nobody made is told which agent, in a sentence.
+    from .routes.agui import say_which_agent_is_missing
+
+    say_which_agent_is_missing(app, config.api_prefix)
+
     # One gate: a runtime that serves a deployment —
     # always-on, or launched by a hosted page — answers anybody but the
     # pod itself only on the agent's own routes, websockets and the

@@ -30,6 +30,9 @@ export const AG_UI_NOT_ON_RUNTIME =
   'An agent that runs its code in the browser is never started on a runtime — run it in the page, ' +
   'or give it a sandbox a runtime has (eval, jupyter-server).';
 
+/** What a server's framework answers where it has no route: no sentence of ours. */
+export const BARE_NOT_FOUND = 'Not Found';
+
 /** What the page says when the address refused the caller. */
 export const AG_UI_NOT_ALLOWED =
   'This agent did not answer the page: the run was refused. ' +
@@ -71,7 +74,9 @@ export function agUiRefusal(
   body?: string,
 ): string {
   const detail = refusalDetail(body);
-  if (detail) {
+  // A framework's own 404 (`{"detail": "Not Found"}`: no route at that
+  // address, so no agent mounted there) says nothing of the agent.
+  if (detail && !(status === 404 && detail === BARE_NOT_FOUND)) {
     return detail;
   }
   if (status === 404) {

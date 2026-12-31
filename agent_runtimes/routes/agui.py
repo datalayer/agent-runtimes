@@ -265,6 +265,56 @@ def ensure_agui_dispatch(app: Any, path: str, agent_id: str) -> None:
         app.mount(path, AGUIDispatch(agent_id), name=f"agui-{agent_id}")
 
 
+#: The router's own paths under the AG-UI prefix: no agent's.
+_NOT_AN_AGENT = frozenset({"", "agents", "terminate", "threads"})
+
+
+def no_agent_said(agent_id: str, api_prefix: str) -> str:
+    """What a run is told when its agent is not on this runtime, in a sentence."""
+    return (
+        f"No agent '{agent_id}' on this runtime: it was never made here, or the "
+        f"runtime was restarted since. Make it with POST {api_prefix}/runtime-agents."
+    )
+
+
+def say_which_agent_is_missing(app: Any, api_prefix: str) -> None:
+    """Answer a run sent to an agent nobody made with a sentence that names it.
+
+    An agent's AG-UI address is a mount made with the agent. Where none is,
+    the framework answers its bare ``Not Found``, which a page can only print:
+    it said neither which agent nor what to do. Every other 404, and every
+    other refusal, is answered as before.
+
+    Parameters
+    ----------
+    app : FastAPI
+        The application.
+    api_prefix : str
+        The prefix its routes are under (``/api/v1``).
+    """
+    from fastapi.exception_handlers import http_exception_handler
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from starlette.responses import JSONResponse
+
+    base = f"{api_prefix}/ag-ui/"
+
+    async def not_found(request: Any, refused: Any) -> Any:
+        path = request.url.path
+        if (
+            refused.status_code == 404
+            and refused.detail == "Not Found"
+            and path.startswith(base)
+        ):
+            agent_id = path[len(base) :].split("/", 1)[0]
+            if agent_id not in _NOT_AN_AGENT:
+                return JSONResponse(
+                    {"detail": no_agent_said(agent_id, api_prefix)}, status_code=404
+                )
+        return await http_exception_handler(request, refused)
+
+    app.add_exception_handler(StarletteHTTPException, not_found)
+
+
 def get_agui_adapter(agent_id: str) -> "AGUITransport | None":
     """
     Get an AG-UI adapter by ID.

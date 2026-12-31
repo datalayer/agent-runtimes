@@ -266,7 +266,9 @@ export function createSwitchableSandboxService({
   // Both implementations exist from the start, but neither connects until it is
   // the active one — a Pyodide kernel that nobody asked for is megabytes of
   // download, and a WebSocket to a server nobody chose is noise in the logs.
-  const server = createServerSandboxService(serverUrl, serverToken);
+  const server = createServerSandboxService(serverUrl, serverToken, () =>
+    remakeLocalAgent(),
+  );
   const authHeaders = () => runtimeAuthHeaders(serverTokenOf(serverToken));
   const browser = createBrowserSandboxService(kernelSource ?? browserSource());
 
@@ -277,7 +279,19 @@ export function createSwitchableSandboxService({
   let disconnect: (() => void) | null = null;
   let agentId: string | undefined;
 
-  const snapshot = computed<SandboxSnapshot>(() => active.value.snapshot.value);
+  /*
+   * Why the Local agent is not there yet: being made, or refused. Part of the
+   * snapshot, so the chat's gate closes on it and opens when it clears.
+   */
+  const agentAwaited = signal<string | undefined>(undefined);
+  /* What the Local agent was made from, to make it again. */
+  let madeFrom: Record<string, unknown> | undefined;
+
+  const snapshot = computed<SandboxSnapshot>(() => {
+    const now = active.value.snapshot.value;
+    const awaited = agentAwaited.value;
+    return awaited ? { ...now, agentAwaited: awaited } : now;
+  });
   const status = computed<SandboxStatusPayload | null>(
     () => active.value.status.value,
   );
@@ -380,6 +394,28 @@ export function createSwitchableSandboxService({
     );
   }
 
+  /**
+   * The server came back (its status socket opened again): a restarted
+   * server holds no agent, so the workspace's is made again, and the chat is
+   * closed with the reason until it is there. One already there costs a read.
+   */
+  function remakeLocalAgent(): void {
+    const payload = madeFrom;
+    if (!payload || target.peek() !== 'local') {
+      return;
+    }
+    agentAwaited.value = agentBeingMade(serverUrl);
+    void ensureLocalAgent(payload).then(
+      () => {
+        agentAwaited.value = undefined;
+      },
+      (error: unknown) => {
+        agentAwaited.value = errorSaid(error);
+        console.error('[agent] Local agent could not be made again:', error);
+      },
+    );
+  }
+
   function connectActive(): void {
     disconnect?.();
     /*
@@ -459,24 +495,45 @@ export function createSwitchableSandboxService({
         };
       }
       let cancelled = false;
-      server.setState('starting');
-      void ensureLocalAgent(createPayload).then(
-        () => {
-          if (!cancelled) {
-            connectActive();
-          }
-        },
-        (error: unknown) => {
-          // No control to hand this back to at start: the sandbox says so
-          // instead, and the console has the reason.
-          if (!cancelled) {
-            server.setState('error');
-            console.error('[agent] Local agent could not be started:', error);
-          }
-        },
-      );
+      let again: ReturnType<typeof setTimeout> | null = null;
+      let failures = 0;
+      // Until the agent is there the chat sends nothing: making it takes
+      // seconds (its MCP servers start), and a run posted before then is
+      // answered 404 by a server that has no such agent yet.
+      madeFrom = createPayload;
+      const make = () => {
+        again = null;
+        server.setState('starting');
+        agentAwaited.value = agentBeingMade(serverUrl);
+        void ensureLocalAgent(createPayload).then(
+          () => {
+            if (!cancelled) {
+              agentAwaited.value = undefined;
+              connectActive();
+            }
+          },
+          (error: unknown) => {
+            // No control to hand this back to at start: the sandbox and the
+            // chat say why, the console has the error, and it is tried again
+            // (a server started after the page is found without a reload).
+            if (!cancelled) {
+              const why = errorSaid(error);
+              agentAwaited.value = why;
+              server.setState('error', why);
+              console.error('[agent] Local agent could not be started:', error);
+              failures += 1;
+              again = setTimeout(make, remakeDelayMs(failures));
+            }
+          },
+        );
+      };
+      make();
       return () => {
         cancelled = true;
+        if (again) {
+          clearTimeout(again);
+        }
+        agentAwaited.value = undefined;
         disconnect?.();
         disconnect = null;
       };
@@ -513,6 +570,25 @@ export function createSwitchableSandboxService({
   };
 }
 
+/** What the chat says while the workspace's agent is being made on its server. */
+export const agentBeingMade = (serverUrl: string): string =>
+  `Starting the agent on ${serverUrl}: its tools are being connected. The chat opens when it is there.`;
+
+const errorSaid = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** How long after its nth failure an agent is tried again: 2 s, doubling to 30 s. */
+export const remakeDelayMs = (failures: number): number =>
+  Math.min(1000 * 2 ** Math.max(failures, 1), 30000);
+
+/*
+ * The agents being made now, by server and id. Making one takes seconds, and
+ * a second request for the same id in that time (an effect run twice, two
+ * surfaces of one page) found no agent yet and started a second one beside
+ * the first: it waits for the first instead.
+ */
+const beingMade = new Map<string, Promise<void>>();
+
 /**
  * Create the agent whose per-agent Jupyter sandbox backs Local, on the
  * agent-runtimes server at `serverUrl`, unless it is there already — then
@@ -529,7 +605,26 @@ export async function ensureServerAgent(
   if (!id) {
     throw new Error('Local needs an agent id before its runtime can start.');
   }
+  const key = `${serverUrl} ${id}`;
+  const underWay = beingMade.get(key);
+  if (underWay) {
+    return underWay;
+  }
+  const made = makeServerAgent(serverUrl, id, createPayload, token).finally(
+    () => {
+      beingMade.delete(key);
+    },
+  );
+  beingMade.set(key, made);
+  return made;
+}
 
+async function makeServerAgent(
+  serverUrl: string,
+  id: string,
+  createPayload: Record<string, unknown>,
+  token?: string,
+): Promise<void> {
   let existing: Response;
   try {
     existing = await fetch(
