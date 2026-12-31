@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 
 import pytest
 from agent_teams.mentions import drive as driving
-from agent_teams.mentions.attach import AttachRefused
+from agent_teams.mentions.drive import AttachRefused
 
 from agent_runtimes.tests.test_team_drive_codex import (
     LIMIT_S,

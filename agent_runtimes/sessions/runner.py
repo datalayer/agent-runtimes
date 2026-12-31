@@ -31,7 +31,7 @@ is asked of anybody between them: `Runner.counts` says what was called.
 **When it stops.** A revoked or ended invite, or a sponsor who writes in the
 session no more, is refused by the identity service at the next sign-in and
 by the MCP server at the next call: the wait ends with that sentence
-(`agent_teams.mentions.attach.AttachRefused`) and the runner stops. A server
+(`agent_teams.mentions.drive.AttachRefused`) and the runner stops. A server
 that cannot be reached is tried again `RECONNECTS` times, each after a longer
 wait, then said.
 
@@ -81,9 +81,9 @@ def _stopped(sentence: str) -> Exception:
     Returns
     -------
     Exception
-        `agent_teams.mentions.attach.AttachRefused`, which the loop reads.
+        `agent_teams.mentions.drive.AttachRefused`, which the loop reads.
     """
-    from agent_teams.mentions.attach import AttachRefused  # noqa: PLC0415
+    from agent_teams.mentions.drive import AttachRefused  # noqa: PLC0415
 
     return AttachRefused(sentence)
 
@@ -161,7 +161,7 @@ class Runner:
 
         Raises
         ------
-        agent_teams.mentions.attach.AttachRefused
+        agent_teams.mentions.drive.AttachRefused
             When the runner stops: its invite ended, its sponsor writes in
             the session no more, or the server was not reached.
         """
@@ -226,7 +226,7 @@ class Runner:
 
         Raises
         ------
-        agent_teams.mentions.attach.AttachRefused
+        agent_teams.mentions.drive.AttachRefused
             When the server refuses the read, in its sentence.
         """
         if self.mode != SESSION_MODE:
@@ -281,7 +281,7 @@ class Runner:
 
         Raises
         ------
-        agent_teams.mentions.attach.AttachRefused
+        agent_teams.mentions.drive.AttachRefused
             When the server refuses the answer, in its sentence.
         """
         try:

@@ -27,8 +27,8 @@ from typing import Any, AsyncIterator, Dict, Iterator, List
 
 import pytest
 from agent_teams.mentions import drive as driving
-from agent_teams.mentions.attach import AttachRefused
 from agent_teams.mentions.contract import CLIENTS
+from agent_teams.mentions.drive import AttachRefused
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
     ModelMessage,

@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 import pytest
 from agent_teams.mentions import drive as driving
-from agent_teams.mentions.attach import AttachRefused, Bridge
+from agent_teams.mentions.drive import AttachRefused, Bridge
 from agent_teams.mentions.invites import Grant
 from agent_teams.mentions.proofs import verify_http_proof
 

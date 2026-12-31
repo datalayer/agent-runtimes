@@ -1302,7 +1302,7 @@ def attach(
     """
     from agent_teams.mentions import drive as driving
     from agent_teams.mentions import invites
-    from agent_teams.mentions.attach import AttachRefused
+    from agent_teams.mentions.drive import AttachRefused
 
     from agent_runtimes.commands.sessions import SessionsRefused, _quiet
 

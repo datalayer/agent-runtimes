@@ -21,7 +21,7 @@ import jwt
 import pytest
 from agent_teams.mentions import drive as driving
 from agent_teams.mentions import host as mentions_host
-from agent_teams.mentions.attach import AttachRefused
+from agent_teams.mentions.drive import AttachRefused
 from agent_teams.mentions.proofs import MachineKey, verify_http_proof
 
 from agent_runtimes.mcp.auth.machine import CLIENT_ASSERTION_TYPE, MachineAuthError
