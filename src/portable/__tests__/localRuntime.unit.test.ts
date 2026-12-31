@@ -77,8 +77,8 @@ describe('where agent is looked for', () => {
 });
 
 describe('the version read', () => {
-  it('is 1.13.84 at least: the release whose command is agent run', () => {
-    expect(AGENT_MIN_VERSION).toBe('1.13.84');
+  it('is 1.14.32 at least: the release whose sessions say their mode', () => {
+    expect(AGENT_MIN_VERSION).toBe('1.14.32');
   });
 
   it('reads agent --version in both of its shapes, colours stripped', () => {
@@ -150,14 +150,14 @@ describe("the refusals, in the host's words", () => {
       agentDetection(
         {
           path: '/usr/bin/agent',
-          versionOutput: 'Agent Runtimes Chat v1.13.84',
+          versionOutput: 'Agent Runtimes Chat v1.14.32',
         },
         DESKTOP_HOST,
       ),
-    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.13.84' });
+    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.14.32' });
     expect(
       agentDetection(
-        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.14.0' },
+        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.15.0' },
         VSCODE_HOST,
       ).ok,
     ).toBe(true);

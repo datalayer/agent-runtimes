@@ -49,6 +49,7 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentTriggersPlugin } from '../agents/plugins/agent-triggers';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { waitForAgent } from './utils/waitForAgent';
@@ -380,7 +381,9 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     setAgentId(agentName);
     setIsReady(true);
     setRuntimeStatus('ready');
-    const found = await waitForAgent(agentBaseUrl, agentName);
+    const found = await waitForAgent(agentBaseUrl, agentName, {
+      headers: runtimeAuthHeaders(token),
+    });
     if (!found) {
       setHookError(
         `The agent '${agentName}' did not appear on ${agentBaseUrl}.`,
@@ -389,7 +392,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
       return false;
     }
     return true;
-  }, [agentBaseUrl, agentName]);
+  }, [agentBaseUrl, agentName, token]);
 
   const ensureRuntimeReady = useCallback(async (): Promise<boolean> => {
     if (isReady) {
@@ -479,6 +482,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
             protocol: 'ag-ui',
             baseUrl: endpoint,
             agentId: targetAgentId,
+            authToken: token ?? undefined,
           });
       let latestAssistantText: string | null = null;
       let pendingApproval = false;
@@ -1186,6 +1190,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
             {isReady ? (
               <AgentEmbed
                 serverUrl={agentBaseUrl}
+                serverToken={token ?? undefined}
                 target="local"
                 showAgentVariants
                 agentId={agentId}

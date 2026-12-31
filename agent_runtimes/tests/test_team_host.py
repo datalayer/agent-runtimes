@@ -37,6 +37,8 @@ def test_it_answers_everything_agent_teams_asks() -> None:
         if not name.startswith("_")
     }
     assert asked
+    # A turn is told at the team route and answered through the team tools
+    # (`sessions.team_turns`): nothing of it is asked of the host.
     assert sorted(name for name in asked if not hasattr(RuntimeHost, name)) == []
 
 

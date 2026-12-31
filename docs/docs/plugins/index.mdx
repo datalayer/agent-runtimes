@@ -98,6 +98,17 @@ export const PapSignInPlugin = definePlugin({
 });
 ```
 
+**One instance for each workspace.** A plugin that says something in the
+conversation (a form submitted on a surface, *check again* on the sign-in
+card, an MCP App's message) holds the `send` of the chat it is in. The Agent
+preset therefore makes these three anew for each workspace
+(`createA2uiSurfacePlugin()`, `createPapSignInPlugin()`,
+`createMcpAppsPlugin()`), so two agents embedded on one page each say in
+their own conversation. A host that assembles its own plugin list for more
+than one chat on a page calls the factories the same way, once per chat;
+the exported `A2uiSurfacePlugin`, `PapSignInPlugin` and `McpAppsPlugin` are
+for a page with one chat.
+
 On the Python side, the display is a `reactor.ui` model registered with
 `@display_type(...)`, and the gateway returns it with the result:
 

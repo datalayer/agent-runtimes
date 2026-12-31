@@ -23,6 +23,7 @@ import type { MCPServerTool } from './mcp';
 import type { AgentRuntimeConfig } from './config';
 import type { AgentUploadsSpec } from './agentspecs';
 import type { PresentPerson } from '../portable/sessionPresence';
+import type { SessionChange } from '../chat/base/sessionChanges';
 import type { ContextSnapshotData } from './context';
 import type { InputPromptVariant } from '../chat/prompt/InputPromptBase';
 import type { MentionableAgent } from '../chat/prompt/plugins/AgentMentionPlugin';
@@ -1539,6 +1540,15 @@ export interface ChatBaseProps {
    * `showSessionPresence` is false.
    */
   onPresenceChange?: (people: PresentPerson[]) => void;
+
+  /**
+   * What changed in this conversation's session, as the chat that follows
+   * it hears it (`chat/base/sessionChanges`): `members`, `requests` or
+   * `board`, told once for an event, never for the past of a conversation
+   * reopened and never for a presence told again unchanged. For what shows
+   * a part of the session and reads it again when it changed, not on a timer.
+   */
+  onSessionChange?: (change: SessionChange) => void;
 
   /**
    * Draw who is in the session now under the header, when somebody besides

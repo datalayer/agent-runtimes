@@ -372,6 +372,7 @@ const AgentInferenceProviderExampleInner: React.FC = () => {
               <AgentEmbed
                 key={agentId}
                 serverUrl={baseUrl}
+                serverToken={token ?? undefined}
                 target="local"
                 showAgentVariants
                 agentId={agentId}

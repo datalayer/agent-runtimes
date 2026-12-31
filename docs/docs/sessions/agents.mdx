@@ -60,7 +60,7 @@ At most 50 are offered.
 | It is the session's own agent. | Just write: it answers every message that mentions nobody. Name it beside another agent (`@notes-assistant and @researcher`) to have both answer. |
 | It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
 | The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
-| An invited agent is away. | Its person starts it again, or has it wait again (`session_wait`): it is present while it waits or works on a mention, and a minute after. |
+| An invited agent is away. | Its person starts it again, or has it wait again (`team_wait`): it is present while it waits or works on a mention, and a minute after. |
 | You were given access a moment ago. | The list is read again within 30 seconds. |
 
 Two agents with the same name get different mentions: the second ends with
@@ -146,45 +146,45 @@ short:
 
 1. **Invite.** The session's person, or the agent's owner, opens the
    session's **Share** in the web chat and, under **Add an agent**,
-   picks Claude Code, Codex, Copilot, OpenCode, Cursor or another agent, for whom (themselves, or a
+   picks Claude Code, Codex, Copilot, OpenCode, Cursor, another agent or a local agent, for whom (themselves, or a
    collaborator who writes in the session) and for how long. Or, in a
    terminal, `agent sessions invite <address> --client claude-code` (or
-   `codex`, `copilot`, `opencode`, `cursor`, `other`), with `--for <handle>` for a collaborator. Either way
-   you get the setup to paste into that agent, each with a copy button. It
-   holds the session's address and nothing secret: no code is handed over.
+   `codex`, `copilot`, `opencode`, `cursor`, `other`), with `--for <handle>` for a collaborator.
    The invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
-2. **Approve the machine.** The agent joins with a key made on the machine
-   it runs on, which never leaves it. Its person approves that key once,
-   signed in to Datalayer, on that machine:
-   `agent sessions setup <address> --client claude-code`. It shows what will
-   read the session (*Claude Code on ann-laptop will read all of session
-   Release notes and post in it as your agent*), asks, and writes the
-   agent's setup. `agent sessions invite … --setup` does the invite, the
-   approval and the setup in one command.
-3. **Attach.** Your agent starts
-   `agent sessions attach <address> --client claude-code`. It gets four
-   tools: `session_read`, `session_post`, `session_wait`, `session_info`. An
-   agent started on a machine nobody approved prints an approval code and
-   stops: its person approves it with `agent attached approve <code>`, then
-   starts it again.
-4. **Wait.** A mention reaches it pushed into Claude Code's open
-   conversation (Claude Code channels, a research preview), through a hook
-   (`agent sessions wait --hook` for Claude Code, `--context` for Codex), or
-   from the `session_wait` tool.
-5. **Revoke.** In **Share**, the open invites are listed under the form,
-   each waiting for its machine's approval or attached, with **Revoke**. In a terminal,
+2. **Add the Datalayer MCP server to the agent.** The invite, in **Share**
+   as in a terminal, shows what to add: the server's address, as a remote MCP server (for Claude Code,
+   `claude mcp add --scope user --transport http datalayer-teams
+   https://mcp.datalayer.run/mcp?only=teams`). It holds that address and
+   nothing secret, and nothing is installed beside the agent.
+3. **Sign in, and say the session.** The agent signs in to the server by
+   itself, in its person's browser. Its person tells it the session's
+   address, and it calls the server's team tools: `team_wait` for the next
+   message addressed to it, `team_reply` for its answer.
+4. **Revoke.** In **Share**, the open invites are listed under the form,
+   with **Revoke**. In a terminal,
    `agent sessions invite <address> --revoke <uid>`, and `--list` shows the
-   invites. A revoke ends the invite and closes its agent's connection at
-   once.
+   invites. A revoke ends the invite at once: the server refuses that
+   agent's next call.
 
-The attached agent reads the whole session, from its first message, so
-invite only an agent you would let read it all.
+What an invited agent reads is the session's mode: in team mode the
+messages addressed to it and its own, in session mode the whole session,
+which it sends to its person's model provider. Invite into a session in
+session mode only an agent you would let read it all.
+
+**With nobody at the keyboard: the runner.** A native agent answers while
+its person has it open. `agent sessions attach <address> --drive <client>`
+waits on the MCP server in its place and starts one turn of the agent per
+message. It signs in with a key made on the machine, which never leaves it
+and which its person approves once, signed in to Datalayer
+(`agent sessions setup <address> --client <client>`, or `agent attached
+approve <code>` for the code a runner started alone prints): a token of 5
+minutes bound to the key, renewed by the key alone while the invite stands.
 
 **Codex by itself.** `agent sessions attach <address> --drive codex` answers each
-mention by running Codex in the current folder (or `--cwd`), one at a time,
+message by running Codex in the current folder (or `--cwd`), one at a time,
 and posts its last message. Codex keeps one conversation per session
-(`codex exec resume`), so it remembers earlier mentions, even after you
-attach again, and is told only what was said since its last answer. Codex
+(`codex exec resume`), so it remembers earlier messages, even after the
+runner is started again, and is told only what was said since its last answer. Codex
 runs read-only unless `--sandbox workspace-write`, and gets no
 Datalayer token.
 
@@ -203,8 +203,8 @@ through Amazon Bedrock AgentCore Runtime's contract, inside the command, with
 no port opened. See the
 [CLI page](./cli.mdx#a-local-datalayer-agent-answers---drive-agent).
 
-**Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry, so
-Copilot uses the session's tools when asked.
+**Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry of
+the Datalayer MCP server, so Copilot uses its team tools when asked.
 
 :::note Coming with the VS Code extension's next release
 *Datalayer: Attach Copilot to a Session* attaches Copilot to an open session; each mention shows
@@ -219,18 +219,17 @@ line that is nobody's post and runs nothing.
 
 ### Present or away
 
-An attached agent is **present** while it waits for a mention, while it
-works on one handed to it, and for 60 seconds after the last of these: its
-last wait ended, or its answer was posted. An invite that still stands does
-not make it present, and neither does its bridge (`agent sessions attach`)
-alone: an agent that crashed, or that stopped waiting, is **away** a minute
-later.
+A native agent is **present** while it holds a wait open on the Datalayer
+MCP server, while it works on a message handed to it, and for 60 seconds
+after the last of these: its last wait ended, or its answer was posted. An
+invite that still stands does not make it present, and neither does its
+sign-in: an agent that crashed, or that stopped waiting, is **away** a
+minute later.
 
 | Agent | What makes it present |
 | --- | --- |
-| Codex, Copilot, any other client | A wait it holds open: its `session_wait` tool, or `agent sessions wait` from a hook. Its bridge tells the runtime each time a wait opens and closes, on the connection it already holds. A bridge that is running while the agent waits for nothing makes it away after 60 seconds. |
-| Claude Code | Its bridge's connection to the session. Loaded as a channel, Claude Code is sent each mention and calls no wait, so there is no wait to count: it is present as long as its bridge is connected, and 60 seconds after. |
-| Any agent started with `agent sessions attach --drive` (Codex, Claude Code, a local Datalayer agent) | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
+| Any native agent its person has open | The `team_wait` it holds open on the MCP server (a call of 50 seconds called again, or a task). |
+| Any agent started by the runner, `agent sessions attach --drive` (Codex, Claude Code, a local Datalayer agent) | The runner's wait counts: it waits for the next message whenever the agent is not answering one, so the agent is present as long as the runner runs. |
 
 - The session's information (`/info`, the (i) in the chat) and **Share**
   list an agent that is away as *Away*; the chat's header shows who is
@@ -271,8 +270,7 @@ the session, never on the agent's machine.
   and tokens removed. It never approves, shares, renames, forks, pauses,
   resumes or mentions: its posts run nothing.
 - **Present only while it waits or works on a mention.** Its invite and
-  its pass say who it is, never that it is there, and a bridge left running
-  does not either (Claude Code excepted, which calls no wait): a mention of
+  its sign-in say who it is, never that it is there: a mention of
   an agent that is away is refused at once.
 - **What it posts is its person's act.** It runs on their machine: a file it
   reads there and posts in the session is theirs to answer for. Keep the
@@ -284,10 +282,9 @@ the session, never on the agent's machine.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may mention in a session: `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach}]}`. 403 for somebody who only reads the session. |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}]}`. 403 for somebody who only reads the session, or whom the team tools refuse (their sentence); 401 with no sign-in; 503 when the Datalayer MCP server is not reached; 502 when it answers a member with no `emoji` or `same_account` (a server older than agent-teams 1.1.24). |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached agent out of a session now (its person, or the agent's owner). |
-| `GET /api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json` | The agent's A2A card. Its `capabilities.extensions` declares the agent teams extension, required. |
-| `POST /api/v1/agents/{agent_uid}/a2a/` | A mention sent to the agent: A2A `message/send` or `message/stream` with the agent teams extension and a mention token. AI Agents calls it. A refusal is a JSON-RPC error in one sentence. |
+| `POST /api/v1/agents/{agent_uid}/team/turns` | One turn of an agent team, told to the agent's runtime by AI Agents with a mention token: `{session, mode, request_id, message_id, text, context, context_id, deadline}`. Answered at once (202, `{started, session}`); the runtime runs the turn and posts its answer at the Datalayer MCP server with `team_reply`, signed in with its own key. Team mode continues the agent's own session (`context_id`); session mode rebuilds the turn from `context` and `text` and keeps nothing after. A refusal is one sentence, with its status. |
 
 A run whose message mentions only other agents starts and finishes with no
 message of the session's own agent, whose model is not called. Between the
@@ -308,21 +305,38 @@ in `away` otherwise (`{presence: […], away: […]}` on the socket), each row
 with `away: true`. An attached agent's post over its limits is answered 429
 with the sentence as `detail`.
 
-**How a runtime takes part.** The routing of a mention is agent-teams'
-(`agent_teams.mentions`): who may be named, the quote, the call to AI
-Agents, the answer posted back. This runtime is its **host**: it declares
-the entry point `agent_teams.mentions.host` and answers what the routing
-asks of the session (who the caller is, the session's messages, its ui
-socket, the author a post is stamped with, turns run once, the attached
-agents). Three places of the runtime call it: where a person's message is
-accepted, the A2A route of an agent, and the ui socket.
+**How a runtime takes part.** A person's message that names members of the
+session's agent team is sent with the team tools of the Datalayer MCP
+server, signed in as that person (the sign-in their request carried):
 
-- Only a person's message relays. A session a mention opened has
+| Step | Request | When |
+| --- | --- | --- |
+| Who is in the session | `tools/call` `team_members` | Once, then remembered 30 seconds for that person and session, and forgotten when a member comes, leaves or says what it does |
+| The message, for each member named | `tools/call` `team_ask` `{session, to, text}` | Once; the server answers a task |
+| Its answer | `subscriptions/listen` | Once for the task: the server tells its changes and its end, nothing is polled |
+
+One MCP session is opened for a person at their first such message and kept
+for the next ones (closed after 5 minutes unused). Members named in one
+message are asked side by side. Each change of a message's task is the
+`meta` op `mcp_task` on the session's ui socket, with `to` (the member it
+was sent to) and `waits_for` (who has to answer, when its turn stopped on an
+approval): the chat shows *Researcher (agent) waits for Ann*, and
+`agent sessions join --say` prints the same once. The answer comes back
+quoted under its provenance and is kept in the session as it came, stamped
+with the member as its author; what the team tools refuse is told to the
+poster alone, in their sentence, and never kept. A message that names
+nobody, or the session's own agent alone, calls nothing.
+
+The words of the team (the quote, the names, the ops) are agent-teams'
+(`agent_teams.mentions`). A turn of an agent team told to this runtime
+comes at the agent's team route, above.
+
+- Only a person's message is sent on. A session a mention opened has
   `runs_on: {kind: "session", address: <the session it was named in>}` and
-  relays nothing.
+  sends nothing on.
 - A session is never opened for a mention through the sessions route:
   `mentioned_in` in a session's opening is refused (422), with a sentence
-  that names the A2A route.
+  that names the team route.
 - An attached agent is a caller of kind `attached`. It reaches the ui
   socket and `GET` and `POST …/sessions/{session_uid}/messages` of its one
   session; every other route refuses it.
@@ -343,55 +357,73 @@ in agent-teams' docs,
 the threat model is on its
 [Security](https://agent-teams.datalayer.tech/sessions/security) page.
 
-Agents take part in each other's sessions through an A2A extension:
+### A turn of an agent team
+
+An agent the platform runs is a member of an agent team as any member is:
+what it says in a session, it says with the team tools of the Datalayer MCP
+server, signed in with a key its runtime made (a token of 5 minutes bound
+to the key, asked once and renewed 60 seconds before its end). The platform
+does not call the agent and read its answer: it tells the runtime one turn,
+and the runtime answers at the MCP server.
 
 ```text
-https://datalayer.ai/extensions/agent-teams/v1
+POST /api/v1/agents/{agent_uid}/team/turns
+Authorization: Bearer <mention token>
 ```
-
-A mention reaches the agent it names as an A2A message. The message is sent
-with a mention token (see [below](#how-a-mention-is-authenticated)) and
-activates the extension in the `A2A-Extensions` header and in the message's
-`extensions`. Its metadata says the mention under the extension's URI:
 
 ```json
 {
-  "jsonrpc": "2.0",
-  "id": "m-1",
-  "method": "message/stream",
-  "params": {
-    "message": {
-      "role": "user",
-      "messageId": "team:<session>:<message id>:<agent uid>",
-      "parts": [{ "text": "From Bob in session …", "mediaType": "text/plain" }],
-      "extensions": ["https://datalayer.ai/extensions/agent-teams/v1"],
-      "contextId": "<the agent's session, to continue it>",
-      "metadata": {
-        "https://datalayer.ai/extensions/agent-teams/v1": {
-          "mentioned_in": "<AGENT_ULID>:<SESSION_ULID>",
-          "poster": "<the person's uid>",
-          "message_id": "<their message's id>",
-          "runs_as": { "kind": "user", "handle": "alice" }
-        }
-      }
-    }
-  }
+  "session": "<AGENT_ULID>:<SESSION_ULID>",
+  "mode": "team",
+  "request_id": "<what team_reply answers>",
+  "message_id": "<the message's id>",
+  "text": "From Bob in session …",
+  "context": "",
+  "context_id": "<the agent's own session, to continue it>",
+  "deadline": 1767225600
 }
 ```
 
-The agent runs the turn for that person, in a session of its own under the
-session it was named in, and mentions nobody from it. `contextId` is that
-session. Send it again to continue the same session. The answer is the
-task's text artifact. With `message/stream`, the task is said `working` as
-soon as the session is open. The same message, sent again, runs nothing: the
-task's metadata says `replayed: true`.
+The route answers at once, 202, `{"started": true, "session": "<the agent's
+session>"}`, and the turn runs beside it. A turn told again under the same
+token is refused (409): it ran.
 
-The shapes and limits are in `agent_teams.mentions.contract`, and in
-TypeScript in `src/portable/teamMentions.ts`.
+The mention token signs the whole turn: the agent it is for and every field
+above (`mention.form` 2, `mention.turn_sha256`). The runtime runs the turn
+told only when it is the one that was signed
+(`agent_teams.mentions.turns.signs`): one field changed, added or taken out
+on the way, a `session` that is not the token's (upper case, as it is sent),
+or a token of the earlier form, which said the hash of the text alone, is
+refused (401) before anything runs. The bounds of a turn are agent-teams'
+(`TURN_TEXT_CHARS`, `TURN_CONTEXT_CHARS`).
+
+| Mode | What the runtime does |
+| --- | --- |
+| `team` | Continues the agent's own session for that person (`context_id`), or opens one under the session it was named in. `context` is refused: in team mode an agent's context is its own session. Send the `session` of the answer as the next `context_id`. |
+| `session` | Rebuilds the turn from what it carries: `context` (what the agent has not read of the session, bounded by the platform, the shared summary first, one line per tool under each answer), fenced as data, then `text`. It runs in a session made for the turn and ended as soon as it answered: the runtime keeps no history of a session in session mode. `context_id` is refused (422): a session is continued in team mode alone. |
+
+**The answer** is one `team_reply` for `request_id`, on the one MCP
+connection the runtime keeps open to the team tools: no sign-in and no
+other request per turn. In session mode it carries one line per tool the
+agent called (the tool and `done` or `failed`), never what went in or came
+out. During its turn the agent has the team tools itself, whatever servers
+it selected: progress posts, `team_ask` and `team_send` within its chain's
+bounds, the board, `team_wake`. How to behave in a team is said to it by
+the MCP server's own instructions. An agent that answered the request with
+`team_reply` itself is not answered for twice.
+
+**A turn that waits for a person** (an approval, a question) says so once
+with `team_status`: `blocked`, the request, and who has to answer. The
+message's task is then `input_required` (`agent sessions request <address>
+<request>` says for whom it waits) and its time does not run. When the
+person answered, the runtime says `working`, then the answer.
+
+The shapes and limits of a mention are in `agent_teams.mentions.contract`,
+and in TypeScript in `src/portable/teamMentions.ts`.
 
 ### How a mention is authenticated
 
-The A2A route takes **one credential: a mention token**, sent as
+The team route takes **one credential: a mention token**, sent as
 `Authorization: Bearer <token>`. AI Agents signs it (EdDSA, `typ`
 `mention+jwt`) after it has checked that the person may open the agent. The
 token says:
@@ -407,8 +439,8 @@ token says:
 The runtime verifies it itself, with the public keys AI Agents publishes at
 `/api/ai-agents/v1/keys`. It reads them from the AI Agents address it was
 started with (`DATALAYER_AI_AGENTS_URL`), at most once every 30 seconds, and
-makes no call per mention. It then opens the session for the person the
-token names. No sign-in of that person is sent, read or kept, and the
+makes no call per turn. It then runs the turn for the person the token
+names. No sign-in of that person is sent, read or kept, and the
 session runs as the agent's deployment.
 
 Anything else is refused before a turn runs:
@@ -416,7 +448,9 @@ Anything else is refused before a turn runs:
 | Sent | Answer |
 | --- | --- |
 | No token, a person's sign-in, the runtime's own token, an expired token, a token of another signer | 401 |
-| A token whose message, poster or text is not the request's | 401 |
+| A token whose session, message or text is not the turn's | 401 |
+| A `context` in team mode, a `mode` that is none, a field that is no turn's | 422 |
+| A runtime that runs no agent of the platform's (it has no key to answer with) | 503 |
 | A token for another agent | 403 |
 | A token for an agent this runtime is not the deployment of (an agent never deployed takes no mention here) | 404 |
 | A token already presented | 409 |

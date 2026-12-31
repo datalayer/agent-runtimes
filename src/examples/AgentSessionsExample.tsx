@@ -17,6 +17,12 @@
  * recent. Each session's address, `<AGENT_ULID>:<SESSION_ULID>`, is shown
  * small under its title.
  *
+ * The server's routes that make and list its agents are its owner's: every
+ * call here carries the token of the person signed in on the examples (the
+ * create, the list, the sessions and the chat, which reads core's IAM store).
+ * A local server is the account's whose `DATALAYER_API_KEY` it was started
+ * with, so that person is who signs in.
+ *
  * A local server keeps no ended sessions (the platform does): the *Ended*
  * heading is not drawn here.
  *
@@ -29,11 +35,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Heading, Text } from '@primer/react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { Agent, type AgentOnRuntime } from '../agents/Agent';
 import { agentDatalayerCreatePayload } from '../agents/agents/AgentRenderer';
 import { useRuntimeAgent } from '../agents/runtimeAgent';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { agentSessionsClient } from '../portable/sessions';
 import { useAgentSessions } from '../hooks/useAgentSessions';
 import { SessionsPane } from '../components/agents/SessionsPane';
@@ -64,11 +72,13 @@ function download(name: string, text: string): void {
 
 /**
  * The agent made on the server under its id, once: `POST /api/v1/runtime-agents`
- * with its spec. One made already answers as made.
+ * with its spec, signed with the person's token. One made already answers as
+ * made.
  */
 function useCreatedAgent(
   serverUrl: string,
   app: (typeof AGENT_CATALOGUE)[string],
+  token: string | null,
 ): { created: boolean; error?: string } {
   const [state, setState] = useState<{ created: boolean; error?: string }>({
     created: false,
@@ -77,7 +87,10 @@ function useCreatedAgent(
     let current = true;
     fetch(`${serverUrl}/api/v1/runtime-agents`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...runtimeAuthHeaders(token),
+      },
       body: JSON.stringify(agentDatalayerCreatePayload(app)),
     })
       .then(async response => {
@@ -107,19 +120,21 @@ function useCreatedAgent(
     return () => {
       current = false;
     };
-  }, [serverUrl, app]);
+  }, [serverUrl, app, token]);
   return state;
 }
 
 const AgentSessionsExample: React.FC = () => {
   const app = AGENT_CATALOGUE['assistant'];
   const serverUrl = useMemo(serverUrlOf, []);
-  const made = useCreatedAgent(serverUrl, app);
+  const { token } = useSimpleAuthStore();
+  const made = useCreatedAgent(serverUrl, app, token);
   // The agent as the server lists it: its ULID, and its most recent session.
   const found = useRuntimeAgent({
     url: made.created ? serverUrl : '',
     recordAgentId: app.id,
     specId: app.id,
+    token,
   });
   const agentUid = found && 'agentUid' in found ? found.agentUid : '';
   const client = useMemo(
@@ -127,10 +142,10 @@ const AgentSessionsExample: React.FC = () => {
       agentSessionsClient({
         baseUrl: serverUrl,
         agentUid,
-        getAccessToken: () => undefined,
+        getAccessToken: () => token ?? undefined,
         fetch: (input, init) => fetch(input, init),
       }),
-    [serverUrl, agentUid],
+    [serverUrl, agentUid, token],
   );
   // Read again after each turn: the chat tells its thread's turns through `refresh`.
   const [turns, setTurns] = useState(0);

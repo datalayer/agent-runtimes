@@ -80,7 +80,7 @@ export {
 } from './base/SessionCollaborators';
 // A session's mode (team or session), as a small label wherever a session is shown.
 export { SESSION_MODE_ICONS, SessionModeLabel } from './base/SessionModeLabel';
-// A session's Share: invite your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor) or another; it says what the agent reads in the session's mode.
+// A session's Share: invite your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor), another MCP client or a local agent; it says what the agent reads in the session's mode.
 export {
   SESSION_INVITE_WORDS,
   SessionInvites,

@@ -144,7 +144,7 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mount() {
+async function mount(onSessionChange?: (change: string) => void) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -160,6 +160,7 @@ async function mount() {
             uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agents/ui`,
           }}
           useStore={false}
+          onSessionChange={onSessionChange}
           thread={{
             id: SCOPE,
             messages: [
@@ -294,6 +295,49 @@ describe('a collaborator’s message in a shared session', () => {
     expect(strip?.textContent).toContain('2 here');
     // A presence is no message.
     expect(chat.container.textContent).not.toContain('presence');
+    await chat.unmount();
+  });
+
+  it('says what changed in the session once, and nothing for a presence told again', async () => {
+    const changes: string[] = [];
+    const chat = await mount(change => changes.push(change));
+    const socket = SessionSocket.last;
+    const present = (uid: string, lastSeen: string) => ({
+      uid,
+      name: uid,
+      handle: uid,
+      emoji: '',
+      role: 'collaborator',
+      channels: ['web'],
+      places: [],
+      since: '2026-01-01T00:00:00Z',
+      last_seen: lastSeen,
+      connections: 1,
+    });
+    // The first presence is what the session is, not a change of it.
+    await act(async () => {
+      socket?.presence([present('bob', 'a')]);
+    });
+    expect(changes).toEqual([]);
+    // Told again, with only when Bob was last heard moved: no change.
+    await act(async () => {
+      socket?.presence([present('bob', 'b')]);
+      socket?.presence([present('bob', 'c')]);
+    });
+    expect(changes).toEqual([]);
+    await act(async () => {
+      socket?.presence([present('ada', 'c'), present('bob', 'c')]);
+    });
+    expect(changes).toEqual(['members']);
+    // What another member posted: a message sent to somebody moved on.
+    await act(async () => {
+      socket?.said(
+        'u2',
+        { role: 'user', content: 'Ada joins in', author: ADA },
+        'ada',
+      );
+    });
+    expect(changes).toEqual(['members', 'requests']);
     await chat.unmount();
   });
 });

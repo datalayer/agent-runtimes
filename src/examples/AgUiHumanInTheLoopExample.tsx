@@ -31,6 +31,7 @@ import { ThemedProvider, useThemeBrandColor } from './utils/themedProvider';
 import { ChatFloating } from '../chat';
 import type { ToolCallRenderContext } from '../types';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { useToolRenderers } from './hooks/useToolRenderers';
 import {
@@ -354,6 +355,9 @@ const AgUiHumanInTheLoopExample: React.FC = () => {
     TASK_STEPS_TOOLS,
     renderTaskStepsTool,
   );
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl } = useExampleAgentRuntime({
     exampleId: 'AgUiHumanInTheLoopExample',
     agentName,
@@ -458,6 +462,7 @@ const AgUiHumanInTheLoopExample: React.FC = () => {
             kernelIndicatorPlacement="right"
             protocol="ag-ui"
             endpoint={humanInTheLoopEndpoint}
+            authToken={token ?? undefined}
             title="Task Planner"
             description="I can help you plan tasks. I'll generate steps for your review."
             position="bottom-right"

@@ -28,6 +28,7 @@ import React, {
   useState,
 } from 'react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import {
   Button,
   Flash,
@@ -47,6 +48,7 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders, runtimeSocketUrl } from '../hooks/ownRoutes';
 import { AgentCodeSandboxPlugin } from '../agents/plugins/agent-code-sandbox';
 import type { SandboxWsStatus } from '../types/sandbox';
 import { SANDBOX_STATUS_COLORS, SANDBOX_STATUS_LABELS } from '../types/sandbox';
@@ -101,6 +103,9 @@ const AgentCodeSandboxInner: React.FC = () => {
     [],
   );
   const chatPlugins = useMemo(() => [AgentCodeSandboxPlugin], []);
+  // The server's routes are its owner's: every call carries the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
 
   // ── Sandbox variant switch ──
   const [pendingVariant, setPendingVariant] = useState<SandboxVariant | null>(
@@ -146,7 +151,10 @@ const AgentCodeSandboxInner: React.FC = () => {
         addLog('sent', `POST ${path} {variant:${newVariant}}`);
         const response = await fetch(`${agentBaseUrl}/api/v1${path}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...runtimeAuthHeaders(token),
+          },
           body: JSON.stringify({ variant: newVariant }),
         });
         addLog('recv', `HTTP ${response.status} ${path}`);
@@ -170,7 +178,7 @@ const AgentCodeSandboxInner: React.FC = () => {
         setPendingVariant(null);
       }
     },
-    [agentBaseUrl, agentId, addLog],
+    [agentBaseUrl, agentId, addLog, token],
   );
 
   // ── WebSocket lifecycle: follows the sandbox from the start; the server
@@ -180,7 +188,11 @@ const AgentCodeSandboxInner: React.FC = () => {
     let disposed = false;
 
     const wsBase = agentBaseUrl.replace(/^http/, 'ws');
-    const wsUrl = `${wsBase}/api/v1/configure/sandbox/ws?agent_id=${encodeURIComponent(agentId)}`;
+    // A websocket takes no header: the token travels in its query.
+    const wsUrl = runtimeSocketUrl(
+      `${wsBase}/api/v1/configure/sandbox/ws?agent_id=${encodeURIComponent(agentId)}`,
+      token,
+    );
 
     function connect() {
       if (disposed) return;
@@ -231,7 +243,7 @@ const AgentCodeSandboxInner: React.FC = () => {
       wsRef.current = null;
       setWsState('closed');
     };
-  }, [agentBaseUrl, agentId, addLog]);
+  }, [agentBaseUrl, agentId, addLog, token]);
 
   // ── Send interrupt via WS ──
   const sendInterrupt = useCallback(() => {
@@ -556,6 +568,7 @@ const AgentCodeSandboxInner: React.FC = () => {
               <Box flex={1} minHeight={0}>
                 <AgentEmbed
                   serverUrl={agentBaseUrl}
+                  serverToken={token ?? undefined}
                   target="local"
                   showAgentVariants
                   agentId={agentId}

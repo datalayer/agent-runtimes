@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { Button, Heading, Label, Spinner, Text } from '@primer/react';
 import { RJSFSchema } from '@rjsf/utils';
 import validator from '@rjsf/validator-ajv8';
@@ -14,6 +15,7 @@ import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { ErrorView } from './components';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentParametersPlugin } from '../agents/plugins/agent-parameters';
 
 const AGENT_PLUGINS_AGENTPAR = [AgentParametersPlugin];
@@ -148,6 +150,9 @@ const AgentParametersExample: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formTouched, setFormTouched] = useState(false);
+  // The server's routes are its owner's: every call carries the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
 
   const {
     agentId,
@@ -186,6 +191,7 @@ const AgentParametersExample: React.FC = () => {
     try {
       const response = await fetch(
         `${baseUrl}/api/v1/runtime-agents/library/${AGENTSPEC_ID}`,
+        { headers: runtimeAuthHeaders(token) },
       );
       if (!response.ok) {
         throw new Error(`Failed to load schema: ${response.status}`);
@@ -377,6 +383,7 @@ const AgentParametersExample: React.FC = () => {
   return (
     <AgentEmbed
       serverUrl={baseUrl}
+      serverToken={token ?? undefined}
       target="local"
       showAgentVariants
       agentId={agentId}

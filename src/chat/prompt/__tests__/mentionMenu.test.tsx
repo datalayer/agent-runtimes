@@ -60,6 +60,10 @@ const researcher: Mentionable = {
   emoji: '🔎',
   runs_as: { kind: 'organization', handle: 'pharmacie-bayart' },
   same_account: true,
+  reach: 'runtime',
+  present: true,
+  session: '01JRESEARCHER0000000000000:01JITSOWNSESSION00000000000',
+  status: 'reading the ledger',
 };
 const reviewer: Mentionable = {
   agent_uid: '01JREVIEWER000000000000000',
@@ -68,6 +72,9 @@ const reviewer: Mentionable = {
   emoji: '',
   runs_as: { kind: 'user', handle: 'ann' },
   same_account: false,
+  reach: 'runtime',
+  present: false,
+  session: '',
 };
 const claude: Mentionable = {
   agent_uid: '01JCLAUDE00000000000000000',
@@ -77,6 +84,9 @@ const claude: Mentionable = {
   runs_as: { kind: 'user', handle: 'ann' },
   same_account: false,
   reach: 'attached',
+  present: true,
+  session: '',
+  client: 'claude-code',
 };
 
 describe('the mentionable route', () => {
@@ -111,21 +121,36 @@ describe('the mentionable route', () => {
     expect(() =>
       mentionablesOf({ agents: [{ ...researcher, reach: 'carrier-pigeon' }] }),
     ).toThrow();
+    // Every row says how it is reached, whether it is there and its session.
+    for (const gone of ['reach', 'present', 'session', 'emoji'] as const) {
+      const row: Record<string, unknown> = { ...researcher };
+      delete row[gone];
+      expect(() => mentionablesOf({ agents: [row] })).toThrow(
+        'Not a mentionable agent',
+      );
+    }
+    expect(() =>
+      mentionablesOf({ agents: [{ ...claude, client: 'emacs' }] }),
+    ).toThrow();
+    expect(() =>
+      mentionablesOf({ agents: [{ ...researcher, status: 3 }] }),
+    ).toThrow();
   });
 
-  it('makes the menu’s rows: typed without the @, called by name', () => {
+  it('makes the menu’s rows: typed without the @, called by name, a member away said away, one at work by what it said', () => {
     expect(mentionableAgentsOf([researcher, reviewer, claude])).toEqual([
       {
         name: 'researcher',
         label: 'Researcher',
         emoji: '🔎',
-        description: 'runs as @pharmacie-bayart · reads the recent messages',
+        description:
+          'reading the ledger · runs as @pharmacie-bayart · reads the recent messages',
       },
       {
         name: 'reviewer',
         label: 'Reviewer',
         emoji: '',
-        description: 'runs as @ann · reads the mention only',
+        description: 'away · runs as @ann · reads the mention only',
       },
       {
         name: 'claude-code',

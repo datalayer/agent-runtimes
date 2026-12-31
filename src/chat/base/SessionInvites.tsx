@@ -5,26 +5,31 @@
 
 /**
  * *Add an agent*, in a session's Share: a person's own native agent (Claude
- * Code, Codex, VS Code Copilot, OpenCode, Cursor) or another is invited into
- * the session and posts in it as "Ann's Claude Code". What it reads is the
- * session's mode: in team mode the messages addressed to it, in session
- * mode the whole session, which it sends to its person's model provider;
- * the form says so. The page twin of `agent sessions invite`.
+ * Code, Codex, VS Code Copilot, OpenCode, Cursor), another MCP client or a
+ * local agent is invited into the session and posts in it as "Ann's Claude
+ * Code". What it reads is the session's mode: in team mode the messages
+ * addressed to it, in session mode the whole session, which it sends to its
+ * person's model provider; the form says so. The page twin of `agent
+ * sessions invite`.
  *
  * Whoever may share the session picks the agent, for whom (themselves or one
- * of the session's writers) and for how long, and is shown the setup to copy
- * into that agent first (`inviteConfigs`, the CLI's own texts, which hold the
- * session's address and nothing secret), then the command its person runs
- * once on the agent's machine, signed in, to approve that machine's key: no
- * code is handed over. Below, the session's open invites, each said
+ * of the session's writers) and for how long, and is shown what the CLI
+ * prints (`setupOf`): the Datalayer MCP server's address to add to that
+ * agent as a remote MCP server, which holds no session, no key and no
+ * token; the session's address to tell the agent, which signs in to the
+ * server by itself in its person's browser; and, for an agent the runner
+ * starts, the runner's command. A local agent is run by the runner alone:
+ * its command is the whole setup. No code is handed over, and nothing is
+ * installed beside the agent. Below, the session's open invites, each said
  * *In the session* while its agent is there (`present`, the presence the
- * chat already holds: nothing is asked for it), and revoked at once:
- * ai-agents signs its key no token from then on, and the runtime holding
- * the session closes its agent's connection, as the CLI does.
+ * chat already holds: nothing is asked for it), and revoked at once: the
+ * MCP server refuses that agent's next call, and the runtime holding the
+ * session closes its agent's connection, as the CLI does.
  *
  * Fast: the invites are read in one request, when Share opens (the host may
  * start it before this draws, `listed`); nothing is polled. An invite made or
- * revoked here changes the list in place, read again by nobody.
+ * revoked here changes the list in place, read again by nobody. The setup is
+ * made in the page from the invite: no request.
  *
  * @module chat/base/SessionInvites
  */
@@ -36,7 +41,6 @@ import {
   Heading,
   Label,
   RelativeTime,
-  SegmentedControl,
   Select,
   Text,
   TextInput,
@@ -66,10 +70,12 @@ import {
   INVITE_CLIENTS,
   INVITE_HOURS,
   INVITE_MAX_HOURS,
-  VSCODE_ATTACH_COMMAND,
+  LOCAL_CLIENTS,
+  TEAMS_MCP_URL,
   attachedClientSaid,
-  inviteConfigs,
+  inviteConfig,
   inviteStateOf,
+  runnerCommand,
   type InviteConfig,
   type InviteState,
   type SessionInvite,
@@ -101,7 +107,7 @@ export type SessionWriter = { uid: string; name: string };
 /** What the section says. */
 export const SESSION_INVITE_WORDS = {
   title: 'Add an agent',
-  lead: 'Your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor), on your machine or a writer’s, joins this session. It posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
+  lead: 'Your own native agent (Claude Code, Codex, VS Code Copilot, OpenCode, Cursor), on your machine or a writer’s, joins this session. It posts in it under its own name, with its person’s; it never approves, shares or renames.',
   /** What the invited agent reads, by the session's mode. */
   reads: {
     team: 'In team mode, the invited agent reads the messages addressed to it and its own.',
@@ -116,26 +122,32 @@ export const SESSION_INVITE_WORDS = {
   make: 'Create the invite',
   making: 'Creating…',
   made: 'Invite made',
-  approve: 'Approve the machine',
-  approveHint:
-    'Its person runs this once on the machine the agent runs on, signed in (`datalayer sign in`): it shows what will read the session, asks, and approves the key made on that machine. The setup holds the session’s address and nothing secret.',
-  setup: 'Copy this setup',
+  setup: 'Add the Datalayer MCP server to the agent',
+  /** Where each setup goes, by its title. */
   setupWhere: {
     'Claude Code': 'Paste it in a terminal.',
-    'Codex (config.toml)':
-      'Paste it at the end of ~/.codex/config.toml, in place of an earlier datalayer_session block.',
+    'Codex (~/.codex/config.toml)':
+      'Paste it at the end of ~/.codex/config.toml.',
     'VS Code (.vscode/mcp.json)':
       'Paste it in .vscode/mcp.json of your folder, then start the server from that file.',
     'OpenCode (opencode.json)':
       'Merge it into opencode.json of your folder, or ~/.config/opencode/opencode.json.',
-    'Cursor (~/.cursor/mcp.json)':
+    'Cursor (mcp.json)':
       'Merge it into ~/.cursor/mcp.json, or .cursor/mcp.json of your folder.',
-    Command:
-      'No setup is known for this agent: add it as an MCP server over stdio that runs this command.',
+    'Any MCP client (a remote MCP server, Streamable HTTP)':
+      'Add this address to the agent as a remote MCP server (Streamable HTTP).',
   } as Record<string, string>,
   setupHint:
-    'It starts `agent sessions attach` on a machine where `agent` is installed: the agent joins with a key made on that machine, once its person approved it.',
-  vscode: `Or, in VS Code with the Datalayer extension: run “${VSCODE_ATTACH_COMMAND}”.`,
+    'It holds the server’s address and nothing secret: no session, no key, no token. Nothing is installed beside the agent.',
+  address: 'Tell it the session’s address',
+  addressHint:
+    'The agent signs in to the MCP server by itself, in its person’s browser.',
+  runner: 'With nobody at the keyboard',
+  runnerHint:
+    'On its person’s machine, the runner answers in the agent’s place. It joins with a key made on that machine, once its person, signed in, approved it.',
+  local: 'Run the agent',
+  localHint:
+    'On its person’s machine, signed in to approve that machine: the runner runs the agent from an agentspec. Nothing is added to an agent.',
   here: (who: string): string =>
     `${who} is in the session. Mention it with @ in the prompt.`,
   hereLabel: 'In the session',
@@ -148,7 +160,7 @@ export const SESSION_INVITE_WORDS = {
   late: (why: string): string =>
     `Revoked. Its agent’s connection closes at its next call: ${why}`,
   states: {
-    waiting: 'Waiting for its machine’s approval',
+    waiting: 'Waiting for its agent',
     // Approved, and its agent is not in the session now (else `hereLabel`).
     attached: 'Away',
     expired: 'Expired',
@@ -173,7 +185,7 @@ function ClientMark({
   return <PlugIcon size={size} />;
 }
 
-/** Where each agent takes the bridge, in a word. */
+/** Where each agent takes the MCP server, or what runs it, in a word. */
 const CLIENT_WHERE: Record<string, string> = {
   'claude-code': 'claude mcp add',
   codex: '~/.codex/config.toml',
@@ -181,6 +193,8 @@ const CLIENT_WHERE: Record<string, string> = {
   opencode: 'opencode.json',
   cursor: '.cursor/mcp.json',
   other: 'Any MCP client',
+  datalayer: 'attach --drive agent',
+  agentcore: '--target agentcore',
 };
 
 const LABEL_VARIANT: Record<
@@ -217,35 +231,109 @@ export function inviteIsHere(
   );
 }
 
-/**
- * What an invite's person runs once on the machine its agent runs on, signed
- * in, to approve that machine's key for the session (`agent sessions setup`).
- */
-export function approveCommand(
-  invite: Pick<SessionInvite, 'session' | 'client'>,
-  program = 'agent',
-): string {
-  return `${program} sessions setup ${invite.session.toUpperCase()} --client ${invite.client}`;
-}
+/** What an invite's card shows, as `agent sessions invite` prints it. */
+export type InviteSetup = {
+  /**
+   * What is added to the agent: the Datalayer MCP server as a remote MCP
+   * server. `null` for a local agent, which the runner runs: nothing is
+   * added to it.
+   */
+  config: InviteConfig | null;
+  /** The session's address, as the agent is told it. */
+  address: string;
+  /**
+   * The runner's command, on its sponsor's machine: beside the config for a
+   * native agent the runner starts, the whole setup of a local agent, `''`
+   * for an agent the runner does not start.
+   */
+  runner: string;
+};
 
 /**
- * The setups shown for an invite: its client's config first, then the
- * others'. For another agent no config is made up: the command its MCP
- * server runs, with the client the invite names.
+ * The setup of an invite, made from the invite alone: nothing is read for
+ * it. `mcpUrl` is the team tools' address on the Datalayer MCP server the
+ * page works with.
  */
-export function setupsOf(
+export function setupOf(
   invite: Pick<SessionInvite, 'session' | 'client'>,
   program = 'agent',
-): InviteConfig[] {
-  if (invite.client === 'other') {
-    return [
-      {
-        title: 'Command',
-        text: `${program} sessions attach ${invite.session.toUpperCase()} --client other`,
-      },
-    ];
-  }
-  return inviteConfigs(invite.session, invite.client, program);
+  mcpUrl: string = TEAMS_MCP_URL,
+): InviteSetup {
+  return {
+    config: LOCAL_CLIENTS.includes(invite.client)
+      ? null
+      : inviteConfig(invite.client, mcpUrl),
+    address: invite.session.toUpperCase(),
+    runner: runnerCommand(invite, program),
+  };
+}
+
+/** A text to copy, in a frame: one line, or a block. */
+function Copied({
+  text,
+  label,
+  block = false,
+  ...marks
+}: {
+  text: string;
+  /** What the copy button says it copies. */
+  label: string;
+  block?: boolean;
+  [mark: `data-${string}`]: string;
+}): JSX.Element {
+  return (
+    <Box sx={{ position: 'relative' }}>
+      <Box
+        as={block ? 'pre' : 'code'}
+        {...marks}
+        sx={{
+          display: 'block',
+          m: 0,
+          p: block ? 3 : 2,
+          pr: 6,
+          fontFamily: MONO,
+          fontSize: 0,
+          lineHeight: 1.6,
+          bg: 'canvas.inset',
+          color: 'fg.default',
+          border: '1px solid',
+          borderColor: 'border.default',
+          borderRadius: 2,
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {text}
+      </Box>
+      <Box sx={{ position: 'absolute', top: block ? 2 : 1, right: 2 }}>
+        <CopyToClipboardButton
+          value={text}
+          size="small"
+          variant="invisible"
+          ariaLabel={label}
+        />
+      </Box>
+    </Box>
+  );
+}
+
+/** One step of a setup: its title, what is copied, a line about it. */
+function Step({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: JSX.Element;
+}): JSX.Element {
+  return (
+    <Box display="flex" flexDirection="column" gap={2}>
+      <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>{title}</Text>
+      {children}
+      <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{hint}</Text>
+    </Box>
+  );
 }
 
 /**
@@ -259,6 +347,7 @@ export function SessionInvites({
   listed,
   present = [],
   program = 'agent',
+  mcpUrl = TEAMS_MCP_URL,
   mode,
 }: {
   ways: SessionInviteWays;
@@ -277,8 +366,13 @@ export function SessionInvites({
    * for it.
    */
   present?: readonly PresentPerson[];
-  /** The `agent` program, as the setup names it. */
+  /** The `agent` program, as the runner's command names it. */
   program?: string;
+  /**
+   * The team tools' address on the Datalayer MCP server the host works
+   * with; unsaid, the hosted one.
+   */
+  mcpUrl?: string;
 }): JSX.Element {
   const [invites, setInvites] = useState<SessionInvite[]>();
   const [refusal, setRefusal] = useState('');
@@ -287,7 +381,6 @@ export function SessionInvites({
   const [hours, setHours] = useState(String(INVITE_HOURS));
   const [busy, setBusy] = useState('');
   const [made, setMade] = useState<{ invite: SessionInvite } | null>(null);
-  const [shownConfig, setShownConfig] = useState(0);
   const [note, setNote] = useState('');
   // Read once: the host's read when it started one, else ours.
   const read = useRef(listed);
@@ -324,9 +417,7 @@ export function SessionInvites({
     const state = inviteStateOf(one, now);
     return state === 'waiting' || state === 'attached';
   });
-  const configs = made ? setupsOf(made.invite, program) : [];
-  const approval = made ? approveCommand(made.invite, program) : '';
-  const shown = configs[Math.min(shownConfig, configs.length - 1)];
+  const setup = made ? setupOf(made.invite, program, mcpUrl) : null;
 
   const make = async (): Promise<void> => {
     setBusy('make');
@@ -339,7 +430,6 @@ export function SessionInvites({
         hours: asked,
       });
       setMade(answer);
-      setShownConfig(0);
       setInvites(were => [answer.invite, ...(were ?? [])]);
     } catch (error) {
       setRefusal(said(error));
@@ -418,7 +508,7 @@ export function SessionInvites({
         </Notice>
       ) : null}
 
-      {made ? (
+      {made && setup ? (
         <Card
           variant="accent"
           dashed
@@ -459,106 +549,54 @@ export function SessionInvites({
               )}
             </Notice>
           ) : null}
-          <Box display="flex" flexDirection="column" gap={2}>
-            <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
-              <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
-                {SESSION_INVITE_WORDS.setup}
-              </Text>
-              <Box flex={1} />
-              <SegmentedControl
-                size="small"
-                aria-label={SESSION_INVITE_WORDS.setup}
-                onChange={setShownConfig}
+          {setup.config ? (
+            <>
+              <Step
+                title={SESSION_INVITE_WORDS.setup}
+                hint={`${SESSION_INVITE_WORDS.setupWhere[setup.config.title]} ${SESSION_INVITE_WORDS.setupHint}`}
               >
-                {configs.map((one, index) => (
-                  <SegmentedControl.Button
-                    key={one.title}
-                    selected={index === shownConfig}
-                  >
-                    {one.title}
-                  </SegmentedControl.Button>
-                ))}
-              </SegmentedControl>
-            </Box>
-            {shown ? (
-              <Box sx={{ position: 'relative' }}>
-                <Box
-                  as="pre"
-                  data-session-invite-config={shown.title}
-                  sx={{
-                    m: 0,
-                    p: 3,
-                    pr: 6,
-                    fontFamily: MONO,
-                    fontSize: 0,
-                    lineHeight: 1.6,
-                    bg: 'canvas.inset',
-                    color: 'fg.default',
-                    border: '1px solid',
-                    borderColor: 'border.default',
-                    borderRadius: 2,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {shown.text}
-                </Box>
-                <Box sx={{ position: 'absolute', top: 2, right: 2 }}>
-                  <CopyToClipboardButton
-                    value={shown.text}
-                    size="small"
-                    variant="invisible"
-                    ariaLabel={`Copy the ${shown.title} setup`}
-                  />
-                </Box>
-              </Box>
-            ) : null}
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              {shown ? `${SESSION_INVITE_WORDS.setupWhere[shown.title]} ` : ''}
-              {SESSION_INVITE_WORDS.setupHint}
-              {made.invite.client === 'copilot'
-                ? ` ${SESSION_INVITE_WORDS.vscode}`
-                : ''}
-            </Text>
-          </Box>
-          <Box display="flex" alignItems="center" gap={2}>
-            <Text
-              as="code"
-              data-session-invite-approve-value=""
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                fontFamily: MONO,
-                fontSize: 0,
-                color: 'fg.default',
-                bg: 'canvas.default',
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                px: 3,
-                py: 2,
-                overflowWrap: 'anywhere',
-                userSelect: 'all',
-              }}
+                <Copied
+                  block
+                  text={setup.config.text}
+                  label={`Copy the ${setup.config.title} setup`}
+                  data-session-invite-config={setup.config.title}
+                />
+              </Step>
+              <Step
+                title={SESSION_INVITE_WORDS.address}
+                hint={SESSION_INVITE_WORDS.addressHint}
+              >
+                <Copied
+                  text={setup.address}
+                  label="Copy the session’s address"
+                  data-session-invite-address=""
+                />
+              </Step>
+            </>
+          ) : null}
+          {setup.runner ? (
+            <Step
+              title={
+                setup.config
+                  ? SESSION_INVITE_WORDS.runner
+                  : SESSION_INVITE_WORDS.local
+              }
+              hint={
+                setup.config
+                  ? SESSION_INVITE_WORDS.runnerHint
+                  : SESSION_INVITE_WORDS.localHint
+              }
             >
-              {approval}
-            </Text>
-            <CopyToClipboardButton
-              value={approval}
-              ariaLabel="Copy the approval command"
-            />
-          </Box>
-          <Box display="flex" flexDirection="column" gap={1}>
-            <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
-              {SESSION_INVITE_WORDS.approve}
-            </Text>
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              {SESSION_INVITE_WORDS.approveHint}
-            </Text>
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              {SESSION_INVITE_WORDS.reads[mode]}
-            </Text>
-          </Box>
+              <Copied
+                text={setup.runner}
+                label="Copy the runner’s command"
+                data-session-invite-runner=""
+              />
+            </Step>
+          ) : null}
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+            {SESSION_INVITE_WORDS.reads[mode]}
+          </Text>
           <Box display="flex" justifyContent="flex-end">
             <Button size="small" onClick={() => setMade(null)}>
               {SESSION_INVITE_WORDS.done}

@@ -106,6 +106,17 @@ export function relayUrlOf(
   return `${root}/api/v1/mcp/apps/${agent}/${server}/${method}`;
 }
 
+/** What the runtime answered instead of making what an app asked: its status and its sentence. */
+export class RelayRefusal extends Error {
+  constructor(
+    readonly status: number,
+    reason: string,
+  ) {
+    super(reason);
+    this.name = 'RelayRefusal';
+  }
+}
+
 async function ask<T>(
   source: McpAppsRuntimeSource,
   serverId: string,
@@ -134,7 +145,7 @@ async function ask<T>(
     } catch {
       // No sentence in the answer: its status says it.
     }
-    throw new Error(reason);
+    throw new RelayRefusal(response.status, reason);
   }
   return (await response.json()) as T;
 }

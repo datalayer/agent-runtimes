@@ -1,115 +1,40 @@
 {
-  "address": "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH",
-  "program": "agent",
+  "url": "https://mcp.datalayer.run/mcp?only=teams",
   "configs": {
     "claude-code": [
       [
         "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
-      ],
-      [
-        "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
-      ],
-      [
-        "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
-      ],
-      [
-        "OpenCode (opencode.json)",
-        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"datalayer-session\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"agent\",\n          \"sessions\",\n          \"attach\",\n          \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n          \"--client\",\n          \"opencode\"\n        ]\n      }\n    }\n  }\n}"
-      ],
-      [
-        "Cursor (~/.cursor/mcp.json)",
-        "{\n  \"mcpServers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"cursor\"\n      ]\n    }\n  }\n}"
+        "claude mcp add --scope user --transport http datalayer-teams https://mcp.datalayer.run/mcp?only=teams"
       ]
     ],
     "codex": [
       [
-        "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
-      ],
-      [
-        "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
-      ],
-      [
-        "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
-      ],
-      [
-        "OpenCode (opencode.json)",
-        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"datalayer-session\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"agent\",\n          \"sessions\",\n          \"attach\",\n          \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n          \"--client\",\n          \"opencode\"\n        ]\n      }\n    }\n  }\n}"
-      ],
-      [
-        "Cursor (~/.cursor/mcp.json)",
-        "{\n  \"mcpServers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"cursor\"\n      ]\n    }\n  }\n}"
+        "Codex (~/.codex/config.toml)",
+        "[mcp_servers.datalayer_teams]\nurl = \"https://mcp.datalayer.run/mcp?only=teams\""
       ]
     ],
     "copilot": [
       [
         "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
-      ],
-      [
-        "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
-      ],
-      [
-        "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
-      ],
-      [
-        "OpenCode (opencode.json)",
-        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"datalayer-session\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"agent\",\n          \"sessions\",\n          \"attach\",\n          \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n          \"--client\",\n          \"opencode\"\n        ]\n      }\n    }\n  }\n}"
-      ],
-      [
-        "Cursor (~/.cursor/mcp.json)",
-        "{\n  \"mcpServers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"cursor\"\n      ]\n    }\n  }\n}"
+        "{\n  \"servers\": {\n    \"datalayer-teams\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.datalayer.run/mcp?only=teams\"\n    }\n  }\n}"
       ]
     ],
     "opencode": [
       [
         "OpenCode (opencode.json)",
-        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"datalayer-session\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"agent\",\n          \"sessions\",\n          \"attach\",\n          \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n          \"--client\",\n          \"opencode\"\n        ]\n      }\n    }\n  }\n}"
-      ],
-      [
-        "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
-      ],
-      [
-        "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
-      ],
-      [
-        "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
-      ],
-      [
-        "Cursor (~/.cursor/mcp.json)",
-        "{\n  \"mcpServers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"cursor\"\n      ]\n    }\n  }\n}"
+        "{\n  \"mcp\": {\n    \"datalayer-teams\": {\n      \"type\": \"remote\",\n      \"url\": \"https://mcp.datalayer.run/mcp?only=teams\"\n    }\n  }\n}"
       ]
     ],
     "cursor": [
       [
-        "Cursor (~/.cursor/mcp.json)",
-        "{\n  \"mcpServers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"cursor\"\n      ]\n    }\n  }\n}"
-      ],
+        "Cursor (mcp.json)",
+        "{\n  \"mcpServers\": {\n    \"datalayer-teams\": {\n      \"url\": \"https://mcp.datalayer.run/mcp?only=teams\"\n    }\n  }\n}"
+      ]
+    ],
+    "other": [
       [
-        "Claude Code",
-        "claude mcp add --scope user --transport stdio datalayer-session -- agent sessions attach 01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH --client claude-code\n# Mentions pushed into the open session (Claude Code channels, research preview):\nclaude --dangerously-load-development-channels server:datalayer-session"
-      ],
-      [
-        "Codex (config.toml)",
-        "# ~/.codex/config.toml\n[mcp_servers.datalayer_session]\ncommand = \"agent\"\nargs = [\"sessions\", \"attach\", \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\", \"--client\", \"codex\"]\ntool_timeout_sec = 120"
-      ],
-      [
-        "VS Code (.vscode/mcp.json)",
-        "{\n  \"servers\": {\n    \"datalayer-session\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent\",\n      \"args\": [\n        \"sessions\",\n        \"attach\",\n        \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n        \"--client\",\n        \"copilot\"\n      ]\n    }\n  }\n}"
-      ],
-      [
-        "OpenCode (opencode.json)",
-        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"datalayer-session\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"agent\",\n          \"sessions\",\n          \"attach\",\n          \"01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH\",\n          \"--client\",\n          \"opencode\"\n        ]\n      }\n    }\n  }\n}"
+        "Any MCP client (a remote MCP server, Streamable HTTP)",
+        "https://mcp.datalayer.run/mcp?only=teams"
       ]
     ]
   }

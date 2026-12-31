@@ -20,6 +20,7 @@
 
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { AgentEmbed } from '../agents';
 import { useRuntimeTargetStore } from './utils/runtimeTargetStore';
@@ -49,6 +50,9 @@ const A2UiViewerExample: React.FC = () => {
   // The header's choice; the shell remounts this example when it changes.
   const target = useRuntimeTargetStore(state => state.target);
   const serverUrl = useExampleAgentRuntimesUrl();
+  // A server's routes are its owner's: the workspace sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   return (
     <ThemedProvider>
       <Box height="100%" minHeight={0}>
@@ -57,6 +61,7 @@ const A2UiViewerExample: React.FC = () => {
           // An in-page agent has no server to ask; the others need to know
           // where theirs is.
           serverUrl={target === 'browser' ? undefined : serverUrl}
+          serverToken={token ?? undefined}
           agentId={AGENTSPEC_ID}
           // What a server target creates that agent from. Without it the
           // chat on Local posted to an agent nobody had created — a 404.

@@ -27,6 +27,8 @@ import type { A2uiClientAction, A2uiMessage } from '@a2ui/web_core/v0_9';
 import { A2uiMarkdownProvider } from '../utils/a2uiMarkdownProvider';
 import { createSceneMessages, useA2uiProcessor } from '../utils/a2ui';
 import { useExampleAgentRuntimesUrl } from '../utils/useExampleAgentRuntimesUrl';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
+import { runtimeAuthHeaders } from '../../hooks/ownRoutes';
 
 type A2APayloadPart = {
   kind?: 'text' | 'data';
@@ -758,6 +760,9 @@ function GalleryContent({
   onAction: (action: A2uiClientAction) => void;
 }) {
   const baseUrl = useExampleAgentRuntimesUrl();
+  // The server's a2ui routes are its owner's: each call carries the token of
+  // the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const supportEndpoint = `${baseUrl}/api/v1/a2ui/support-assistant/`;
   const supportHealthEndpoint = `${baseUrl}/api/v1/a2ui/support-assistant/health`;
   const [selectedScene, setSelectedScene] = useState<string>(SCENES[0].id);
@@ -806,7 +811,10 @@ function GalleryContent({
       try {
         const response = await fetch(supportEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...runtimeAuthHeaders(token),
+          },
           body: JSON.stringify(payload),
         });
         if (!response.ok) {
@@ -840,7 +848,7 @@ function GalleryContent({
         setBackendLoading(false);
       }
     },
-    [processMessages, resetSurfaces, supportEndpoint],
+    [processMessages, resetSurfaces, supportEndpoint, token],
   );
 
   useEffect(() => {
@@ -855,7 +863,9 @@ function GalleryContent({
     let cancelled = false;
     const probe = async () => {
       try {
-        const response = await fetch(supportHealthEndpoint);
+        const response = await fetch(supportHealthEndpoint, {
+          headers: runtimeAuthHeaders(token),
+        });
         if (!response.ok) {
           throw new Error('Health check failed');
         }
@@ -873,7 +883,7 @@ function GalleryContent({
     return () => {
       cancelled = true;
     };
-  }, [supportHealthEndpoint]);
+  }, [supportHealthEndpoint, token]);
 
   const currentScene = useMemo(
     () => SCENES.find(scene => scene.id === selectedScene) ?? SCENES[0],

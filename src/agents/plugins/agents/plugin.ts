@@ -74,7 +74,8 @@ export type AgentsConfig = {
   /**
    * The token that server takes, when it asks for one: sent with what the
    * workspace asks of it (`Authorization: Bearer`, the `token` query of its
-   * websocket). Unsaid for a server on this machine, which needs none. A
+   * websocket). A server on this machine asks for one as any other does
+   * (its owner's Datalayer token, or the token it printed at its start). A
    * Datalayer runtime is not this server: it is spoken to with the person's
    * own token.
    */

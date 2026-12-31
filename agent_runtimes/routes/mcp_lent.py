@@ -86,15 +86,25 @@ async def lent_toolset(handle: str, request: Request) -> Response:
     headers = {
         name: request.headers[name] for name in _ASKED if name in request.headers
     }
-    headers["Authorization"] = f"Bearer {lent['token']}"
+    headers.update(lent.get("headers") or {})
+    # Signed here, in the process that holds the credential: a bearer, or
+    # for the team tools the agent's own key, a new proof for each request.
+    auth = lent.get("auth")
+    if auth is None:
+        headers["Authorization"] = f"Bearer {lent['token']}"
     traceparent = lent.get("traceparent") or request.headers.get("traceparent")
     if traceparent:
         headers["traceparent"] = traceparent
-    return await passed_on(request, lent["url"], headers, _ANSWERED)
+    return await passed_on(request, lent["url"], headers, _ANSWERED, auth=auth)
 
 
 async def passed_on(
-    request: Request, url: str, headers: dict[str, str], answered: tuple[str, ...]
+    request: Request,
+    url: str,
+    headers: dict[str, str],
+    answered: tuple[str, ...],
+    *,
+    auth: httpx.Auth | None = None,
 ) -> Response:
     """
     Pass a request on to the one URL it is for, and its answer back as it comes.
@@ -109,6 +119,8 @@ async def passed_on(
         What goes with it, the bearer among them.
     answered : tuple[str, ...]
         What of the answer's headers comes back.
+    auth : httpx.Auth, optional
+        What signs the request, when no header of ``headers`` does.
 
     Returns
     -------
@@ -126,6 +138,7 @@ async def passed_on(
                 content=await request.body(),
             ),
             stream=True,
+            auth=auth if auth is not None else httpx.USE_CLIENT_DEFAULT,
         )
     except httpx.HTTPError as error:
         await client.aclose()

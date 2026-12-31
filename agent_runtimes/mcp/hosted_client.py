@@ -194,6 +194,38 @@ def _headers(
     return merged
 
 
+def _signing(auth: Any) -> Any:
+    """
+    What signs the requests of the MCP SDK's own HTTP client.
+
+    Parameters
+    ----------
+    auth : Any
+        An authentication with an ``async_auth_flow``, of whichever HTTP
+        client it was written for; None for none.
+
+    Returns
+    -------
+    Any
+        The same flow, as the SDK's client takes one.
+    """
+    if auth is None:
+        return None
+    import httpx2  # noqa: PLC0415
+
+    if isinstance(auth, httpx2.Auth):
+        return auth
+
+    class _Signing(httpx2.Auth):
+        def sync_auth_flow(self, request: Any) -> Any:
+            raise RuntimeError("A machine signs in on an async client.")
+
+        def async_auth_flow(self, request: Any) -> Any:
+            return auth.async_auth_flow(request)
+
+    return _Signing()
+
+
 def _decode_text(text: str) -> Any:
     try:
         return json.loads(text)
@@ -502,6 +534,7 @@ async def connect(
     token: Optional[str] = None,
     token_env: str = DEFAULT_TOKEN_ENV,
     headers: Optional[Mapping[str, str]] = None,
+    auth: Any = None,
     retries: int = DEFAULT_RETRIES,
     retry_wait: float = DEFAULT_RETRY_WAIT,
     on_retry: Optional[Callable[[str], None]] = None,
@@ -526,6 +559,11 @@ async def connect(
         The environment variable holding the token.
     headers : Mapping[str, str], optional
         Extra request headers; an ``Authorization`` among them wins.
+    auth : httpx.Auth, optional
+        What signs each request in place of a bearer token: a machine's key
+        (`agent_runtimes.mcp.auth.agent_key.AgentKeyAuth`), which asks its
+        token once and proves the key at each call. With it no token is read
+        from `token_env`.
     retries : int
         How many more times opening the session is tried when it fails on a
         connection, TLS or initialize error, or a 502, 503 or 504. Another
@@ -552,7 +590,9 @@ async def connect(
     from mcp.shared._httpx_utils import create_mcp_http_client  # noqa: PLC0415
 
     address = endpoint_url(url, toolsets, params, only)
-    request_headers = _headers(token, token_env, headers)
+    request_headers = (
+        dict(headers or {}) if auth is not None else _headers(token, token_env, headers)
+    )
     tell = on_retry or logger.warning
     attempts = max(0, retries) + 1
     for attempt in range(1, attempts + 1):
@@ -566,7 +606,13 @@ async def connect(
 
         opened = False
         try:
-            http_client = create_mcp_http_client(headers=request_headers)
+            http_client = (
+                create_mcp_http_client(headers=request_headers)
+                if auth is None
+                else create_mcp_http_client(
+                    headers=request_headers, auth=_signing(auth)
+                )
+            )
             http_client.event_hooks = {"response": [note]}
             async with http_client:
                 async with streamable_http_client(

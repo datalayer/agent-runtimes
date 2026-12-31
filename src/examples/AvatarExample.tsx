@@ -18,6 +18,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAgentInspector } from '../components/inspector/agentSpans';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { Button, Heading, Text, ToggleSwitch } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
@@ -62,10 +64,13 @@ const AGENT_ID = 'assistant';
  * Make sure the server has the assistant's agent: `npm run examples` starts
  * the server with none, so the page creates it from the
  * `world-clock` spec the first time, over AG-UI, the spec's own
- * protocol.
+ * protocol. Both calls are the server owner's: they carry the token of the
+ * person signed in on the examples.
  */
-async function ensureAssistantAgent(): Promise<void> {
-  const found = await fetch(`${SERVER}/api/v1/runtime-agents/${AGENT_ID}`);
+async function ensureAssistantAgent(token: string | null): Promise<void> {
+  const found = await fetch(`${SERVER}/api/v1/runtime-agents/${AGENT_ID}`, {
+    headers: runtimeAuthHeaders(token),
+  });
   if (found.ok) {
     return;
   }
@@ -76,7 +81,10 @@ async function ensureAssistantAgent(): Promise<void> {
   }
   const created = await fetch(`${SERVER}/api/v1/runtime-agents`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...runtimeAuthHeaders(token),
+    },
     body: JSON.stringify({
       name: AGENT_ID,
       agent_spec_id: 'world-clock',
@@ -116,9 +124,13 @@ const AvatarExample: React.FC = () => {
   // The agent on the server, made if it is not there yet.
   const [agentReady, setAgentReady] = useState(false);
   const [agentError, setAgentError] = useState<string>();
+  // The person signed in on the examples: their token proves the server theirs.
+  const { token } = useSimpleAuthStore();
   useEffect(() => {
     let cancelled = false;
-    ensureAssistantAgent().then(
+    // A refusal told before the sign-in was read is not kept after it.
+    setAgentError(undefined);
+    ensureAssistantAgent(token).then(
       () => !cancelled && setAgentReady(true),
       error =>
         !cancelled &&
@@ -129,7 +141,7 @@ const AvatarExample: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [token]);
   // How the balloon shows the conversation: history, or current.
   const [balloon, setBalloon] = useState<BalloonDisplay>('history');
   // What the agent does, for the menu's *Inspect the agent…*.
@@ -374,12 +386,13 @@ const AvatarExample: React.FC = () => {
             balloonDisplay={balloon}
             protocol="ag-ui"
             endpoint={`${SERVER}/api/v1/ag-ui/${AGENT_ID}/`}
+            authToken={token ?? undefined}
             title="Assistant"
             description="Hello! Ask me anything about this page."
             position="bottom-right"
             useStore={false}
             // Ask a decision beside the composer: Jev, through this server.
-            decisions={{ serverUrl: SERVER }}
+            decisions={{ serverUrl: SERVER, token: token ?? undefined }}
             // Right-click the character: its menu.
             inspector={inspector}
             onBalloonDisplayChange={setBalloon}

@@ -43,6 +43,7 @@ import { waitForAgent } from './utils/waitForAgent';
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentMemoryPlugin } from '../agents/plugins/agent-memory';
 import { listRuntimeMemories } from '../api/runtimes/runtimes';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
@@ -118,6 +119,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         // sockets and reads address an agent that exists.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -144,7 +146,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       isCancelled = true;
       controller.abort();
     };
-  }, [agentBaseUrl, agentName, authFetch, runtimeTarget]);
+  }, [agentBaseUrl, agentName, authFetch, runtimeTarget, token]);
 
   // ── Fetch memory list ────────────────────────────────────────────────────
 
@@ -294,6 +296,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         >
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

@@ -26,6 +26,7 @@ import { authKey } from '../../hooks/runtimeAuth';
 import { runsAsSaid } from '../../portable/authors';
 import {
   MENTIONABLE_ROWS,
+  attachedClientOf,
   type Mentionable,
 } from '../../portable/teamMentions';
 import type { MentionableAgent } from './plugins/AgentMentionPlugin';
@@ -64,23 +65,41 @@ function mentionableOf(raw: unknown): Mentionable {
     raw && typeof raw === 'object' && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
-  const { agent_uid, name, mention, emoji, runs_as, same_account, reach } = row;
+  const {
+    agent_uid,
+    name,
+    mention,
+    emoji,
+    runs_as,
+    same_account,
+    reach,
+    present,
+    session,
+    status,
+    client,
+  } = row;
   const runsAs =
     runs_as && typeof runs_as === 'object'
       ? (runs_as as Record<string, unknown>)
       : {};
+  const what = client === undefined ? undefined : attachedClientOf(client);
   if (
     typeof agent_uid !== 'string' ||
     !agent_uid ||
     typeof name !== 'string' ||
     typeof mention !== 'string' ||
     !/^@[\w-]+$/.test(mention) ||
+    typeof emoji !== 'string' ||
     (runsAs.kind !== 'user' &&
       runsAs.kind !== 'team' &&
       runsAs.kind !== 'organization') ||
     typeof runsAs.handle !== 'string' ||
     typeof same_account !== 'boolean' ||
-    (reach !== undefined && !REACHES.has(reach as string))
+    !REACHES.has(reach as string) ||
+    typeof present !== 'boolean' ||
+    typeof session !== 'string' ||
+    (status !== undefined && typeof status !== 'string') ||
+    what === null
   ) {
     throw new Error(`Not a mentionable agent: ${JSON.stringify(raw)}`);
   }
@@ -88,10 +107,14 @@ function mentionableOf(raw: unknown): Mentionable {
     agent_uid,
     name: name || mention.slice(1),
     mention,
-    emoji: typeof emoji === 'string' ? emoji.trim() : '',
+    emoji: emoji.trim(),
     runs_as: { kind: runsAs.kind, handle: runsAs.handle },
     same_account,
-    ...(reach ? { reach: reach as Mentionable['reach'] } : {}),
+    reach: reach as Mentionable['reach'],
+    present,
+    session,
+    ...(status ? { status } : {}),
+    ...(what ? { client: what } : {}),
   };
 }
 
@@ -104,13 +127,17 @@ export function mentionablesOf(raw: unknown): Mentionable[] {
   return agents.slice(0, MENTIONABLE_ROWS).map(mentionableOf);
 }
 
+/** What the `@` menu says of a member that is not in the session now. */
+export const MENTIONABLE_AWAY = 'away';
+
 /**
  * The rows of the composer's `@` menu: what is typed (the mention, without
- * its `@`), the agent's name and face, the account it runs as, and whether
- * what it reads of the session: an attached agent reads all of it
+ * its `@`), the agent's name and face, and one line: `away` for a member
+ * that is not in the session now, else what it said it is doing; the
+ * account it runs as; and what it reads of the session: an attached agent reads all of it
  * (`session_read`), an agent of the same account the recent messages, any
- * other the mention only. The session's own agent is never one: it answers
- * every message already.
+ * other the mention only. All of it is the route's one answer. The session's
+ * own agent is never one: it answers every message already.
  */
 export function mentionableAgentsOf(
   mentionables: readonly Mentionable[],
@@ -120,6 +147,7 @@ export function mentionableAgentsOf(
     label: one.name,
     emoji: one.emoji,
     description: [
+      one.present ? one.status : MENTIONABLE_AWAY,
       runsAsSaid(one.runs_as),
       ...(one.reach === 'attached'
         ? ['an agent attached to this session', 'reads the whole session']

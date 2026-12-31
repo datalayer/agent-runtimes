@@ -57,7 +57,7 @@ app = typer.Typer(
         "With nothing else: `ls`, your sessions newest first, each by its address "
         "(`agent --resume` alone opens the picker; `agent --connect <agent>:<session>` "
         "goes on with an open one, `agent --resume <agent>:<session>` with a paused one). "
-        "Else: ls, show, messages, join, share, new, rename, pause, resume, rm, fork, export, import, each by a session's "
+        "Else: ls, show, messages, join, share, board, wakeups, request, new, rename, pause, resume, rm, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
     invoke_without_command=True,
@@ -1286,6 +1286,36 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
     return heard, ready
 
 
+def _waits_line(body: Any, followed: Any) -> Tuple[str, str]:
+    """Who a named agent's turn waits for, as the session's socket tells it.
+
+    A message sent to a member is a task of the MCP server (``team_ask``),
+    told on the session's socket as it changes (the ``mcp_task`` op, with
+    the member it was sent ``to``): one that waits for somebody says who.
+
+    Returns
+    -------
+    tuple of str
+        The member's uid and the line to print; two empty strings for a body
+        that says no such thing of an agent still waited for.
+    """
+    task = body.get("mcp_task") if isinstance(body, Mapping) else None
+    if not isinstance(task, Mapping):
+        return "", ""
+    uid = str(task.get("to") or "").upper()
+    waits_for = " ".join(str(task.get("waits_for") or "").split())
+    if uid not in followed.waited or not (
+        waits_for or task.get("status") == "input_required"
+    ):
+        return "", ""
+    from agent_runtimes.commands.session_board import task_line
+
+    return uid, task_line(
+        {"task": "input_required", "waits_for": waits_for},
+        f"@{followed.waited[uid]}",
+    )
+
+
 def await_mentions(
     heard: Any,
     followed: Any,
@@ -1300,6 +1330,11 @@ def await_mentions(
     session's socket tells the poster. One no word comes of in ``quiet_s``,
     none at work, is said on standard error; nothing waits past a mention's
     deadline.
+
+    A turn that stopped on an approval is not waited for silently: the
+    message's task, told on the same socket, says who has to answer
+    (`_waits_line`), printed once for each agent. Nothing is read at the MCP
+    server for it.
     """
     import queue
     import time
@@ -1308,24 +1343,39 @@ def await_mentions(
 
     limit = float(MENTION_DEADLINE_S if limit_s is None else limit_s)
     started = last = time.monotonic()
+    # The agents whose turn was said to wait for a person: said once each.
+    waiting: Dict[str, str] = {}
+
     while not followed.settled:
         try:
             body = heard.get(timeout=0.2)
         except queue.Empty:
             now = time.monotonic()
-            if now - started > limit or (not followed.working and now - last > quiet_s):
+            if now - started > limit or (
+                not followed.working
+                and now - last > quiet_s
+                and not (set(waiting) & set(followed.waited))
+            ):
                 break
             continue
         if isinstance(body, Exception):
             errors.print(str(body), markup=False, highlight=False)
             break
+        uid, waits = _waits_line(body, followed)
+        if uid and uid not in waiting:
+            waiting[uid] = waits
+            last = time.monotonic()
+            console.print(waits, markup=False, highlight=False)
         line, quiet = followed.heard(body)
         if line:
             last = time.monotonic()
             console.print(
                 line, style="dim" if quiet else None, markup=False, highlight=False
             )
-    for name in followed.waited.values():
+    for uid, name in followed.waited.items():
+        if uid in waiting:
+            # Said already: it waits for a person, and answers once they did.
+            continue
         errors.print(
             f"No word of @{name} yet: `agent sessions messages {address}` reads what it posts.",
             markup=False,
@@ -3347,6 +3397,44 @@ from agent_runtimes.commands.session_channels import (  # noqa: E402
 )
 
 app.add_typer(_channels_app)
+
+# A session's board and its wake-ups: `agent sessions board …`, `agent sessions wakeups …`.
+from agent_runtimes.commands.session_board import app as _board_app  # noqa: E402
+from agent_runtimes.commands.session_wakeups import app as _wakeups_app  # noqa: E402
+
+app.add_typer(_board_app)
+app.add_typer(_wakeups_app)
+
+
+@app.command(name="request")
+def request_state(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    request: str = typer.Argument(
+        ..., help="The message sent to an agent, by its request id."
+    ),
+) -> None:
+    """Say the state of a message sent to an agent in a session, in one line.
+
+    One call of the MCP server (`team_request_status`). A turn that stopped
+    on an approval says so, and who has to answer (its task is
+    `input_required`): its time to answer does not run meanwhile.
+    """
+    from agent_runtimes.commands.session_board import request_statuses, task_line
+
+    try:
+        [status] = request_statuses(address, [{"request_id": request}])
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    console.print(task_line(status), markup=False, highlight=False)
+    if status.get("state") == "refused" or status.get("task") in (
+        "failed",
+        "cancelled",
+    ):
+        raise typer.Exit(1)
+
 
 # Your own agent in a session: `agent sessions invite | attach | wait`.
 from agent_runtimes.commands.session_attach import register as _attach  # noqa: E402

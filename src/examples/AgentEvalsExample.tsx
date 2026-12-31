@@ -57,6 +57,7 @@ import {
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useCoreStore } from '@datalayer/core';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentEvalsPlugin } from '../agents/plugins/agent-evals';
 import { getAgentspecs } from '../specs/agents';
 import { useExampleAgentRuntimes as useAgentRuntimes } from './hooks/useExampleAgentRuntimes';
@@ -276,6 +277,7 @@ const AgentEvalsInner: React.FC<{
         // to the eval API about it.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -301,7 +303,7 @@ const AgentEvalsInner: React.FC<{
       isCancelled = true;
       controller.abort();
     };
-  }, [executionTarget, agentBaseUrl, agentName]);
+  }, [executionTarget, agentBaseUrl, agentName, token]);
 
   useEffect(() => {
     if (!isAgentReady || !controlPlaneBaseUrl) return;
@@ -558,6 +560,7 @@ const AgentEvalsInner: React.FC<{
         <Box flex={1} minWidth={0}>
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

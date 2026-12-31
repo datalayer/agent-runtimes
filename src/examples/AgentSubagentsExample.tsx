@@ -22,6 +22,7 @@ import React, { useMemo } from 'react';
 import { Text, Spinner, Heading, Label, Timeline } from '@primer/react';
 import { PeopleIcon, PersonIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
@@ -134,6 +135,9 @@ const SubagentRoster: React.FC<{
 const AgentSubagentsExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
   const subagents = useMemo(declaredSubagents, []);
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
 
   return (
     <ThemedProvider>
@@ -173,6 +177,7 @@ const AgentSubagentsExample: React.FC = () => {
                 page, and delegation happens on the server. */}
             <AgentEmbed
               serverUrl={resolveExampleAgentRuntimesUrl('local')}
+              serverToken={token ?? undefined}
               target="local"
               showAgentVariants
               agentId={agentName}

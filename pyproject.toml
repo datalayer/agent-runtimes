@@ -32,7 +32,7 @@ dependencies = [
     "datalayer_reactor>=1.5.1",
     # An agent's MCP server at its address (`agent_runtimes.addresses.mcp`): one tool
     # per operation of its openapi, contributed to Reactor's MCP server.
-    "reactor_mcp_server>=1.5.14",
+    "reactor_mcp_server>=1.5.15",
     # PAP is a runtime protocol capability, not an example-only dependency: the
     # 1.0 protocol, the one version a runtime speaks, as a personal agent and as
     # a company; `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
@@ -82,7 +82,9 @@ dependencies = [
     # 1.1.14: its bridge says the waits it holds open on the session's
     # socket (`contract.WAIT_FRAME`), and a post is checked first, then
     # admitted where it is kept (`Safeguard.check`).
-    "agent-teams[mentions]>=1.1.22,<2",
+    # 1.1.24: a team's turn (`mentions.turns`: `TeamTurn`, `signs`), and a
+    # member's `emoji` and `same_account` in `team_members`.
+    "agent-teams[mentions]>=1.1.24,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports

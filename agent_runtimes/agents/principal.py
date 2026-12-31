@@ -364,6 +364,13 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
     from agent_runtimes.mcp.auth.agent_key import warm_up  # noqa: PLC0415
 
     warm_up()
+    # What happens in its teams, for the pages of its sessions: read from the
+    # MCP server with the same key, once a session is held.
+    from agent_runtimes.sessions.team_events import (  # noqa: PLC0415
+        start as read_team_events,
+    )
+
+    read_team_events()
     return deployment
 
 
@@ -373,8 +380,12 @@ def forget_runtime_proof() -> None:
     _LAUNCHED_APP.clear()
     _LAUNCHED_BY_OWNER.clear()
     from agent_runtimes.mcp.auth.agent_key import forget_sign_in  # noqa: PLC0415
+    from agent_runtimes.sessions.team_events import (  # noqa: PLC0415
+        stop as stop_team_events,
+    )
 
     forget_sign_in()
+    stop_team_events()
 
 
 def launched_for() -> str:

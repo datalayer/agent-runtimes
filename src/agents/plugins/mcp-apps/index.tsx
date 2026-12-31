@@ -47,6 +47,8 @@ import {
 import { NO_SUCH_AGENT, readRuntimeAgents } from '../../runtimeAgent';
 import { McpAppFrame } from './lazy';
 import type { McpAppData } from './McpAppFrame';
+import { createAppPusher, type PushRule } from './push';
+import type { SessionChange } from '../../../chat/base/sessionChanges';
 import {
   forgetAppPages,
   openInNewTab,
@@ -153,6 +155,17 @@ export type McpAppsPluginOptions = {
   runtime?: McpAppsRuntimeSource;
   /** Say something as the person, for such a host. */
   say?: (text: string) => boolean;
+  /**
+   * What changed in the session, for such a host: it follows its own chat
+   * and says each change here (`subscribe` answers its unsubscribe). The
+   * workspace's own channel (`workspace.sessionChanges`) otherwise.
+   */
+  changes?: (listener: (change: SessionChange) => void) => () => void;
+  /**
+   * What each app's page shows of a session and how it is read again, by
+   * page: the agent teams' own pages when unsaid (`TEAM_APP_RULES`).
+   */
+  pushRules?: Readonly<Record<string, PushRule>>;
 };
 
 let counter = 0;
@@ -176,6 +189,10 @@ export function createMcpAppsPlugin(
     | undefined;
   let source: McpAppsRuntimeSource | undefined = options.runtime;
   let relays = new Map<string, McpAppRelay>();
+  // Hands a drawn app its new result when the session changed what it
+  // shows: idle, with no timer, until a change is said.
+  const pusher = createAppPusher({ rules: options.pushRules });
+  const pushes = { drawn: pusher.drawn };
   const listeners = new Set<() => void>();
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
@@ -187,6 +204,8 @@ export function createMcpAppsPlugin(
     }
     source = next;
     relays = new Map();
+    // Another runtime or another session: another conversation's refusals.
+    pusher.forget();
     listeners.forEach(listener => listener());
   };
   /** One relay for a server, for as long as the runtime is the same. */
@@ -224,6 +243,9 @@ export function createMcpAppsPlugin(
     const agentId = workspace?.agentId;
     const sessionUid =
       workspace?.conversationId || workspace?.thread || undefined;
+    const hear = options.changes ?? workspace?.sessionChanges?.subscribe;
+    // The session's changes, heard for as long as this chat is drawn.
+    useEffect(() => hear?.(pusher.changed), [hear]);
     useEffect(() => {
       currentSend = workspaceSend;
       return () => {
@@ -274,6 +296,7 @@ export function createMcpAppsPlugin(
         relay={relayFor(runtime, app.serverId)}
         actions={{ say, openLink: openInNewTab }}
         fallback={fallback}
+        pushes={pushes}
       />
     );
   }
@@ -337,12 +360,26 @@ export {
   pageOf,
   relayOf,
   relayUrlOf,
+  RelayRefusal,
   type McpAppPage,
   type McpAppRelay,
   type McpAppsRuntime,
   type McpAppsRuntimeSource,
   type RelayMethod,
 } from './relay';
+export {
+  createAppPusher,
+  PUSH_WINDOW_MS,
+  resultSignatureOf,
+  TEAM_APP_RULES,
+  type AppPusher,
+  type AppPusherOptions,
+  type AppPushes,
+  type AppRead,
+  type DrawnApp,
+  type DrawnAppHandle,
+  type PushRule,
+} from './push';
 export { McpAppFrame } from './lazy';
 export type { McpAppData, McpAppFrameProps } from './McpAppFrame';
 export default McpAppsPlugin;

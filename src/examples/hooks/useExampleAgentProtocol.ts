@@ -16,10 +16,15 @@
  * In the browser it speaks to the in-page harness, and carries the prompt and
  * the tools rather than a URL.
  *
+ * A runtime's routes are its owner's: the remote configuration carries the
+ * token of the person signed in on the examples, which the chat sends with the
+ * conversation and with what it asks beside it (models, history).
+ *
  * @module examples/hooks/useExampleAgentProtocol
  */
 
 import { useMemo } from 'react';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 
 import type { ProtocolConfig } from '../../types/protocol';
 import type { FrontendToolDefinition } from '../../types/tools';
@@ -79,6 +84,7 @@ export function useExampleAgentProtocol(
      authenticates itself, and starting a clock against a conversation that
      will never use it is a countdown on nothing. */
   const { inference, needsSignIn } = useBrowserInference(inBrowser);
+  const { token } = useSimpleAuthStore();
 
   const protocol = useMemo<ProtocolConfig>(
     () =>
@@ -94,6 +100,7 @@ export function useExampleAgentProtocol(
             type: 'vercel-ai',
             endpoint: `${remoteBaseUrl}/api/v1/vercel-ai/${agentName}`,
             agentId: agentName,
+            authToken: token ?? undefined,
             enableConfigQuery: true,
             configEndpoint: `${remoteBaseUrl}/api/v1/configure`,
           },
@@ -105,6 +112,7 @@ export function useExampleAgentProtocol(
       model,
       remoteBaseUrl,
       systemPrompt,
+      token,
     ],
   );
 

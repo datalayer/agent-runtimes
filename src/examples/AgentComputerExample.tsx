@@ -18,6 +18,7 @@
 
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useRuntimeTargetStore } from './utils/runtimeTargetStore';
@@ -67,6 +68,9 @@ const AgentComputerExample: React.FC = () => {
   // sandbox on a server, so Browser and Jupyter are disabled in the header.
   const target = useRuntimeTargetStore(state => state.target);
   const runs = target === 'local' || target === 'datalayer';
+  // The server's routes are its owner's: what the workspace asks of it carries
+  // the token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   return (
     <ThemedProvider>
       <Box height="100%" minHeight={0}>
@@ -75,6 +79,7 @@ const AgentComputerExample: React.FC = () => {
             app={app}
             // The examples Vite server has no /api proxy.
             serverUrl={resolveExampleAgentRuntimesUrl(target)}
+            serverToken={token ?? undefined}
             target={target}
             sidebar
           />

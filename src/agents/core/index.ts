@@ -31,6 +31,15 @@ import type { PresenceState } from '../../chat/presence/presenceStatus';
 import type { ChatWords } from '../../chat/words';
 import type { ChatViewMode } from '../../types/chat';
 import type { SessionRow } from '../../portable/activity';
+import type { SessionChangeChannel } from '../../chat/base/sessionChanges';
+
+export {
+  createSessionChangeChannel,
+  SESSION_CHANGES,
+  sessionChangesOfTool,
+  type SessionChange,
+  type SessionChangeChannel,
+} from '../../chat/base/sessionChanges';
 
 /** Lifecycle of the sandbox a workspace is attached to. */
 export type SandboxState =
@@ -231,6 +240,14 @@ export type AgentWorkspaceContext = {
   setActiveViewType: (viewType: string) => void;
   /** Prompts typed by whoever renders the prompt, for whichever view answers. */
   prompts: PromptChannel;
+  /**
+   * What changed in the session, as the chat that follows it says it
+   * (`members`, `requests`, `board`): heard by whatever shows a part of the
+   * session, which reads it again once when it changed and never on a
+   * timer. The workspace's own; a context a host builds by hand may leave
+   * it out, and nothing is then told.
+   */
+  sessionChanges?: SessionChangeChannel;
   /**
    * Run what a person typed: a slash command when it is one, the prompt
    * channel otherwise.

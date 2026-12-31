@@ -754,16 +754,29 @@ def runtime_owner_uid() -> str:
     one it holds for them (``DATALAYER_USER_TOKEN``), then the one it calls
     ai-inference with (`models.offered.give_inference_token`), which every
     assigned runtime is given, with or without an agent. A principal's own
-    token names nobody. Last, on an Agent Substrate actor (a Kagent agent's
+    token names nobody. A runtime started on a person's machine
+    (`sessions.agents.runtime_locality`) is nobody's by any of these: it is
+    the account's whose key it was started with (``DATALAYER_API_KEY``, what
+    it calls the platform with), so that the person signed in on a page of
+    that machine proves it is theirs with their own token, and nobody else
+    does. Last, on an Agent Substrate actor (a Kagent agent's
     runtime, given none of these: its credentials are put in at egress), the
     account IAM said holds its reservation (:func:`owner_by_reservation`).
     """
     named = (os.environ.get("DATALAYER_USER_UID") or "").strip()
     if named:
         return named
+    from agent_runtimes.sessions.addresses import LOCAL as ON_A_MACHINE
+    from agent_runtimes.sessions.agents import runtime_locality
+
     for held in (
         (os.environ.get("DATALAYER_USER_TOKEN") or "").strip(),
         _given_inference_token(),
+        # Never on a Datalayer runtime: what a pod is given as its key is
+        # not who it is assigned to.
+        (os.environ.get("DATALAYER_API_KEY") or "").strip()
+        if runtime_locality() == ON_A_MACHINE
+        else "",
     ):
         claims = _unverified_claims(held) if held else {}
         if not claims:

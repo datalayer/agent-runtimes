@@ -53,6 +53,8 @@ import { A2UI_RENDER_SCOPE_SX, A2uiSurfaceComposed } from '../components/a2ui';
 import { ThemedJupyterProvider, ThemedProvider } from './utils/themedProvider';
 import { A2uiMarkdownProvider } from './utils/a2uiMarkdownProvider';
 import { useA2uiProcessor } from './utils/a2ui';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { createToolRenderersPlugin } from './hooks/useToolRenderers';
 import { uniqueAgentId } from './utils/agentId';
@@ -487,6 +489,9 @@ function Panel({
 const A2UiJupyterOutputExample: React.FC = () => {
   const { label: targetLabel } = useRuntimeTarget();
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the execution and the workspace
+  // send the token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const {
     agentId,
     isReady: agentReady,
@@ -570,7 +575,10 @@ const A2UiJupyterOutputExample: React.FC = () => {
           `${serverUrl.replace(/\/$/, '')}/api/v1/sandbox/execute/a2ui`,
           {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: {
+              'content-type': 'application/json',
+              ...runtimeAuthHeaders(token),
+            },
             body: JSON.stringify({
               code: source,
               action: action ?? null,
@@ -704,7 +712,7 @@ const A2UiJupyterOutputExample: React.FC = () => {
         setRunning(false);
       }
     },
-    [agentId, processMessages, resetSurfaces, serverUrl],
+    [agentId, processMessages, resetSurfaces, serverUrl, token],
   );
 
   // Published for the processor's action callback, which is built once and
@@ -1171,6 +1179,7 @@ const A2UiJupyterOutputExample: React.FC = () => {
                     {agentReady && agentId ? (
                       <AgentEmbed
                         serverUrl={serverUrl}
+                        serverToken={token ?? undefined}
                         target="local"
                         // No `showAgentVariants` on purpose: without the choice the
                         // agents plugin pins the sandbox to the page, and this chat is

@@ -30,8 +30,9 @@
  */
 
 import type { JSX } from 'react';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useReactor, useSignalValue } from '@datalayer/reactor/react';
 import { buildAgentReactor, AgentWorkspace } from '../agents/shell';
@@ -198,12 +199,19 @@ export function AgentWorkspaceExample({
   defaultEditor = 'notebook',
   chatHeaderActions,
 }: AgentWorkspaceExampleProps): JSX.Element {
+  // The server's routes are its owner's: what the workspace asks of it carries
+  // the token of the person signed in on the examples. Through a ref, read
+  // each time it is sent: a renewed sign-in does not restart the workspace.
+  const { token } = useSimpleAuthStore();
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   // Built once: rebuilding would restart every plugin on each render.
   const reactor = useMemo(
     () =>
       buildAgentReactor([
         ...agentPlugins({
           serverUrl,
+          serverToken: () => tokenRef.current ?? undefined,
           target: initialTarget,
           defaultEditor,
           showViewSelector,

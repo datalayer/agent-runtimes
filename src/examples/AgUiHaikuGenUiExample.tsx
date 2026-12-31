@@ -33,6 +33,7 @@ import {
   type HaikuResult,
 } from './components/haiku';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import {
   useSpecToolRenderers,
@@ -107,6 +108,9 @@ const AGENTSPEC_ID = 'haiku-writer';
 const AgUiHaikuGenUiExample: React.FC = () => {
   const brandColor = useThemeBrandColor();
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl } = useExampleAgentRuntime({
     exampleId: 'AgUiHaikuGenUiExample',
     agentName,
@@ -286,6 +290,7 @@ const AgUiHaikuGenUiExample: React.FC = () => {
           kernelIndicatorPlacement="right"
           protocol="ag-ui"
           endpoint={haikuGenUiEndpoint}
+          authToken={token ?? undefined}
           launching={!haikuGenUiEndpoint}
           launchingMessage="Starting the haiku agent runtime…"
           title="Haiku Generator"

@@ -22,6 +22,8 @@ import { A2uiMarkdownProvider } from '../utils/a2uiMarkdownProvider';
 import { useExampleThemeStore } from '../utils/themeStore';
 import { useA2uiProcessor } from '../utils/a2ui';
 import { useExampleAgentRuntimesUrl } from '../utils/useExampleAgentRuntimesUrl';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
+import { runtimeAuthHeaders } from '../../hooks/ownRoutes';
 
 const LOADING_TEXT_LINES = [
   'Finding the best spots for you...',
@@ -151,6 +153,9 @@ function RestaurantSearch({
 
 const A2UiRestaurantScene: React.FC = () => {
   const baseUrl = useExampleAgentRuntimesUrl();
+  // The server's a2ui routes are its owner's: each call carries the token of
+  // the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const a2uiRestaurantEndpoint = `${baseUrl}/api/v1/a2ui/restaurant/`;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -205,7 +210,10 @@ const A2UiRestaurantScene: React.FC = () => {
 
         const response = await fetch(a2uiRestaurantEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...runtimeAuthHeaders(token),
+          },
           body: JSON.stringify(payload),
         });
 
@@ -237,7 +245,7 @@ const A2UiRestaurantScene: React.FC = () => {
         setIsLoading(false);
       }
     },
-    [processMessages, resetSurfaces, a2uiRestaurantEndpoint],
+    [processMessages, resetSurfaces, a2uiRestaurantEndpoint, token],
   );
 
   useEffect(() => {

@@ -2925,6 +2925,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // or one opened from the person's history.
               key={chatThread?.id}
               thread={chatThread}
+              // What changed in the session, for what shows a part of it
+              // (an agent team's app is handed its new result, unasked).
+              onSessionChange={workspace.sessionChanges?.publish}
               // Its voice, when its host gives one (an agent's `voice`):
               // the microphone in the
               // composer, its answers heard.

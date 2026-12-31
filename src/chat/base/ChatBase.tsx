@@ -272,6 +272,12 @@ import {
   withUiOp,
 } from './uiOps';
 import {
+  presenceSignatureOf,
+  sessionChangesOfRoute,
+  sessionChangesOfTool,
+  type SessionChange,
+} from './sessionChanges';
+import {
   heldFilesOf,
   inlineContent,
   namesFiles,
@@ -292,6 +298,11 @@ import {
   workingWithPresence,
 } from '../presence/agentWorking';
 import { AgentsWorking } from '../presence/AgentsWorking';
+import {
+  isOfSession,
+  withTaskWaiting,
+  type McpTaskTold,
+} from '../presence/teamOps';
 import type { AgentWorking } from '../../portable/teamMentions';
 import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
@@ -824,6 +835,7 @@ function ChatBaseInner({
   showInformation = false,
   onInformationClick,
   onPresenceChange,
+  onSessionChange,
   showSessionPresence = true,
   presenceChannel = WEB_CHANNEL,
   headerContent,
@@ -2465,6 +2477,8 @@ function ChatBaseInner({
   const [awayAgents, setAwayAgents] = useState<PresentPerson[]>([]);
   // The agents at work on a mention in the session now (`agent_working`).
   const [agentsWorking, setAgentsWorking] = useState<AgentWorking[]>([]);
+  // The tasks of MCP tool calls that wait for somebody now (`mcp_task`).
+  const [tasksWaiting, setTasksWaiting] = useState<McpTaskTold[]>([]);
   // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
   const sessionHeader = useChatSessionHeader(thread?.id);
   // At work on a mention: as the ops told, and as the presence lists them.
@@ -2484,6 +2498,19 @@ function ChatBaseInner({
   );
   const onPresenceChangeRef = useRef(onPresenceChange);
   onPresenceChangeRef.current = onPresenceChange;
+  /*
+   * What changed in the session, said to whoever shows a part of it (an
+   * agent team's app): a word for a change, nothing asked here. The presence
+   * comes whole each time, so it is said only when it differs from the last.
+   */
+  const onSessionChangeRef = useRef(onSessionChange);
+  onSessionChangeRef.current = onSessionChange;
+  const presenceSaidRef = useRef<string | undefined>(undefined);
+  const saySessionChanges = useCallback((changes: readonly SessionChange[]) => {
+    const say = onSessionChangeRef.current;
+    if (!say) return;
+    for (const change of changes) say(change);
+  }, []);
   const parkedUiOpsRef = useRef<UiOp[]>([]);
   const historyStepsRef = useRef<Set<string>>(new Set());
   const uiSocketUrl = protocol?.uiSocket;
@@ -2602,6 +2629,34 @@ function ChatBaseInner({
       }
       uiStepsRef.current = next.steps;
       const routed = next.routed;
+      // The past changes nothing now: what shows the session read it as it is.
+      if (!history && onSessionChangeRef.current) {
+        if (routed.to === 'presence') {
+          const signature = presenceSignatureOf(routed.people, routed.away);
+          const before = presenceSaidRef.current;
+          presenceSaidRef.current = signature;
+          // The first one told is what the session is, not a change of it.
+          if (before !== undefined && before !== signature) {
+            saySessionChanges(sessionChangesOfRoute(routed));
+          }
+        } else if (
+          routed.to !== 'team' ||
+          isOfSession(routed.session, threadIdRef.current)
+        ) {
+          // An event of another team's session changes nothing shown here.
+          saySessionChanges(sessionChangesOfRoute(routed));
+        }
+      }
+      if (routed.to === 'team') {
+        // Said to whoever shows a part of the session: nothing is drawn.
+        return;
+      }
+      if (routed.to === 'task') {
+        // A task that waits for somebody is a line; one that goes on or ended leaves.
+        const task = routed.task;
+        setTasksWaiting(waiting => withTaskWaiting(waiting, task));
+        return;
+      }
       if (routed.to === 'presence') {
         // Who is in the session now: the last one told is the truth.
         setPresentPeople(routed.people);
@@ -2703,7 +2758,7 @@ function ChatBaseInner({
         applyToMessages(routed.op);
       }
     },
-    [applyToMessages, messageStubs, changeLayer, reduce],
+    [applyToMessages, messageStubs, changeLayer, reduce, saySessionChanges],
   );
   const applySocketOpRef = useRef(applySocketOp);
   applySocketOpRef.current = applySocketOp;
@@ -2732,6 +2787,8 @@ function ChatBaseInner({
     setPresentPeople([]);
     setAwayAgents([]);
     setAgentsWorking([]);
+    setTasksWaiting([]);
+    presenceSaidRef.current = undefined;
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
     parkedUiOpsRef.current = [];
@@ -4033,6 +4090,10 @@ function ChatBaseInner({
             const known = toolCardNow(toolCallId);
             read();
             const card = toolCardNow(toolCallId);
+            if (known) {
+              // A team tool answered: what an app shows of it changed.
+              saySessionChanges(sessionChangesOfTool(known.toolName));
+            }
             if (known && card) {
               recorderRef.current?.recorder.toolEnded(toolCallId, {
                 result: event.toolResult.result,
@@ -6038,7 +6099,7 @@ function ChatBaseInner({
                 {messagesContent}
               </Box>
               {footerBand}
-              <AgentsWorking working={agentsAtWork} />
+              <AgentsWorking working={agentsAtWork} waiting={tasksWaiting} />
               {inputToolbar}
             </Card>
           )}
@@ -6082,7 +6143,7 @@ function ChatBaseInner({
           {footerBand}
 
           {/* Agents at work on a mention, then the input */}
-          <AgentsWorking working={agentsAtWork} />
+          <AgentsWorking working={agentsAtWork} waiting={tasksWaiting} />
           {inputToolbar}
         </>
       )}

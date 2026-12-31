@@ -32,6 +32,7 @@ import { Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
 import { registerReactor } from '@datalayer/reactor/react';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { Chat } from '../chat';
@@ -43,6 +44,9 @@ import {
 
 const ShieldHarnessExample: React.FC = () => {
   const baseUrl = resolveExampleAgentRuntimesUrl('local');
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   // The diff and terminal renderers, registered for the chat to resolve
   // `_meta["reactor.ui/display"]` with — what the Agent preset does.
   const reactor = useMemo(
@@ -70,6 +74,7 @@ const ShieldHarnessExample: React.FC = () => {
           <Chat
             protocol="ag-ui"
             baseUrl={baseUrl}
+            authToken={token ?? undefined}
             agentId={SHIELD_HARNESS_AGENT}
             title="A native agent behind the Shield"
             description="Its changes as diffs, its commands as terminals, what a rule asks first in the banner."

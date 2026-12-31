@@ -453,10 +453,16 @@ def route_class(method: str, path: str) -> str:
     if path == _AGENT_ROUTES or path.startswith(_AGENT_ROUTES + "/"):
         return "agent"
     if path.startswith(_A2A_AGENTS):
+        from agent_runtimes.agents.a2a import served_apps
         from agent_runtimes.models.models import agentspec_instance_of
 
         agent = path[len(_A2A_AGENTS) :].split("/", 1)[0]
-        if agentspec_instance_of(agent) is not None:
+        # An agent that serves an agent instance, or one its owner served
+        # over A2A (`/agents/configure` with ``a2a``): behind its own gate
+        # (`agents.a2a.A2AGate`), which verifies each caller itself and
+        # answers its card to anyone. Any other agent mounted there is the
+        # owner's.
+        if agentspec_instance_of(agent) is not None or agent in served_apps():
             return "agent"
     if (
         held_to_own_routes()

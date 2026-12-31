@@ -463,6 +463,7 @@ const AgentRuntimePane: React.FC<AgentRuntimePaneProps> = ({
             page, and this pane's whole point is the server it runs on. */}
         <AgentEmbed
           serverUrl={config.baseUrl}
+          serverToken={token}
           target="local"
           showAgentVariants
           agentId={agentId}

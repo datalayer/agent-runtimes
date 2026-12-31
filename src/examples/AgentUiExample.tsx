@@ -41,6 +41,7 @@
 import React, { useMemo, useState } from 'react';
 import { Heading, Label, SegmentedControl, Text } from '@primer/react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { definePlugin } from '@datalayer/reactor';
 import {
   useOptionalReactorPlatform,
@@ -212,6 +213,14 @@ const AgentUiExample: React.FC = () => {
   const own = useMemo(ownAgentspec, []);
   const app = what === 'own' ? own : 'web-investigator';
   const runsOn = useMemo(() => runsOnOf(target), [target]);
+  // The local server's routes are its owner's: what the workspace asks of it
+  // (the agent made there, its sandbox) carries the token of the person
+  // signed in on the examples, as the chat does from core's IAM store.
+  const { token } = useSimpleAuthStore();
+  const renderer = useMemo(
+    () => ({ ...RENDERER, ...(token ? { serverToken: token } : {}) }),
+    [token],
+  );
   return (
     <ThemedProvider>
       {/* The viewport's height, no more: the chat's prompt and footer stay in view. */}
@@ -277,7 +286,7 @@ const AgentUiExample: React.FC = () => {
               key={`${what}-${target}`}
               agent={app}
               runsOn={runsOn}
-              renderer={RENDERER}
+              renderer={renderer}
             />
           ) : (
             <Text as="p" sx={{ p: 3, color: 'fg.muted' }} role="status">

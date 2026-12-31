@@ -32,6 +32,7 @@ import { internalQueryClient } from '../../utils';
 import { buildAgentReactor, AgentWorkspace } from '../shell';
 import { agentPlugins, type AgentPresetOptions } from '../presets';
 import { WindowFrame } from '../plugins/window-frame';
+import { serverTokenOf } from '../plugins/agents/service';
 
 export type AgentEmbedProps = AgentPresetOptions & {
   /** Which agent the conversation is with. */
@@ -108,6 +109,10 @@ export function AgentEmbed({
    */
   const firstPromptHookRef = useRef(preset.firstPromptHook);
   firstPromptHookRef.current = preset.firstPromptHook;
+  // The server's token, through a ref for the same reason: a renewed one is
+  // the one sent, and the workspace is not restarted for it.
+  const serverTokenRef = useRef(preset.serverToken);
+  serverTokenRef.current = preset.serverToken;
   // *Sign in* for an anonymous visitor, through a ref for the same reason.
   const onSignInRef = useRef(preset.onSignIn);
   onSignInRef.current = preset.onSignIn;
@@ -128,6 +133,7 @@ export function AgentEmbed({
           // asked for a frame should not also have to remember the plugin.
           windowFrame: preset.windowFrame || frameTitle !== undefined,
           firstPromptHook: () => firstPromptHookRef.current?.(),
+          serverToken: () => serverTokenOf(serverTokenRef.current),
           onSignIn: hasOnSignIn ? () => onSignInRef.current?.() : undefined,
           callToAction:
             callToActionSays !== undefined && callToActionLabel !== undefined

@@ -27,8 +27,8 @@ from typing import Any, AsyncIterator, Dict, Iterator, List
 
 import pytest
 from agent_teams.mentions import drive as driving
-from agent_teams.mentions.attach import AttachRefused
 from agent_teams.mentions.contract import CLIENTS
+from agent_teams.mentions.drive import AttachRefused
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
     ModelMessage,
@@ -952,4 +952,5 @@ def test_an_invite_of_a_local_agent_says_the_command_that_runs_it(
     refused = CliRunner().invoke(
         sessions.app, ["invite", ADDRESS, "--client", client, "--setup"]
     )
-    assert refused.exit_code == 1 and "--setup writes the config of" in refused.stderr
+    # Nothing is written beside an agent: the invite has no --setup.
+    assert refused.exit_code == 2 and "No such option" in refused.stderr

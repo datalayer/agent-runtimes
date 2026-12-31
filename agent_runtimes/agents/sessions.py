@@ -3724,22 +3724,22 @@ class LiveSession:
         message_id: str,
         turn: Optional["asyncio.Task[Any]"] = None,
     ) -> bool:
-        """Relay the mentions of a person's new message, and say whether it
-        is for other agents alone: its own agent is then not run.
+        """Send a person's new message to the agents it names, and say whether
+        it is for other agents alone: its own agent is then not run.
 
         The agents a message mentions answer it; the session's own agent
         answers one that mentions nobody, or that names it, alone or with
-        others (`agent_teams.mentions.relay.addressed`). The one way a
-        mention is relayed (`_relay_mentions`), called by each way a turn
+        others (`agent_runtimes.sessions.team_sends.addressed`). The one way
+        a message is sent to them (`_send_to_named`), called by each way a turn
         runs before its agent is: an AG-UI run (`forward`, in the request's
         task: its ``turn``), a chat over a protocol's adapter
         (`ChatTurn.stream`), an agent written in Python (`_code_message`).
 
         A text with no name in it, or with its own agent's, is answered
-        from the text alone. Any other reads who its poster may mention,
-        once, before its agent is run, and the relay is handed what was
-        read. Whatever fails here leaves the session's own agent to answer,
-        as it always did: nothing more is run than the poster asked.
+        from the text alone. Any other reads the session's members, once,
+        before its agent is run, and the send is handed what was read.
+        Whatever fails here leaves the session's own agent to answer, as it
+        always did: nothing more is run than the poster asked.
 
         Once a message of the session named somebody, its own agent is told
         what it is typed as with each turn (`sessions.capability.tell_team`),
@@ -3760,9 +3760,9 @@ class LiveSession:
             True when the agents it names answer it and its own agent does not.
         """
         from agent_teams.mentions.envelope import own_agent_told
-        from agent_teams.mentions.relay import OWN_AGENT, addressed
 
         from agent_runtimes.sessions.capability import tell_team
+        from agent_runtimes.sessions.team_sends import OWN_AGENT, addressed
 
         try:
             read = await addressed(self, text, request_poster(self))
@@ -3776,8 +3776,8 @@ class LiveSession:
         # What its own agent is typed as, told to its model as an instruction
         # of this turn: read with who the message is for, nothing more.
         tell_team(own_agent_told(read.own))
-        # A message with no id is relayed to nobody: its own agent answers it.
-        self._relay_mentions(text, message_id, turn, read)
+        # A message with no id is sent to nobody: its own agent answers it.
+        self._send_to_named(text, message_id, turn, read)
         return read.elsewhere and bool(message_id)
 
     def _say_for_others(self, message_id: str) -> None:
@@ -3790,28 +3790,26 @@ class LiveSession:
 
         self.emit(CustomEvent(name=FOR_OTHERS_EVENT, value={"message_id": message_id}))
 
-    def _relay_mentions(
+    def _send_to_named(
         self,
         text: str,
         message_id: str,
         turn: Optional["asyncio.Task[Any]"] = None,
         read: Any = None,
     ) -> None:
-        """The agents a person's new message names run beside the turn
-        (`agent_teams.mentions.relay.relay_mentions`): their answers are posted here once
-        it is over. ``read`` is what `_for_others` read to say who the
-        message is for: who may be mentioned is not read again. Never
-        fails, nor holds up, the turn.
+        """The members a person's new message names are asked beside the turn,
+        through the team tools (`agent_runtimes.sessions.team_sends.send`):
+        their answers are posted here once it is over. ``read`` is what
+        `_for_others` read to say who the message is for: the members are
+        not read again. Never fails, nor holds up, the turn.
         """
-        from agent_teams.mentions.relay import relay_mentions
+        from agent_runtimes.sessions.team_sends import send
 
         try:
-            relay_mentions(
-                self, text, request_poster(self), message_id, turn=turn, read=read
-            )
+            send(self, text, request_poster(self), message_id, turn=turn, read=read)
         except Exception as error:  # noqa: BLE001 - a mention never fails the turn
             logger.warning(
-                "Session %s: its mentions were not relayed: %s",
+                "Session %s: its message was not sent to the agents it names: %s",
                 self.uid,
                 redact(str(error)),
             )
@@ -3871,9 +3869,9 @@ class LiveSession:
             # Its turn goes on: its agent is told what the session holds it
             # is typed as, nothing read.
             from agent_teams.mentions.envelope import own_agent_told
-            from agent_teams.mentions.relay import own_names
 
             from agent_runtimes.sessions.capability import tell_team
+            from agent_runtimes.sessions.team_sends import own_names
 
             tell_team(own_agent_told(own_names(self)))
         persons = bearer
@@ -4507,7 +4505,7 @@ def _kept_for_others(said: ModelRequest, text: str) -> None:
 def _said_words(message: Any) -> str:
     """What a person's or an agent's message says, as people read it: one
     kept quoted for every model that reads it — another agent's post
-    (`agent_teams.mentions.relay`), a person's message for other agents alone
+    (`agent_runtimes.sessions.team_sends`), a person's message for other agents alone
     (`_kept_for_others`) — with its quote taken away.
     """
     from agent_teams.mentions.contract import FOR_AGENTS_KEY

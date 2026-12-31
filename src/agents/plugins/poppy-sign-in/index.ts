@@ -142,7 +142,12 @@ export function createPapSignInPlugin(): ReactorPlugin<
   >;
 }
 
-/** The instance the preset mounts. */
+/**
+ * An instance, for a page with one workspace. The preset makes one per
+ * workspace (`createPapSignInPlugin()`): an instance holds its workspace's
+ * `send`, which two chats on a page must not share (*check again* pressed
+ * in one would be said in the other).
+ */
 export const PapSignInPlugin = createPapSignInPlugin();
 
 export { PoppySignInCard, type PoppySignInCardProps } from './PoppySignInCard';

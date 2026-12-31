@@ -179,6 +179,19 @@ what the harness asks, never what the Shield decides: the Shield decides
 every action whether or not the harness asked, and each harness is made to
 ask before every step (below), Claude Code with its bypass mode off.
 
+**In a turn of an agent team** ([agents in a session](../sessions/agents)), a
+harness is lent the Datalayer MCP server's team tools besides
+(`datalayer-teams`, `…/mcp?only=teams`), whatever the agent connects: it
+answers with `team_reply` and messages the other members as an agent written
+in Python does. The server is given when the harness's session opens, at an
+address on the pod's loopback; each request is signed there with the agent's
+own key, a new proof each time, and the harness holds no credential. A session
+of the harness opened outside a team's turn is not continued by one: the turn
+opens its own, with the tools. Nothing is lent to a harness whose spec says
+`acp.mcp: none`, on a runtime that runs no agent of the platform's, or when an
+organization's `mcp.allow` list does not name `datalayer-teams` (the Shield
+cuts it, and records it).
+
 ## The adapter
 
 `agent_runtimes/adapters/acp_agent.py` is `ACPAgent(BaseAgent)`, the harness

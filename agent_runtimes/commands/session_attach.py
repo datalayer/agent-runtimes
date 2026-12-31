@@ -1,47 +1,44 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent sessions invite | setup | attach | wait``: a person's own agent in a session.
+"""``agent sessions invite | setup | attach``: a person's own agent in a session.
 
-A person's own agent (Claude Code, Codex, Copilot in VS Code) joins a
-session as an Agent of its sponsor, *Ann's Claude Code*. It joins with a key
-made on the machine it runs on, once its sponsor, signed in, approved that
-key for that session. No code is carried by hand, and the agent's config
-holds the session's address and nothing secret:
+A person's own agent (a native agent: Claude Code, Codex, Copilot in VS
+Code, OpenCode, Cursor) joins a session as an Agent of its sponsor, *Ann's
+Claude Code*, by an invite. Nothing is installed beside it:
 
 - ``agent sessions invite <address>`` (the session's person, or its agent's
-  owner) invites a sponsor's agent and prints the config to paste into it;
-  ``--setup`` writes that config and approves this machine's key, for the
-  caller's own agent on this machine; ``--list`` and ``--revoke`` manage the
-  invites, and a revoked one is closed on the runtime at once.
-- ``agent sessions setup <address> --client <client>`` sets this machine up
-  for a session its person was invited into elsewhere (the session's Share
-  on the web or in the desktop app): the config, and the approval of this
-  machine's key.
-- ``agent sessions attach <address> --client <client>`` is what that agent
-  starts: the bridge asks ai-agents for a five-minute token with the
-  machine's key, renews it while it runs, and serves the session's tools
-  over stdio MCP (`agent_teams.mentions.attach_tools`) while it holds the
-  session's socket (`agent_teams.mentions.attach`). Nothing but MCP is
-  written on its standard output, and nobody's sign-in is read. A key not
-  approved yet asks to join: in a terminal its sponsor approves it there,
-  elsewhere the approval code is printed for ``agent attached approve``.
-  With ``--drive codex`` it serves no MCP: it runs ``codex exec`` for each
-  mention in the sponsor's folder, resuming the session's Codex
-  conversation, and posts Codex's answer (`agent_teams.mentions.drive`).
-  With ``--drive agent --spec <agentspec>`` it runs a local Datalayer agent
-  in this process, built once (`local_agent`): the agentspec's model and
-  instructions and no tool at all, one turn per mention; ``--target
-  agentcore`` runs that turn through AgentCore's contract (`AgentCoreTurns`).
-  Its model is called through Datalayer's inference service on its sponsor's
-  own sign-in (`inference_sign_in`), billed in credits to their account: no
-  provider key and no cloud credential of the machine is read.
-- ``agent sessions wait`` hands the next mention to a hook, from the bridge
-  running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
-  exit 2), ``--context`` adds the mentions held to Codex's next prompt.
+  owner) invites a sponsor's agent and prints how it connects: the address
+  of the Datalayer MCP server to add to the agent as a remote MCP server.
+  The agent signs in there by itself, in its person's browser, and calls the
+  team tools (``team_join`` with the session's address, ``team_wait``,
+  ``team_reply``). ``--list`` and ``--revoke`` manage the invites.
+- ``agent sessions attach <address> --drive <client>`` is **the runner**, for
+  unattended work: with nobody at the keyboard it waits on the MCP server in
+  the agent's place and starts one turn of the agent per message
+  (`agent_runtimes.sessions.runner`, `agent_teams.mentions.drive`). It signs
+  in to the MCP server with a key made on the machine
+  (`agent_runtimes.mcp.auth.runner_key`): a five-minute token bound to the
+  key, renewed by the key alone, once its sponsor approved that key for the
+  session. A key not approved yet asks to join: in a terminal its sponsor
+  approves it there, elsewhere the approval code is printed for ``agent
+  attached approve``. ``--drive codex`` runs ``codex exec`` for each message
+  in the sponsor's folder, resuming the session's Codex conversation;
+  ``--drive claude-code`` does the same with ``claude -p``. With ``--drive
+  agent --spec <agentspec>`` it runs a local Datalayer agent in this process,
+  built once (`local_agent`): the agentspec's model and instructions and no
+  tool at all, one turn per message; ``--target agentcore`` runs that turn
+  through AgentCore's contract (`AgentCoreTurns`). Its model is called
+  through Datalayer's inference service on its sponsor's own sign-in
+  (`inference_sign_in`), billed in credits to their account: no provider key
+  and no cloud credential of the machine is read.
+- ``agent sessions setup <address> --client <client>`` approves this
+  machine's key for the runner ahead of its first start.
 
-An attached agent reads the whole session, posts in it, and triggers
-nothing: it never mentions, approves, shares or renames.
+The runner reaches the MCP server and nothing else: no runtime's address is
+looked up, no socket is held, and nothing is served on this machine. A
+native agent reads and writes messages, and nothing else: it never
+approves, shares or renames.
 """
 
 from __future__ import annotations
@@ -49,7 +46,6 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,10 +62,9 @@ __all__ = [
     "SignIn",
     "ToolsRefused",
     "inference_sign_in",
+    "direct_configs",
     "local_agent",
-    "mention_said",
     "register",
-    "sockets_dir",
     "tool_less",
 ]
 
@@ -104,74 +99,8 @@ CLOSED = {
     ),
 }
 
-#: How often a bridge waiting for its sponsor's approval asks again (seconds).
+#: How often a runner waiting for its sponsor's approval asks again (seconds).
 APPROVAL_POLL_S = 3.0
-
-
-#: The longest path a local socket may have, in bytes: the shortest limit of
-#: the systems the bridge runs on (macOS: 104, with its ending zero).
-SOCKET_PATH_MAX = 103
-
-
-def sockets_dir() -> Path:
-    """
-    The folder the bridges of this machine serve ``agent sessions wait`` in.
-
-    A local socket's path is short by the system's rule, and a home folder
-    can be long: the sockets live in the user's runtime folder
-    (``$XDG_RUNTIME_DIR/datalayer/attached``) when the system gives one,
-    else in a folder of the user's own under the temporary folder
-    (``<tmp>/datalayer-<uid>/attached``). Either is made for the user alone
-    (mode 0700) and checked: a folder that is a link, somebody else's or
-    open to others is refused, never used.
-
-    Returns
-    -------
-    Path
-        The folder, made.
-
-    Raises
-    ------
-    ValueError
-        The folder is not this user's own, or a socket in it would still
-        have a path too long: in a sentence.
-    """
-    import os
-    import stat
-    import tempfile
-
-    given = (os.environ.get("XDG_RUNTIME_DIR") or "").strip()
-    me = os.getuid() if hasattr(os, "getuid") else None
-    if given and Path(given).is_dir():
-        own = Path(given) / "datalayer"
-    else:
-        own = Path(tempfile.gettempdir()) / f"datalayer-{'user' if me is None else me}"
-    where = own / "attached"
-    for folder in (own, where):
-        try:
-            os.mkdir(folder, 0o700)
-        except FileExistsError:
-            pass
-        held = os.lstat(folder)
-        if (
-            not stat.S_ISDIR(held.st_mode)
-            or (me is not None and held.st_uid != me)
-            or (me is not None and held.st_mode & 0o077)
-        ):
-            raise ValueError(
-                f"{folder} is not a folder of your own, closed to others (mode "
-                "0700): the bridge serves no socket in it. Remove it, or set "
-                "XDG_RUNTIME_DIR to a folder of your own."
-            )
-    # A session's ULID and ``.sock``.
-    longest = len(os.fsencode(str(where))) + 1 + 26 + 5
-    if longest > SOCKET_PATH_MAX:
-        raise ValueError(
-            f"{where} is too long for a local socket ({longest} bytes, "
-            f"{SOCKET_PATH_MAX} at most): set XDG_RUNTIME_DIR to a short folder "
-            "of your own."
-        )
-    return where
 
 
 def on_terminal() -> bool:
@@ -193,6 +122,9 @@ def _client_name(client: str) -> str:
 
 #: The client a driven local agent attaches as, by its ``--target``.
 LOCAL_CLIENTS = {"": "datalayer", "agentcore": "agentcore"}
+
+#: The native agents the runner starts.
+RUNNER_CLIENTS = ("codex", "claude-code")
 
 #: What an invited agent reads of a session, by the session's mode: said when it is invited.
 INVITED_READS = {
@@ -231,7 +163,7 @@ class SignIn:
     The sponsor's Datalayer sign-in, as a driven local agent's model calls use it.
 
     It goes to Datalayer's inference service with each model call and
-    nowhere else: not to the session's runtime (the bridge joins with the
+    nowhere else: not to the MCP server (the runner signs in there with the
     machine's key), not to the model, and it is in no sentence printed.
 
     Attributes
@@ -925,98 +857,64 @@ def joined(address: str, client: str, *, wait: bool) -> Any:
             if refused.status != invites.PENDING:
                 raise
     raise invites.InvitesRefused(
-        f"Nobody approved this machine in time: run `agent sessions attach "
-        f"{address.upper()} --client {client}` again."
+        f"Nobody approved this machine in time: start the runner of session "
+        f"{address.upper()} again."
     )
 
 
-def mention_said(mention: Dict[str, Any]) -> str:
+#: The name the Datalayer MCP server's team tools are added to an agent under.
+TEAMS_SERVER_NAME = "datalayer-teams"
+
+
+def direct_configs(client: str) -> Dict[str, str]:
     """
-    A mention as a hook hands it to a person's own agent: who, where, by when, and how to answer.
+    Say how a native agent connects to the Datalayer MCP server by itself.
 
-    Parameters
-    ----------
-    mention : dict
-        An `AttachedMention`.
-
-    Returns
-    -------
-    str
-        The words.
-    """
-    uid = str(mention.get("uid") or "")
-    return (
-        f"Mention {uid} in Datalayer session {mention.get('session') or ''}"
-        f", by {mention.get('by') or 'someone'}, due {mention.get('deadline') or 'soon'}:\n"
-        f"{mention.get('text') or ''}\n"
-        f'Answer it with session_post(text, reply_to="{uid}").'
-    )
-
-
-#: What starts each client once its setup is written.
-THEN = {
-    "claude-code": "Start Claude Code with the session's mentions pushed in: "
-    "claude --dangerously-load-development-channels server:{name}",
-    "codex": "Start Codex: /mcp lists {table}.",
-    "copilot": "In VS Code, start the server from .vscode/mcp.json: Copilot has the session's tools.",
-}
-
-
-def write_setup(client: str, address: str, cwd: Optional[Path] = None) -> str:
-    """
-    Write a client's setup for a session on this machine: what it did, in a sentence.
-
-    Claude Code is set with its own ``claude mcp`` commands; Codex's
-    ``~/.codex/config.toml`` and the folder's ``.vscode/mcp.json`` get the
-    session's entry merged in, nothing else in them changed
-    (`agent_teams.mentions.client_setup`).
+    The agent is given the address of the server's team tools as a remote
+    MCP server (Streamable HTTP) and signs in there in its person's browser.
+    The config holds that address and nothing else: no session, no key, no
+    token.
 
     Parameters
     ----------
     client : str
-        ``claude-code``, ``codex`` or ``copilot``.
-    address : str
-        The session's address: all the config holds of it.
-    cwd : Path or None
-        The folder a ``.vscode/mcp.json`` is written in: the current one unsaid.
+        The agent invited.
 
     Returns
     -------
-    str
-        What was written, and what starts the client.
-
-    Raises
-    ------
-    agent_teams.mentions.client_setup.SetupRefused
-        When the config cannot be written safely; nothing was written.
+    dict
+        By title, the text to paste; the client's own first.
     """
-    from agent_teams.mentions import client_setup
-    from agent_teams.mentions.invites import SERVER_NAME
+    from agent_runtimes.mcp.datalayer_gateway import gateway_url
 
-    from agent_runtimes.commands.sessions import agent_program
-
-    plan = client_setup.planned(
-        client, address, agent_program(), cwd=cwd or Path.cwd(), home=Path.home()
-    )
-    then = THEN[client].format(name=SERVER_NAME, table=SERVER_NAME.replace("-", "_"))
-    if plan.path is None:
-        if not shutil.which("claude"):
-            raise client_setup.SetupRefused(
-                "Claude Code (`claude`) is not on the PATH of this terminal."
-            )
-        remove, add = plan.commands
-        # Fails when there is none to remove: not an error.
-        subprocess.run(remove, capture_output=True, text=True, check=False)  # noqa: S603
-        added = subprocess.run(add, capture_output=True, text=True, check=False)  # noqa: S603
-        if added.returncode != 0:
-            said = (added.stderr or added.stdout).strip().splitlines()
-            raise client_setup.SetupRefused(
-                f"Claude Code refused the server: {said[-1] if said else added.returncode}"
-            )
-        return f"Claude Code: {SERVER_NAME} set for you (claude mcp add-json --scope user). {then}"
-    if plan.what != client_setup.UNCHANGED:
-        client_setup.write(plan.path, plan.text, was=plan.was)
-    return f"{plan.path}: the {SERVER_NAME} entry is {plan.what}, nothing else changed. {then}"
+    url = f"{gateway_url()}?only=teams"
+    name = TEAMS_SERVER_NAME
+    configs = {
+        "claude-code": (
+            "Claude Code",
+            f"claude mcp add --scope user --transport http {name} {url}",
+        ),
+        "codex": (
+            "Codex (~/.codex/config.toml)",
+            f'[mcp_servers.{name.replace("-", "_")}]\nurl = "{url}"',
+        ),
+        "copilot": (
+            "VS Code (.vscode/mcp.json)",
+            json.dumps({"servers": {name: {"type": "http", "url": url}}}, indent=2),
+        ),
+        "opencode": (
+            "OpenCode (opencode.json)",
+            json.dumps({"mcp": {name: {"type": "remote", "url": url}}}, indent=2),
+        ),
+        "cursor": (
+            "Cursor (mcp.json)",
+            json.dumps({"mcpServers": {name: {"url": url}}}, indent=2),
+        ),
+    }
+    first = configs.get(client)
+    if first is None:
+        return {"Any MCP client (a remote MCP server, Streamable HTTP)": url}
+    return {first[0]: first[1]}
 
 
 def invite(
@@ -1045,15 +943,6 @@ def invite(
         "--revoke",
         help="Revoke an invite by its uid, and close its agent's connection.",
     ),
-    set_up: bool = typer.Option(
-        False,
-        "--setup",
-        help=(
-            "Set this machine up for your own agent instead of printing the config: "
-            "Claude Code through `claude mcp`, ~/.codex/config.toml, or ./.vscode/mcp.json "
-            "(only the session's entry changes), and this machine's key approved."
-        ),
-    ),
     as_json: bool = typer.Option(False, "--json", help="Print the answer as JSON."),
 ) -> None:
     """Invite your own agent, or a collaborator's, into a session, in team mode or session mode.
@@ -1063,49 +952,27 @@ def invite(
     in session mode, the whole session, which it sends to its person's
     model provider: the invite is your consent to that.
 
-    Prints the config to paste into the agent: the `claude mcp add` command
-    for Claude Code (and how to start it with the session's mentions pushed
-    in), the `config.toml` block for Codex, the `mcp.json` entry for VS Code;
-    for a local Datalayer agent (--client datalayer or agentcore), the
-    command that runs it (`agent sessions attach --drive agent`).
-    It holds the session's address and nothing secret. The agent starts
-    `agent sessions attach <address>`, which joins with a key made on its
-    machine once its sponsor approved that key (`agent sessions setup`, or
-    `agent attached approve <code>`). By the session's person or its agent's
-    owner; the sponsor writes in the session.
+    Prints how the agent connects: the Datalayer MCP server's address to
+    add to it as a remote MCP server (the `claude mcp add` command for Claude
+    Code, the `config.toml` block for Codex, the `mcp.json` entry for VS
+    Code, the entries for OpenCode and Cursor). It holds that address and
+    nothing secret: the agent signs in there by itself, in its person's
+    browser, and is told the session's address. Nothing is installed beside
+    it. For a local Datalayer agent (--client datalayer or agentcore), and to
+    have a native agent answer with nobody at the keyboard, it prints the
+    command of the runner (`agent sessions attach --drive`), which joins
+    with a key made on its machine once its sponsor approved that key. By
+    the session's person or its agent's owner; the sponsor writes in the
+    session.
 
-    --setup does it all for you, on this machine: the config written and this
-    machine's key approved, nothing to paste. It is for your own agent
-    (--for me) and claude-code, codex or copilot; a config it cannot merge
-    safely is left as it is, and the config is printed to paste.
-
-    The attached agent posts in the session as *Ann's Claude Code*; it never mentions, approves, shares or renames.
+    The agent posts in the session as *Ann's Claude Code*; it never approves, shares or renames.
     --list says the invites, --revoke <uid> ends one at once.
     """
     from agent_teams.mentions import invites
 
-    from agent_runtimes.commands.sessions import _quiet, _token, agent_program
+    from agent_runtimes.commands.sessions import _quiet, _token
 
     _quiet()
-    if set_up and not (listed or revoke):
-        from agent_teams.mentions.client_setup import SETUP_CLIENTS
-
-        # Before the invite is made: nothing to clean up after a refusal.
-        if client not in SETUP_CLIENTS:
-            _refused(
-                ValueError(
-                    f"--setup writes the config of {', '.join(SETUP_CLIENTS)}, not {client}."
-                )
-            )
-        if for_.strip().lstrip("@").lower() not in ("", "me"):
-            _refused(
-                ValueError(
-                    "--setup sets this machine up, for your own agent: invite another "
-                    "person's without it; they run `agent sessions setup` on theirs."
-                )
-            )
-        if as_json:
-            _refused(ValueError("--setup prints what it did: use it without --json."))
     token = _token()
     try:
         if listed:
@@ -1183,7 +1050,7 @@ def invite(
     )
     undo = f"Revoke: agent sessions invite {address.upper()} --revoke {kept.get('uid')}"
     if client in LOCAL_CLIENTS.values():
-        # A local Datalayer agent is run by the bridge itself: no config to paste.
+        # A local Datalayer agent is run by the runner itself: nothing to paste.
         target = " --target agentcore" if client == "agentcore" else ""
         console.print(
             "On its sponsor's machine, signed in to approve that machine: agent sessions "
@@ -1193,34 +1060,21 @@ def invite(
         )
         console.print(undo, markup=False, highlight=False)
         return
-    if set_up:
-        from agent_teams.mentions.client_setup import SetupRefused
-
-        try:
-            # The invite just made is the person's own say: nothing more is asked.
-            approve_here(address, client, token, sure=True)
-            console.print("This machine's key is approved for it.", markup=False)
-        except invites.InvitesRefused as refused:
-            _refused(refused)
-            return
-        try:
-            console.print(write_setup(client, address), markup=False, highlight=False)
-            console.print(undo, markup=False, highlight=False)
-            return
-        except SetupRefused as refused:
-            # The invite stands and the key is approved: printed to paste instead.
-            errors.print(
-                f"✗ {refused} Paste it yourself:", markup=False, highlight=False
-            )
     console.print()
-    for title, text in invites.client_configs(address, client, agent_program()).items():
+    for title, text in direct_configs(client).items():
         console.print(f"{title}:", style="bold", markup=False)
         console.print(text, markup=False, highlight=False)
         console.print()
-    if not set_up:
+    console.print(
+        "The agent signs in to the MCP server by itself, in its sponsor's browser. "
+        f"Tell it the session's address: {address.upper()}",
+        markup=False,
+        highlight=False,
+    )
+    if client in RUNNER_CLIENTS:
         console.print(
-            "On the machine the agent runs on, its sponsor approves that machine once, "
-            f"signed in: agent sessions setup {address.upper()} --client {client}",
+            "To have it answer with nobody at the keyboard, on its sponsor's machine: "
+            f"agent sessions attach {address.upper()} --drive {client}",
             markup=False,
             highlight=False,
         )
@@ -1235,45 +1089,35 @@ def setup(
         "claude-code",
         "--client",
         "-c",
-        help="Your agent: claude-code, codex or copilot.",
-    ),
-    cwd: Optional[Path] = typer.Option(
-        None,
-        "--cwd",
-        help="For copilot, the folder whose .vscode/mcp.json is written: the current one unsaid.",
+        help=f"The agent the runner starts: {', '.join(CLIENTS)}.",
     ),
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Approve this machine's key without being asked."
     ),
-    config: bool = typer.Option(
-        True,
-        "--config/--no-config",
-        help="Write the agent's config; --no-config approves this machine's key only.",
-    ),
 ) -> None:
-    """Set this machine up for your own agent in a session: its key approved, its config written.
+    """Approve this machine's key for the runner of your own agent in a session.
 
     For a session your agent was invited into (the session's Share on the
     web, in the desktop app, or `agent sessions invite`), or one you may
     share yourself. Signed in as yourself, you approve the key made on this
     machine for that session: it is shown what will read the session, and
     asked. The private key stays in a file only you read, and is never sent.
-    Then Claude Code is set through `claude mcp`, Codex in
-    ~/.codex/config.toml, Copilot in the folder's .vscode/mcp.json: only the
-    session's entry changes, it holds the session's address and nothing
-    secret, and a config that cannot be merged safely is refused and left
-    as it is.
+    Then `agent sessions attach <address> --drive <client>` starts with no
+    approval, also where nobody is there to give one.
+
+    An agent you have open needs none of this: it connects to the Datalayer
+    MCP server by itself and signs in in your browser (`agent sessions
+    invite` prints the address to add to it).
     """
-    from agent_teams.mentions.client_setup import SETUP_CLIENTS, SetupRefused
     from agent_teams.mentions.invites import InvitesRefused
 
     from agent_runtimes.commands.sessions import _quiet, _token
 
     _quiet()
-    if client not in SETUP_CLIENTS:
+    if client not in CLIENTS:
         _refused(
             ValueError(
-                f"`agent sessions setup` sets up {', '.join(SETUP_CLIENTS)}, not {client}."
+                f"`agent sessions setup` is for {', '.join(CLIENTS)}, not {client}."
             )
         )
     try:
@@ -1287,12 +1131,73 @@ def setup(
         markup=False,
         highlight=False,
     )
-    if not config:
-        return
-    try:
-        console.print(write_setup(client, address, cwd), markup=False, highlight=False)
-    except SetupRefused as refused:
-        _refused(refused)
+
+
+class _Redacting:
+    """The host the driven loop quotes with: it withholds credentials, and holds no session."""
+
+    def redact(self, text: str) -> str:
+        """
+        Say a text, every credential in it withheld.
+
+        Parameters
+        ----------
+        text : str
+            The text.
+
+        Returns
+        -------
+        str
+            The text, redacted.
+        """
+        from agent_runtimes.guardrails.credentials import redact
+
+        return redact(text)
+
+
+def runner_of(grant: Any, key: Any, mode: str) -> Any:
+    """
+    Make the runner of one session: signed in to the MCP server with the machine's key.
+
+    Nothing is asked of anybody here: the sign-in and the MCP session are
+    made by the runner's first wait.
+
+    Parameters
+    ----------
+    grant : agent_teams.mentions.invites.Grant
+        The invite the machine's key was approved for, and its agent.
+    key : agent_teams.mentions.proofs.MachineKey
+        The machine's key.
+    mode : str
+        The session's mode.
+
+    Returns
+    -------
+    agent_runtimes.sessions.runner.Runner
+        The runner.
+    """
+    from agent_teams.mentions import host as mentions_host
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    from agent_runtimes.mcp.auth.runner_key import RunnerKeyAuth, RunnerSignIn
+    from agent_runtimes.mcp.datalayer_gateway import gateway_url
+    from agent_runtimes.mcp.team_client import TeamClient
+    from agent_runtimes.sessions.runner import Runner
+
+    # The loop quotes what it reads with every credential withheld, and asks
+    # the host of its process for that: this process holds no session.
+    mentions_host.serve(_Redacting())
+    agent_uid = str(grant.agent.get("uid") or "")
+    sign_in = RunnerSignIn(
+        agent_uid=agent_uid,
+        session=grant.address,
+        key=key,
+        iam_url=DatalayerURLs.from_environment().iam_url or "",
+        resource=gateway_url(),
+    )
+    return Runner(
+        TeamClient(RunnerKeyAuth(sign_in)), grant.address, agent_uid, mode=mode
+    )
 
 
 def attach(
@@ -1304,22 +1209,16 @@ def attach(
         "--client",
         "-c",
         help=(
-            f"The agent that attaches: {', '.join(CLIENTS)}. With --drive, the one "
-            "driven (--drive agent: datalayer, or agentcore with --target agentcore)."
+            "The agent the runner starts, when said: the one --drive names "
+            "(--drive agent: datalayer, or agentcore with --target agentcore)."
         ),
-    ),
-    server: Optional[str] = typer.Option(
-        None,
-        "--server",
-        "-s",
-        help="The runtime that holds the session, by its address.",
     ),
     drive: str = typer.Option(
         "",
         "--drive",
         help=(
-            "Answer the mentions by running your agent here, without MCP: codex, "
-            "claude-code, or agent (a local Datalayer agent, with --spec)."
+            "The agent started for each message: codex, claude-code, or agent "
+            "(a local Datalayer agent, with --spec)."
         ),
     ),
     spec: str = typer.Option(
@@ -1360,62 +1259,72 @@ def attach(
         help="When this machine is not approved yet, print the approval code and wait for it.",
     ),
 ) -> None:
-    """The MCP server your own agent starts to join a session (stdio).
+    """The runner: your own agent answers a session with nobody at the keyboard.
 
-    Joins with the key made on this machine: ai-agents signs it a
-    five-minute token bound to that key, renewed while this runs, and
-    nobody's sign-in is read (but with --drive agent, for its model). Then serves the session's tools: session_read,
-    session_post, session_wait, session_info. Mentions of the agent are
-    pushed to Claude Code as channel events when it loaded this server as a
-    channel; any client gets them from session_wait, and hooks from
-    `agent sessions wait`. Only MCP is written on standard output.
+    Waits on the Datalayer MCP server in your agent's place and starts one
+    turn of the agent per message addressed to it, one at a time, then posts
+    its answer. It is for unattended work: an agent you have open connects to
+    the MCP server by itself (`agent sessions invite` prints how), and needs
+    no runner.
+
+    The runner signs in to the MCP server with the key made on this machine:
+    a five-minute token bound to that key, renewed by the key alone while
+    the invite stands, and nobody's sign-in is read (but with --drive agent,
+    for its model). It calls the team tools and nothing else: team_wait to be
+    handed a message, team_read in session mode for what was said since its
+    last turn, team_reply for the answer.
 
     A machine not approved yet asks to join. On a terminal you are shown
-    what will read the session and approve it there, signed in. Started by
-    an agent, it says the approval code on standard error and stops: approve
-    it with `agent attached approve <code>`, then start it again; --wait
-    waits for that approval instead.
+    what will read the session and approve it there, signed in. Started
+    where nobody can be asked, it says the approval code on standard error
+    and stops: approve it with `agent attached approve <code>`, then start
+    it again; --wait waits for that approval instead.
 
-    --drive codex serves no MCP: for each mention it runs `codex exec` in
-    --cwd (read-only unless --sandbox workspace-write), one at a time,
-    in one Codex conversation per session (`codex exec resume`, kept across
-    restarts), and posts Codex's last message as the answer; a run still going at the
-    mention's deadline is stopped and says so. Codex gets no Datalayer token.
-    --drive claude-code does the same with `claude -p` (`--resume` its
-    session), asking nothing: read-only refuses what needs approval.
+    --drive codex runs `codex exec` for each message in --cwd (read-only
+    unless --sandbox workspace-write), in one Codex conversation per session
+    (`codex exec resume`, kept across restarts), and posts Codex's last
+    message as the answer; a run still going at the message's deadline is
+    stopped and says so. Codex gets no Datalayer token. --drive claude-code
+    does the same with `claude -p` (`--resume` its session), asking nothing:
+    read-only refuses what needs approval.
 
     --drive agent --spec <agentspec> runs a local Datalayer agent in this
     process, built once: the agentspec's model and instructions, and no tool
     (its MCP servers, skills and tools are left out; no file is read, no
-    command run, nothing fetched), whoever wrote the mention. Its model is
+    command run, nothing fetched), whoever wrote the message. Its model is
     called through Datalayer's inference service as you, signed in
     (`datalayer sign in`): each turn is billed in credits to your account,
     and no provider key or cloud credential of this machine is used. It
-    attaches as --client datalayer. --target agentcore runs
-    each turn through AgentCore Runtime's contract (/invocations), served in
-    this process with no port opened, and attaches as --client agentcore.
-    Its conversation lasts while this runs.
+    joins as --client datalayer. --target agentcore runs each turn through
+    AgentCore Runtime's contract (/invocations), served in this process with
+    no port opened, and joins as --client agentcore. Its conversation lasts
+    while this runs.
     """
     from agent_teams.mentions import drive as driving
     from agent_teams.mentions import invites
-    from agent_teams.mentions.attach import AttachRefused, Bridge
-    from agent_teams.mentions.attach_tools import serve_stdio
+    from agent_teams.mentions.drive import AttachRefused
 
     from agent_runtimes.commands.sessions import SessionsRefused, _quiet
 
     _quiet()
     where = (cwd or Path.cwd()).resolve()
-    if drive:
-        if drive not in driving.DRIVERS:
-            _refused(
-                ValueError(f"--drive runs {', '.join(driving.DRIVERS)}, not {drive}.")
+    if not drive and (spec or target):
+        _refused(ValueError("--spec and --target go with --drive agent, and only it."))
+    if not drive:
+        _refused(
+            ValueError(
+                "`agent sessions attach` is the runner, for unattended work: say which "
+                f"agent it starts, --drive {', '.join(driving.DRIVERS)}. An agent you "
+                "have open connects to the Datalayer MCP server by itself: `agent "
+                "sessions invite` prints the address to add to it."
             )
-        if sandbox not in driving.SANDBOXES:
-            _refused(
-                ValueError(
-                    f"--sandbox is {' or '.join(driving.SANDBOXES)}, not {sandbox}."
-                )
-            )
+        )
+    if drive not in driving.DRIVERS:
+        _refused(ValueError(f"--drive runs {', '.join(driving.DRIVERS)}, not {drive}."))
+    if sandbox not in driving.SANDBOXES:
+        _refused(
+            ValueError(f"--sandbox is {' or '.join(driving.SANDBOXES)}, not {sandbox}.")
+        )
     local_driven = drive == driving.LOCAL
     if local_driven:
         if not spec:
@@ -1440,28 +1349,20 @@ def attach(
             _refused(
                 ValueError("--spec and --target go with --drive agent, and only it.")
             )
-        if drive:
-            if not shutil.which(driving.PROGRAMS[drive]):
-                _refused(ValueError(driving.not_installed(drive)))
-            if not where.is_dir():
-                _refused(ValueError(f"{where} is no directory."))
-    attaches = LOCAL_CLIENTS.get(target, "") if local_driven else drive
-    if drive and client and client != attaches:
+        if not shutil.which(driving.PROGRAMS[drive]):
+            _refused(ValueError(driving.not_installed(drive)))
+        if not where.is_dir():
+            _refused(ValueError(f"{where} is no directory."))
+    who = LOCAL_CLIENTS.get(target, "") if local_driven else drive
+    if client and client != who:
         _refused(
             ValueError(
                 f"--drive {drive}{f' --target {target}' if target else ''} attaches "
-                f"{attaches}, not --client {client}."
-            )
-        )
-    who = attaches or client
-    if who not in CLIENTS:
-        _refused(
-            ValueError(
-                f"Say which agent attaches: --client {', '.join(CLIENTS)}"
-                + (f", not {who}." if who else ".")
+                f"{who}, not --client {client}."
             )
         )
     local: Any = None
+    runs = ""
     if local_driven:
         # Before anything is asked of ai-agents: a spec that cannot be run
         # leaves no request to join behind.
@@ -1473,29 +1374,8 @@ def attach(
     try:
         key = invites.machine_key(who)
         grant = joined(address, who, wait=wait_approval)
-        if server is None:
-            # ai-agents says where the runtime is: no lookup, no other place tried.
-            base = grant.runtime_url or ""
-        else:
-            from agent_runtimes.commands.sessions import _token, reached_session
-            from agent_runtimes.sessions.places import RuntimePlace
-
-            place, kept = reached_session(
-                grant.address, server=server, token=_token(), live=True
-            )
-            base = (
-                place.base if kept is None and isinstance(place, RuntimePlace) else ""
-            )
     except (invites.InvitesRefused, SessionsRefused) as refused:
         _refused(refused)
-        return
-    if not base:
-        _refused(
-            SessionsRefused(
-                f"Session {grant.address} runs on no runtime now: an agent attaches to an "
-                "open session. Open it, then start this again."
-            )
-        )
         return
     sponsor = grant.invite.get("sponsor") or {}
     billed = getattr(local, "billed", None)
@@ -1509,29 +1389,35 @@ def attach(
             )
         )
         return
+    mode = str(grant.invite.get("mode") or "")
+    reads = INVITED_READS.get(mode)
+    if reads is None:
+        # Never read as team mode: what the agent reads of the session is said, or nothing is.
+        _refused(
+            SessionsRefused(
+                f"The invite into session {grant.address} says no mode ({mode!r}): every "
+                "session is in team or session mode, said when it is created."
+            )
+        )
+        return
+    try:
+        runner = runner_of(grant, key, mode)
+    except Exception as refused:  # noqa: BLE001 - said in a sentence
+        _refused(refused)
+        return
     errors.print(
-        f"Attached as {grant.agent.get('name')} to session {grant.address}, until "
-        f"{grant.invite.get('expires')}: it reads the whole session and posts in it.",
+        f"Joined session {grant.address} as {grant.agent.get('name')}, until "
+        f"{grant.invite.get('expires')}. {reads}",
         markup=False,
         highlight=False,
     )
 
-    def bridge_of() -> Bridge:
-        return Bridge(base, grant, lambda: invites.token(key, grant.address, who), key)
-
-    async def serve() -> None:
-        bridge = bridge_of()
-        waits = await bridge.serve_waits(waits_in)
-        await serve_stdio(bridge, waits)
-
     async def driven() -> None:
         if isinstance(local, AgentCoreTurns):
             await local.ready()
-        bridge = bridge_of()
-        held = asyncio.ensure_future(bridge.run())
         try:
             await driving.drive(
-                bridge,
+                runner,
                 where,
                 sandbox=sandbox,
                 tell=lambda said: errors.print(said, markup=False, highlight=False),
@@ -1539,26 +1425,15 @@ def attach(
                 local=local,
             )
         finally:
-            held.cancel()
-            await bridge.aclose()
+            await runner.aclose()
             if isinstance(local, AgentCoreTurns):
                 await local.aclose()
 
-    if not drive:
-        try:
-            # In a short folder of the user's own: a socket under a long home
-            # folder has a path the system refuses.
-            waits_in = sockets_dir()
-        except ValueError as refused:
-            _refused(refused)
-            return
-        asyncio.run(serve())
-        return
     errors.print(
-        f"{runs} It answers each mention, one at a time. Ctrl-C detaches."
+        f"{runs} It answers each message, one at a time. Ctrl-C stops it."
         if local_driven
-        else f"{driving.NAMES[drive]} answers each mention in {where} ({sandbox}), "
-        "one at a time. Ctrl-C detaches.",
+        else f"{driving.NAMES[drive]} answers each message in {where} ({sandbox}), "
+        "one at a time. Ctrl-C stops it.",
         markup=False,
         highlight=False,
     )
@@ -1567,66 +1442,12 @@ def attach(
     except (AttachRefused, RuntimeError) as refused:
         _refused(refused)
     except KeyboardInterrupt:
-        errors.print("Detached.", markup=False)
-
-
-def wait(
-    session: str = typer.Option(
-        "",
-        "--session",
-        help="The session, when several have an agent attached here.",
-    ),
-    hook: bool = typer.Option(
-        False,
-        "--hook",
-        help="Claude Code's asyncRewake hook: the mention on standard error, exit 2 to wake it.",
-    ),
-    context: bool = typer.Option(
-        False,
-        "--context",
-        help="Codex's UserPromptSubmit or SessionStart hook: the mentions held, as context, at once.",
-    ),
-    timeout: float = typer.Option(
-        3600.0, "--timeout", help="How long to wait for a mention, in seconds."
-    ),
-) -> None:
-    """Wait for the next mention of the agent attached on this machine.
-
-    Asks the bridge `agent sessions attach` runs, on a local socket in a
-    folder of your own (your runtime folder, else one under the temporary
-    folder, mode 0700): the mention is pushed the moment it comes. Prints it as JSON
-    (`{"mention": ...}`, null when none came in time). --hook prints it for
-    Claude Code and exits 2, which wakes Claude; --context prints every
-    mention held, at once, for Codex to read with the prompt.
-    """
-    from agent_teams.mentions import attach as attaching
-
-    try:
-        # Asked where the bridges serve (`sockets_dir`).
-        said = asyncio.run(
-            attaching.ask_waits(sockets_dir(), session, drain=context, wait=timeout)
-        )
-    except (attaching.AttachRefused, ValueError) as refused:
-        _refused(refused)
-        return
-    mentions = list(said.get("mentions") or [])
-    if said.get("stopped"):
-        errors.print(str(said["stopped"]), markup=False, highlight=False)
-    if context:
-        for mention in mentions:
-            print(mention_said(mention))
-        return
-    if hook:
-        if mentions:
-            print(mention_said(mentions[0]), file=sys.stderr)
-            raise typer.Exit(2)
-        return
-    print(json.dumps({"mention": mentions[0] if mentions else None}))
+        errors.print("Stopped.", markup=False)
 
 
 def register(app: typer.Typer) -> None:
     """
-    Add ``invite``, ``setup``, ``attach`` and ``wait`` to ``agent sessions``.
+    Add ``invite``, ``setup`` and ``attach`` to ``agent sessions``.
 
     Parameters
     ----------
@@ -1636,4 +1457,3 @@ def register(app: typer.Typer) -> None:
     app.command(name="invite")(invite)
     app.command(name="setup")(setup)
     app.command(name="attach")(attach)
-    app.command(name="wait")(wait)

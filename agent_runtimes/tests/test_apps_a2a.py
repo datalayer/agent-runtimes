@@ -497,6 +497,33 @@ class TestWhoIsAnswered:
             assert agent.contexts[0].metadata["user_token"] == turn
 
     @pytest.mark.asyncio
+    async def test_the_machines_own_page_is_answered_and_another_sites_is_not(
+        self, state: Any, platform: list[str]
+    ) -> None:
+        """The loopback is the peer of every page open in a browser on the
+        machine: the machine's own (the examples, served from localhost) is
+        answered without a key, another site's is asked one as anybody."""
+        async with served(state) as (app, agent), _client(app) as client:
+            own = await client.post(
+                "/",
+                json=_stream_request("Open invoices?"),
+                headers={"Origin": "http://localhost:3000"},
+            )
+            other = await client.post(
+                "/",
+                json=_stream_request("Open invoices?"),
+                headers={"Origin": "https://elsewhere.example"},
+            )
+            cross = await client.post(
+                "/",
+                json=_stream_request("Open invoices?"),
+                headers={"Sec-Fetch-Site": "cross-site"},
+            )
+        assert own.status_code == 200
+        assert other.status_code == 401 and cross.status_code == 401
+        assert len(agent.contexts) == 1 and platform == []
+
+    @pytest.mark.asyncio
     async def test_the_card_is_read_by_anyone(self, state: Any) -> None:
         async with served(state) as (app, _), _client(app, REMOTE) as client:
             assert (await client.get("/.well-known/agent-card.json")).status_code == 200

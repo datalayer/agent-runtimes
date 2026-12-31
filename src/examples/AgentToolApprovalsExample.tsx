@@ -22,6 +22,7 @@ import { uniqueAgentId } from './utils/agentId';
 import { waitForAgent } from './utils/waitForAgent';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { createAgentToolApprovalsPlugin } from '../agents/plugins/agent-tool-approvals';
 import { useAgentRuntimeApprovals } from '../stores/agentRuntimeStore';
 
@@ -172,6 +173,7 @@ const AgentToolApprovalsInner: React.FC<{ onLogout: () => void }> = ({
         // page waits until the server has it.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -204,6 +206,7 @@ const AgentToolApprovalsInner: React.FC<{ onLogout: () => void }> = ({
     agentName,
     disableToolApprovals,
     selectedSpecId,
+    token,
   ]);
 
   if (runtimeStatus === 'error' || hookError) {
@@ -230,6 +233,7 @@ const AgentToolApprovalsInner: React.FC<{ onLogout: () => void }> = ({
           <AgentEmbed
             key={agentName}
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

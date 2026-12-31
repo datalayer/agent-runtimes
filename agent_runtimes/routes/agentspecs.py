@@ -1457,11 +1457,11 @@ class StartSessionRequest(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _no_mention(cls, data: Any) -> Any:
-        """A mention is sent over A2A (`agent_teams.mentions.a2a`), never as a session opening."""
+        """A team's turn is told at its own route (`sessions.team_turns`), never as a session opening."""
         if isinstance(data, dict) and "mentioned_in" in data:
             raise ValueError(
-                "A session is not opened for a mention: a mention is sent over A2A "
-                "to /agents/{agent_uid}/a2a/ with the mentions extension."
+                "A session is not opened for a mention: a team's turn is told "
+                "at /agents/{agent_uid}/team/turns with a mention token."
             )
         if isinstance(data, dict) and "title" in data:
             raise ValueError("A session is named with `name`; `title` is refused.")
@@ -2933,10 +2933,9 @@ async def _opened(
 # --- a mention, handed over with a mention token --------------------------------------
 #
 # The one way into a session without a credential of the caller's: ai-agents
-# signs a mention token for one agent, one message and one text, and
-# agent-teams verifies it (`agent_teams.mentions.a2a.answer`) before it asks
-# the host (`sessions.team_host.RuntimeHost.mention_turn`), which calls the
-# two functions below with the poster that token names. Nothing here reads
+# signs a mention token for one agent, one message and one text, and the team
+# route verifies it (`sessions.team_turns.take`) before it calls the two
+# functions below with the poster that token names. Nothing here reads
 # the request's ``Authorization`` header, asks who a token is, or holds a
 # token for the turn: the session holds no sign-in of the poster.
 

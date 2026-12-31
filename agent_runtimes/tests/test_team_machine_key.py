@@ -44,8 +44,8 @@ from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixt
     _open,
     owned,
 )
-from agent_runtimes.tests.test_team_a2a import Ring, ring  # noqa: F401 - fixture
 from agent_runtimes.tests.test_team_e2e import _hello, _receive
+from agent_runtimes.tests.test_team_turns import Ring, ring  # noqa: F401 - fixture
 from agent_runtimes.utils.ulid import new_ulid
 
 CLAUDE = new_ulid()

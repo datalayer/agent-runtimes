@@ -34,6 +34,7 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { waitForAgent } from './utils/waitForAgent';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentMcpPlugin } from '../agents/plugins/agent-mcp';
 import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import { useAIAgentsWebSocket } from '../hooks';
@@ -322,6 +323,7 @@ const AgentMCPInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         // sockets and reads address an agent that exists.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -349,7 +351,7 @@ const AgentMCPInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       isCancelled = true;
       controller.abort();
     };
-  }, [agentBaseUrl, agentName, authFetch]);
+  }, [agentBaseUrl, agentName, authFetch, token]);
 
   // ── WebSocket: receive MCP status + fullContext tools from agent.snapshot ─
   const handleSnapshotMessage = useCallback((message: { raw?: unknown }) => {
@@ -580,6 +582,7 @@ const AgentMCPInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         <Box flex={1} minWidth={0}>
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

@@ -22,9 +22,9 @@
  * rules the tool shipped, and a submission that passes goes back to the
  * agent as the reader's next turn (see `chat/messages/formSubmission`).
  *
- * In the preset, so an agent whose spec names the renderer needs no example
- * code at all; a host that wants to know what was
- * drawn or submitted asks for its own instance with callbacks.
+ * In the preset, one instance per workspace, so an agent whose spec names
+ * the renderer needs no example code at all; a host that wants to know what
+ * was drawn or submitted asks for its own instance with callbacks.
  *
  * @module agents/plugins/a2ui-surface
  */
@@ -160,10 +160,12 @@ export function createA2uiSurfacePlugin(
   }
 
   const plugin = definePlugin({
+    // The plugin of a reactor by its own name; one a host adds beside it,
+    // with its callbacks, by a name of its own.
     name:
-      counter === 1
-        ? A2UI_SURFACE_PLUGIN_NAME
-        : `${A2UI_SURFACE_PLUGIN_NAME}-${id}`,
+      options.onRendered || options.onSubmitted
+        ? `${A2UI_SURFACE_PLUGIN_NAME}-${id}`
+        : A2UI_SURFACE_PLUGIN_NAME,
     ...uiManifestOf('a2ui-surface'),
     contributes: [
       contribution(
@@ -204,7 +206,12 @@ export function createA2uiSurfacePlugin(
   >;
 }
 
-/** The instance the preset mounts: no host callbacks. */
+/**
+ * An instance, for a page with one workspace. The preset makes one per
+ * workspace (`createA2uiSurfacePlugin()`): an instance holds its
+ * workspace's `send`, which two chats on a page must not share (a form
+ * submitted in one would be said in the other).
+ */
 export const A2uiSurfacePlugin = createA2uiSurfacePlugin();
 
 export type { SurfaceRendered, SurfaceSubmitted } from './SurfaceToolResult';

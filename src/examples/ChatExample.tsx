@@ -28,6 +28,7 @@ import { Text, Spinner } from '@primer/react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import {
   BROWSER_SIGN_IN_REASON,
@@ -47,6 +48,9 @@ const SPEC = AGENTSPECS[AGENTSPEC_ID];
 
 const AgentRuntimeChatExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl, error, status, isReady, variant } =
     useExampleAgentRuntime({
       exampleId: 'ChatExample',
@@ -113,6 +117,7 @@ const AgentRuntimeChatExample: React.FC = () => {
     <Chat
       protocol={inBrowser ? protocol : 'ag-ui'}
       baseUrl={baseUrl}
+      authToken={token ?? undefined}
       agentId={agentName}
       title="Simple Agent"
       placeholder="Send a message..."

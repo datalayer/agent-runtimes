@@ -14,6 +14,8 @@ export interface MainContentProps {
   showWelcomeMessage?: boolean;
   /** Base URL for MCP API */
   baseUrl?: string;
+  /** The caller's token for the runtime's routes (the MCP Server Manager's). */
+  authToken?: string;
   /** Agent ID for updating the running agent */
   agentId?: string;
   /** Whether codemode is enabled */
@@ -37,6 +39,7 @@ export interface MainContentProps {
 export const MainContent: React.FC<MainContentProps> = ({
   showWelcomeMessage = true,
   baseUrl,
+  authToken,
   agentId,
   enableCodemode,
   selectedMcpServers,
@@ -58,6 +61,7 @@ export const MainContent: React.FC<MainContentProps> = ({
         >
           <McpServerManager
             baseUrl={baseUrl}
+            authToken={authToken}
             agentId={agentId}
             enableCodemode={enableCodemode}
             selectedServers={selectedMcpServers}
