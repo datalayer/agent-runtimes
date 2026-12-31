@@ -239,11 +239,11 @@ def info_panel(
     you = info.get("you") or {}
     usage = info.get("usage") or {}
     runtime = info.get("runtime") or {}
+    from agent_runtimes.agent.paused import NO_NAME
+
     name = str(info.get("name") or "").strip()
     facts.add_row("Address", Text(str(info.get("address") or ""), style="bold"))
-    facts.add_row(
-        "Name", Text(name or "Unnamed session", style="" if name else "dim italic")
-    )
+    facts.add_row("Name", Text(name or NO_NAME, style="" if name else "dim italic"))
     facts.add_row(
         "Agent",
         " · ".join(
@@ -453,8 +453,10 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
         return
     now = str(renamed.get("name") or "")
     address = str(renamed.get("address") or current_address(tux) or uid)
+    from agent_runtimes.agent.paused import NO_NAME
+
     tux.session_name = now
-    tux.console.set_window_title(f"{now or 'Unnamed session'} · agent")
+    tux.console.set_window_title(f"{now or NO_NAME} · agent")
     tux.console.print(
         f"Renamed {address}: {now}" if now else f"{address} has no name now.",
         markup=False,

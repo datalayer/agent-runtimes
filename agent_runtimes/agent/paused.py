@@ -69,6 +69,9 @@ from typing import (
 
 from agent_runtimes.agents.session_kinds import session_kind
 
+#: What a session with no name is called, wherever one is listed or shown.
+NO_NAME = "Unnamed session"
+
 #: How many are read to say how many more there are.
 READ = 50
 
@@ -806,7 +809,7 @@ def _ago(moment: str, now: Optional[datetime] = None) -> str:
 
 def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     """One paused session as the start offers it."""
-    name = row.name[:60] or "(unnamed)"
+    name = row.name[:60] or NO_NAME
     return " · ".join(
         part
         for part in (

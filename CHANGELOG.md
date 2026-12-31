@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.39
+
+- **A session with no name is called "Unnamed session" everywhere.** The CLI's tables, picker, start screen and session lines said "(unnamed)", and the sessions pane of the chat said "A conversation"; the info panel and `/info` already said "Unnamed session". One constant on each side: `agent_runtimes.agent.paused.NO_NAME` and `UNNAMED_SESSION` of `portable/sessionInfo`.
+
 ## 1.14.38
 
 - **The `agents` program is removed.** It was the sessions picker under a second name. `agent --resume` alone opens that picker: your sessions on this machine and on Datalayer, to resume one (Enter), fork it (Ctrl-F), export it (Ctrl-X), delete it (Ctrl-D) or start over (Ctrl-N), or to start a new one. By command: `agent sessions ls` (`--json`, `--ended`), `agent --resume <address>`, `agent sessions fork|export|rm <address>` and `agent sessions new <agent>`. No alias is kept.

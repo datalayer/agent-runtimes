@@ -2757,8 +2757,10 @@ def rename(
     except SessionsRefused as refused:
         _exit(refused)
         return
+    from agent_runtimes.agent.paused import NO_NAME
+
     console.print(
-        f"Renamed {renamed.get('address')}: {renamed.get('name') or '(unnamed)'}",
+        f"Renamed {renamed.get('address')}: {renamed.get('name') or NO_NAME}",
         markup=False,
     )
 

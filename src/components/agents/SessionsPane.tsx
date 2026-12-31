@@ -48,6 +48,7 @@ import {
   modeDescribed,
   modeSaid,
   SESSION_MODES,
+  UNNAMED_SESSION,
   type SessionMode,
 } from '../../portable/sessionInfo';
 import {
@@ -64,7 +65,7 @@ export const SESSIONS_PANE_WORDS = {
   newMode: 'Choose the mode of a new conversation',
   newModeHint: 'A conversation keeps the mode it starts in.',
   none: 'No conversation yet: the first message starts one, or New does.',
-  unnamed: 'A conversation',
+  unnamed: UNNAMED_SESSION,
   current: 'Current',
   turns: (count: number): string => `${count} turn${count === 1 ? '' : 's'}`,
   paused: 'Paused',

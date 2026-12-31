@@ -279,7 +279,9 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         agentspec_name="Exchange Desk",
     )
     # An agent's session is named by its agent's name, not its agentspec.
-    assert paused_line(here, NOW) == ("Agent session · Exchange Desk · “(unnamed)” · u")
+    assert paused_line(here, NOW) == (
+        "Agent session · Exchange Desk · “Unnamed session” · u"
+    )
 
 
 def test_not_signed_in_lists_this_machines_only(files: Path) -> None:

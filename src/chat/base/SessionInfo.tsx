@@ -55,6 +55,7 @@ import { Principal } from '@datalayer/core/lib/components/principal';
 import { useIAMStore } from '@datalayer/core/lib/state';
 import { authKey } from '../../hooks/runtimeAuth';
 import {
+  UNNAMED_SESSION,
   creditsSaid,
   durationSaid,
   faceSaid,
@@ -101,7 +102,7 @@ export const SESSION_INFO_WORDS = {
   sharedBy: (name: string): string => `Shared by ${name}`,
   hereNow: 'here now',
   alwaysOn: 'always on',
-  unnamed: 'Unnamed session',
+  unnamed: UNNAMED_SESSION,
   unread: 'The session’s information could not be read.',
 } as const;
 

@@ -267,7 +267,7 @@ def _uids_are_whole(lines: List[str]) -> None:
 
 #: Two whole ULIDs, a 32-character uid and every other column at its least:
 #: no line of :func:`_mixed` is shorter.
-LEAST = 119
+LEAST = 125
 
 #: The least with the Mode column: under it, Mode is left out.
 WITH_MODE = LEAST + len("Mode | ")
@@ -276,7 +276,7 @@ WITH_MODE = LEAST + len("Mode | ")
 NO_MODE = [name for name in COLUMNS if name != "Mode"]
 
 
-@pytest.mark.parametrize("width", [LEAST, 122, WITH_MODE, 137, 147, 177, 207])
+@pytest.mark.parametrize("width", [LEAST, 128, WITH_MODE, 137, 147, 177, 207])
 def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     width: int,
 ) -> None:
@@ -287,8 +287,8 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     assert header == (list(COLUMNS) if width >= WITH_MODE else NO_MODE)
     _uids_are_whole(lines)
     agents, titles = _column(lines, "Agent"), _column(lines, "Name")
-    # "(unnamed)" is never cut.
-    assert titles[1] == "(unnamed)" and titles[3] == "Short"
+    # "Unnamed session" is never cut.
+    assert titles[1] == "Unnamed session" and titles[3] == "Short"
     if width >= 137:
         # The title's column its 20 before the agent's name has more than its
         # least (a cut never ends on a space).
@@ -314,7 +314,7 @@ def test_in_a_narrower_terminal_a_row_wraps_and_no_uid_is_cut(width: int) -> Non
     agents, titles = _column(lines, "Agent"), _column(lines, "Name")
     # What gives is the agent's name and the title, to their least.
     assert agents[0] == "coding-ag…" and agents[1] == "marketer"
-    assert titles[0] == "List my…" and titles[1] == "(unnamed)"
+    assert titles[0] == "List my GitHub…" and titles[1] == "Unnamed session"
 
 
 def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
@@ -499,7 +499,7 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "session",
         "1",
         "1h",
-        "(unnamed)",
+        "Unnamed session",
     ]
     # Named by its uids, the same; with no agent known, its Agent UID is empty.
     named = {**session, "agent_uid": AGENT, "session_uid": UID}
