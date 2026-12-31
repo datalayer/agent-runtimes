@@ -170,7 +170,8 @@ def test_a_runtime_not_read_is_refused_once_with_nothing_logged(
     with caplog.at_level(logging.DEBUG):
         with pytest.raises(command.RuntimeGone, match="is not running now") as gone:
             command._runtime_base_of("token", RUNTIME_UID)
-    assert "404" not in str(gone.value)
+    # Its uid is random and may hold the digits itself: the status is looked for outside it.
+    assert "404" not in str(gone.value).replace(RUNTIME_UID, "")
     assert not [r for r in caplog.records if "Unexpected error" in r.getMessage()]
     assert logging.getLogger("agent_runtimes.runtimes.client").level == logging.NOTSET
 

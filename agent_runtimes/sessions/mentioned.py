@@ -85,7 +85,7 @@ def context_of(live: Any) -> List[Dict[str, Any]]:
         ``{role, content, author}``, oldest first, of its last
         ``4 * CONTEXT_MESSAGES`` messages that say something.
     """
-    from ..agents.sessions import _words_of
+    from ..agents.sessions import _said_words, _words_of
     from .authors import asks, author_said
 
     context: List[Dict[str, Any]] = []
@@ -95,6 +95,9 @@ def context_of(live: Any) -> List[Dict[str, Any]]:
             continue
         if asks(message):
             author = author_said(message) or {}
+            if author.get("kind") != "agent":
+                # A person's message kept for other agents alone: as it was said.
+                words = _said_words(message)
             context.append(
                 {"role": "user", "content": words, "author": author.get("name") or ""}
             )

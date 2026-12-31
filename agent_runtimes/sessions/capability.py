@@ -24,12 +24,18 @@ leaves it to them.
 
 A save that lost a race, or a session opened twice, is Pydantic AI's
 `ConversationConflict`, surfaced as a `SessionsRefused` (409) in a sentence.
+
+What a turn tells its agent of a team in one session (`tell_team`: the names
+it is typed as) is an instruction of each of its model requests
+(`before_model_request`), whatever runs the turn: nothing is read for it,
+and no message of the conversation says it.
 """
 
 from __future__ import annotations
 
 import contextlib
 import contextvars
+import dataclasses
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
 
@@ -43,6 +49,7 @@ from pydantic_ai.conversation_store import (
 )
 from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import (
+    InstructionPart,
     ModelMessage,
     ModelMessagesTypeAdapter,
     ModelRequest,
@@ -87,6 +94,28 @@ def saving_elsewhere() -> Iterator[None]:
         yield
     finally:
         _SAVING_ELSEWHERE.reset(token)
+
+
+#: What the turn under way tells its agent of its session's team (`tell_team`).
+_TEAM_TOLD: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "agent_runtimes_sessions_team_told", default=""
+)
+
+
+def tell_team(told: str) -> None:
+    """Say what the turn under way tells its agent of its session's team.
+
+    For the rest of the current task: each way a turn runs says it before
+    its agent is run, and the capability adds it to the instructions of the
+    turn's model requests (`SessionsCapability.before_model_request`).
+
+    Parameters
+    ----------
+    told : str
+        The instruction (`agent_teams.mentions.envelope.own_agent_told`);
+        ``""`` for a session nobody was named in: nothing is added.
+    """
+    _TEAM_TOLD.set(told)
 
 
 def turns_of(messages: Sequence[ModelMessage]) -> int:
@@ -209,6 +238,39 @@ class SessionsCapability(AbstractCapability[Any]):
         """Bound once: the agent `run` runs when none is given."""
         self._agent = agent
         return self
+
+    async def before_model_request(self, ctx: Any, request_context: Any) -> Any:
+        """Add what the turn tells its agent of its session's team to the
+        request's instructions.
+
+        Read from the turn, in memory: an instruction, never a message.
+
+        Parameters
+        ----------
+        ctx : RunContext
+            The run.
+        request_context : ModelRequestContext
+            The request about to be made.
+
+        Returns
+        -------
+        ModelRequestContext
+            The request, itself when the turn tells nothing.
+        """
+        told = _TEAM_TOLD.get()
+        if not told:
+            return request_context
+        parameters = request_context.model_request_parameters
+        return dataclasses.replace(
+            request_context,
+            model_request_parameters=dataclasses.replace(
+                parameters,
+                instruction_parts=[
+                    *(parameters.instruction_parts or []),
+                    InstructionPart(content=told, dynamic=True),
+                ],
+            ),
+        )
 
     async def after_run(self, ctx: Any, *, result: Any) -> Any:
         """Save a run's conversation when it is a session of this agent that
