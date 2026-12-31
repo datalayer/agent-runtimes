@@ -298,6 +298,11 @@ import {
   workingWithPresence,
 } from '../presence/agentWorking';
 import { AgentsWorking } from '../presence/AgentsWorking';
+import {
+  isOfSession,
+  withTaskWaiting,
+  type McpTaskTold,
+} from '../presence/teamOps';
 import type { AgentWorking } from '../../portable/teamMentions';
 import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
@@ -2472,6 +2477,8 @@ function ChatBaseInner({
   const [awayAgents, setAwayAgents] = useState<PresentPerson[]>([]);
   // The agents at work on a mention in the session now (`agent_working`).
   const [agentsWorking, setAgentsWorking] = useState<AgentWorking[]>([]);
+  // The tasks of MCP tool calls that wait for somebody now (`mcp_task`).
+  const [tasksWaiting, setTasksWaiting] = useState<McpTaskTold[]>([]);
   // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
   const sessionHeader = useChatSessionHeader(thread?.id);
   // At work on a mention: as the ops told, and as the presence lists them.
@@ -2632,9 +2639,23 @@ function ChatBaseInner({
           if (before !== undefined && before !== signature) {
             saySessionChanges(sessionChangesOfRoute(routed));
           }
-        } else {
+        } else if (
+          routed.to !== 'team' ||
+          isOfSession(routed.session, threadIdRef.current)
+        ) {
+          // An event of another team's session changes nothing shown here.
           saySessionChanges(sessionChangesOfRoute(routed));
         }
+      }
+      if (routed.to === 'team') {
+        // Said to whoever shows a part of the session: nothing is drawn.
+        return;
+      }
+      if (routed.to === 'task') {
+        // A task that waits for somebody is a line; one that goes on or ended leaves.
+        const task = routed.task;
+        setTasksWaiting(waiting => withTaskWaiting(waiting, task));
+        return;
       }
       if (routed.to === 'presence') {
         // Who is in the session now: the last one told is the truth.
@@ -2766,6 +2787,7 @@ function ChatBaseInner({
     setPresentPeople([]);
     setAwayAgents([]);
     setAgentsWorking([]);
+    setTasksWaiting([]);
     presenceSaidRef.current = undefined;
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
@@ -6077,7 +6099,7 @@ function ChatBaseInner({
                 {messagesContent}
               </Box>
               {footerBand}
-              <AgentsWorking working={agentsAtWork} />
+              <AgentsWorking working={agentsAtWork} waiting={tasksWaiting} />
               {inputToolbar}
             </Card>
           )}
@@ -6121,7 +6143,7 @@ function ChatBaseInner({
           {footerBand}
 
           {/* Agents at work on a mention, then the input */}
-          <AgentsWorking working={agentsAtWork} />
+          <AgentsWorking working={agentsAtWork} waiting={tasksWaiting} />
           {inputToolbar}
         </>
       )}

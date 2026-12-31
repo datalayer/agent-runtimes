@@ -23,7 +23,11 @@
  *   what another person in the session posted, and the agent's answer to
  *   them, told to everybody connected as their turn ends;
  * - a `meta` op that says an agent at work on a mention (`agent_working`,
- *   `agentWorkingOf`) to the page's list of agents at work.
+ *   `agentWorkingOf`) to the page's list of agents at work;
+ * - a `meta` op that says something happened in the session's agent team
+ *   (`team_event`, `teamEventOf`) to whoever shows a part of the session,
+ *   and one that says a task of an MCP tool call changed (`mcp_task`,
+ *   `mcpTaskOf`) to the page's list of tasks that wait for somebody.
  *
  * An op about a message that has not arrived on the run stream yet — the
  * two are separate connections — waits until it has (`placeable`). A press
@@ -49,6 +53,12 @@ import {
   agentWorkingOf,
   type AgentWorkingChange,
 } from '../presence/agentWorking';
+import {
+  mcpTaskOf,
+  teamEventOf,
+  type McpTaskTold,
+  type TeamChange,
+} from '../presence/teamOps';
 import {
   AWAY_KEY,
   PRESENCE_KEY,
@@ -312,6 +322,8 @@ export type RoutedUiOp =
   | { to: 'said'; said: SaidMessage }
   | { to: 'presence'; people: PresentPerson[]; away: PresentPerson[] }
   | { to: 'working'; change: AgentWorkingChange }
+  | { to: 'team'; session: string; changes: TeamChange[] }
+  | { to: 'task'; task: McpTaskTold }
   | { to: 'messages'; op: UiOp };
 
 /**
@@ -376,6 +388,21 @@ export function routeUiOp(
       // An agent at work on a mention, or done: for the page, never a message's.
       const change = agentWorkingOf(op);
       if (change) return { routed: { to: 'working', change }, steps };
+      // Something happened in the session's agent team: read again, never drawn.
+      const event = teamEventOf(op);
+      if (event) {
+        return {
+          routed: {
+            to: 'team',
+            session: event.session,
+            changes: event.changes,
+          },
+          steps,
+        };
+      }
+      // A task of an MCP tool call changed: for the page, never a message's.
+      const task = mcpTaskOf(op);
+      if (task) return { routed: { to: 'task', task }, steps };
       const said = saidOf(op);
       return said
         ? { routed: { to: 'said', said }, steps }

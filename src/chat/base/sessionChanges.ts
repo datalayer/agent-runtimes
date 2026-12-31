@@ -20,6 +20,11 @@
  * | `requests` | A message sent to a member: delivered, read, answered, refused, stopped | An agent that starts or ends work; what a member posted; `team_ask`, `team_send`, `team_reply`, `team_stop`, `team_wake`, `team_wait` answered |
  * | `board` | The items of the board | A `board_*` tool answered |
  *
+ * And what the team itself says, from wherever it happened (another runtime,
+ * a native agent): an event of the session's agent team names what it
+ * changed (`members`, `board`), and a task of a tool call that changed
+ * (a message that waits for somebody, goes on or ends) is `requests`.
+ *
  * Nothing here asks anything: a change is a word handed to listeners.
  *
  * @module chat/base/sessionChanges
@@ -113,6 +118,10 @@ export function sessionChangesOfRoute(
     case 'working':
       return MEMBERS_AND_REQUESTS;
     case 'said':
+      return REQUESTS;
+    case 'team':
+      return routed.changes;
+    case 'task':
       return REQUESTS;
     default:
       return NONE;
