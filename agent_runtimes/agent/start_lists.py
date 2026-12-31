@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.agent.paused import WEB_SESSIONS, _ago
+from agent_runtimes.agent.paused import NO_NAME, WEB_SESSIONS, _ago
 from agent_runtimes.agent.session_table import cut
 
 #: The question the start asks.
@@ -688,7 +688,7 @@ def start_choices_of(
             meta = f"{row.state} · {age_said(row.moment, now)}"
             if not row.yours:
                 meta += f" · {whose_said(row)}, {why}"
-            name = row.name or "(unnamed)"
+            name = row.name or NO_NAME
             drafts.append(
                 (
                     "session",

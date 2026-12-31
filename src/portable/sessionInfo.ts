@@ -81,6 +81,9 @@ export const modeDescribed = (mode: SessionMode): string =>
 /** The most characters a session's name has. */
 export const SESSION_NAME_LIMIT = 200;
 
+/** What a session with no name is called, wherever one is listed or shown. */
+export const UNNAMED_SESSION = 'Unnamed session';
+
 /** Somebody, as their public profile draws them; `handle` and `name` are `''` when IAM names nobody (an organization). */
 export type SessionFace = {
   uid: string;

@@ -246,9 +246,9 @@ def session_card(row: Any, now: Any = None) -> list[tuple[str, str]]:
     each part's weight (``title``, ``state``, ``detail``): its title, whether it
     is open or paused, its mode, its age, its turns, its agent, where it runs.
     """
-    from agent_runtimes.agent.session_table import age
+    from agent_runtimes.agent.session_table import NO_NAME, age
 
-    name = " ".join(str(getattr(row, "name", "") or "").split()) or "Unnamed session"
+    name = " ".join(str(getattr(row, "name", "") or "").split()) or NO_NAME
     parts: list[tuple[str, str]] = [(name, "title")]
     state = str(getattr(row, "state", "") or "")
     if state:

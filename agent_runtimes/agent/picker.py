@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from agent_runtimes.agent.paused import (
     MANAGED_BY_PLACE,
+    NO_NAME,
     ON_DATALAYER,
     ON_THIS_MACHINE,
     PLACE_TITLES,
@@ -150,7 +151,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
 
 def row_line(row: Paused, now: Optional[datetime] = None) -> str:
     """One session as the picker and the text listing draw it."""
-    name = row.name[:48] or "(unnamed)"
+    name = row.name[:48] or NO_NAME
     when = _ago(row.started_at, now)
     return "  ".join(
         part

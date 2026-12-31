@@ -27,7 +27,11 @@ import {
 import { IconButton, Text, TextInput } from '@primer/react';
 import { CheckIcon, PencilIcon, XIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import { SESSION_NAME_LIMIT, checkedName } from '../../portable/sessionInfo';
+import {
+  SESSION_NAME_LIMIT,
+  UNNAMED_SESSION,
+  checkedName,
+} from '../../portable/sessionInfo';
 
 /** What a key does while the name is edited. */
 export function nameKeyAction(key: string): 'save' | 'cancel' | null {
@@ -38,7 +42,7 @@ export function nameKeyAction(key: string): 'save' | 'cancel' | null {
 
 /** The words the editor says. */
 export const NAME_EDITOR_WORDS = {
-  unnamed: 'Unnamed session',
+  unnamed: UNNAMED_SESSION,
   rename: 'Rename this session',
   save: 'Save the name',
   cancel: 'Keep the name',

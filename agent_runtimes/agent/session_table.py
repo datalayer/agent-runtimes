@@ -28,7 +28,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, List, Mapping, Optional, Sequence
 
-from agent_runtimes.agent.paused import Paused, _ago
+from agent_runtimes.agent.paused import NO_NAME, Paused, _ago
 
 #: The columns, in order: the agent's name first, then its uid. The name is the last, and the one that is cut.
 #: The agent's ULID and the session's, each whole in a column of its own (their
@@ -72,8 +72,6 @@ AGENT_MIN = 10
 
 #: Under this many columns Turns is left out when a row does not fit.
 NARROW = 80
-
-NO_NAME = "(unnamed)"
 
 
 def age(moment: str, now: Optional[datetime] = None) -> str:
@@ -241,7 +239,7 @@ def table_lines(
 
     widths = natural()
     if width is not None:
-        # "(unnamed)" is said whole, as any name that short is.
+        # "Unnamed session" is said whole, as any name that short is.
         said_names = [row[COLUMNS.index("Name")] for row in rows]
         floor = max(NAME_MIN, len(NO_NAME) if NO_NAME in said_names else 0)
         floor = min(floor, widths[-1])
