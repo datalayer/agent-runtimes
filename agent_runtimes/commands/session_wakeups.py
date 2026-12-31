@@ -52,7 +52,7 @@ class _ListByDefault(TyperGroup):
 app = typer.Typer(
     name="wakeups",
     cls=_ListByDefault,
-    help="A session's wake-ups: list them, `add` one for a member, `renew` a repeating one, `rm` one.",
+    help="A session's wake-ups: list them, `add` one for a member, `renew` a repeating one, `rm` it.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
