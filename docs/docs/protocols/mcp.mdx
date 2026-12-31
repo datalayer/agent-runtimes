@@ -91,6 +91,77 @@ await client.close();
 conformance fixture at that address. `client.protocolVersion` is the version the
 two sides agreed.
 
+## Long tools: tasks
+
+A tool that takes long (it waits for another agent's answer, or for a person)
+is answered by its server as a **task**: the call returns at once with a task,
+and the tool's result comes when the work ends. The runtime declares the Tasks
+extension (`io.modelcontextprotocol/tasks`) to the Datalayer MCP server, so an
+agent the platform runs calls `team_ask` or `team_wait` as any tool and gets the
+tool's result. Nothing changes in the agentspec.
+
+What the runtime asks of the server for one such call:
+
+| Request | When |
+| --- | --- |
+| `tools/call` | The call; the server answers a task |
+| `subscriptions/listen` | Once, right after: the server tells every change of the task on this stream |
+| `tasks/get` | Only for a task the server does not tell (it did not acknowledge it, or the stream ended), at the pace the server says |
+| `tasks/update` | Only to answer what a task asks |
+
+While the stream tells, nothing is polled. Each change of a task reaches the
+chat as one `meta` op on the session's ui socket, `mcp_task` (id
+`mcp_task:<task id>`): the task, its `status` (`working`, `input_required`,
+`completed`, `failed`, `cancelled`), what the server says of it, and who it
+waits for.
+
+From Python, on any server that speaks the extension:
+
+```python
+from mcp.client import Client
+from agent_runtimes.mcp.tasks import TasksClient
+
+async with Client(url, extensions=[TasksClient()]) as client:
+    # Answers when the task ended, with the tool's own result.
+    result = await client.call_tool("team_wait", arguments)
+```
+
+`TasksClient(on_status=…, on_input=…)` is told each change, and asked for the
+answer when a task waits for one.
+
+## Events: told at once
+
+A server that speaks the Events extension (`io.modelcontextprotocol/events`)
+says what happens on it as named events. The runtime reads them **pushed**
+when the server offers it, and **polled** otherwise:
+
+| Request | When |
+| --- | --- |
+| `events/list` | Once per MCP session: which events exist, and which are pushed |
+| `events/stream` | One per subscription, kept open; opened again from where reading stood when it ends |
+| `events/poll` | Only for an event that is not pushed, an endpoint that cannot push, or a server that holds too many streams (a stream is asked for again five minutes later) |
+
+A subscription is never polled while its stream is alive. An occurrence is told
+once. When the server says it skipped occurrences, the reader is told there is a
+gap and reads the state again. A stream that misses three heartbeats is opened
+again; a subscription whose access was withdrawn is ended for good.
+
+```python
+from mcp.client import Client
+from agent_runtimes.mcp.events import EventsClient, Subscription
+
+events = EventsClient(on_event=lambda subscription, occurrence: print(occurrence.name, occurrence.data))
+async with Client(url, extensions=[events], cache=None) as client:
+    await events.follow(client.session, [Subscription("team.member_status")])
+```
+
+**Agent teams.** On Datalayer, a runtime follows what happens in its agent's
+teams this way, signed in with the agent's own key: a member's status and the
+board's items (ready, finished, waiting, released). Each occurrence of a session
+the runtime holds reaches that session's chat as one `meta` op `team_event` (id
+`team_event:<event name>`), whose `changes` says what to read again (`members`
+or `board`). The streams are open only while the runtime holds a session.
+
 ## Limits
 
 - The runtime serves no MCP server of its own: an agent is reached over A2A, AG-UI,
@@ -99,6 +170,8 @@ two sides agreed.
 - Only tools reach an agent. Resources and prompts can be read but are not wired;
   sampling, elicitation, roots, logging, progress, completions and cancellation are
   not implemented.
+- Tasks are declared to the Datalayer MCP server alone. A task that waits for an
+  answer is told to the chat; the chat does not answer it yet.
 - The OAuth flow stores a token, and connecting does not yet attach it.
 - More in [MCP and A2A](./mcp-and-a2a#gaps). For the interface a server ships with a tool,
   see [MCP Apps](./mcp-apps).

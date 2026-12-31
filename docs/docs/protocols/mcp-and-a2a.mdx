@@ -47,7 +47,8 @@ and `/api/v1/mcp/apps/…` the relay of the [MCP Apps](./mcp-apps) the chat draw
 | Resources, prompts | read (`resource_reading`, `prompt_reading`); not wired to an agent | read (`readResource`, `getPrompt`) | no |
 | Sampling, elicitation, roots | no | no | no |
 | Logging, progress, cancellation, completions | no | no | no |
-| Tasks | library only (`mcp/tasks.py`: call as a task, get, cancel, list, status) | no | no |
+| [Tasks](./mcp#long-tools-tasks) (`io.modelcontextprotocol/tasks`) | declared to the Datalayer MCP server (`mcp/tasks.py`, `DisplayMCPToolset`): a call that became a task is followed on one `subscriptions/listen` to the tool's result, and each change is told to the chat; for any other server, library code (call as a task, get, update, cancel, list) | no | no |
+| [Events](./mcp#events-told-at-once) (`io.modelcontextprotocol/events`) | read (`mcp/events.py`: `events/list`, one `events/stream` per subscription, `events/poll` when the server cannot push); an agent team's events told to the chat (`sessions/team_events.py`) | no | no |
 | Authorization | OAuth 2.1 flow (`mcp/auth/`: RFC 9728 and 8414 discovery, dynamic registration, PKCE, client ID metadata documents) behind `routes/mcp_auth.py`; the bearer sent comes from headers (the gateway's, a configured header) | no | — |
 | [MCP Apps](./mcp-apps) (`io.modelcontextprotocol/ui`) | declared to every server (`mcp/apps.py`, `DisplayMCPToolset`); a call's app carried to the chat as a display; what the app asks relayed to its server (`routes/mcp_apps.py`) | drawn in a sandboxed frame by the chat (`src/agents/plugins/mcp-apps`, on `@modelcontextprotocol/ext-apps`); `McpClient` does not declare it | no |
 
@@ -101,7 +102,8 @@ extension's schema describes these three fields.
    pydantic-ai supports several. Each becomes `mcp.extension.<name>` when it is.
 3. **MCP OAuth** stores a token after the flow but does not attach a stored
    token when connecting: on Datalayer the gateway holds credentials instead.
-4. **MCP tasks** are library code that only tests call.
+4. **MCP tasks** are followed for the Datalayer MCP server alone; a task that
+   waits for an answer is told to the chat, and answered there by nobody yet.
 5. **The TypeScript MCP client** (`McpClient`, on `@modelcontextprotocol/client`)
    is a library: no page of the package uses it yet.
 6. **Two MCP versions** across the SDKs (`2026-07-28`, `2025-11-25`).
