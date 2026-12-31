@@ -435,6 +435,9 @@ const AgentOutputsInner: React.FC = () => {
   // a fresh id per page load keeps each visit on its own agent.
   const agentName = useRef(uniqueAgentId(AGENT_NAME)).current;
   const agentBaseUrl = useExampleAgentRuntimesUrl();
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
 
   const [activeTab, setActiveTab] = useState<OutputTab>('table');
   const [detected, setDetected] = useState<DetectedOutput[]>([]);
@@ -511,6 +514,7 @@ const AgentOutputsInner: React.FC = () => {
         <Box flex={1} minWidth={0}>
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentName}

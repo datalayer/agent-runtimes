@@ -146,6 +146,8 @@ const VoiceChatExample: React.FC = () => {
           assistantCharacter="paperclip"
           protocol="vercel-ai"
           endpoint={`${SERVER}/api/v1/vercel-ai/assistant`}
+          // The server's routes are its owner's: the person's token.
+          authToken={token ?? undefined}
           title="Assistant"
           description="Hello! Click the microphone and ask me anything."
           position="bottom-right"

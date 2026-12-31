@@ -132,29 +132,24 @@ const DEFAULT_CLOUD_RUNTIME_ENVIRONMENT = 'ai-agents-env';
  * A list, not a rule: most examples here allocate a runtime somebody pays
  * for, and this one happens to run entirely in the visitor's browser. Adding
  * another is adding an id.
+ *
+ * An example whose agent runs on the local agent-runtimes server is not one
+ * of them: that server's routes are its owner's, from this machine as from
+ * anywhere, and the page proves it with the token of the person signed in (a
+ * local server is the account's whose `DATALAYER_API_KEY` it was started
+ * with).
  */
 const ANONYMOUS_EXAMPLES = new Set([
   'AgentWorkspaceExample',
-  // The Agent Agent, on the local agent-runtimes server: nothing
-  // allocated on Datalayer, whose target waits for a sign-in in the header.
-  'AgentUiExample',
-  // An agent beside its computer, on the local agent-runtimes server:
-  // nothing allocated on Datalayer, and the machine itself needs no token.
-  'AgentComputerExample',
   // The Sales and Accounting team: Sales in the page on a visitor's trial
-  // key, Accounting on the local server, which answers the machine itself.
+  // key, Accounting served over A2A on the local server, whose gate answers
+  // this machine's own page. (Its sandbox's status is its owner's to read.)
   'AgentA2ATeamExample',
   // The scenes of the catalogue: each entry in the page on a visitor's trial
-  // key, the members on a runtime on local servers that answer the machine.
+  // key, the members served over A2A on local servers, as above.
   'ScenesExample',
-  // Decide, on the local agent-runtimes server as above: Jev is asked
-  // through the server's ai-inference, with the server's own key.
-  'AgentDecideExample',
   // Runs on the browser sandbox: nothing to allocate, nothing to sign into.
   'AgentShellExample',
-  // Temporarily anonymous so the Jupyter output surface can be driven and
-  // debugged without a session. Remove once that work is finished.
-  'A2UiJupyterOutputExample',
   // The two page layouts, on the browser sandbox like the shell.
   'NotebookPageAgent',
   'DocumentPageAgent',
@@ -185,9 +180,6 @@ const ANONYMOUS_EXAMPLES = new Set([
   'AvatarExample',
   // Every character in every state, from static data: no agent at all.
   'AvatarGalleryExample',
-  // Voice: heard in the page, the agent on the local server, the speech
-  // service named in the address.
-  'VoiceChatExample',
 ]);
 
 const wait = (ms: number) =>

@@ -19,6 +19,7 @@ import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider, useThemeBrandColor } from './utils/themedProvider';
 import { ChatFloating } from '../chat';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import {
   CheckCircleIcon,
@@ -329,6 +330,9 @@ const AGENTSPEC_ID = 'plan-tracker';
 const AgUiToolsBasedGenUiExample: React.FC = () => {
   const brandColor = useThemeBrandColor();
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl } = useExampleAgentRuntime({
     exampleId: 'AgUiToolsBasedGenUiExample',
     agentName,
@@ -490,6 +494,7 @@ const AgUiToolsBasedGenUiExample: React.FC = () => {
             kernelIndicatorPlacement="right"
             protocol="ag-ui"
             endpoint={agenticGenerativeUiEndpoint}
+            authToken={token ?? undefined}
             title="Plan Generator"
             description="I can create detailed plans and update them in real-time."
             position="bottom-right"

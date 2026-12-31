@@ -32,6 +32,7 @@ import {
   StackIcon,
 } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { AgentEmbed } from '../agents';
@@ -169,6 +170,9 @@ const CompactionPanel: React.FC<{ maxTokens: number }> = ({ maxTokens }) => {
 const AgentCompactionInner: React.FC = () => {
   const agentName = useRef(uniqueAgentId(AGENT_NAME)).current;
   const tokenLimit = useRef(resolveAgentspecTokenLimit()).current;
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const agentBaseUrl = useMemo(
     () => resolveExampleAgentRuntimesUrl('local'),
     [],
@@ -295,6 +299,7 @@ const AgentCompactionInner: React.FC = () => {
           <AgentEmbed
             key={launchedMaxTokens}
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentName}

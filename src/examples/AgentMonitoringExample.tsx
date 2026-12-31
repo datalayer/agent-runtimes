@@ -51,6 +51,7 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentMonitoringPlugin } from '../agents/plugins/agent-monitoring';
 import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import type { McpToolsetsStatusResponse } from '../types/mcp';
@@ -163,6 +164,7 @@ const AgentMonitoringInner: React.FC<{ onLogout: () => void }> = ({
         // sockets and reads address an agent that exists.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -189,7 +191,7 @@ const AgentMonitoringInner: React.FC<{ onLogout: () => void }> = ({
       isCancelled = true;
       controller.abort();
     };
-  }, [agentBaseUrl, agentName, authFetch]);
+  }, [agentBaseUrl, agentName, authFetch, token]);
 
   const handleMonitoringStreamMessage = useCallback(
     (message: { raw?: unknown }) => {
@@ -478,6 +480,7 @@ const AgentMonitoringInner: React.FC<{ onLogout: () => void }> = ({
         <Box flex={1} minWidth={0}>
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

@@ -249,6 +249,7 @@ const AgentSkillsInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         <Box flex={1} minWidth={0}>
           <AgentEmbed
             serverUrl={agentBaseUrl}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentId}

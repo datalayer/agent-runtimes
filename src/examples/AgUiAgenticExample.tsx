@@ -21,6 +21,7 @@ import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { ChatFloating } from '../chat';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 
 /**
@@ -39,6 +40,9 @@ const AGENTSPEC_ID = 'world-clock';
 
 const AgUiAgenticExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl, status, error, isReady } = useExampleAgentRuntime({
     exampleId: 'AgUiAgenticExample',
     agentName,
@@ -175,6 +179,7 @@ const AgUiAgenticExample: React.FC = () => {
             kernelIndicatorPlacement="right"
             protocol="ag-ui"
             endpoint={agenticChatEndpoint}
+            authToken={token ?? undefined}
             title="Agentic Chat"
             description="Chat with a managed AG-UI agent runtime."
             position="bottom-right"

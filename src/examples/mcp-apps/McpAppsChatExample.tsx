@@ -17,6 +17,7 @@ import { Heading, Label, Text } from '@primer/react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { AgentEmbed } from '../../agents';
 import { ThemedProvider } from '../utils/themedProvider';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { uniqueAgentId } from '../utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from '../utils/useExampleAgentRuntimesUrl';
 import {
@@ -44,6 +45,9 @@ export const McpAppsChatExample: React.FC<McpAppsChatExampleProps> = ({
     [server.id],
   );
   const plugins = useMemo(() => [mcpAppsExamplePlugin(server)], [server]);
+  // The runtime's routes are its owner's: the workspace sends the token of
+  // the person signed in on the examples with what it asks of the server.
+  const { token } = useSimpleAuthStore();
   return (
     <ThemedProvider>
       <Box height="100%" minHeight={0} display="flex" flexDirection="column">
@@ -72,6 +76,7 @@ export const McpAppsChatExample: React.FC<McpAppsChatExampleProps> = ({
             // The examples Vite server has no /api proxy: the runtime is
             // named, and its MCP servers run beside it.
             serverUrl={resolveExampleAgentRuntimesUrl('local')}
+            serverToken={token ?? undefined}
             // The MCP server is a process of the runtime: the agent lives on
             // the Local target.
             target="local"

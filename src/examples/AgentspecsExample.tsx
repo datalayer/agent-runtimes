@@ -25,6 +25,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Box } from '@datalayer/primer-addons';
 import { useCoreStore } from '@datalayer/core';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { AgentConfiguration } from '../config';
 import { Chat } from '../chat';
 import { DEFAULT_MODEL } from '../specs';
@@ -837,7 +838,9 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   > => {
     if (librarySpecsRef.current) return librarySpecsRef.current;
     try {
-      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`);
+      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`, {
+        headers: runtimeAuthHeaders(token),
+      });
       if (!response.ok) return [];
       const data = await response.json();
       librarySpecsRef.current = data;
@@ -845,7 +848,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     } catch {
       return [];
     }
-  }, [baseUrl]);
+  }, [baseUrl, token]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1130,6 +1133,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            ...runtimeAuthHeaders(token),
           },
           body: JSON.stringify(createRequestBody),
         });
@@ -1164,6 +1168,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
             `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(agentName)}`,
             {
               method: 'DELETE',
+              headers: runtimeAuthHeaders(token),
             },
           );
 
@@ -1213,6 +1218,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     jupyterSandboxUrl,
     selectedAgentId,
     mergedSpecForLaunch,
+    token,
   ]);
 
   /**
@@ -1225,6 +1231,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
           `${baseUrl}/api/v1/runtime-agents/${agentId}`,
           {
             method: 'DELETE',
+            headers: runtimeAuthHeaders(token),
           },
         );
 
@@ -1242,7 +1249,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
         return false;
       }
     },
-    [baseUrl],
+    [baseUrl, token],
   );
 
   // Track MCP servers for reference (does not trigger recreation): MCP
@@ -1429,6 +1436,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
               showWelcomeMessage={true}
               isConfigured={isConfigured}
               baseUrl={effectiveBaseUrl}
+              authToken={token ?? undefined}
               agentId={effectiveAgentId}
               enableCodemode={enableCodemode}
               selectedMcpServers={selectedMcpServers}
@@ -1481,6 +1489,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                       extensions={extensions}
                       wsUrl={wsUrl}
                       baseUrl={serviceBaseUrlForSelection}
+                      authToken={token ?? undefined}
                       agentName={agentName}
                       description={description}
                       goal={goal}
@@ -1551,6 +1560,9 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                           extensions: extensions,
                           wsUrl: wsUrl,
                           baseUrl: effectiveBaseUrl,
+                          // The runtime's routes are its owner's: the chat
+                          // sends the signed-in person's token.
+                          authToken: token ?? undefined,
                           agentId: effectiveAgentId,
                           title: agentName || 'AI Assistant',
                           brandIcon: <AgentIcon size={16} />,

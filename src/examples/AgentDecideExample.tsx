@@ -29,6 +29,7 @@ import React, { useMemo } from 'react';
 import { configurePlugin } from '@datalayer/reactor';
 import { Heading, Text } from '@primer/react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import {
@@ -53,16 +54,19 @@ function serverUrlOf(): string {
 const AgentDecideExample: React.FC = () => {
   const app = AGENT_CATALOGUE['decide'];
   const serverUrl = useMemo(serverUrlOf, []);
+  // The server's routes are its owner's: the workspace and the decisions are
+  // asked with the token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   // Made once: a new plugin on a render restarts the workspace.
   const plugins = useMemo(
     () => [
       AssistantCharactersPlugin,
       configurePlugin(AgentAssistantPlugin, {
         app: app.interface.avatar ?? undefined,
-        decisions: { serverUrl },
+        decisions: { serverUrl, token: token ?? undefined },
       }),
     ],
-    [app, serverUrl],
+    [app, serverUrl, token],
   );
   // The Local agent is the agent's: created under its id with its
   // spec, so that the server runs its instructions, its tool and its rule.
@@ -77,6 +81,7 @@ const AgentDecideExample: React.FC = () => {
           <AgentRenderer
             app={app}
             serverUrl={serverUrl}
+            serverToken={token ?? undefined}
             target="local"
             localAgent={localAgent}
             plugins={plugins}

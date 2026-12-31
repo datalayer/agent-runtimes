@@ -24,6 +24,7 @@ import React, { useMemo } from 'react';
 import { Heading, Label } from '@primer/react';
 import { BroadcastIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
@@ -44,6 +45,9 @@ const remoteAgentCount = (): number =>
 const AgentA2AExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
   const plugins = useMemo(() => [AgentA2APlugin, A2ASidebarPlugin], []);
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const remoteAgents = remoteAgentCount();
 
   return (
@@ -83,6 +87,7 @@ const AgentA2AExample: React.FC = () => {
         <Box flex={1} minHeight={0}>
           <AgentEmbed
             serverUrl={resolveExampleAgentRuntimesUrl('local')}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentName}

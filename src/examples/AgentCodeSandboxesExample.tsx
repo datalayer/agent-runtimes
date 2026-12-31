@@ -18,6 +18,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { Button, Heading, Label, Text } from '@primer/react';
 import { CodespacesIcon, SyncIcon } from '@primer/octicons-react';
 import { ThemedProvider } from './utils/themedProvider';
@@ -37,6 +38,9 @@ interface LaunchedSandbox {
 
 const AgentCodeSandboxesInner: React.FC = () => {
   const serverUrl = useMemo(() => resolveExampleAgentRuntimesUrl('local'), []);
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const [selectedKey, setSelectedKey] = useState<string>(
     SANDBOX_CAPACITIES[0].key,
   );
@@ -178,6 +182,7 @@ const AgentCodeSandboxesInner: React.FC = () => {
         <AgentEmbed
           key={launched.agentId}
           serverUrl={serverUrl}
+          serverToken={token ?? undefined}
           target="local"
           showAgentVariants
           agentId={launched.agentId}

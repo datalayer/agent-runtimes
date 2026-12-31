@@ -60,6 +60,7 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { agentRuntimeStore } from '../stores';
 import { AgentGuardrailsPlugin } from '../agents/plugins/agent-guardrails';
 import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
@@ -391,6 +392,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
         // sockets and reads address an agent that exists.
         const found = await waitForAgent(agentBaseUrl, agentName, {
           signal: controller.signal,
+          headers: runtimeAuthHeaders(token),
         });
         if (isCancelled) return;
         if (!found) {
@@ -418,7 +420,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
       isCancelled = true;
       controller.abort();
     };
-  }, [agentBaseUrl, agentName, authFetch]);
+  }, [agentBaseUrl, agentName, authFetch, token]);
 
   const handleGuardrailsStreamMessage = useCallback(
     (message: { raw?: unknown }) => {
@@ -750,6 +752,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
       <Box flex={1} minHeight={0}>
         <AgentEmbed
           serverUrl={agentBaseUrl}
+          serverToken={token ?? undefined}
           target="local"
           showAgentVariants
           agentId={agentId}

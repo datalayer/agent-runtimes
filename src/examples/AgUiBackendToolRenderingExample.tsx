@@ -23,6 +23,7 @@ import { ThemedProvider, useThemeBrandColor } from './utils/themedProvider';
 import { ChatFloating } from '../chat';
 import { InlineWeatherCard, type WeatherResult } from './components/weather';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import {
   useSpecToolRenderers,
@@ -72,6 +73,9 @@ const AGENTSPEC_ID = 'weather-forecaster';
 const AgUiBackendToolRenderingExample: React.FC = () => {
   const brandColor = useThemeBrandColor();
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, baseUrl } = useExampleAgentRuntime({
     exampleId: 'AgUiBackendToolRenderingExample',
     agentName,
@@ -186,6 +190,7 @@ const AgUiBackendToolRenderingExample: React.FC = () => {
             kernelIndicatorPlacement="right"
             protocol="ag-ui"
             endpoint={backendToolRenderingEndpoint}
+            authToken={token ?? undefined}
             title="Weather Assistant"
             description="Ask me about the weather anywhere in the world!"
             position="bottom-right"

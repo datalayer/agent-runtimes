@@ -98,9 +98,15 @@ function DocumentKernelPlugins({
 interface LexicalEditorProps {
   serviceManager?: ServiceManager.IManager;
   endpoint: string;
+  /** The token the runtime's routes take: the signed-in person's. */
+  authToken?: string;
 }
 
-function LexicalEditor({ serviceManager, endpoint }: LexicalEditorProps) {
+function LexicalEditor({
+  serviceManager,
+  endpoint,
+  authToken,
+}: LexicalEditorProps) {
   const [floatingAnchorElem, setFloatingAnchorElem] =
     useState<HTMLDivElement | null>(null);
   const [_isLinkEditMode, setIsLinkEditMode] = useState(false);
@@ -208,6 +214,7 @@ function LexicalEditor({ serviceManager, endpoint }: LexicalEditorProps) {
               protocol={{
                 type: 'vercel-ai',
                 endpoint,
+                authToken,
               }}
               isOpen={isAiOpen}
               onClose={closeAi}
@@ -296,6 +303,7 @@ export function ChatLexicalAgentExampleInner({
             <LexicalEditor
               serviceManager={serviceManager}
               endpoint={protocolConfig.endpoint}
+              authToken={protocolConfig.authToken}
             />
           </Box>
         </Box>

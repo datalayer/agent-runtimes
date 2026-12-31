@@ -22,6 +22,7 @@ import React, { useMemo } from 'react';
 import { Heading, Label } from '@primer/react';
 import { VersionsIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { AgentEmbed } from '../agents';
 import { AgentCheckpointsPlugin } from '../agents/plugins/agent-checkpoints';
@@ -35,6 +36,9 @@ const LOCAL_AGENT_NAME = 'checkpoints-example-agent';
 
 const AgentCheckpointsExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(LOCAL_AGENT_NAME), []);
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const plugins = useMemo(
     () => [AgentCheckpointsPlugin, CheckpointsSidebarPlugin],
     [],
@@ -71,6 +75,7 @@ const AgentCheckpointsExample: React.FC = () => {
         <Box flex={1} minHeight={0}>
           <AgentEmbed
             serverUrl={resolveExampleAgentRuntimesUrl('local')}
+            serverToken={token ?? undefined}
             target="local"
             showAgentVariants
             agentId={agentName}

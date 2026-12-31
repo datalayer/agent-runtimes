@@ -45,6 +45,7 @@ import { useCoreStore } from '@datalayer/core';
 import { ThemedProvider } from './utils/themedProvider';
 import { AuthRequiredView } from './components';
 import { AgentEmbed } from '../agents';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { uniqueAgentId } from './utils/agentId';
 import { AgentOtelPlugin } from '../agents/plugins/agent-otel';
 import { Protocol } from '../types';
@@ -260,6 +261,7 @@ const AgentOtelExampleInner: React.FC<{
           `${agentBaseUrl}/api/v1/runtime-agents/${connectedAgentId}`,
           {
             method: 'DELETE',
+            headers: runtimeAuthHeaders(token),
           },
         );
       } catch (e) {
@@ -267,7 +269,7 @@ const AgentOtelExampleInner: React.FC<{
       }
     }
     setConnectedAgentId(null);
-  }, [connectedAgentId, agentBaseUrl]);
+  }, [connectedAgentId, agentBaseUrl, token]);
 
   const otelPlugins = useMemo(() => [AgentOtelPlugin], []);
 
@@ -371,6 +373,7 @@ const AgentOtelExampleInner: React.FC<{
               <AgentEmbed
                 key={connectedAgentId}
                 serverUrl={agentBaseUrl}
+                serverToken={token}
                 target="local"
                 showAgentVariants
                 agentId={connectedAgentId}

@@ -59,6 +59,7 @@ import type { JSX } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Flash, Heading, Text, Textarea } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { AnonymousKeyExpired } from '@datalayer/core/lib/components/anonymous/AnonymousKeyExpired';
 import { AnonymousKeyTimer } from '@datalayer/core/lib/components/anonymous/AnonymousKeyTimer';
 import { Streamdown } from 'streamdown';
@@ -203,7 +204,14 @@ function AgentA2ATeam(): JSX.Element {
   });
   // Accounting works in codemode: its sandbox, on the runtime it answers
   // from, read again when a turn ends.
-  const accountingSandbox = usePeerSandbox(accountingUrl, team.busy);
+  // The sandbox is read on the runtime's own route, its owner's: asked with
+  // the token of the person signed in on the examples, when there is one.
+  const { token } = useSimpleAuthStore();
+  const accountingSandbox = usePeerSandbox(
+    accountingUrl,
+    team.busy,
+    token ?? undefined,
+  );
   // Sales' starters, in its balloon while it waits for a question.
   const suggestions = useMemo(
     () =>

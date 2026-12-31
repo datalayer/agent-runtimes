@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { Chat } from '../chat';
 
@@ -36,6 +37,9 @@ const AGENT_NAME = 'datalayer-assistant';
  */
 const AgentRuntimeCustomExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
+  // The runtime's routes are its owner's: the chat sends the token of the
+  // person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const { agentId, status, error, isReady } = useExampleAgentRuntime({
     exampleId: 'ChatCustomExample',
     agentName,
@@ -142,6 +146,7 @@ Be concise, helpful, and provide working code examples when appropriate.`,
                 kernelIndicatorPlacement="right"
                 protocol="ag-ui"
                 agentId={agentId}
+                authToken={token ?? undefined}
                 showModelSelector={true}
                 showToolsMenu={true}
                 height="100%"

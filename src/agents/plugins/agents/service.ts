@@ -31,7 +31,8 @@ import { runtimeAuthHeaders, runtimeSocketUrl } from '../../../hooks/ownRoutes';
 /**
  * The token the host's server takes, when it asks for one: given as it is, or
  * read each time it is sent so that a renewed one is the one that travels. A
- * server on this machine needs none.
+ * server on this machine asks for one as any other does: its owner's
+ * Datalayer token, or the token it printed when it started.
  */
 export type ServerToken = string | (() => string | undefined);
 

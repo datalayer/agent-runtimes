@@ -16,6 +16,7 @@
 
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
@@ -30,6 +31,9 @@ const AgentHooksExample: React.FC = () => {
   // Unique per mount, so two tabs do not fight over one server-side agent.
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
   const plugins = useMemo(() => [AgentHooksPlugin], []);
+  // The server's routes are its owner's: the workspace asks them with the
+  // token of the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   return (
     <ThemedProvider>
       <Box height="100%" minHeight={0}>
@@ -37,6 +41,7 @@ const AgentHooksExample: React.FC = () => {
           // The examples Vite server has no /api proxy; the page origin would
           // send agent creation to port 3000 and fail loudly.
           serverUrl={resolveExampleAgentRuntimesUrl('local')}
+          serverToken={token ?? undefined}
           // Hooks run server-side in the pydantic-ai loop, so the agent lives
           // on the Local target; the control stays visible so the target is
           // never one the reader cannot see or move off.

@@ -231,7 +231,9 @@ export type EmbeddedAgentProps = {
  * organization turned off, its computer or its builder's sidebar beside its
  * page, whether its composer takes the caret, where its capability menus
  * are drawn, and what the chat's first view draws — Datalayer's own page
- * at an agent's address passes these (`Agent`'s `renderer`).
+ * at an agent's address passes these (`Agent`'s `renderer`). On a server of
+ * the host's own (`serverUrl`), the token that server takes for its owner's
+ * routes (`serverToken`).
  */
 export type AgentRendererExtras = Partial<
   Pick<
@@ -247,6 +249,7 @@ export type AgentRendererExtras = Partial<
     | 'showInlineEquipmentMenus'
     | 'showToolsMenu'
     | 'emptyState'
+    | 'serverToken'
   >
 >;
 

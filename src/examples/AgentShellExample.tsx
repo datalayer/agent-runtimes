@@ -26,8 +26,9 @@
  */
 
 import type { JSX } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Box } from '@datalayer/primer-addons';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useReactor } from '@datalayer/reactor/react';
 import { registerDeckComponents, registerDecks } from '@datalayer/decks';
@@ -77,12 +78,19 @@ export function AgentShellExample({
   defaultEditor = 'none',
   inheritTheme = false,
 }: AgentShellExampleProps): JSX.Element {
+  // On a server target, its routes are its owner's: what the shell asks of it
+  // carries the token of the person signed in on the examples. Through a ref,
+  // read each time it is sent: a renewed sign-in does not restart the shell.
+  const { token } = useSimpleAuthStore();
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   // Built once: rebuilding would restart every plugin on each render.
   const reactor = useMemo(
     () =>
       buildAgentReactor([
         ...agentPlugins({
           serverUrl,
+          serverToken: () => tokenRef.current ?? undefined,
           // Where the code runs: the in-page kernel by default, so nothing
           // has to be installed or signed into; in the gallery, the header's.
           target,

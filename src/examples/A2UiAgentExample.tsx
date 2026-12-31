@@ -34,6 +34,7 @@ import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { Button, Spinner, Text } from '@primer/react';
 import type { A2uiClientAction, A2uiMessage } from '@a2ui/web_core/v0_9';
 import { A2UI_RENDER_SCOPE_SX, A2uiSurfaceComposed } from '../components/a2ui';
+import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { A2uiMarkdownProvider } from './utils/a2uiMarkdownProvider';
 import { useA2uiProcessor } from './utils/a2ui';
@@ -84,6 +85,9 @@ interface SubmissionRecord {
 const A2UiAgentExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
 
+  // The runtime's routes are its owner's: the workspace sends the token of
+  // the person signed in on the examples.
+  const { token } = useSimpleAuthStore();
   const {
     agentId,
     error: chatError,
@@ -410,6 +414,7 @@ const A2UiAgentExample: React.FC = () => {
             ) : (
               <AgentEmbed
                 serverUrl={baseUrl}
+                serverToken={token ?? undefined}
                 target="local"
                 // What lets the target take: without the choice the agents
                 // plugin pins the sandbox to the page, whatever `target` says,

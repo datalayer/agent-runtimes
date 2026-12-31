@@ -215,6 +215,12 @@ export type AgentPresetOptions = {
   datalayerOnRuntime?: AgentsConfig['datalayerOnRuntime'];
   /** An embed token: the embedded agent's session, and nothing else. */
   embedToken?: string;
+  /**
+   * The token the server at `serverUrl` takes for its owner's routes
+   * (`AgentsConfig.serverToken`): the signed-in person's for a runtime that
+   * is theirs. Given as it is, or as a getter read each time it is sent.
+   */
+  serverToken?: AgentsConfig['serverToken'];
   /** The target is the host's to fix, even with the agent control hidden. */
   targetFixed?: boolean;
   /** The theme the conversation wears, by name; the person's unless said. */
@@ -399,6 +405,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     datalayerVisitors,
     datalayerOnRuntime,
     embedToken,
+    serverToken,
     targetFixed,
     themeVariant,
     themeOverrides,
@@ -555,6 +562,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
       : []),
     configurePlugin(AgentsPlugin, {
       serverUrl,
+      serverToken,
       target,
       datalayerAgentSpecId,
       datalayerCreatePayload,

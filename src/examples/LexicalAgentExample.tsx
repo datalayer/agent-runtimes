@@ -157,6 +157,8 @@ interface LexicalUIProps {
   content?: string;
   serviceManager?: ServiceManager.IManager;
   endpoint: string;
+  /** The token the runtime's routes take: the signed-in person's. */
+  authToken?: string;
   onToolsReady: (tools: ReturnType<typeof useLexicalTools>) => void;
 }
 
@@ -164,6 +166,7 @@ const LexicalUI = React.memo(function LexicalUI({
   content = INITIAL_CONTENT,
   serviceManager,
   endpoint,
+  authToken,
   onToolsReady,
 }: LexicalUIProps): JSX.Element {
   const [floatingAnchorElem, setFloatingAnchorElem] =
@@ -253,6 +256,7 @@ const LexicalUI = React.memo(function LexicalUI({
                 protocol={{
                   type: 'vercel-ai',
                   endpoint,
+                  authToken,
                 }}
                 isOpen={isAiOpen}
                 onClose={closeAi}
@@ -331,6 +335,7 @@ function LexicalWithChat({
         content={content}
         serviceManager={serviceManager}
         endpoint={protocolConfig.endpoint}
+        authToken={protocolConfig.authToken}
         onToolsReady={handleToolsReady}
       />
 
