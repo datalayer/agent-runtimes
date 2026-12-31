@@ -272,6 +272,12 @@ import {
   withUiOp,
 } from './uiOps';
 import {
+  presenceSignatureOf,
+  sessionChangesOfRoute,
+  sessionChangesOfTool,
+  type SessionChange,
+} from './sessionChanges';
+import {
   heldFilesOf,
   inlineContent,
   namesFiles,
@@ -824,6 +830,7 @@ function ChatBaseInner({
   showInformation = false,
   onInformationClick,
   onPresenceChange,
+  onSessionChange,
   showSessionPresence = true,
   presenceChannel = WEB_CHANNEL,
   headerContent,
@@ -2484,6 +2491,19 @@ function ChatBaseInner({
   );
   const onPresenceChangeRef = useRef(onPresenceChange);
   onPresenceChangeRef.current = onPresenceChange;
+  /*
+   * What changed in the session, said to whoever shows a part of it (an
+   * agent team's app): a word for a change, nothing asked here. The presence
+   * comes whole each time, so it is said only when it differs from the last.
+   */
+  const onSessionChangeRef = useRef(onSessionChange);
+  onSessionChangeRef.current = onSessionChange;
+  const presenceSaidRef = useRef<string | undefined>(undefined);
+  const saySessionChanges = useCallback((changes: readonly SessionChange[]) => {
+    const say = onSessionChangeRef.current;
+    if (!say) return;
+    for (const change of changes) say(change);
+  }, []);
   const parkedUiOpsRef = useRef<UiOp[]>([]);
   const historyStepsRef = useRef<Set<string>>(new Set());
   const uiSocketUrl = protocol?.uiSocket;
@@ -2602,6 +2622,20 @@ function ChatBaseInner({
       }
       uiStepsRef.current = next.steps;
       const routed = next.routed;
+      // The past changes nothing now: what shows the session read it as it is.
+      if (!history && onSessionChangeRef.current) {
+        if (routed.to === 'presence') {
+          const signature = presenceSignatureOf(routed.people, routed.away);
+          const before = presenceSaidRef.current;
+          presenceSaidRef.current = signature;
+          // The first one told is what the session is, not a change of it.
+          if (before !== undefined && before !== signature) {
+            saySessionChanges(sessionChangesOfRoute(routed));
+          }
+        } else {
+          saySessionChanges(sessionChangesOfRoute(routed));
+        }
+      }
       if (routed.to === 'presence') {
         // Who is in the session now: the last one told is the truth.
         setPresentPeople(routed.people);
@@ -2703,7 +2737,7 @@ function ChatBaseInner({
         applyToMessages(routed.op);
       }
     },
-    [applyToMessages, messageStubs, changeLayer, reduce],
+    [applyToMessages, messageStubs, changeLayer, reduce, saySessionChanges],
   );
   const applySocketOpRef = useRef(applySocketOp);
   applySocketOpRef.current = applySocketOp;
@@ -2732,6 +2766,7 @@ function ChatBaseInner({
     setPresentPeople([]);
     setAwayAgents([]);
     setAgentsWorking([]);
+    presenceSaidRef.current = undefined;
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
     parkedUiOpsRef.current = [];
@@ -4033,6 +4068,10 @@ function ChatBaseInner({
             const known = toolCardNow(toolCallId);
             read();
             const card = toolCardNow(toolCallId);
+            if (known) {
+              // A team tool answered: what an app shows of it changed.
+              saySessionChanges(sessionChangesOfTool(known.toolName));
+            }
             if (known && card) {
               recorderRef.current?.recorder.toolEnded(toolCallId, {
                 result: event.toolResult.result,

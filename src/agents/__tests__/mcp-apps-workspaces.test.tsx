@@ -23,6 +23,8 @@ import {
 import type { McpAppFrameProps } from '../plugins/mcp-apps/McpAppFrame';
 import { McpAppFrame as RealFrame } from '../plugins/mcp-apps/McpAppFrame';
 import { forgetAppPages } from '../plugins/mcp-apps/relay';
+import { PUSH_WINDOW_MS } from '../plugins/mcp-apps/push';
+import { createSessionChangeChannel } from '../../chat/base/sessionChanges';
 import {
   APP_INITIALIZED_TIMEOUT_MS,
   APP_NOT_STARTED,
@@ -148,6 +150,88 @@ describe('one MCP Apps plugin for each workspace', () => {
   });
 });
 
+describe('a session’s changes reach the apps of their own chat', () => {
+  it('reads once for the chat whose session changed, and nothing for the other', async () => {
+    vi.useFakeTimers();
+    const a = workspaceOf('https://a.example', 'desk-a');
+    const b = workspaceOf('https://b.example', 'desk-b');
+    const changesA = createSessionChangeChannel();
+    const changesB = createSessionChangeChannel();
+    const pluginA = createMcpAppsPlugin() as unknown as Plugin;
+    const pluginB = createMcpAppsPlugin() as unknown as Plugin;
+    const CaptureA = pluginA.build().components[0].Component;
+    const CaptureB = pluginB.build().components[0].Component;
+    const AppA = pluginA.contributes[0].value.component;
+    const AppB = pluginB.contributes[0].value.component;
+    const view = render(
+      <>
+        <CaptureA workspace={{ ...a.workspace, sessionChanges: changesA }} />
+        <CaptureB workspace={{ ...b.workspace, sessionChanges: changesB }} />
+        <AppA display={display('in-a')} />
+        <AppB display={display('in-b')} />
+      </>,
+    );
+    await act(async () => undefined);
+    const drawn = frames as McpAppFrameProps[];
+    const inA = drawn.at(-2)!;
+    const inB = drawn.at(-1)!;
+    expect(inA.pushes).toBeDefined();
+    expect(inA.pushes).not.toBe(inB.pushes);
+    const members = {
+      serverId: 'datalayer',
+      resourceUri: 'ui://team/members.html',
+      toolName: 'team_members',
+      toolInput: { session: 'A:S' },
+      result: { content: [], structuredContent: { members: [] } },
+    };
+    const counted = () => {
+      const asked: string[] = [];
+      const sent: unknown[] = [];
+      const relay = {
+        serverId: 'datalayer',
+        callTool: vi.fn(async (name: string) => {
+          asked.push(name);
+          return {
+            content: [],
+            structuredContent: { members: [{ name: 'Ada' }] },
+          };
+        }),
+        readResource: vi.fn(),
+        readPage: vi.fn(),
+      };
+      return { asked, sent, relay };
+    };
+    const ofA = counted();
+    const ofB = counted();
+    inA.pushes!.drawn({
+      app: members,
+      relay: ofA.relay as never,
+      send: said => void ofA.sent.push(said),
+    });
+    inB.pushes!.drawn({
+      app: members,
+      relay: ofB.relay as never,
+      send: said => void ofB.sent.push(said),
+    });
+    changesA.publish('members');
+    changesA.publish('members');
+    await vi.advanceTimersByTimeAsync(PUSH_WINDOW_MS);
+    expect(ofA.asked).toEqual(['team_members']);
+    expect(ofA.sent).toHaveLength(1);
+    expect(ofB.asked).toEqual([]);
+    // A change of something the app does not show: nothing.
+    changesA.publish('board');
+    await vi.advanceTimersByTimeAsync(PUSH_WINDOW_MS);
+    expect(ofA.asked).toHaveLength(1);
+    // The chat is gone: its changes are heard by nobody.
+    view.unmount();
+    changesB.publish('members');
+    await vi.advanceTimersByTimeAsync(PUSH_WINDOW_MS);
+    expect(ofB.asked).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe('a frame that is not answered', () => {
   const page = {
     html: '<html><body>clock</body></html>',
@@ -248,5 +332,62 @@ describe('a frame that is not answered', () => {
     const fallback = screen.getByTestId('mcp-app-fallback');
     expect(fallback.textContent).toContain('It is noon.');
     expect(fallback.textContent).toContain(APP_NOT_STARTED);
+  });
+
+  it('says its app is drawn once the app has its result, and gone with its frame', async () => {
+    vi.useFakeTimers();
+    const remove = vi.fn();
+    const setVisible = vi.fn();
+    const drawn = vi.fn(() => ({ setVisible, remove }));
+    const view = render(
+      <RealFrame
+        app={app}
+        relay={relay}
+        actions={{ say: () => true, openLink: () => true }}
+        fallback={<span>It is noon.</span>}
+        pushes={{ drawn }}
+      />,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const iframe = screen
+      .getByTestId('mcp-app')
+      .querySelector('iframe') as HTMLIFrameElement;
+    const fromApp = (data: unknown) =>
+      window.dispatchEvent(
+        new MessageEvent('message', { source: iframe.contentWindow, data }),
+      );
+    await act(async () => {
+      fromApp({ jsonrpc: '2.0', method: SANDBOX_PROXY_READY, params: {} });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // Not before the app started: it has no result to be told again.
+    expect(drawn).not.toHaveBeenCalled();
+    await act(async () => {
+      fromApp({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'ui/initialize',
+        params: {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'clock', version: '1.0.0' },
+          appCapabilities: {},
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fromApp({
+        jsonrpc: '2.0',
+        method: 'ui/notifications/initialized',
+        params: {},
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(drawn).toHaveBeenCalledTimes(1);
+    const [[said]] = drawn.mock.calls as unknown as [[{ app: unknown }]];
+    expect(said.app).toBe(app);
+    expect(screen.queryByTestId('mcp-app-fallback')).toBeNull();
+    view.unmount();
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });

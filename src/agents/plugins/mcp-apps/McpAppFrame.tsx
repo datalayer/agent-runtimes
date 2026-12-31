@@ -32,6 +32,7 @@ import {
   toolResultOf,
   type AppHostActions,
 } from './bridge';
+import type { AppPushes, DrawnAppHandle } from './push';
 import type { McpAppPage, McpAppRelay } from './relay';
 import {
   APP_INITIALIZED_TIMEOUT_MS,
@@ -73,13 +74,24 @@ export type McpAppFrameProps = {
   actions: Pick<AppHostActions, 'say' | 'openLink'>;
   /** What is drawn when the app cannot be: the tool's result as the chat draws it. */
   fallback: ReactNode;
+  /**
+   * Where the frame says its app is drawn, and seen, once it has its
+   * result: the host then hands it a new one when the session changed what
+   * it shows (`./push`). Unsaid, the app keeps the result it was drawn with.
+   */
+  pushes?: AppPushes;
 };
+
+/** Whether the page itself is in front of its person. */
+const pageSeen = (): boolean =>
+  typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 export function McpAppFrame({
   app,
   relay,
   actions,
   fallback,
+  pushes,
 }: McpAppFrameProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const { resolvedColorMode } = useTheme();
@@ -95,6 +107,8 @@ export function McpAppFrame({
   const [failed, setFailed] = useState<string>();
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
+  const pushesRef = useRef(pushes);
+  pushesRef.current = pushes;
 
   useEffect(() => {
     const iframe = frame.current;
@@ -104,6 +118,8 @@ export function McpAppFrame({
     let current = true;
     let connected = false;
     let onReady: ((event: MessageEvent) => void) | undefined;
+    let drawn: DrawnAppHandle | undefined;
+    let unwatch: (() => void) | undefined;
     const bridge = appBridgeOf(
       relay,
       {
@@ -173,6 +189,33 @@ export function McpAppFrame({
       }
       await bridge.sendToolInput({ arguments: app.toolInput });
       await bridge.sendToolResult(toolResultOf(app.result));
+      if (!current || !pushesRef.current) {
+        return;
+      }
+      // Told from here on: in view or not is said as it changes, by the
+      // browser's own observers, with no timer.
+      let inView = true;
+      const handle = pushesRef.current.drawn({
+        app,
+        relay,
+        visible: pageSeen(),
+        send: result => (current ? bridge.sendToolResult(result) : undefined),
+      });
+      drawn = handle;
+      const say = (): void => handle.setVisible(inView && pageSeen());
+      const observer =
+        typeof IntersectionObserver === 'undefined'
+          ? undefined
+          : new IntersectionObserver(entries => {
+              inView = entries.some(entry => entry.isIntersecting);
+              say();
+            });
+      observer?.observe(iframe);
+      document.addEventListener('visibilitychange', say);
+      unwatch = () => {
+        observer?.disconnect();
+        document.removeEventListener('visibilitychange', say);
+      };
     };
     /** Nothing of the frame is left listening: its proxy's listener, its bridge. */
     const release = (): void => {
@@ -180,6 +223,10 @@ export function McpAppFrame({
         window.removeEventListener('message', onReady);
         onReady = undefined;
       }
+      unwatch?.();
+      unwatch = undefined;
+      drawn?.remove();
+      drawn = undefined;
       bridgeRef.current = undefined;
       // The app is told its frame goes, and not waited for.
       if (connected) {
@@ -201,7 +248,8 @@ export function McpAppFrame({
       current = false;
       release();
     };
-    // One frame for one call's app: its result does not change once drawn.
+    // One frame for one call's app: what it shows after its own result is
+    // handed to it by the host (`pushes`), on the same bridge.
   }, [relay, app.resourceUri, app.toolName]);
 
   // The page's theme, as it changes.

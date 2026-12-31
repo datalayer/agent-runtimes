@@ -52,6 +52,7 @@ import {
   AgentViewType,
   canOpenView,
   createPromptChannel,
+  createSessionChangeChannel,
   parseCommand,
   agentSurfaceId,
   type AgentChatViewModes,
@@ -342,6 +343,8 @@ function WorkspaceBody({
   // One channel per workspace, created once: recreating it would drop whatever
   // the mounted view had subscribed with.
   const [prompts] = useState(createPromptChannel);
+  // As the prompts: one for the workspace, for the life of it.
+  const [sessionChanges] = useState(createSessionChangeChannel);
   const [viewControls, setViewControlsState] = useState<ViewControls>({});
 
   const setViewControls = useCallback((controls: ViewControls | null) => {
@@ -468,6 +471,7 @@ function WorkspaceBody({
       activeViewType,
       setActiveViewType,
       prompts,
+      sessionChanges,
       submit,
       viewControls,
       setViewControls,
@@ -485,6 +489,7 @@ function WorkspaceBody({
       sandbox,
       activeViewType,
       prompts,
+      sessionChanges,
       submit,
       viewControls,
       setViewControls,

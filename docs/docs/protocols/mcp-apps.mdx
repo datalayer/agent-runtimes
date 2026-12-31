@@ -229,6 +229,53 @@ Nothing else is answered, and the host's capabilities say so: no listing of
 the server's resources or prompts, no sampling, no downloads, no update of
 the model's context. The only display mode is inline.
 
+## An app is told, it does not ask again
+
+An app that shows a part of a session does not poll. The chat follows its
+session already (who is present, who is at work, what a member posted, each
+tool call answered), and the host does the reading:
+
+1. The chat says what changed, in one of three words: `members`, `requests`
+   or `board`.
+2. For each app that is drawn and shows what changed, the host makes one
+   read through the relay, as the person: the read the page's own *Refresh*
+   makes, never the tool the app was opened by when that tool acts.
+3. The app is handed the new result with `ui/notifications/tool-result`, on
+   the bridge it already has.
+
+What is asked of the runtime, in requests:
+
+| Situation | Requests |
+| --- | --- |
+| Nothing changed | 0, and no timer runs |
+| One change, one app drawn and seen | 1 `tools/call` |
+| Several changes within 150 ms | 1 |
+| Two apps drawn from the same call | 1, handed to both |
+| Changes during a read in flight | 1 more, after it |
+| An app scrolled out of view, or in a background tab | 0, then 1 when it is seen again if something changed |
+| An app that is no longer drawn | 0 |
+| A read the runtime refused | 0 more for that tool in the conversation |
+
+A result that says what the app shows already is not sent to it. The
+runtime decides a host's read as any tool call of the agent, in the session:
+an approval is asked once for the tool, for the conversation, and a read
+that was refused is not made again. The app's own button still asks when its
+person presses it.
+
+The pages the host knows are an agent team's, as the Datalayer MCP server
+serves them (`TEAM_APP_RULES`):
+
+| Page | Shows | Read |
+| --- | --- | --- |
+| `ui://team/members.html` | `members` | `team_members` |
+| `ui://team/approval.html` | `requests` | `team_request_status` |
+| `ui://team/chain.html` | `requests` | `team_request_status` |
+| `ui://team/board.html` | `board` | `board_list` |
+
+An app of any other page keeps the result it was drawn with. A host gives
+its own rules with `createMcpAppsPlugin({ pushRules })`: for a page, the
+changes it shows and the read for one drawn app.
+
 ## The text fallback
 
 The chat draws the tool call as it draws any, with the tool's text result and
@@ -271,10 +318,16 @@ const mcpApps = createMcpAppsPlugin({
   drawn.
 - `say` says a text in the conversation as the person (an app's
   `ui/message`), and answers `false` when the chat cannot take it.
+- `changes`, optional, is where such a host says what changed in the
+  session it follows: a function that takes a listener and answers its
+  unsubscribe (a `createSessionChangeChannel()`'s `subscribe`). In the Agent
+  workspace the chat says them on `workspace.sessionChanges`; a chat drawn
+  with `ChatBase` says them to its `onSessionChange` prop.
 
-The module also exports the parts: `McpAppFrame`, `relayOf(runtime,
-serverId)`, `relayUrlOf`, `pageOf` and `forgetAppPages()`, for a host that
-signs somebody else in.
+The module also exports the parts: `McpAppFrame` (its `pushes` prop is where
+a frame says its app is drawn and seen), `createAppPusher()`,
+`relayOf(runtime, serverId)`, `relayUrlOf`, `pageOf` and `forgetAppPages()`,
+for a host that signs somebody else in.
 
 ## Examples
 
