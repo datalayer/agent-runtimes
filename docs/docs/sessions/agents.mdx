@@ -419,6 +419,19 @@ bounds, the board, `team_wake`. How to behave in a team is said to it by
 the MCP server's own instructions. An agent that answered the request with
 `team_reply` itself is not answered for twice.
 
+**What the agent's rules say of a team tool.** Each team tool has a class
+in the catalogue (the `datalayer-teams` entry of agentspecs' MCP servers):
+`team_members`, `team_read`, `team_status`, `team_wait`,
+`team_request_status` and `team_board_list` read; `team_reply`, `team_ask`,
+`team_send`, `team_join`, `team_leave`, `team_wake`, `team_stop` and the
+other board tools write. None sends: what an agent says there stays in the
+session of its team, within one account. A call of a team tool is done
+without asking, whatever the agent's rules say of writing, and with nobody
+present too; a rule that names the tool (`datalayer-teams.team_send`)
+decides that tool. An organization's Shield document is still heard: the
+call is put to it as a read or a write. A team tool the catalogue does not
+class is left to the person, as any other tool nobody classed.
+
 **A turn that waits for a person** (an approval, a question) says so once
 with `team_status`: `blocked`, the request, and who has to answer. The
 message's task is then `input_required` (`agent sessions request <address>

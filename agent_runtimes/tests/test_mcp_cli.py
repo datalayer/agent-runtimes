@@ -783,11 +783,13 @@ def test_connect_says_what_its_block_raised_out_of_the_task_group(transport):
 
     async def go():
         async with connect(GATEWAY, retry_wait=0):
-            raise MCPToolError("board_list", "board_list needs the scope teams:read.")
+            raise MCPToolError(
+                "team_board_list", "team_board_list needs the scope teams:read."
+            )
 
     with pytest.raises(MCPToolError) as caught:
         asyncio.run(go())
-    assert caught.value.text == "board_list needs the scope teams:read."
+    assert caught.value.text == "team_board_list needs the scope teams:read."
     assert transport["initialized"] == 1
 
 

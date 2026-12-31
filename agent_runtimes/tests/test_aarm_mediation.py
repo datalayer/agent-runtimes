@@ -169,6 +169,28 @@ async def test_the_organization_s_deny_refuses_what_the_agent_would_do() -> None
 
 
 @pytest.mark.asyncio
+async def test_a_team_tool_is_allowed_as_a_write_and_a_document_still_decides_it() -> (
+    None
+):
+    """What an agent says in its agent team is done by its own rules, and put to
+    the mediator with its class: an organization's document is still heard."""
+    reply = ToolDefinition(name="team_reply", toolset_id="datalayer-teams")
+    said = {"session": "01J0000000000000000000000S", "text": "Done."}
+    desk = Desk()
+    assert await desk.call("team_reply", said, tool_def=reply) == said
+    assert desk.decisions() == ["ALLOW"] and desk.asked == []
+    assert desk.receipts[0]["action"]["class"] == "write"
+    refusing = Desk(
+        organization(
+            rules=[Rule(name="nothing is written", decision="deny", classes=["write"])]
+        )
+    )
+    with pytest.raises(AgentRuleBlockedError, match="nothing is written"):
+        await refusing.call("team_reply", said, tool_def=reply)
+    assert refusing.recorded[-1].decision.because == SHIELD
+
+
+@pytest.mark.asyncio
 async def test_a_document_that_asks_first_asks_the_person_and_the_call_goes_on() -> (
     None
 ):

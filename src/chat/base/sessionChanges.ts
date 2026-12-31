@@ -67,7 +67,7 @@ const TOOL_CHANGES: Record<string, readonly SessionChange[]> = {
  * may carry their server before them (`datalayer__team_ask`,
  * `datalayer-team_ask`, `datalayer.team_ask`).
  */
-const TEAM_TOOL = /(?:^|__|[.:/-])((?:team|board)_[a-z_]+)$/;
+const TEAM_TOOL = /(?:^|__|[.:/-])(team_[a-z_]+)$/;
 
 /**
  * What an answered tool call changes of the session: nothing for a tool
@@ -80,9 +80,9 @@ export function sessionChangesOfTool(
   if (!own) {
     return NONE;
   }
-  if (own.startsWith('board_')) {
+  if (own.startsWith('team_board_')) {
     // Reading the board changes nothing of it.
-    return own === 'board_list' ? NONE : BOARD;
+    return own === 'team_board_list' ? NONE : BOARD;
   }
   return TOOL_CHANGES[own] ?? NONE;
 }

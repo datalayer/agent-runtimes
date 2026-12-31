@@ -495,6 +495,17 @@ def decision_for(
     return strictest_of(decided(doing), RULE_ON_CLASS)
 
 
+def rule_on_tool(app: AgentSpec, tool: str) -> Optional[Tuple[str, str]]:
+    """The behaviour of the first rule that names a tool, with the rule's own
+    words; None when no rule names it. `tool` is `server.tool` or a tool id."""
+    wanted = _normal(tool)
+    for rule in app.rules:
+        for target in rule.applies_to:
+            if target not in DEFAULT_BEHAVIOURS and _normal(target) == wanted:
+                return rule.behaviour, rule.action
+    return None
+
+
 def _rules_by_class(app: AgentSpec) -> Dict[str, Tuple[str, str]]:
     """The behaviour each class is ruled to, with the rule's own words."""
     return {

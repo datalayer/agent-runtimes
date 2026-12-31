@@ -155,14 +155,17 @@ from agent_runtimes.agents.rules import (
     DO_IT,
     IF_ASKED,
     LEAVE_TO_ME,
+    RULE_ON_TOOL,
     SESSION_RULE,
     UNCLASSED,
     Decision,
+    classes_of,
     condition_holds,
     decision_for,
     gives,
     is_read_only,
     matches,
+    rule_on_tool,
     signs_of,
 )
 from agent_runtimes.agents.saving import (
@@ -187,6 +190,7 @@ from agent_runtimes.guardrails.aarm import (
     shield_class,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
@@ -235,6 +239,12 @@ SIGNED_OUT = "signed_out"
 
 #: A tool the page runs, which changes only the screen of whoever is looking.
 PAGE_TOOL = "page_tool"
+#: A tool of its agent team (the gateway's `teams` toolset, held by the
+#: runtime as the agent itself): what it says stays in the session of its
+#: team, within one account, as the answer of its turn does, and the gateway
+#: bounds what it starts. So it is done, whatever the rules say of a class;
+#: only a rule that names the tool decides otherwise.
+TEAM_TOOL = "team_tool"
 
 #: Background work with nobody present, which only reads unless a rule says otherwise.
 UNATTENDED = "unattended"
@@ -328,6 +338,11 @@ def sentence_of(decision: Decision) -> str:
         return (
             "It wants to keep this as a page of your Space: read it, then "
             "Approve and save, or Decline and nothing is kept."
+        )
+    if decision.because == TEAM_TOOL:
+        return (
+            f"`{decision.tool}` is a tool of its agent team: what it says "
+            "stays in the team's session, so it is done."
         )
     return decision.sentence
 
@@ -902,6 +917,8 @@ class AgentRulesCapability(AbstractCapability[Any]):
         server: Optional[str] = None,
     ) -> Enforced:
         """The agent's own decision, before the session's rules."""
+        if server == TEAMS_SERVER_ID:
+            return Enforced(tool_name, self._decide_team(tool_name, args))
         if server is not None and company_classes(tool_name) is None:
             return Enforced(
                 tool_name,
@@ -1036,7 +1053,26 @@ class AgentRulesCapability(AbstractCapability[Any]):
         ref = self.mcp_ref(name, server_hint)
         if ref is None:
             return _unclassed(name)
+        if ref.startswith(f"{TEAMS_SERVER_ID}."):
+            return self._decide_team(ref.partition(".")[2], arguments)
         return decision_for(self.app, ref, arguments=arguments)
+
+    def _decide_team(
+        self, tool_name: str, arguments: Optional[Mapping[str, Any]]
+    ) -> Decision:
+        """A tool of its agent team (`TEAM_TOOL`): no connection gives it, the
+        runtime holds it for every agent. Its classes are the catalogue's
+        (`datalayer-teams`), and a team tool nobody classed is left to the
+        person, as any other; a rule that names the tool decides it.
+        """
+        ref = self._ref_on(TEAMS_SERVER_ID, tool_name)
+        classes = tuple(classes_of(ref, arguments))
+        if not classes:
+            return Decision(LEAVE_TO_ME, ref, (), UNCLASSED)
+        named = rule_on_tool(self.app, ref)
+        if named is not None:
+            return Decision(named[0], ref, classes, RULE_ON_TOOL, named[1])
+        return Decision(DO_IT, ref, classes, TEAM_TOOL)
 
     def _decide_code(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
         if not computer_gives(self.app, tool_name):
@@ -1097,6 +1133,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
         `server_of`) is that server's and never the runtime's own, whether
         or not the catalogue knows it.
         """
+        if server == TEAMS_SERVER_ID:
+            # The runtime holds the team tools for every agent: no connection gives them.
+            return True
         if server is not None and company_actions(self.app, tool_name) is None:
             return gives(self.app, self._ref_on(server, tool_name))
         if not computer_gives(self.app, tool_name):
@@ -1948,12 +1987,14 @@ def _acts(decision: Decision) -> bool:
 def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
     """The first part of a call that acts and that no rule of its own covers,
     or None: what background work does not do. Its own computer —
-    its shell, its files — is its own, and code is decided by the tools it
-    names.
+    its shell, its files — is its own, so is what it says in its agent team
+    (`TEAM_TOOL`), and code is decided by the tools it names.
     """
     if on_its_computer(tool_name) and not enforced.parts:
         return None
     for decision in enforced.parts or (enforced.decision,):
+        if decision.because == TEAM_TOOL:
+            continue
         if _acts(decision) and not decision.rule:
             return decision
     return None

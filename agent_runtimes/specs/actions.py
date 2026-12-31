@@ -478,6 +478,33 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "signs": {},
         }
     ),
+    "datalayer-teams": ServerActionsSpec.model_validate(
+        {
+            "checked": "2026-12-31",
+            "default": [],
+            "tools": {
+                "team_members": ["read"],
+                "team_read": ["read"],
+                "team_status": ["read"],
+                "team_wait": ["read"],
+                "team_request_status": ["read"],
+                "team_join": ["write"],
+                "team_leave": ["write"],
+                "team_ask": ["write"],
+                "team_send": ["write"],
+                "team_reply": ["write"],
+                "team_wake": ["write"],
+                "team_stop": ["write"],
+                "team_board_list": ["read"],
+                "team_board_add": ["write"],
+                "team_board_take": ["write"],
+                "team_board_update": ["write"],
+                "team_board_finish": ["write"],
+            },
+            "conditions": {},
+            "signs": {},
+        }
+    ),
     "discord": ServerActionsSpec.model_validate(
         {
             "checked": "2026-11-07",

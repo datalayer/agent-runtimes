@@ -134,7 +134,10 @@ export const TEAM_APP_RULES: Readonly<Record<string, PushRule>> = {
   },
   'ui://team/approval.html': { shows: ['requests'], read: requestRead },
   'ui://team/chain.html': { shows: ['requests'], read: requestRead },
-  'ui://team/board.html': { shows: ['board'], read: ofSession('board_list') },
+  'ui://team/board.html': {
+    shows: ['board'],
+    read: ofSession('team_board_list'),
+  },
 };
 
 /** What is compared to know a result says nothing new. */
