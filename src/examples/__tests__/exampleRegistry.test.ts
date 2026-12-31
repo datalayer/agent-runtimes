@@ -71,10 +71,10 @@ describe('the Avatar group', () => {
     );
   });
 
-  it('comes right before A2UI', () => {
+  it('comes right before MCP Apps', () => {
     const at = EXAMPLE_GROUP_ORDER.indexOf('Avatar');
     expect(at).toBeGreaterThan(-1);
-    expect(EXAMPLE_GROUP_ORDER[at + 1]).toBe('A2UI');
+    expect(EXAMPLE_GROUP_ORDER[at + 1]).toBe('MCP Apps');
     expect(getExampleGroup('ChatExample')).toBe('Chat');
   });
 });
@@ -127,8 +127,9 @@ describe('the MCP Apps group', () => {
       expect(EXAMPLES[entry.id], entry.id).toBeTypeOf('function');
       expect(entry.tags, entry.id).toContain('mcp');
     }
-    const ucp = EXAMPLE_GROUP_ORDER.indexOf('UCP');
-    expect(EXAMPLE_GROUP_ORDER[ucp + 1]).toBe('MCP Apps');
+    const at = EXAMPLE_GROUP_ORDER.indexOf('MCP Apps');
+    expect(EXAMPLE_GROUP_ORDER[at - 1]).toBe('Avatar');
+    expect(EXAMPLE_GROUP_ORDER[at + 1]).toBe('A2UI');
   });
 
   it('says MCP and QR in capitals', () => {
