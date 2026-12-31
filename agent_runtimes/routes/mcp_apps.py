@@ -73,7 +73,7 @@ async def relayed(asked: Any) -> dict[str, Any]:
         The MCP result in wire form.
     """
     try:
-        return await asked  # type: ignore[no-any-return]
+        return await asked
     except AppRefused as refused:
         raise HTTPException(status_code=refused.status, detail=refused.reason) from None
     except HTTPException:

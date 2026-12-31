@@ -324,7 +324,9 @@ async def apps_of_agent(
                             filters, _definition_of(tool, server_id), agent_id
                         ):
                             continue
-                        visibility = ui.get("visibility")
+                        visibility = (
+                            ui.get("visibility") if isinstance(ui, dict) else None
+                        )
                         apps.append(
                             {
                                 "serverId": server_id,
@@ -520,7 +522,7 @@ async def _decided(
 ) -> dict[str, Any]:
     """`through_the_agent`, its refusals as the tool result the app reads."""
     try:
-        return await through_the_agent(  # type: ignore[no-any-return]
+        return await through_the_agent(
             agent_id,
             server_id,
             definition,
@@ -658,7 +660,7 @@ async def app_resource_read(
             return await server.read_resource_for_app(str(args["uri"]))
 
         try:
-            return await through_the_agent(  # type: ignore[no-any-return]
+            return await through_the_agent(
                 agent_id,
                 server_id,
                 definition,
