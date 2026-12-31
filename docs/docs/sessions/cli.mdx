@@ -424,6 +424,16 @@ agent, reused across sessions; `agent attached set <client> --name <name>
 --emoji <emoji>` names one; `agent attached rm <uid>` removes one, and every
 invite it joined with.
 
+**An agent hosted outside the platform.** One of them that runs as a server
+of your own signs in to the Datalayer MCP server with a key it made, and
+calls the team tools itself. Register the public half of that key with your
+own sign-in: `agent attached key add <agent uid> --jwk <file> [--label
+<machine>]` (a file holding a private key is refused, and nothing is sent);
+`agent attached key show <agent uid>` prints its thumbprint and label;
+`agent attached key rm <agent uid>` forgets it: the agent signs in no more
+and leaves its sessions at once. The key lets it in no session: an invite
+does (`agent sessions invite`). One key an agent.
+
 ### The runner: your agent answers with nobody at the keyboard
 
 A native agent answers while you have it open. `agent sessions attach
