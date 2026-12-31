@@ -37,7 +37,17 @@ def test_it_answers_everything_agent_teams_asks() -> None:
         if not name.startswith("_")
     }
     assert asked
-    assert sorted(name for name in asked if not hasattr(RuntimeHost, name)) == []
+    # A turn is told at the team route and answered through the team tools
+    # (`sessions.team_turns`): the host is asked for no turn over A2A, and
+    # for no card of one.
+    told_elsewhere = {"card_app", "mention_turn"}
+    assert not any(hasattr(RuntimeHost, name) for name in told_elsewhere)
+    assert (
+        sorted(
+            name for name in asked - told_elsewhere if not hasattr(RuntimeHost, name)
+        )
+        == []
+    )
 
 
 def test_what_it_answers_is_this_runtime_s_own() -> None:
