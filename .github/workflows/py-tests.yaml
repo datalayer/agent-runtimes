@@ -126,7 +126,8 @@ jobs:
       - name: Report the coverage of the whole
         run: |
           coverage combine coverage-parts
-          coverage report --show-missing
+          # _version.py is written when the package is installed, which this job does not do.
+          coverage report --show-missing --ignore-errors
 
   # The external adapters, against the real framework, in the real sandbox: what
   # the job above skips, since it holds no framework and its kernel no namespaces.
