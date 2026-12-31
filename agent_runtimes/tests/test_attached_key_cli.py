@@ -40,7 +40,13 @@ class Asked(List[httpx.Request]):
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[Asked]:
-    """ai-agents, standing in: every request made of it, and what it answers."""
+    """Stand in for ai-agents: every request made of it, and what it answers.
+
+    Yields
+    ------
+    Asked
+        The requests made.
+    """
     requests = Asked()
     answers: Dict[str, Any] = {
         "PUT": (200, KEPT),

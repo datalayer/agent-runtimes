@@ -653,7 +653,8 @@ def _typed_as(
     live: Any, own: Iterable[str], listed: Iterable[str] = ()
 ) -> Tuple[str, ...]:
     """Hold on S what its own agent is typed as, and say it: the names the
-    team says first, then those held, then its id and name."""
+    team says first, then those held, then its id and name.
+    """
     typed: List[str] = []
     for name in (*sorted(listed), *own_names(live), *sorted(own)):
         # Only what can be typed: a name with a space in it names nobody.
@@ -962,7 +963,8 @@ class _NotPosted(Exception):
 
 def posting_lock(live: Any) -> asyncio.Lock:
     """The lock a post into a session holds while it is kept and told: two
-    posts at once would each tell the other's message as theirs."""
+    posts at once would each tell the other's message as theirs.
+    """
     lock = getattr(live, _POSTING, None)
     if lock is None:
         lock = asyncio.Lock()
@@ -986,7 +988,8 @@ def _running(live: Any) -> "Set[asyncio.Task[Any]]":
 
 async def turns_over(live: Any, asked_in: "Optional[asyncio.Task[Any]]" = None) -> None:
     """Wait, without polling, for the turn the message was part of to end,
-    and for any other turn of S under way: each at most `_TURN_WAIT_S`."""
+    and for any other turn of S under way: each at most `_TURN_WAIT_S`.
+    """
     if (
         asked_in is not None
         and not asked_in.done()

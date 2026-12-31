@@ -186,7 +186,13 @@ class Bob:
 
 @pytest.fixture()
 def team(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
-    """Bob's MCP session to the stand-in team tools, its requests counted."""
+    """Open Bob's MCP session to the stand-in team tools, its requests counted.
+
+    Yields
+    ------
+    dict
+        The tools, the requests sent, the session held, the host and S.
+    """
     token = AccessToken(token="bob", client_id="tests", scopes=[], subject="bob")
     monkeypatch.setattr(reactor_oauth, "get_access_token", lambda: token)
     tools = TeamTools()

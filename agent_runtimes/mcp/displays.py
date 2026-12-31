@@ -365,7 +365,8 @@ TASK_OP = "mcp_task"
 def _waits_for(handle: Any) -> str:
     """Who a task waits for: while it asks (``input_required``), and while it
     works on a message whose member's turn stopped on somebody (the server
-    says ``waits for <who>`` of a task that is still ``working``)."""
+    says ``waits for <who>`` of a task that is still ``working``).
+    """
     if handle.is_terminal:
         return ""
     return handle.waits_for or ""
