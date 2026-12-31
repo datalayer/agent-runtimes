@@ -6,7 +6,8 @@
 Whatever a harness holds, what it runs can read: the commands the model writes
 run as the same user, so a file it could open, or its own memory, is theirs.
 So a harness is lent no credential at all. The runtime holds the toolset's URL and
-the execution credential here, in this process's memory, under an opaque handle
+the execution credential (or, for the team tools of a team's turn, what signs
+each request as the agent itself: its key never leaves this process) here, in this process's memory, under an opaque handle
 (:func:`hold`), and answers the handle on the pod's loopback
 (`routes.mcp_lent`), adding the bearer as it forwards to the gateway. On a
 deployment's runtime this process is unreadable by its own user
@@ -34,10 +35,17 @@ __all__ = ["carry", "held", "hold", "lent_url", "release", "serve"]
 
 #: What this runtime lent, by handle. Process memory only: never a file, an
 #: environment or an argument, all of which a harness's commands read.
-_LENT: dict[str, dict[str, str]] = {}
+_LENT: dict[str, dict[str, Any]] = {}
 
 
-def hold(name: str, url: str, token: str) -> str:
+def hold(
+    name: str,
+    url: str,
+    token: str,
+    *,
+    auth: Any = None,
+    headers: dict[str, str] | None = None,
+) -> str:
     """
     Hold a lent toolset's URL and credential, under an opaque handle.
 
@@ -48,17 +56,30 @@ def hold(name: str, url: str, token: str) -> str:
     url : str
         The gateway toolset's URL.
     token : str
-        The execution credential.
+        The execution credential, sent as a bearer; ``""`` with ``auth``.
+    auth : httpx.Auth, optional
+        What signs each request in the token's place (the agent's own key,
+        `agent_runtimes.mcp.auth.agent_key.AgentKeyAuth`): one or the other.
+    headers : dict[str, str], optional
+        What every request to the gateway says besides (the conversation a
+        team's turn belongs to).
 
     Returns
     -------
     str
         The handle; never the token.
     """
-    if not token:
-        raise ValueError(f"Nothing to hold for {name!r}: the credential is empty.")
+    if bool(token) == (auth is not None):
+        raise ValueError(
+            f"Nothing to hold for {name!r}: one credential is held, a token or "
+            "what signs in its place."
+        )
     handle = secrets.token_urlsafe(32)
     _LENT[handle] = {"name": name, "url": url, "token": token}
+    if auth is not None:
+        _LENT[handle]["auth"] = auth
+    if headers:
+        _LENT[handle]["headers"] = dict(headers)
     return handle
 
 
@@ -91,7 +112,7 @@ def carry(handle: str, traceparent: str | None) -> None:
         kept.pop("traceparent", None)
 
 
-def held(handle: str) -> dict[str, str]:
+def held(handle: str) -> dict[str, Any]:
     """
     What a handle holds; a refusal in a sentence for one that holds nothing.
 
@@ -102,8 +123,9 @@ def held(handle: str) -> dict[str, str]:
 
     Returns
     -------
-    dict[str, str]
-        ``{"name", "url", "token"}``, and the turn's ``traceparent``.
+    dict[str, Any]
+        ``{"name", "url", "token"}``, the turn's ``traceparent``, and for a
+        toolset signed otherwise than by a bearer its ``auth`` and ``headers``.
     """
     kept = _LENT.get(handle)
     if kept is None:

@@ -101,7 +101,12 @@ from agent_runtimes.guardrails.tool_approvals import (
     ToolApprovalRejectedError,
     ToolApprovalTimeoutError,
 )
-from agent_runtimes.mcp.datalayer_gateway import gateway_query, gateway_url
+from agent_runtimes.mcp.datalayer_gateway import (
+    TEAMS_SERVER_ID,
+    gateway_query,
+    gateway_url,
+    in_team_turn,
+)
 from agent_runtimes.mcp.lent_stdio import carry, hold, lent_url, release
 from agent_runtimes.otel.harness_spans import HarnessTurnSpans, traced_turn
 from agent_runtimes.types import HarnessSpec
@@ -1836,7 +1841,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if known and known in self.sessions:
             if self._lent_authority.get(known) == authority:
                 return known, []
-            servers = self._lent_servers(self._bearer_of(context))
+            servers = self._lent_servers(self._bearer_of(context), runtime_session)
             return await self._new_session(
                 runtime_session,
                 f"This turn carries another authority than {self.harness.name}'s session {known} was lent "
@@ -1851,7 +1856,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         given = GivenBack.of(context.conversation_history)
         # What the session is lent: the gateway's toolsets with the run's
         # credential, in the shape the harness takes.
-        servers = self._lent_servers(self._bearer_of(context))
+        servers = self._lent_servers(self._bearer_of(context), runtime_session)
         if kept and self.loads_sessions:
             # The agent replays what it kept; the queue holds it for the comparison.
             self._queues[kept] = queue
@@ -2043,22 +2048,52 @@ class ACPAgent(BaseAgent, ShieldProxy):
         from agent_runtimes.context.delegation import DELEGATED_CREDENTIAL
 
         delegated = str(context.metadata.get(DELEGATED_CREDENTIAL) or "")
-        if not delegated:
-            return "runtime"
-        return "delegated:" + fingerprint(delegated)
+        authority = "delegated:" + fingerprint(delegated) if delegated else "runtime"
+        # A turn of an agent team is lent the team tools besides: a session
+        # opened outside one is not continued by it, nor the other way round.
+        return authority + "+team" if in_team_turn() else authority
 
-    def _lent_servers(self, bearer: str) -> list[Any]:
+    def _team_tools(self) -> Any:
+        """
+        What signs the team tools for a turn of an agent team, or None.
+
+        The agent's own sign-in (`mcp.auth.agent_key`), as an agent written
+        in Python reaches them (`datalayer_gateway.team_toolset`): never a
+        person's token nor the run's. None outside a team's turn, on a
+        harness that takes no MCP server (``acp.mcp: none``), and on a
+        runtime that runs no agent of the platform's.
+        """
+        if not in_team_turn() or (
+            self.harness.acp is not None and self.harness.acp.mcp == "none"
+        ):
+            return None
+        from agent_runtimes.mcp.auth.agent_key import (
+            AgentKeyAuth,
+            sign_in_of_this_runtime,
+        )
+
+        sign_in = sign_in_of_this_runtime()
+        return AgentKeyAuth(sign_in) if sign_in is not None else None
+
+    def _lent_servers(self, bearer: str, conversation: str = "") -> list[Any]:
         """The lent toolsets as ``session/new.mcpServers``, none of which holds the bearer.
 
         Each is an address on the pod's loopback (`mcp.lent_stdio`): as an HTTP
         server, or through the stdio shim. The bearer stays in this process,
         which on a deployment's runtime its own user cannot read: a harness's
         commands run as that user, and read whatever the harness holds.
+
+        In a turn of an agent team the gateway's team tools are lent besides
+        (`TEAMS_SERVER_ID`, ``…/mcp?only=teams``), whatever the agent
+        connects: signed for each request with the agent's own key, which
+        stays in this process as a bearer does, and said with the
+        ``conversation`` the turn belongs to.
         """
-        if not self.lent:
+        team = self._team_tools()
+        if not self.lent and team is None:
             return []
         names = ", ".join(item.name for item in self.lent)
-        if not bearer:
+        if self.lent and not bearer:
             raise HarnessRefused(
                 f"{self.harness.name} is lent {names}, and this run carries no credential "
                 "to reach the gateway with: nothing is lent without one."
@@ -2068,9 +2103,28 @@ class ACPAgent(BaseAgent, ShieldProxy):
 
         if deployment_of(agentspec_instance_of(self._agent_id)):
             _keep_from_this_user()
+        held: list[tuple[str, str]] = [
+            (item.name, hold(item.name, item.url, bearer)) for item in self.lent
+        ]
+        if team is not None:
+            from agent_runtimes.mcp.held_calls import SESSION_HEADER
+
+            held.append(
+                (
+                    TEAMS_SERVER_ID,
+                    hold(
+                        TEAMS_SERVER_ID,
+                        f"{gateway_url()}?only=teams",
+                        "",
+                        auth=team,
+                        headers=(
+                            {SESSION_HEADER: conversation} if conversation else None
+                        ),
+                    ),
+                )
+            )
         servers: list[Any] = []
-        for item in self.lent:
-            handle = hold(item.name, item.url, bearer)
+        for name, handle in held:
             self._handles.append(handle)
             if self.lends_over_http:
                 # The trace the session opens on, to the gateway: a harness that
@@ -2079,7 +2133,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 servers.append(
                     HttpMcpServer(
                         type="http",
-                        name=item.name,
+                        name=name,
                         url=lent_url(handle),
                         headers=[
                             HttpHeader(name=name, value=value)
@@ -2090,7 +2144,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
             else:
                 servers.append(
                     McpServerStdio(
-                        name=item.name,
+                        name=name,
                         command=sys.executable,
                         args=[
                             "-m",
@@ -2903,6 +2957,11 @@ def acp_harness_agent(
     lent = lent_toolsets(harness, app)
     root = workspace or harness_workspace(environment)
     lent_names = [item.name for item in lent]
+    if harness.acp is not None and harness.acp.mcp != "none":
+        # The team tools, lent for a turn of an agent team alone: on the
+        # agent's own allow-list, so that the Shield does not cut them. An
+        # organization's allow-list that does not name them still does.
+        lent_names.append(TEAMS_SERVER_ID)
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
     # agent's Rules, the platform's default; the harness admitted by them.
