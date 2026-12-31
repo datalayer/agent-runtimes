@@ -685,6 +685,10 @@ one, where its connections' tools are filtered (`AgentRulesCapability.prepare_to
 | `files`  | `list_computer_files`, `read_computer_file`, `write_computer_file`, in its working directory   |
 | `browse` | `open_page`, `read_page`, `page_screenshot` (they read); `click_on_page`, `type_on_page` (they act) |
 
+Its shell off, an agent still reads its skills (`list_skills`, `load_skill`,
+`read_skill_resource`): a skill it loads then lists no script, and says that
+its scripts cannot run because the shell is off.
+
 ### Its browser
 
 With `browse` on, its agent has a browser: a headless Chromium in the

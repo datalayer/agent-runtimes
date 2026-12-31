@@ -3110,6 +3110,10 @@ async def _create_agent(
                 skills=request.skills,
                 skills_path=skills_path,
                 shared_sandbox=shared_sandbox,
+                # A script is code run on its computer: an agent whose shell
+                # is off reads its skills, and is told why it runs none.
+                runs_scripts=running_app is None
+                or bool(running_app.permissions.computer.shell),
             )
             if skills_toolset:
                 non_mcp_toolsets.append(skills_toolset)

@@ -46,6 +46,8 @@ Skills are reusable workflows packaged with instructions, resources, and executa
 
 **Skills require a sandbox.** Script execution (`run_skill_script`) runs inside a sandbox. If no `sandbox_variant` is specified but Skills are enabled, an `eval` sandbox is created automatically.
 
+**A skill's script needs the agent's shell.** A script is code run on the agent's computer, which an agent spec turns on with `permissions.computer.shell: true`. An agent whose shell is off is lent its skills to read: it has `list_skills`, `load_skill` and `read_skill_resource`, no `run_skill_script`, no skill lists a script, and a skill that has some says why the agent cannot run them. To let an agent run its skills' scripts, turn its shell on.
+
 ### Dependency summary
 
 ```
