@@ -373,9 +373,22 @@ While you are at the prompt and no turn of yours runs, the same is printed above
 
 | Command | What it does |
 | --- | --- |
-| `/approvals` | Lists what waits in this conversation, with what is said of each call and who settles it. |
+| `/approvals` | Lists what waits in this conversation: the messages to agents of its agent team that wait for a person, each with who has to answer and for how long it has waited, then each call, with what is said of it and who settles it. |
 | `/approve [id] [note]` | Approves a call that waits on you. The id, or its start, is needed only when several wait, and before a note. |
 | `/reject [id] [note]` | Rejects it. The note is told to whoever asked. |
+
+**Messages to agents.** In a session with an agent team, a message you send to an agent (`@researcher …`) may stop on an approval: the agent's turn waits for a person, and its time to answer does not run meanwhile. The chat says so once, in a quiet line, as it comes to wait, and `/approvals` lists every message of the session that waits now, before the calls:
+
+```text
+● Approvals
+  @researcher waits for Ann to answer an approval (input_required): its time to answer does not run meanwhile. For 12m.
+  01M6Y475W1Q8ATP6WHNN00ZX3D  post_invoice (tool) waits on you
+    invoice: INV-7
+  Decide: /approve <id> or /reject <id> (the start of an id is enough; no id when one call waits).
+  A message's approval is decided in Datalayer, by the person its agent is run as: `agent approvals ls` lists yours.
+```
+
+This is what the *Message* page of the Datalayer MCP server's team tools shows for one message, here for all of the session's at once. A message's approval is not decided with `/approve` in the session it was sent from: the person the agent is run as decides it, where their own approvals are (`agent approvals ls`, *Approvals* in Datalayer). The list costs no request: the chat already follows its session, which tells it each message's state as it changes, and tells a chat opened later the messages that already wait. A message that is answered, refused or stopped leaves the list. With nothing in either list, the chat says `Nothing waits for an answer or an approval.`; in a conversation with no agent team, it says so.
 
 **Going on by itself.** When your own held call is approved, by you or by an owner, the chat prints `● Approved by an owner of the organization: going on.` and sends the next turn of your session for you; the call is made once at the start of that turn. If you are typing a line, the chat leaves it alone: sending it is that next turn. The chat never does this for a call somebody else asked, and never on `--prompt` lines, where the call runs at your next message.
 

@@ -64,6 +64,10 @@ SAID_KEY = "said"
 #: (`sessions.presence.PRESENCE_KEY`).
 PRESENCE_KEY = "presence"
 
+#: The key of a ``meta`` op's body that carries a task of an MCP tool call
+#: as it changes (`mcp.displays.TASK_OP`): a message sent to an agent is one.
+TASK_KEY = "mcp_task"
+
 #: What leads the words of an agent's message, after who it is.
 AGENT_MARK = "›"
 
@@ -366,12 +370,15 @@ async def listen(
     mention, as ``{agent_working: AgentWorking | None, uid, replayed}``;
     and a mention handed to an attached agent (`agent_teams.mentions.contract.MENTION_OP`),
     as ``{team_mention: AttachedMention, replayed}``: whom it is for is
-    the reader's to check.
+    the reader's to check; and a task of an MCP tool call as it changes
+    (`mcp.displays.task_told`), as ``{mcp_task: {...}, replayed}``: a
+    message sent to an agent is one, and says who it waits for.
 
     The socket's hello replays what it keeps: those, numbered up to its
     welcome's ``seq``, are what was said before and are passed over — but
-    the presence, the working ops and the mentions among them are yielded, ``replayed``,
-    so the reader knows who is there, and which agent works, when it comes
+    the presence, the working ops, the mentions and the tasks among them are
+    yielded, ``replayed``, so the reader knows who is there, which agent
+    works and which message waits for somebody, when it comes
     (the last one replayed is the truth). A
     reader too slow is closed (4429) and goes on from its last op.
 
@@ -402,7 +409,8 @@ async def listen(
     ------
     dict
         ``{said, by}``, ``{presence, replayed}``,
-        ``{agent_working, uid, replayed}``, or ``{team_mention, replayed}``.
+        ``{agent_working, uid, replayed}``, ``{team_mention, replayed}``,
+        or ``{mcp_task, replayed}``.
 
     Raises
     ------
@@ -485,6 +493,13 @@ async def listen(
                             "replayed": seq <= welcomed,
                         }
                         continue
+                    if isinstance(body.get(TASK_KEY), dict):
+                        since = max(since, seq)
+                        yield {
+                            TASK_KEY: body[TASK_KEY],
+                            "replayed": seq <= welcomed,
+                        }
+                        continue
                     if seq <= since:
                         continue
                     since = seq
@@ -508,6 +523,7 @@ __all__ = [
     "PRESENCE_KEY",
     "SAID_KEY",
     "SaidRefused",
+    "TASK_KEY",
     "UI_SOCKET_PATH",
     "agent_lead",
     "lead_of",

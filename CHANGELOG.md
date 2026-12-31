@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.34
+
+- **`/approvals` lists the messages to agents that wait for a person.** In a session with an agent team, the chat's `/approvals` says each message sent to an agent whose turn stopped on an approval, who has to answer and for how long it has waited (what the *Message* page of the team tools says of one message), before the calls that wait on an approval; the chat also says once, in a quiet line, that a message comes to wait. No request is made for it: `sessions.said.listen` yields the `mcp_task` op (`{mcp_task, replayed}`), which the socket replays to a chat opened later, and the op says `since` while its task waits. `agent sessions join --say` hears the same op from the socket and passes over what is replayed. With nothing waiting: `Nothing waits for an answer or an approval.`
+
 ## 1.14.33
 
 - **Breaking: the local bridge is removed.** `agent sessions attach` without `--drive`, `agent sessions wait`, `attach --server`, `invite --setup`, `setup --cwd` and `setup --no-config`, and the `session_*` tools the bridge served. A native agent (Claude Code, Codex, VS Code Copilot) connects to the Datalayer MCP server by itself and uses its team tools; `agent sessions attach --drive` stays, for unattended work.

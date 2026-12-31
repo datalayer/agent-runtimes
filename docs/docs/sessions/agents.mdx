@@ -319,9 +319,11 @@ One MCP session is opened for a person at their first such message and kept
 for the next ones (closed after 5 minutes unused). Members named in one
 message are asked side by side. Each change of a message's task is the
 `meta` op `mcp_task` on the session's ui socket, with `to` (the member it
-was sent to) and `waits_for` (who has to answer, when its turn stopped on an
-approval): the chat shows *Researcher (agent) waits for Ann*, and
-`agent sessions join --say` prints the same once. The answer comes back
+was sent to), `waits_for` (who has to answer, when its turn stopped on an
+approval) and, while it waits, `since` (when it came to wait for them): the
+chat shows *Researcher (agent) waits for Ann*, `agent sessions join --say`
+prints the same once, and the terminal chat lists the messages that wait
+with `/approvals`. The answer comes back
 quoted under its provenance and is kept in the session as it came, stamped
 with the member as its author; what the team tools refuse is told to the
 poster alone, in their sentence, and never kept. A message that names

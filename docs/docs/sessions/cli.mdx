@@ -328,6 +328,10 @@ approval (input_required): …`), and goes on waiting for its answer until the
 message's deadline. For an agent run as an organization, its owners and
 admins answer; in a chain, the person the chain runs for.
 
+In the chat (`agent`), `/approvals` lists every message of the session
+that waits for a person, with for how long, before the calls that wait on an
+approval: see [In the chat](../cli/index.mdx#in-the-chat).
+
 ## Your own agent in a session
 
 Your own Claude Code, Codex, VS Code Copilot, OpenCode or Cursor can join a

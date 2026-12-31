@@ -1297,10 +1297,11 @@ def _waits_line(body: Any, followed: Any) -> Tuple[str, str]:
     -------
     tuple of str
         The member's uid and the line to print; two empty strings for a body
-        that says no such thing of an agent still waited for.
+        that says no such thing of an agent still waited for, and for what
+        the socket replays of before (an earlier message's task).
     """
     task = body.get("mcp_task") if isinstance(body, Mapping) else None
-    if not isinstance(task, Mapping):
+    if not isinstance(task, Mapping) or body.get("replayed"):
         return "", ""
     uid = str(task.get("to") or "").upper()
     waits_for = " ".join(str(task.get("waits_for") or "").split())

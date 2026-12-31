@@ -23,7 +23,7 @@ import io
 import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 import httpx
 import pytest
@@ -1264,6 +1264,74 @@ def test_approvals_lists_this_conversation_and_who_settles(
     assert "2 calls wait on your approval: name one by the start of its id." in said
     assert "'nothing-like-it' names no call waiting on your approval" in said
     assert platform.posted == []
+
+
+def test_approvals_says_the_messages_to_agents_that_wait_and_asks_nothing_for_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def task(task_id: str, status: str, waits_for: str = "") -> Dict[str, Any]:
+        return {
+            "mcp_task": {
+                "task_id": task_id,
+                "server": "datalayer-teams",
+                "status": status,
+                "message": "",
+                "waits_for": waits_for,
+                "to": "01MRESEARCHER0000000000000",
+            }
+        }
+
+    # One platform for the three chats: `_tux` wires the first it is given.
+    platform = Platform()
+    # No agent team, nothing waiting: said in a sentence each.
+    alone = _tux(monkeypatch, platform)
+    asyncio.run(approvals_slash.execute(alone))
+    assert "Nothing waits for an answer or an approval." in _said(alone)
+    assert "This conversation has no agent team" in _said(alone)
+
+    # A team where nothing waits says so in one sentence, and no more of the team.
+    quiet = _tux(monkeypatch, platform)
+    quiet.roster.mentionable = [
+        cast(
+            Any,
+            {
+                "agent_uid": "01MRESEARCHER0000000000000",
+                "name": "Researcher",
+                "mention": "researcher",
+            },
+        )
+    ]
+    asyncio.run(approvals_slash.execute(quiet))
+    assert "Nothing waits for an answer or an approval." in _said(quiet)
+    assert "no agent team" not in _said(quiet)
+
+    platform.approvals = [_approval("A-1")]
+    tux = _tux(monkeypatch, platform)
+    tux.roster.mentionable = list(quiet.roster.mentionable)
+    # As the session's socket told them: one waits, one answered meanwhile.
+    tux.roster.heard(task("T1", "input_required", "Ann"))
+    tux.roster.heard(task("T2", "input_required", "Bob"))
+    tux.roster.heard(task("T2", "completed"))
+    before = len(platform.asked_of)
+    asyncio.run(approvals_slash.execute(tux))
+    asked = len(platform.asked_of) - before
+    said = _said(tux)
+    assert (
+        "  @researcher waits for Ann to answer an approval (input_required): "
+        "its time to answer does not run meanwhile." in said
+    )
+    assert "Bob" not in said
+    assert "A-1  post_invoice (tool) waits on you" in said
+    assert (
+        "A message's approval is decided in Datalayer, by the person its agent "
+        "is run as" in said
+    )
+    assert "Nothing waits" not in said and "no agent team" not in said
+
+    # The messages cost no read: a second `/approvals` reads at ai-agents
+    # what the first read for the calls, and nothing else.
+    asyncio.run(approvals_slash.execute(tux))
+    assert asked and len(platform.asked_of) == before + 2 * asked
 
 
 def test_the_commands_say_why_a_chat_that_reads_nothing_has_none(

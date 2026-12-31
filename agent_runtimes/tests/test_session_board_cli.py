@@ -369,6 +369,8 @@ def test_join_says_once_that_a_named_agent_waits_for_a_person(
     monkeypatch.setattr(session_board, "request_statuses", statuses)
     heard: Any = queue.Queue()
     # Told as the task changes: at work, waiting (twice), and another agent's.
+    # What the socket replays is an earlier message's task: not said.
+    heard.put({**_task("input_required", "Zed"), "replayed": True})
     heard.put(_task("working", ""))
     heard.put(_task("working", "Ann"))
     heard.put(_task("input_required", "Ann"))
@@ -381,7 +383,7 @@ def test_join_says_once_that_a_named_agent_waits_for_a_person(
         )
         == 1
     )
-    assert "Bob" not in said.out
+    assert "Bob" not in said.out and "Zed" not in said.out
     assert "No word of @researcher" not in said.err
 
 
