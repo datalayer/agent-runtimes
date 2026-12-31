@@ -125,3 +125,42 @@ def test_a_delete_runtimes_did_not_confirm_is_read_once(monkeypatch) -> None:
     said = " ".join(result.output.split())
     assert result.exit_code == 1
     assert "could not be deleted: The Operator could not be asked: no reason" in said
+
+
+def test_a_deleted_agent_s_deployment_left_behind_is_taken_down(monkeypatch) -> None:
+    """The agent is gone and a deployment of the caller still names it, holding
+    its address: named by the agent's uid, the delete is asked again."""
+    from types import SimpleNamespace
+
+    gone = "01DDDDDDDDDDDDDDDDDDDDDDDD"
+    records = [
+        {"uid": "01DEP", "agent_uid": gone, "slug": "drill-cloud"},
+        {"uid": "01OTHER", "agent_uid": "01AAAAAAAAAAAAAAAAAAAAAAAA", "slug": "one"},
+    ]
+    monkeypatch.setattr(
+        agent_list,
+        "_hosted_by",
+        lambda client: SimpleNamespace(records=lambda: records),
+    )
+    result, client = _run(monkeypatch, gone, "--yes")
+    assert result.exit_code == 0, result.output
+    assert client.deleted == [gone]
+    assert "Took down a deleted agent's deployment drill-cloud" in result.output
+    assert "its address is free" in result.output
+
+
+def test_a_uid_that_names_nothing_of_the_caller_s_is_still_refused(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        agent_list, "_hosted_by", lambda client: SimpleNamespace(records=lambda: [])
+    )
+    result, client = _run(monkeypatch, "01EEEEEEEEEEEEEEEEEEEEEEEE", "--yes")
+    assert result.exit_code == 1 and client.deleted == []
+    # An agent shared with the caller is never taken for one left behind.
+    shared = [{"uid": "01DEP", "agent_uid": "01CCCCCCCCCCCCCCCCCCCCCCCC", "slug": "s"}]
+    monkeypatch.setattr(
+        agent_list, "_hosted_by", lambda client: SimpleNamespace(records=lambda: shared)
+    )
+    result, client = _run(monkeypatch, "01CCCCCCCCCCCCCCCCCCCCCCCC", "--yes")
+    assert result.exit_code == 1 and client.deleted == []

@@ -55,7 +55,17 @@ import socket
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from agent_runtimes.agents.session_kinds import session_kind
 
@@ -272,14 +282,63 @@ MANAGED = tuple(
 SEPARATOR = "\x00separator"
 
 
-def catalogue_names() -> Dict[str, str]:
-    """The catalogue's agents, by id: their names."""
-    from agentspecs.agents import load_raw_agents
+class CatalogueNames(Mapping[str, str]):
+    """The catalogue's agents, by id: their names, each read when asked for.
 
-    return {
-        str(agent_id): str(document.get("name") or agent_id)
-        for agent_id, document in load_raw_agents().items()
-    }
+    A listing names the few agents its sessions are of: one file is read for
+    each (the catalogue keeps an agent in the file named for its id), where
+    parsing the whole catalogue, and importing what validates it, took most
+    of the seconds `agent sessions ls` ran for.
+    """
+
+    def __init__(self, directory: Optional[Path] = None) -> None:
+        self._directory = directory
+        self._read: Dict[str, Optional[str]] = {}
+
+    @property
+    def directory(self) -> Path:
+        """Where the catalogue's agents are kept, found without importing them."""
+        if self._directory is None:
+            from importlib.util import find_spec
+
+            found = find_spec("agentspecs")
+            places = list(found.submodule_search_locations or []) if found else []
+            if not places:
+                raise RuntimeError("The agentspecs catalogue is not installed.")
+            self._directory = Path(places[0]) / "agents"
+        return self._directory
+
+    def _name(self, agent_id: str) -> Optional[str]:
+        if agent_id not in self._read:
+            import re
+
+            import yaml
+
+            name: Optional[str] = None
+            path = self.directory / f"{agent_id}.yaml"
+            # An id is a file's stem: anything else names no agent of the catalogue.
+            if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", agent_id) and path.is_file():
+                document = yaml.safe_load(path.read_text()) or {}
+                name = str(document.get("name") or agent_id)
+            self._read[agent_id] = name
+        return self._read[agent_id]
+
+    def __getitem__(self, agent_id: str) -> str:
+        name = self._name(str(agent_id))
+        if name is None:
+            raise KeyError(agent_id)
+        return name
+
+    def __iter__(self) -> Iterator[str]:
+        return (path.stem for path in sorted(self.directory.glob("*.yaml")))
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self.directory.glob("*.yaml"))
+
+
+def catalogue_names() -> Mapping[str, str]:
+    """The catalogue's agents, by id: their names (`CatalogueNames`)."""
+    return CatalogueNames()
 
 
 def paused_of(

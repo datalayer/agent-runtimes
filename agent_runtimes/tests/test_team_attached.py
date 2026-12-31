@@ -591,6 +591,22 @@ def test_who_may_be_mentioned_is_read_from_memory(live: Live) -> None:
     ]
 
 
+def test_an_attached_agent_of_the_sessions_own_account_says_so(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An attached agent is an Agent of its sponsor: the same account as the
+    session's own agent when its sponsor is the account that agent runs as."""
+    from agent_runtimes.sessions import mentioned
+
+    attached.connected(live, _attached(live.address), object())
+    attached.connected(live, _attached(live.address, CODEX, sponsor="ann"), object())
+    monkeypatch.setattr(mentioned, "_account_of_s", lambda live: "ANN")
+    same = {m["mention"]: m["same_account"] for m in attached.mentionables(live)}
+    assert same == {"@claude-code-bob": False, "@claude-code-ann": True}
+    monkeypatch.setattr(mentioned, "_account_of_s", lambda live: "")
+    assert not any(m["same_account"] for m in attached.mentionables(live))
+
+
 def test_an_attached_agent_posts_within_its_rate(live: Live) -> None:
     async def run() -> None:
         caller = _attached(live.address)

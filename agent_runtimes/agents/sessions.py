@@ -936,6 +936,8 @@ class LiveSession:
         default=None, init=False, repr=False
     )
     _run_id: str = field(default="", init=False, repr=False)
+    #: Whether the turn under way goes on when its reader leaves (`turn_goes_on`).
+    _goes_on: bool = field(default=False, init=False, repr=False)
     _question: Optional[Question] = field(default=None, init=False, repr=False)
     _answer: Optional[asyncio.Future[Any]] = field(default=None, init=False, repr=False)
     _unasked: List[UploadedFile] = field(default_factory=list, init=False, repr=False)
@@ -1796,7 +1798,22 @@ class LiveSession:
         queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
         self._queue = queue
         self._run_id = run_id or _new_id()
+        self._goes_on = False
         return queue
+
+    def turn_goes_on(self) -> None:
+        """Let the turn just started go on when the request that reads it closes.
+
+        Asked by who posts a turn and may not stay to read it (a command that
+        posts one line, a channel whose request times out): the turn runs to
+        its end, or to what it waits for, its messages kept and told to
+        everybody in the session as any turn's are (`tell_said`). It is
+        stopped as a session is (``POST …/stop``). Never for a visitor's
+        session: a visitor gone stops what they asked for, which nobody else
+        pays to finish.
+        """
+        if self.opened_by.kind != "visitor":
+            self._goes_on = True
 
     async def _drain(
         self, queue: asyncio.Queue[Optional[str]], head: str = ""
@@ -1804,7 +1821,8 @@ class LiveSession:
         """What a request streams: the turn's events, until it ends or waits.
 
         A client gone before either stops the turn: what it asked for is not
-        wanted any more. The session stays open.
+        wanted any more. The session stays open. A turn its poster asked to
+        go on (`turn_goes_on`) is left running with nobody reading it.
         """
         ended = False
         try:
@@ -1818,7 +1836,12 @@ class LiveSession:
                 yield chunk
         finally:
             if not ended and self._queue is queue and self._task is not None:
-                self._task.cancel()
+                if self._goes_on:
+                    # Nobody reads it: its events are dropped, its messages
+                    # kept and told at its end.
+                    self._queue = None
+                else:
+                    self._task.cancel()
 
     def _may_be_acted_in(self) -> None:
         """Refuse what is done in a session that is paused or ended, or being paused."""

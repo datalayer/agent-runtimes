@@ -424,9 +424,6 @@ def test_a_deployments_session_acts_as_its_principal_and_a_preview_is_not_it(
         ASSISTANT,
         {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
-    refused = remote.post(S(), headers=as_("ada"), json={})
-    assert refused.status_code == 409
-    assert "a Preview runs on an agent of its own" in refused.json()["detail"]
     other = remote.post(
         S(),
         headers=as_("ada"),
@@ -457,6 +454,11 @@ def test_a_deployments_session_acts_as_its_principal_and_a_preview_is_not_it(
         for body in runtime.records
         if body["session_uid"] == said["uid"]
     } == {"ada"}
+    # Naming no deployment, the session is of the one the agent serves: who
+    # may open one is not asked to learn its uid, said to its owner alone.
+    unnamed = events_of(remote.post(S(), headers=as_("ada"), json={}))[0]["value"]
+    assert unnamed["acts_as"]["deployment_uid"] == "dep-1"
+    assert unnamed["preview"] is False
     principal.forget_principal_token("dep-1")
 
 

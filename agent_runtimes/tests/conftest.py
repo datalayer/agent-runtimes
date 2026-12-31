@@ -590,3 +590,18 @@ def _no_test_asks_ai_agents_who_joins_a_session() -> Iterator[None]:
     opening.use_session_opener(nobody)
     yield
     opening.use_session_opener(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_opens_the_person_s_approvals_line(monkeypatch: Any) -> None:
+    """No test opens a live line to ai-agents: `agent sessions join --say`
+    hears the calls that come to wait on one (`commands.sessions.holds_line`),
+    which a test gives itself when it is what it checks.
+    """
+    from agent_runtimes.commands import sessions, tool_approvals
+
+    def none(token: Any) -> Any:
+        raise tool_approvals.ApprovalsError("no line in a test")
+
+    monkeypatch.setattr(sessions, "holds_line", none)
+    monkeypatch.setattr(sessions, "HOLDS_UNHEARD_SAID", False)

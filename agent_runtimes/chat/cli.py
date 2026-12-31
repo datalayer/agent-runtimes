@@ -15,7 +15,7 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional, Sequence
 
 import typer
 from rich.markup import escape
@@ -994,6 +994,36 @@ class AgentNamed:
     agent_uid: str
     agent_id: Optional[str] = None
     runtime: str = ""
+    #: Where an agent shared with the caller is reached (its runtime's
+    #: address, as ai-agents names it): a session is opened there and joined.
+    shared: str = ""
+
+
+def _join_shared_agent(named: AgentNamed, prompts: Sequence[str]) -> None:
+    """Open a session of the caller's on an agent shared with them and join
+    it: what `agent --connect <agent-ulid>` does for an agent that is not
+    theirs. Every refusal is one sentence and the exit.
+    """
+    from agent_runtimes.commands import sessions
+
+    try:
+        opened = sessions._run(
+            sessions.runtime_place(
+                named.shared, named.agent_uid, sessions._token()
+            ).open()
+        )
+    except sessions.SessionsRefused as refused:
+        print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+        raise typer.Exit(1) from None
+    address = str(opened.get("address") or "")
+    print(f"Opened {address} on the agent shared with you.", file=sys.stderr)
+    sessions.join(
+        address=address,
+        say=list(prompts),
+        in_my_name=False,
+        agent="",
+        server=named.shared,
+    )
 
 
 def _agent_named(uid: str) -> AgentNamed:
@@ -1041,13 +1071,26 @@ def _agent_named(uid: str) -> AgentNamed:
             file=sys.stderr,
         )
         raise typer.Exit(1)
-    from agent_runtimes.commands.sessions import deployed_not_running
+    from agent_runtimes.commands.sessions import (
+        SessionsRefused,
+        deployed_not_running,
+        shared_agent_base,
+    )
 
     deployed = deployed_not_running(token, wanted)
     if deployed:
         # Deployed, and no runtime runs it: said with the command that starts it.
         print(f"{GREEN_DARK}[ERROR]{RESET} {deployed}", file=sys.stderr)
         raise typer.Exit(1)
+    if token:
+        # Somebody else's, shared with the caller: reached where its owner runs it.
+        try:
+            shared = shared_agent_base(token, wanted)
+        except SessionsRefused as refused:
+            print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+            raise typer.Exit(1) from None
+        if shared:
+            return AgentNamed(agent_uid=wanted, shared=shared)
     print(
         f"{GREEN_DARK}[ERROR]{RESET} There is no agent {wanted} on this machine"
         + (
@@ -2130,6 +2173,12 @@ def main_callback(
     if go_on == "connect" and resume is not None and ":" not in resume:
         # An agent's ULID alone: a new session on it, where it runs.
         named_agent = _agent_named(resume)
+        if named_agent.shared:
+            # An agent shared with the caller: a session of theirs is opened on
+            # it where its owner runs it, and joined as `agent sessions join`
+            # joins it (each --prompt posted in turn; in a terminal, asked for).
+            _join_shared_agent(named_agent, prompts or [])
+            raise typer.Exit(0)
         resume, agent_resumed = None, named_agent.agent_uid
         if named_agent.runtime:
             runtime, cloud, local = named_agent.runtime, True, False
