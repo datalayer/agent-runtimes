@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
@@ -232,13 +233,10 @@ def test_an_action_applies_or_says_why_not(files: Path) -> None:
         assert why_not(action, paused_here) == ""
     assert "pause it there first (/pause)" in why_not("delete", open_here)
     assert "forked where it runs" in why_not("fork", deployed)
-    # A session on Datalayer is deleted signed in, and acted on while a runtime
-    # runs it; one of a deployment starts over at its address.
-    assert (
-        why_not("delete", cloud) == ""
-        if cloud.state == "open"
-        else "no runtime running it" in why_not("delete", cloud)
-    )
+    # A session on Datalayer is deleted signed in, open or paused with no
+    # runtime running it; one of a deployment starts over at its address.
+    for state in ("open", "paused"):
+        assert why_not("delete", replace(cloud, state=state)) == ""
     assert "deleted signed in" in why_not("delete", cloud, signed_in=False)
     assert "opened at its address" in why_not("start_over", deployed)
     assert why_not("start_over", cloud) == ""
@@ -590,30 +588,20 @@ def test_a_session_is_deleted_where_it_is_kept(
     from agent_runtimes.commands import sessions as command
 
     monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
-    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
+    monkeypatch.setattr(cloud_sessions, "_ai_agents_url", lambda: "http://ai.test")
     address = _kept(files, "here-1")
     asked: List[Any] = []
 
-    def runtimes(request: httpx.Request) -> httpx.Response:
+    def ai_agents(request: httpx.Request) -> httpx.Response:
         asked.append(
             (request.method, request.url.path, request.headers["authorization"])
         )
-        session_uid = request.url.path.rsplit("/", 1)[-1]
-        if session_uid == uid("somebody-elses"):
-            return httpx.Response(404, json={"detail": "No such session."})
-        return httpx.Response(
-            200,
-            json={
-                "session": {
-                    "session_uid": session_uid,
-                    "agent_uid": uid("the-cloud-agent"),
-                    "state": "paused",
-                    "mode": "team",
-                }
-            },
-        )
+        said = request.url.path.rsplit("/", 1)[-1]
+        if said.endswith(uid("somebody-elses")):
+            return httpx.Response(404, json={"detail": f"You have no session {said}."})
+        return httpx.Response(200, json={"success": True, "address": said})
 
-    cloud_sessions.use_operator_transport(httpx.MockTransport(runtimes))
+    cloud_sessions.use_operator_transport(httpx.MockTransport(ai_agents))
     try:
         # This machine's: in its agent's files, nothing asked of Datalayer.
         said = command.delete_session(address, "the-token")
@@ -630,14 +618,19 @@ def test_a_session_is_deleted_where_it_is_kept(
         elsewhere = f"{uid('the-cloud-agent')}:{uid('cloud-1')}"
         with pytest.raises(command.SessionsRefused, match="datalayer sign in"):
             command.delete_session(elsewhere, "")
-        # On Datalayer: asked of the Operator, as the person; a paused one is
-        # acted on from its page, or resumed first.
-        with pytest.raises(command.SessionsRefused, match="is paused on Datalayer"):
-            command.delete_session(elsewhere, "the-token")
+        assert asked == []
+        # On Datalayer: one request, as the person, whether or not a runtime
+        # holds it.
+        said = command.delete_session(elsewhere, "the-token")
+        assert said == f"Deleted {elsewhere}: nothing of it is kept."
         assert asked == [
-            ("GET", f"/api/runtimes/v1/sessions/{uid('cloud-1')}", "Bearer the-token")
+            (
+                "DELETE",
+                f"/api/ai-agents/v1/agents/sessions/{elsewhere}",
+                "Bearer the-token",
+            )
         ]
-        with pytest.raises(command.SessionsRefused, match="No session .* of yours"):
+        with pytest.raises(command.SessionsRefused, match="You have no session"):
             command.delete_session(
                 f"{uid('the-cloud-agent')}:{uid('somebody-elses')}", "the-token"
             )

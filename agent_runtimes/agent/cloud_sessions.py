@@ -298,6 +298,41 @@ async def rename_ended_session(token: str, address: str, name: str) -> Dict[str,
     return dict(response.json() or {})
 
 
+async def delete_session(token: str, address: str) -> Dict[str, Any]:
+    """Delete one of the person's sessions for good, by its address, whether
+    or not a runtime holds it (``DELETE …/sessions/{address}``): ai-agents has
+    the Operator end it, on its runtime when one holds it, and deletes what
+    the platform keeps of it. One request; no runtime is started. Answers
+    ``{uid, address, ended, conversation_deleted}``.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        The sentence of ai-agents (no such session of theirs, its runtime
+        being paused or resumed), or no answer.
+    """
+    import httpx
+
+    if not token:
+        raise CloudSessionsRefused(
+            "A session on Datalayer is deleted with your token: sign in with `datalayer sign in`."
+        )
+    url = f"{_ai_agents_url()}{KEPT_PATH}/{address.upper()}"
+    try:
+        async with httpx.AsyncClient(timeout=30.0, transport=_TRANSPORT) as client:
+            response = await client.delete(
+                url, headers={"Authorization": f"Bearer {token}"}
+            )
+    except httpx.HTTPError as error:
+        raise CloudSessionsRefused(
+            f"Session {address} could not be deleted at {url}: {type(error).__name__}. "
+            "`agent sessions ls --cloud` says whether it is still there."
+        ) from None
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(_detail_of(response))
+    return dict(response.json() or {})
+
+
 async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
     """The sessions other people shared with the caller, as ai-agents lists
     them (``?shared=only``): the open and paused ones, then the ended ones
@@ -511,6 +546,7 @@ __all__ = [
     "LIVE_STATES",
     "SESSIONS_PATH",
     "as_listed",
+    "delete_session",
     "ended_sessions",
     "everyones_sessions",
     "kept_conversation",
