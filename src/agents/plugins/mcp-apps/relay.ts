@@ -174,15 +174,31 @@ export function pageOf(uri: string, read: ReadResourceResult): McpAppPage {
 }
 
 /**
- * Pages already read, by runtime, agent, server and address: an app drawn by
- * several calls of its tool, or drawn again when a conversation is reloaded,
- * is fetched once. A page that could not be read is asked again.
+ * Pages already read, by runtime, agent, session, person (their token),
+ * server and address: an app drawn by several calls of its tool, or drawn
+ * again when a conversation is reloaded, is fetched once. Another person or
+ * another session reads its own: a page is given only to who the runtime
+ * answered it to. A page that could not be read is asked again.
  */
-const pages = new Map<string, Promise<McpAppPage>>();
+const pagesByCaller = new Map<string, Map<string, Promise<McpAppPage>>>();
 
-/** Forget the pages read: for tests, and a host that signs somebody else in. */
+/**
+ * The pages one caller read. A caller is its token, which is the map's key
+ * and is in no string made here: the key of a page names no secret.
+ */
+function pagesOf(token: string | undefined): Map<string, Promise<McpAppPage>> {
+  const caller = token ?? '';
+  let pages = pagesByCaller.get(caller);
+  if (!pages) {
+    pages = new Map();
+    pagesByCaller.set(caller, pages);
+  }
+  return pages;
+}
+
+/** Forget the pages read: when the person signs out or another signs in, and for tests. */
 export function forgetAppPages(): void {
-  pages.clear();
+  pagesByCaller.clear();
 }
 
 /**
@@ -198,14 +214,9 @@ export function relayOf(
   const readResource = (
     uri: string,
     signal?: AbortSignal,
+    of: McpAppsRuntimeSource = runtime,
   ): Promise<ReadResourceResult> =>
-    ask<ReadResourceResult>(
-      runtime,
-      serverId,
-      'resources/read',
-      { uri },
-      signal,
-    );
+    ask<ReadResourceResult>(of, serverId, 'resources/read', { uri }, signal);
   return {
     serverId,
     callTool: (name, args, signal) =>
@@ -216,19 +227,30 @@ export function relayOf(
         { name, arguments: args ?? {} },
         signal,
       ),
-    readResource,
+    readResource: (uri, signal) => readResource(uri, signal),
     readPage: async uri => {
       if (!uri.startsWith(UI_SCHEME)) {
         throw new Error(
           `${uri} is not an MCP App's page: it is no ui:// address.`,
         );
       }
-      const { serverUrl, agentId } =
+      const resolved =
         typeof runtime === 'function' ? await runtime() : runtime;
-      const key = [serverUrl, agentId, serverId, uri].join('\n');
+      const key = [
+        resolved.serverUrl,
+        resolved.agentId,
+        resolved.session?.agentUid ?? '',
+        resolved.session?.sessionUid ?? '',
+        serverId,
+        uri,
+      ].join('\n');
+      const pages = pagesOf(resolved.token);
       let page = pages.get(key);
       if (!page) {
-        page = readResource(uri).then(read => pageOf(uri, read));
+        // Asked of the runtime the key was made from, and no other.
+        page = readResource(uri, undefined, resolved).then(read =>
+          pageOf(uri, read),
+        );
         pages.set(key, page);
         page.catch(() => {
           if (pages.get(key) === page) {

@@ -71,3 +71,40 @@ export function mcpAppsSandboxUrl(): string {
 export function mcpAppsSandboxConfigured(): boolean {
   return Boolean(configured);
 }
+
+/** How long a frame waits for its sandbox proxy, then for its app, before the tool's result is drawn instead. */
+export const SANDBOX_READY_TIMEOUT_MS = 10_000;
+export const APP_INITIALIZED_TIMEOUT_MS = 10_000;
+
+/** What is said under the tool's result when the sandbox did not answer in time. */
+export const SANDBOX_NOT_READY =
+  'The app could not be shown: the sandbox it is drawn in did not answer.';
+
+/** What is said under the tool's result when the app did not start in time. */
+export const APP_NOT_STARTED =
+  'The app could not be shown: it did not start in its frame.';
+
+/**
+ * `waited`, or a refusal that says `why` when it has not come in `ms`: a
+ * sandbox that is not served, or an app whose script never starts, leaves the
+ * tool's result drawn instead of an empty frame.
+ */
+export function within<T>(
+  waited: Promise<T>,
+  ms: number,
+  why: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(why)), ms);
+    waited.then(
+      value => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      error => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}

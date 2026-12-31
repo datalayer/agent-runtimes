@@ -44,10 +44,11 @@ import {
   AgentSlots,
   type AgentWorkspaceContext,
 } from '../../core';
-import { readAgentUid } from '../../runtimeAgent';
+import { NO_SUCH_AGENT, readRuntimeAgents } from '../../runtimeAgent';
 import { McpAppFrame } from './lazy';
 import type { McpAppData } from './McpAppFrame';
 import {
+  forgetAppPages,
   openInNewTab,
   relayOf,
   type McpAppRelay,
@@ -97,8 +98,10 @@ export type McpAppsWorkspace = {
  * The runtime of a workspace, found when an app is first drawn.
  *
  * An agent that keeps sessions has a ULID, and its thread is its session:
- * what an app asks is decided there. An agent without one is the runtime's
- * own, asked by its name.
+ * what an app asks is decided there. An agent the runtime lists without one
+ * keeps no sessions: it is the runtime's own, asked by its name. A runtime
+ * that could not be asked, or does not list the agent yet, is no answer:
+ * the app is told so, and the runtime is asked again for the next one.
  */
 export function runtimeSourceOf(
   workspace: McpAppsWorkspace,
@@ -114,17 +117,29 @@ export function runtimeSourceOf(
   return () => {
     if (!found) {
       const { sessionUid } = workspace;
-      found = !sessionUid
+      const asked: Promise<McpAppsRuntime> = !sessionUid
         ? Promise.resolve(base)
-        : readAgentUid({
+        : readRuntimeAgents({
             baseUrl: workspace.serverUrl,
-            agentId: workspace.agentId,
             token: workspace.token,
             fetcher,
-          }).then(
-            agentUid => ({ ...base, session: { agentUid, sessionUid } }),
-            () => base,
-          );
+          }).then(entries => {
+            const entry = entries.find(each => each.id === workspace.agentId);
+            if (!entry) {
+              throw new Error(NO_SUCH_AGENT(workspace.agentId));
+            }
+            return entry.agentUid
+              ? { ...base, session: { agentUid: entry.agentUid, sessionUid } }
+              : base;
+          });
+      found = asked;
+      // Not kept: the session's routes are never given up for the runtime's
+      // own because it could not be asked once.
+      asked.catch(() => {
+        if (found === asked) {
+          found = undefined;
+        }
+      });
     }
     return found;
   };
@@ -217,6 +232,8 @@ export function createMcpAppsPlugin(
         }
       };
     }, [workspaceSend]);
+    // A sign-out, or another person signing in: what the one before read is forgotten.
+    useEffect(() => () => forgetAppPages(), [token]);
     useEffect(() => {
       if (options.runtime || !serverUrl || !agentId) {
         return;
@@ -262,8 +279,12 @@ export function createMcpAppsPlugin(
   }
 
   const plugin = definePlugin({
+    // The plugin of a reactor by its own name; one a host adds beside it,
+    // for a chat of its own, by a name of its own.
     name:
-      counter === 1 ? MCP_APPS_PLUGIN_NAME : `${MCP_APPS_PLUGIN_NAME}-${id}`,
+      options.runtime || options.say
+        ? `${MCP_APPS_PLUGIN_NAME}-${id}`
+        : MCP_APPS_PLUGIN_NAME,
     displayName: 'MCP Apps',
     description:
       'The interactive apps an MCP server ships with its tools, drawn in the conversation in a sandboxed frame.',
@@ -295,7 +316,11 @@ export function createMcpAppsPlugin(
   >;
 }
 
-/** The instance the preset mounts. */
+/**
+ * An instance, for a page with one workspace. The preset makes one per
+ * workspace (`createMcpAppsPlugin()`): an instance holds its workspace's
+ * runtime, session and `send`, which two chats on a page must not share.
+ */
 export const McpAppsPlugin = createMcpAppsPlugin();
 
 export {

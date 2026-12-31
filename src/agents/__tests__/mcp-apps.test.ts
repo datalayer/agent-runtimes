@@ -189,6 +189,50 @@ describe('the relay', () => {
     ]);
   });
 
+  it('reads a page for each person and each session: none is given what another read', async () => {
+    const answered = (asked: { token?: string; url: string }) =>
+      Response.json({
+        contents: [
+          {
+            uri: PAGE,
+            mimeType: APP_MIME_TYPE,
+            text: `<html>${asked.token} ${asked.url}</html>`,
+          },
+        ],
+      });
+    const session = (sessionUid: string) => ({
+      agentUid: '01JZ8M3Q4R5S6T7V8W9X0Y1Z2A',
+      sessionUid,
+    });
+    const first = '01JZ8M3Q4R5S6T7V8W9X0Y1Z2B';
+    const second = '01JZ8M3Q4R5S6T7V8W9X0Y1Z2C';
+    const ada = runtime({ token: 'ada', session: session(first) }, answered);
+    const bob = runtime({ token: 'bob', session: session(first) }, answered);
+    const adaElsewhere = runtime(
+      { token: 'ada', session: session(second) },
+      answered,
+    );
+    const hers = await relayOf(ada.runtime, 'clock').readPage(PAGE);
+    const his = await relayOf(bob.runtime, 'clock').readPage(PAGE);
+    const elsewhere = await relayOf(adaElsewhere.runtime, 'clock').readPage(
+      PAGE,
+    );
+    // Each asked its own runtime, with its own token, in its own session.
+    expect(hers.html).toContain('Bearer ada');
+    expect(his.html).toContain('Bearer bob');
+    expect(elsewhere.html).toContain(`/sessions/${second}/`);
+    expect(ada.asked).toHaveLength(1);
+    expect(bob.asked).toHaveLength(1);
+    expect(adaElsewhere.asked).toHaveLength(1);
+    // Read again by the same person in the same session: the page already read.
+    expect(await relayOf(ada.runtime, 'clock').readPage(PAGE)).toBe(hers);
+    expect(ada.asked).toHaveLength(1);
+    // Forgotten at a sign-out: asked again.
+    forgetAppPages();
+    await relayOf(ada.runtime, 'clock').readPage(PAGE);
+    expect(ada.asked).toHaveLength(2);
+  });
+
   it('asks again for a page that could not be read, and says the refusal', async () => {
     let refuse = true;
     const { runtime: source, asked } = runtime({}, () =>
@@ -474,5 +518,63 @@ describe('the display', () => {
       undefined,
     );
     expect(calls).toHaveLength(1);
+  });
+
+  it('asks the runtime again after it could not be asked, and never gives up the session for that', async () => {
+    const answers: (() => Response)[] = [
+      () => new Response('', { status: 503 }),
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+      () => Response.json({ agents: [] }),
+      () =>
+        Response.json({
+          agents: [{ id: 'desk', agent_uid: '01JZ8M3Q4R5S6T7V8W9X0Y1Z2A' }],
+        }),
+    ];
+    let calls = 0;
+    const fetcher = (async () => answers[calls++]()) as typeof fetch;
+    const source = runtimeSourceOf(
+      {
+        serverUrl: 'https://runtime.example',
+        agentId: 'desk',
+        sessionUid: '01JZ8M3Q4R5S6T7V8W9X0Y1Z2B',
+        token: 't',
+      },
+      fetcher,
+    ) as () => Promise<McpAppsRuntime>;
+    // An answer that is none, a network that is away, an agent not listed
+    // yet: each is said, and none is read as an agent without sessions.
+    await expect(source()).rejects.toThrow('did not list its agents (503)');
+    await expect(source()).rejects.toThrow('Failed to fetch');
+    await expect(source()).rejects.toThrow('lists no agent desk');
+    const found = await source();
+    expect(found.session).toEqual({
+      agentUid: '01JZ8M3Q4R5S6T7V8W9X0Y1Z2A',
+      sessionUid: '01JZ8M3Q4R5S6T7V8W9X0Y1Z2B',
+    });
+    // Found: kept, and the runtime is asked no more.
+    expect(await source()).toBe(found);
+    expect(calls).toBe(4);
+  });
+
+  it('asks the runtime’s own routes for an agent listed without a ULID: it keeps no sessions', async () => {
+    let calls = 0;
+    const fetcher = (async () => {
+      calls += 1;
+      return Response.json({ agents: [{ id: 'desk' }] });
+    }) as typeof fetch;
+    const source = runtimeSourceOf(
+      {
+        serverUrl: 'https://runtime.example',
+        agentId: 'desk',
+        sessionUid: 'thread-1',
+        token: 't',
+      },
+      fetcher,
+    ) as () => Promise<McpAppsRuntime>;
+    expect((await source()).session).toBeUndefined();
+    expect((await source()).session).toBeUndefined();
+    expect(calls).toBe(1);
   });
 });

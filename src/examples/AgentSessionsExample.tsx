@@ -206,10 +206,10 @@ const AgentSessionsExample: React.FC = () => {
               currentUid={sessions.current}
               busy={sessions.loading}
               error={sessions.error}
-              onNew={() => void sessions.open()}
+              onNew={mode => void sessions.open('', mode)}
               onSwitch={sessions.switchTo}
               onRename={(uid, title) => void sessions.rename(uid, title)}
-              onFork={uid => void sessions.fork(uid)}
+              onFork={(uid, mode) => void sessions.fork(uid, undefined, mode)}
               onDelete={uid =>
                 void sessions.remove(uid).then(exported => {
                   if (exported) {

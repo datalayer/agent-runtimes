@@ -33,7 +33,14 @@ import {
   type AppHostActions,
 } from './bridge';
 import type { McpAppPage, McpAppRelay } from './relay';
-import { mcpAppsSandboxUrl } from './sandbox';
+import {
+  APP_INITIALIZED_TIMEOUT_MS,
+  APP_NOT_STARTED,
+  mcpAppsSandboxUrl,
+  SANDBOX_NOT_READY,
+  SANDBOX_READY_TIMEOUT_MS,
+  within,
+} from './sandbox';
 
 /** What the frame's sandbox attribute allows the proxy: the specification's. */
 export const SANDBOX_ATTRIBUTE = 'allow-scripts allow-same-origin allow-forms';
@@ -142,7 +149,7 @@ export function McpAppFrame({
         window.addEventListener('message', onReady);
       });
       iframe.src = sandboxSrcOf(sandboxUrl, page);
-      await ready;
+      await within(ready, SANDBOX_READY_TIMEOUT_MS, SANDBOX_NOT_READY);
       if (!current || !iframe.contentWindow) {
         return;
       }
@@ -160,32 +167,39 @@ export function McpAppFrame({
         csp: page.csp,
         permissions: page.permissions,
       });
-      await initialized;
+      await within(initialized, APP_INITIALIZED_TIMEOUT_MS, APP_NOT_STARTED);
       if (!current) {
         return;
       }
       await bridge.sendToolInput({ arguments: app.toolInput });
       await bridge.sendToolResult(toolResultOf(app.result));
     };
-    draw().catch((error: unknown) => {
-      if (current) {
-        console.error(`The MCP App ${app.resourceUri} was not drawn:`, error);
-        setFailed(error instanceof Error ? error.message : String(error));
-      }
-    });
-    return () => {
-      current = false;
+    /** Nothing of the frame is left listening: its proxy's listener, its bridge. */
+    const release = (): void => {
       if (onReady) {
         window.removeEventListener('message', onReady);
+        onReady = undefined;
       }
       bridgeRef.current = undefined;
       // The app is told its frame goes, and not waited for.
       if (connected) {
+        connected = false;
         bridge
           .teardownResource({}, { timeout: 500 })
           .catch(() => undefined)
           .finally(() => void bridge.close().catch(() => undefined));
       }
+    };
+    draw().catch((error: unknown) => {
+      if (current) {
+        console.error(`The MCP App ${app.resourceUri} was not drawn:`, error);
+        release();
+        setFailed(error instanceof Error ? error.message : String(error));
+      }
+    });
+    return () => {
+      current = false;
+      release();
     };
     // One frame for one call's app: its result does not change once drawn.
   }, [relay, app.resourceUri, app.toolName]);
