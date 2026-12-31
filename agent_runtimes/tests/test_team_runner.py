@@ -462,7 +462,7 @@ def _drive(server: Server, agent: Agent, tmp_path: Path) -> Runner:
     import time
 
     runner = Runner(server, ADDRESS, ATTACHED, mode=server.mode, clock=time.time)
-    mentions_host.serve(Redacting())  # type: ignore[arg-type]
+    mentions_host.serve(Redacting())
     try:
         with pytest.raises(AttachRefused, match="revoked"):
             asyncio.run(

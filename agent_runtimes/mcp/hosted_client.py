@@ -216,7 +216,7 @@ def _signing(auth: Any) -> Any:
     if isinstance(auth, httpx2.Auth):
         return auth
 
-    class _Signing(httpx2.Auth):  # type: ignore[misc]
+    class _Signing(httpx2.Auth):
         def sync_auth_flow(self, request: Any) -> Any:
             raise RuntimeError("A machine signs in on an async client.")
 
@@ -606,8 +606,12 @@ async def connect(
 
         opened = False
         try:
-            http_client = create_mcp_http_client(
-                headers=request_headers, auth=_signing(auth)
+            http_client = (
+                create_mcp_http_client(headers=request_headers)
+                if auth is None
+                else create_mcp_http_client(
+                    headers=request_headers, auth=_signing(auth)
+                )
             )
             http_client.event_hooks = {"response": [note]}
             async with http_client:

@@ -1186,7 +1186,7 @@ def runner_of(grant: Any, key: Any, mode: str) -> Any:
 
     # The loop quotes what it reads with every credential withheld, and asks
     # the host of its process for that: this process holds no session.
-    mentions_host.serve(_Redacting())  # type: ignore[arg-type]
+    mentions_host.serve(_Redacting())
     agent_uid = str(grant.agent.get("uid") or "")
     sign_in = RunnerSignIn(
         agent_uid=agent_uid,

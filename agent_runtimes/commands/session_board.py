@@ -66,7 +66,7 @@ class _ListByDefault(TyperGroup):
 app = typer.Typer(
     name="board",
     cls=_ListByDefault,
-    help="A session's board of work items: list them, `add` one, `assign`, `release` or `cancel` one.",
+    help="A session's board of work items: list, `add`, `assign`, `release` or `cancel` one.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
