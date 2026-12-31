@@ -35,9 +35,9 @@ export function mentionablePath(agentUid: string, sessionUid: string): string {
 }
 
 /**
- * The kind of a caller that is an attached agent: a person's own agent
- * (Claude Code, Codex, Copilot), an Agent of theirs run on their machine,
- * invited into a session as a collaborator is.
+ * The kind of a caller that is an attached agent: a person's own native
+ * agent (Claude Code, Codex, VS Code Copilot), an Agent of theirs run on
+ * their machine, invited into a session as a collaborator is.
  */
 export const ATTACHED = 'attached';
 
@@ -122,18 +122,27 @@ export interface AgentAuthor {
   sponsor?: Sponsor;
 }
 
-/** An agent a poster may mention in a session. */
+/** An agent a poster may mention in a session: a member they may message. */
 export interface Mentionable {
   agent_uid: string;
   name: string;
   /** What is typed: `@researcher`. */
   mention: string;
+  /** The agent's emoji, `''` for none. */
   emoji: string;
   runs_as: RunsAs;
   /** True when it runs as the session agent's account: it may read the session's recent messages. */
   same_account: boolean;
-  /** How the mention reaches it; absent, `runtime`. */
-  reach?: Reach;
+  /** How the mention reaches it. */
+  reach: Reach;
+  /** Whether it is in the session now: one that is away is not run. */
+  present: boolean;
+  /** Its own session a message to it runs in, `<AGENT>:<SESSION>`; `''` for none yet. */
+  session: string;
+  /** What it said it is doing, when it said so. */
+  status?: string;
+  /** For an attached agent: what it is. */
+  client?: AttachedClient;
 }
 
 /** A mention handed to an attached agent (the `meta` op `team_mention`). */
@@ -189,9 +198,13 @@ export type AgentWorkingOp =
 
 // ─── Invites, as a page makes them ─────────────────────────────────────────
 
-/** What an invite is made for, in the order a person picks them: the native agents, then another. */
+/**
+ * What an invite is made for, in the order a person picks them: the native
+ * agents, another MCP client, then a local agent the runner runs from an
+ * agentspec, as a Datalayer agent or through AgentCore's contract.
+ */
 export const INVITE_CLIENTS: readonly {
-  client: Exclude<AttachedClient, 'datalayer' | 'agentcore'>;
+  client: AttachedClient;
   label: string;
 }[] = [
   { client: 'claude-code', label: 'Claude Code' },
@@ -200,123 +213,124 @@ export const INVITE_CLIENTS: readonly {
   { client: 'opencode', label: 'OpenCode' },
   { client: 'cursor', label: 'Cursor' },
   { client: 'other', label: 'Other' },
+  { client: 'datalayer', label: 'Local Datalayer agent' },
+  { client: 'agentcore', label: 'Local AgentCore agent' },
+];
+
+/** The native agents, which have a name of their own. */
+const NATIVE_CLIENTS: readonly string[] = [
+  'claude-code',
+  'codex',
+  'copilot',
+  'opencode',
+  'cursor',
 ];
 
 /** What an attached agent is called: `Claude Code`; `Agent` for another. */
 export function attachedClientSaid(client: string): string {
   return (
-    INVITE_CLIENTS.find(one => one.client === client && one.client !== 'other')
-      ?.label ?? 'Agent'
+    INVITE_CLIENTS.find(
+      one => one.client === client && NATIVE_CLIENTS.includes(client),
+    )?.label ?? 'Agent'
   );
 }
 
-/** The name an agent's config gives the session's MCP server. */
-export const ATTACHED_SERVER_NAME = 'datalayer-session';
+/** The name the Datalayer MCP server's team tools are added to an agent under. */
+export const TEAMS_SERVER_NAME = 'datalayer-teams';
 
-/** VS Code's own command that attaches Copilot to a session. */
-export const VSCODE_ATTACH_COMMAND = 'Datalayer: Attach Copilot to a Session';
+/** The hosted Datalayer MCP server's team tools, as a remote MCP server (Streamable HTTP). */
+export const TEAMS_MCP_URL = 'https://mcp.datalayer.run/mcp?only=teams';
 
-/** One config to paste into an agent: its title, its text. */
+/** The native agents the runner starts (`agent sessions attach --drive`). */
+export const RUNNER_CLIENTS: readonly string[] = ['codex', 'claude-code'];
+
+/** The clients the runner runs itself, from an agentspec: no MCP server is added to them. */
+export const LOCAL_CLIENTS: readonly string[] = ['datalayer', 'agentcore'];
+
+/** One setup to paste: its title, its text. */
 export interface InviteConfig {
   title: string;
   text: string;
 }
 
 /**
- * The paste-ready configs that start the bridge in an agent, the
- * invited client's first: the Claude Code command and its channel start, the
- * Codex `config.toml` block, the VS Code `mcp.json` entry, the OpenCode
- * `opencode.json` entry (a local server under `mcp.servers`, its command and
- * arguments in one list) and the Cursor `mcp.json` entry (under
- * `mcpServers`). The twin of
- * `agent_teams.mentions.invites.client_configs`, word for word
- * (`team-invite-configs.json` holds both to it). They hold the session's
- * address and nothing secret: the agent joins with a key made on its
- * machine, once its sponsor approved it.
+ * How an invited agent connects to the Datalayer MCP server by itself: the
+ * address of the server's team tools, added to it as a remote MCP server
+ * (the Claude Code command, the Codex `config.toml` block, the VS Code,
+ * OpenCode and Cursor entries; the address alone for another MCP client).
+ * The agent signs in there in its person's browser. The text holds that
+ * address and nothing else: no session, no key, no token. The twin of
+ * `agent_runtimes.commands.session_attach.direct_configs`, word for word
+ * (`team-invite-configs.json` holds both to it).
  */
-export function inviteConfigs(
-  address: string,
+export function inviteConfig(
   client: string,
+  url: string = TEAMS_MCP_URL,
+): InviteConfig {
+  const name = TEAMS_SERVER_NAME;
+  switch (client) {
+    case 'claude-code':
+      return {
+        title: 'Claude Code',
+        text: `claude mcp add --scope user --transport http ${name} ${url}`,
+      };
+    case 'codex':
+      return {
+        title: 'Codex (~/.codex/config.toml)',
+        text: `[mcp_servers.${name.replace(/-/g, '_')}]\nurl = "${url}"`,
+      };
+    case 'copilot':
+      return {
+        title: 'VS Code (.vscode/mcp.json)',
+        text: JSON.stringify(
+          { servers: { [name]: { type: 'http', url } } },
+          null,
+          2,
+        ),
+      };
+    case 'opencode':
+      return {
+        title: 'OpenCode (opencode.json)',
+        text: JSON.stringify(
+          { mcp: { [name]: { type: 'remote', url } } },
+          null,
+          2,
+        ),
+      };
+    case 'cursor':
+      return {
+        title: 'Cursor (mcp.json)',
+        text: JSON.stringify({ mcpServers: { [name]: { url } } }, null, 2),
+      };
+    default:
+      return {
+        title: 'Any MCP client (a remote MCP server, Streamable HTTP)',
+        text: url,
+      };
+  }
+}
+
+/**
+ * The runner's command for an invite, run on its sponsor's machine: it
+ * answers in the agent's place with nobody at the keyboard, with a key made
+ * on that machine once its sponsor approved it. For a native agent the
+ * runner starts, and for a local agent, which it runs from an agentspec;
+ * `''` for an agent the runner does not start.
+ */
+export function runnerCommand(
+  invite: { session: string; client: string },
   program = 'agent',
-): InviteConfig[] {
-  const argsOf = (who: string): string[] => [
-    'sessions',
-    'attach',
-    address.toUpperCase(),
-    '--client',
-    who,
-  ];
-  const claude =
-    `claude mcp add --scope user --transport stdio ${ATTACHED_SERVER_NAME} -- ` +
-    `${program} ${argsOf('claude-code').join(' ')}\n` +
-    '# Mentions pushed into the open session (Claude Code channels, research preview):\n' +
-    `claude --dangerously-load-development-channels server:${ATTACHED_SERVER_NAME}`;
-  // Python's `json.dumps` of a list: `", "` between the items.
-  const codex =
-    `# ~/.codex/config.toml\n[mcp_servers.${ATTACHED_SERVER_NAME.replace(/-/g, '_')}]\n` +
-    `command = ${JSON.stringify(program)}\nargs = [${argsOf('codex')
-      .map(one => JSON.stringify(one))
-      .join(', ')}]\n` +
-    'tool_timeout_sec = 120';
-  const vscode = JSON.stringify(
-    {
-      servers: {
-        [ATTACHED_SERVER_NAME]: {
-          type: 'stdio',
-          command: program,
-          args: argsOf('copilot'),
-        },
-      },
-    },
-    null,
-    2,
-  );
-  const opencode = JSON.stringify(
-    {
-      $schema: 'https://opencode.ai/config.json',
-      mcp: {
-        servers: {
-          [ATTACHED_SERVER_NAME]: {
-            type: 'local',
-            command: [program, ...argsOf('opencode')],
-          },
-        },
-      },
-    },
-    null,
-    2,
-  );
-  const cursor = JSON.stringify(
-    {
-      mcpServers: {
-        [ATTACHED_SERVER_NAME]: {
-          type: 'stdio',
-          command: program,
-          args: argsOf('cursor'),
-        },
-      },
-    },
-    null,
-    2,
-  );
-  const configs: InviteConfig[] = [
-    { title: 'Claude Code', text: claude },
-    { title: 'Codex (config.toml)', text: codex },
-    { title: 'VS Code (.vscode/mcp.json)', text: vscode },
-    { title: 'OpenCode (opencode.json)', text: opencode },
-    { title: 'Cursor (~/.cursor/mcp.json)', text: cursor },
-  ];
-  const first: Record<string, string> = {
-    codex: 'Codex (config.toml)',
-    copilot: 'VS Code (.vscode/mcp.json)',
-    opencode: 'OpenCode (opencode.json)',
-    cursor: 'Cursor (~/.cursor/mcp.json)',
-  };
-  const lead = first[client] ?? 'Claude Code';
-  return [
-    ...configs.filter(one => one.title === lead),
-    ...configs.filter(one => one.title !== lead),
-  ];
+): string {
+  const attach = `${program} sessions attach ${invite.session.toUpperCase()} --drive`;
+  if (RUNNER_CLIENTS.includes(invite.client)) {
+    return `${attach} ${invite.client}`;
+  }
+  if (LOCAL_CLIENTS.includes(invite.client)) {
+    return `${attach} agent --spec <agentspec>${
+      invite.client === 'agentcore' ? ' --target agentcore' : ''
+    }`;
+  }
+  return '';
 }
 
 /** The route of a session's invites, under ai-agents' agents prefix. */

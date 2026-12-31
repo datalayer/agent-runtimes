@@ -4,9 +4,10 @@
  */
 
 /**
- * A session's *Add an agent*: the invites read once, an invite made
- * shows its code once with the client's setup first, a revoke closes the
- * agent's connection on the runtime.
+ * A session's *Add an agent*: the invites read once, an invite made shows
+ * what the CLI prints (the Datalayer MCP server to add to the agent, the
+ * session's address, the runner's command), a revoke closes the agent's
+ * connection on the runtime.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,11 +26,12 @@ import {
   SessionInvites,
   inviteIsHere,
   type SessionInviteWays,
-  setupsOf,
+  setupOf,
 } from '../SessionInvites';
 import type { PresentPerson } from '../../../portable/sessionPresence';
 import {
   INVITE_HOURS,
+  TEAMS_MCP_URL,
   type SessionInvite,
 } from '../../../portable/teamMentions';
 
@@ -101,7 +103,7 @@ describe('SessionInvites', () => {
     expect(ways.list).not.toHaveBeenCalled();
   });
 
-  it('makes an invite for a writer and shows the client’s setup first, then how its machine is approved: no code', async () => {
+  it('makes an invite for a writer and shows the MCP server to add to its agent, the session’s address and the runner’s command: no code', async () => {
     const ways = waysOf([]);
     themed(
       <SessionInvites
@@ -125,23 +127,30 @@ describe('SessionInvites', () => {
       sponsorUid: 'bob',
       hours: INVITE_HOURS,
     });
-    expect(
-      document.querySelector('[data-session-invite-approve-value]')
-        ?.textContent,
-    ).toBe('agent sessions setup A:S --client codex');
     const config = document.querySelector('[data-session-invite-config]');
     expect(config?.getAttribute('data-session-invite-config')).toBe(
-      'Codex (config.toml)',
+      'Codex (~/.codex/config.toml)',
     );
-    expect(config?.textContent).toContain(
-      '"attach", "A:S", "--client", "codex"',
+    expect(config?.textContent).toBe(
+      `[mcp_servers.datalayer_teams]\nurl = "${TEAMS_MCP_URL}"`,
     );
+    // The server's address and nothing else: the session is told to the agent.
+    expect(config?.textContent).not.toContain('A:S');
+    expect(
+      document.querySelector('[data-session-invite-address]')?.textContent,
+    ).toBe('A:S');
+    expect(
+      document.querySelector('[data-session-invite-runner]')?.textContent,
+    ).toBe('agent sessions attach A:S --drive codex');
+    const card = document.querySelector('[data-session-invite-made]');
+    expect(card?.textContent).toContain(SESSION_INVITE_WORDS.addressHint);
+    expect(card?.textContent).not.toMatch(/sessions setup|--client|stdio/);
     expect(document.querySelector('[data-session-invite="I9"]')).not.toBeNull();
     fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.done));
     expect(document.querySelector('[data-session-invite-made]')).toBeNull();
   });
 
-  it('offers the native agents, then another, each invited as itself', async () => {
+  it('offers the native agents, another, then a local agent, each invited as itself', async () => {
     const ways = waysOf([]);
     themed(<SessionInvites mode="team" ways={ways} />);
     await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
@@ -155,6 +164,8 @@ describe('SessionInvites', () => {
       'opencode',
       'cursor',
       'other',
+      'datalayer',
+      'agentcore',
     ]);
     expect(offered.map(one => one.textContent)).toEqual([
       expect.stringContaining('Claude Code'),
@@ -163,6 +174,8 @@ describe('SessionInvites', () => {
       expect.stringContaining('OpenCode'),
       expect.stringContaining('Cursor'),
       expect.stringContaining('Other'),
+      expect.stringContaining('Local Datalayer agent'),
+      expect.stringContaining('Local AgentCore agent'),
     ]);
     fireEvent.click(
       document.querySelector('[data-session-invite-client="opencode"]')!,
@@ -175,30 +188,84 @@ describe('SessionInvites', () => {
       sponsorUid: '',
       hours: INVITE_HOURS,
     });
-    expect(
-      document.querySelector('[data-session-invite-approve-value]')
-        ?.textContent,
-    ).toBe('agent sessions setup A:S --client opencode');
-    // Its own setup, with its own client: never another agent's command.
-    const setup = document.querySelector('[data-session-invite-config]')
-      ?.textContent as string;
-    expect(setup).toContain('"$schema": "https://opencode.ai/config.json"');
-    expect(setup).toContain('"--client",\n          "opencode"');
-    expect(setup).not.toContain('claude');
+    // Its own setup, and one only: never another agent's command.
+    const shown = document.querySelectorAll('[data-session-invite-config]');
+    expect(shown).toHaveLength(1);
+    expect(JSON.parse(shown[0].textContent as string)).toEqual({
+      mcp: { 'datalayer-teams': { type: 'remote', url: TEAMS_MCP_URL } },
+    });
+    // The runner starts Codex and Claude Code only.
+    expect(document.querySelector('[data-session-invite-runner]')).toBeNull();
   });
 
-  it('makes up no setup for another agent: the command, with the client the invite names', () => {
-    expect(setupsOf({ session: 'a:s', client: 'other' })).toEqual([
-      { title: 'Command', text: 'agent sessions attach A:S --client other' },
-    ]);
-    expect(SESSION_INVITE_WORDS.setupWhere.Command).toContain(
-      'No setup is known for this agent',
+  it('shows a local agent the runner’s command alone, and the host’s MCP server when it says one', async () => {
+    const ways = waysOf([]);
+    const drawn = themed(<SessionInvites mode="team" ways={ways} />);
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+    fireEvent.click(
+      document.querySelector('[data-session-invite-client="agentcore"]')!,
     );
-    for (const client of ['opencode', 'cursor'] as const) {
-      const [lead] = setupsOf({ session: 'a:s', client });
-      expect(lead.text).toContain(client);
-      expect(lead.text).not.toContain('claude-code');
-      expect(SESSION_INVITE_WORDS.setupWhere[lead.title]).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.make));
+    });
+    expect(document.querySelector('[data-session-invite-config]')).toBeNull();
+    expect(document.querySelector('[data-session-invite-address]')).toBeNull();
+    expect(
+      document.querySelector('[data-session-invite-runner]')?.textContent,
+    ).toBe(
+      'agent sessions attach A:S --drive agent --spec <agentspec> --target agentcore',
+    );
+    expect(
+      document.querySelector('[data-session-invite-made]')?.textContent,
+    ).toContain(SESSION_INVITE_WORDS.localHint);
+    drawn.unmount();
+
+    themed(
+      <SessionInvites
+        mode="team"
+        ways={ways}
+        mcpUrl="https://mcp.example/mcp?only=teams"
+      />,
+    );
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+    await act(async () => {
+      fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.make));
+    });
+    expect(
+      document.querySelector('[data-session-invite-config]')?.textContent,
+    ).toBe(
+      'claude mcp add --scope user --transport http datalayer-teams https://mcp.example/mcp?only=teams',
+    );
+    expect(
+      document.querySelector('[data-session-invite-runner]')?.textContent,
+    ).toBe('agent sessions attach A:S --drive claude-code');
+  });
+
+  it('makes each setup from the invite alone, and says where each goes', () => {
+    expect(setupOf({ session: 'a:s', client: 'other' })).toEqual({
+      config: {
+        title: 'Any MCP client (a remote MCP server, Streamable HTTP)',
+        text: TEAMS_MCP_URL,
+      },
+      address: 'A:S',
+      runner: '',
+    });
+    expect(setupOf({ session: 'a:s', client: 'datalayer' }, 'dla')).toEqual({
+      config: null,
+      address: 'A:S',
+      runner: 'dla sessions attach A:S --drive agent --spec <agentspec>',
+    });
+    for (const client of [
+      'claude-code',
+      'codex',
+      'copilot',
+      'opencode',
+      'cursor',
+      'other',
+    ] as const) {
+      const { config } = setupOf({ session: 'a:s', client });
+      expect(SESSION_INVITE_WORDS.setupWhere[config!.title]).toBeTruthy();
+      expect(config!.text).not.toMatch(/A:S|attach|stdio/);
     }
   });
 

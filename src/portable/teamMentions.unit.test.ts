@@ -16,20 +16,24 @@ import {
   attachedClientOf,
   attachedClientSaid,
   INVITE_CLIENTS,
-  inviteConfigs,
+  inviteConfig,
   inviteStateOf,
   invitesPath,
   isMessageId,
   mentionablePath,
+  runnerCommand,
   sessionInviteOf,
+  TEAMS_MCP_URL,
 } from './teamMentions';
 
-/** The configs `agent_teams.mentions.invites.client_configs` says, word for word. */
+/**
+ * What `agent_runtimes.commands.session_attach.direct_configs` says for each
+ * client, word for word: the Python tests hold the CLI to the same file.
+ */
 const FIXTURE = JSON.parse(
   readFileSync(join(__dirname, 'team-invite-configs.json'), 'utf8'),
 ) as {
-  address: string;
-  program: string;
+  url: string;
   configs: Record<string, string[][]>;
 };
 
@@ -46,31 +50,46 @@ describe('team mentions contract', () => {
     expect(mentionablePath('A', 'S')).toBe('/agents/A/sessions/S/mentionable');
   });
 
-  it('builds the configs the CLI prints, word for word', () => {
-    for (const [client, expected] of Object.entries(FIXTURE.configs)) {
-      expect(
-        inviteConfigs(
-          FIXTURE.address.toLowerCase(),
-          client,
-          FIXTURE.program,
-        ).map(one => [one.title, one.text]),
-      ).toEqual(expected);
-    }
-    // Each agent a page offers a setup for leads with its own, under its own name.
+  it('builds the setup the CLI prints, word for word: the MCP server’s address, no session, no key', () => {
+    expect(TEAMS_MCP_URL).toBe(FIXTURE.url);
     expect(Object.keys(FIXTURE.configs)).toEqual([
       'claude-code',
       'codex',
       'copilot',
       'opencode',
       'cursor',
+      'other',
     ]);
-    for (const client of ['codex', 'copilot', 'opencode', 'cursor']) {
-      const [lead] = inviteConfigs(FIXTURE.address, client, FIXTURE.program);
-      expect(lead.text).toContain(client);
-      expect(lead.text).not.toContain('claude-code');
+    for (const [client, expected] of Object.entries(FIXTURE.configs)) {
+      const { title, text } = inviteConfig(client);
+      expect([[title, text]]).toEqual(expected);
+      expect(text).toContain(FIXTURE.url);
+      expect(text).not.toMatch(/dlai_|token|key|attach|stdio/i);
     }
-    // The address and the client, and nothing secret.
-    expect(JSON.stringify(FIXTURE.configs)).not.toMatch(/dlai_|token|key/i);
+    // Another server: its address, in the same words.
+    expect(inviteConfig('codex', 'https://mcp.example/mcp?only=teams')).toEqual(
+      {
+        title: 'Codex (~/.codex/config.toml)',
+        text: '[mcp_servers.datalayer_teams]\nurl = "https://mcp.example/mcp?only=teams"',
+      },
+    );
+  });
+
+  it('says the runner’s command for the agents it starts, none for another', () => {
+    const at = (client: string) => runnerCommand({ session: 'a:s', client });
+    expect(at('codex')).toBe('agent sessions attach A:S --drive codex');
+    expect(at('claude-code')).toBe(
+      'agent sessions attach A:S --drive claude-code',
+    );
+    expect(at('datalayer')).toBe(
+      'agent sessions attach A:S --drive agent --spec <agentspec>',
+    );
+    expect(at('agentcore')).toBe(
+      'agent sessions attach A:S --drive agent --spec <agentspec> --target agentcore',
+    );
+    for (const client of ['copilot', 'opencode', 'cursor', 'other']) {
+      expect(at(client)).toBe('');
+    }
   });
 
   it('builds the invites path, uppercased', () => {
@@ -134,7 +153,7 @@ describe('team mentions contract', () => {
     ).toBe('other');
   });
 
-  it('names what an invite is made for: the native agents, then another', () => {
+  it('names what an invite is made for: the native agents, another, then a local agent', () => {
     expect(INVITE_CLIENTS.map(one => [one.client, one.label])).toEqual([
       ['claude-code', 'Claude Code'],
       ['codex', 'Codex'],
@@ -142,6 +161,8 @@ describe('team mentions contract', () => {
       ['opencode', 'OpenCode'],
       ['cursor', 'Cursor'],
       ['other', 'Other'],
+      ['datalayer', 'Local Datalayer agent'],
+      ['agentcore', 'Local AgentCore agent'],
     ]);
     expect(ATTACHED_CLIENTS).toEqual([
       'claude-code',
@@ -160,6 +181,7 @@ describe('team mentions contract', () => {
     // Another, and an agent of the platform, are called an agent.
     expect(attachedClientSaid('other')).toBe('Agent');
     expect(attachedClientSaid('datalayer')).toBe('Agent');
+    expect(attachedClientSaid('agentcore')).toBe('Agent');
   });
 
   it('draws each native agent’s mark, none for another', () => {

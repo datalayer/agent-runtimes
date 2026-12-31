@@ -127,6 +127,17 @@ def test_an_invite_is_one_call_and_its_configs_are_paste_ready(ai_agents: Any) -
         "mcpServers": {"datalayer-teams": {"url": url}}
     }
     assert list(direct_configs("other").values()) == [url]
+    # The page says the same words: one file holds both to them.
+    said_by_the_page = json.loads(
+        (
+            Path(__file__).parents[2] / "src" / "portable" / "team-invite-configs.json"
+        ).read_text()
+    )
+    assert said_by_the_page["url"] == url
+    assert said_by_the_page["configs"] == {
+        client: [list(pair) for pair in direct_configs(client).items()]
+        for client in ("claude-code", "codex", "copilot", "opencode", "cursor", "other")
+    }
     for config in ("codex", "claude-code", "copilot", "opencode", "cursor", "other"):
         said = "".join(direct_configs(config).values())
         assert ADDRESS not in said and "attach" not in said

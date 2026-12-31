@@ -146,13 +146,13 @@ short:
 
 1. **Invite.** The session's person, or the agent's owner, opens the
    session's **Share** in the web chat and, under **Add an agent**,
-   picks Claude Code, Codex, Copilot, OpenCode, Cursor or another agent, for whom (themselves, or a
+   picks Claude Code, Codex, Copilot, OpenCode, Cursor, another agent or a local agent, for whom (themselves, or a
    collaborator who writes in the session) and for how long. Or, in a
    terminal, `agent sessions invite <address> --client claude-code` (or
    `codex`, `copilot`, `opencode`, `cursor`, `other`), with `--for <handle>` for a collaborator.
    The invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
-2. **Add the Datalayer MCP server to the agent.** The invite prints what to
-   add: the server's address, as a remote MCP server (for Claude Code,
+2. **Add the Datalayer MCP server to the agent.** The invite, in **Share**
+   as in a terminal, shows what to add: the server's address, as a remote MCP server (for Claude Code,
    `claude mcp add --scope user --transport http datalayer-teams
    https://mcp.datalayer.run/mcp?only=teams`). It holds that address and
    nothing secret, and nothing is installed beside the agent.
