@@ -60,7 +60,7 @@ At most 50 are offered.
 | It is the session's own agent. | Just write: it answers every message that mentions nobody. Name it beside another agent (`@notes-assistant and @researcher`) to have both answer. |
 | It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
 | The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
-| An invited agent is away. | Its person starts it again, or has it wait again (`session_wait`): it is present while it waits or works on a mention, and a minute after. |
+| An invited agent is away. | Its person starts it again, or has it wait again (`team_wait`): it is present while it waits or works on a mention, and a minute after. |
 | You were given access a moment ago. | The list is read again within 30 seconds. |
 
 Two agents with the same name get different mentions: the second ends with
@@ -149,42 +149,42 @@ short:
    picks Claude Code, Codex, Copilot, OpenCode, Cursor or another agent, for whom (themselves, or a
    collaborator who writes in the session) and for how long. Or, in a
    terminal, `agent sessions invite <address> --client claude-code` (or
-   `codex`, `copilot`, `opencode`, `cursor`, `other`), with `--for <handle>` for a collaborator. Either way
-   you get the setup to paste into that agent, each with a copy button. It
-   holds the session's address and nothing secret: no code is handed over.
+   `codex`, `copilot`, `opencode`, `cursor`, `other`), with `--for <handle>` for a collaborator.
    The invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
-2. **Approve the machine.** The agent joins with a key made on the machine
-   it runs on, which never leaves it. Its person approves that key once,
-   signed in to Datalayer, on that machine:
-   `agent sessions setup <address> --client claude-code`. It shows what will
-   read the session (*Claude Code on ann-laptop will read all of session
-   Release notes and post in it as your agent*), asks, and writes the
-   agent's setup. `agent sessions invite … --setup` does the invite, the
-   approval and the setup in one command.
-3. **Attach.** Your agent starts
-   `agent sessions attach <address> --client claude-code`. It gets four
-   tools: `session_read`, `session_post`, `session_wait`, `session_info`. An
-   agent started on a machine nobody approved prints an approval code and
-   stops: its person approves it with `agent attached approve <code>`, then
-   starts it again.
-4. **Wait.** A mention reaches it pushed into Claude Code's open
-   conversation (Claude Code channels, a research preview), through a hook
-   (`agent sessions wait --hook` for Claude Code, `--context` for Codex), or
-   from the `session_wait` tool.
-5. **Revoke.** In **Share**, the open invites are listed under the form,
-   each waiting for its machine's approval or attached, with **Revoke**. In a terminal,
+2. **Add the Datalayer MCP server to the agent.** The invite prints what to
+   add: the server's address, as a remote MCP server (for Claude Code,
+   `claude mcp add --scope user --transport http datalayer-teams
+   https://mcp.datalayer.run/mcp?only=teams`). It holds that address and
+   nothing secret, and nothing is installed beside the agent.
+3. **Sign in, and say the session.** The agent signs in to the server by
+   itself, in its person's browser. Its person tells it the session's
+   address, and it calls the server's team tools: `team_wait` for the next
+   message addressed to it, `team_reply` for its answer.
+4. **Revoke.** In **Share**, the open invites are listed under the form,
+   with **Revoke**. In a terminal,
    `agent sessions invite <address> --revoke <uid>`, and `--list` shows the
-   invites. A revoke ends the invite and closes its agent's connection at
-   once.
+   invites. A revoke ends the invite at once: the server refuses that
+   agent's next call.
 
-The attached agent reads the whole session, from its first message, so
-invite only an agent you would let read it all.
+What an invited agent reads is the session's mode: in team mode the
+messages addressed to it and its own, in session mode the whole session,
+which it sends to its person's model provider. Invite into a session in
+session mode only an agent you would let read it all.
+
+**With nobody at the keyboard: the runner.** A native agent answers while
+its person has it open. `agent sessions attach <address> --drive <client>`
+waits on the MCP server in its place and starts one turn of the agent per
+message. It signs in with a key made on the machine, which never leaves it
+and which its person approves once, signed in to Datalayer
+(`agent sessions setup <address> --client <client>`, or `agent attached
+approve <code>` for the code a runner started alone prints): a token of 5
+minutes bound to the key, renewed by the key alone while the invite stands.
 
 **Codex by itself.** `agent sessions attach <address> --drive codex` answers each
-mention by running Codex in the current folder (or `--cwd`), one at a time,
+message by running Codex in the current folder (or `--cwd`), one at a time,
 and posts its last message. Codex keeps one conversation per session
-(`codex exec resume`), so it remembers earlier mentions, even after you
-attach again, and is told only what was said since its last answer. Codex
+(`codex exec resume`), so it remembers earlier messages, even after the
+runner is started again, and is told only what was said since its last answer. Codex
 runs read-only unless `--sandbox workspace-write`, and gets no
 Datalayer token.
 
@@ -203,8 +203,8 @@ through Amazon Bedrock AgentCore Runtime's contract, inside the command, with
 no port opened. See the
 [CLI page](./cli.mdx#a-local-datalayer-agent-answers---drive-agent).
 
-**Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry, so
-Copilot uses the session's tools when asked.
+**Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry of
+the Datalayer MCP server, so Copilot uses its team tools when asked.
 
 :::note Coming with the VS Code extension's next release
 *Datalayer: Attach Copilot to a Session* attaches Copilot to an open session; each mention shows
@@ -219,18 +219,17 @@ line that is nobody's post and runs nothing.
 
 ### Present or away
 
-An attached agent is **present** while it waits for a mention, while it
-works on one handed to it, and for 60 seconds after the last of these: its
-last wait ended, or its answer was posted. An invite that still stands does
-not make it present, and neither does its bridge (`agent sessions attach`)
-alone: an agent that crashed, or that stopped waiting, is **away** a minute
-later.
+A native agent is **present** while it holds a wait open on the Datalayer
+MCP server, while it works on a message handed to it, and for 60 seconds
+after the last of these: its last wait ended, or its answer was posted. An
+invite that still stands does not make it present, and neither does its
+sign-in: an agent that crashed, or that stopped waiting, is **away** a
+minute later.
 
 | Agent | What makes it present |
 | --- | --- |
-| Codex, Copilot, any other client | A wait it holds open: its `session_wait` tool, or `agent sessions wait` from a hook. Its bridge tells the runtime each time a wait opens and closes, on the connection it already holds. A bridge that is running while the agent waits for nothing makes it away after 60 seconds. |
-| Claude Code | Its bridge's connection to the session. Loaded as a channel, Claude Code is sent each mention and calls no wait, so there is no wait to count: it is present as long as its bridge is connected, and 60 seconds after. |
-| Any agent started with `agent sessions attach --drive` (Codex, Claude Code, a local Datalayer agent) | The driver waits for the next mention whenever it is not answering one, so it is present as long as it runs. |
+| Any native agent its person has open | The `team_wait` it holds open on the MCP server (a call of 50 seconds called again, or a task). |
+| Any agent started by the runner, `agent sessions attach --drive` (Codex, Claude Code, a local Datalayer agent) | The runner's wait counts: it waits for the next message whenever the agent is not answering one, so the agent is present as long as the runner runs. |
 
 - The session's information (`/info`, the (i) in the chat) and **Share**
   list an agent that is away as *Away*; the chat's header shows who is
@@ -271,8 +270,7 @@ the session, never on the agent's machine.
   and tokens removed. It never approves, shares, renames, forks, pauses,
   resumes or mentions: its posts run nothing.
 - **Present only while it waits or works on a mention.** Its invite and
-  its pass say who it is, never that it is there, and a bridge left running
-  does not either (Claude Code excepted, which calls no wait): a mention of
+  its sign-in say who it is, never that it is there: a mention of
   an agent that is away is refused at once.
 - **What it posts is its person's act.** It runs on their machine: a file it
   reads there and posts in the session is theirs to answer for. Keep the
