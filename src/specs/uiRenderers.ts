@@ -7,7 +7,7 @@
  * UI Renderer Catalog.
  *
  * How a UI plugin's interface reaches a host that is not Datalayer's own
- * page (R8): A2UI, MCP Apps, MCP UI.
+ * page (R8): A2UI, MCP Apps.
  *
  * This file is AUTO-GENERATED from YAML specifications.
  * DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
@@ -30,25 +30,14 @@ export const MCP_APPS_UI_RENDERER_0_0_1: UiRendererSpec = {
   version: '0.0.1',
   name: 'MCP Apps',
   description:
-    "An MCP server ships an interactive app with a tool: the host renders it in a sandboxed frame beside the conversation, and the app calls the server's tools through the host.",
+    "An MCP server ships an interactive app with a tool: the host renders it in a sandboxed frame in the conversation, and the app calls the server's tools through the host.",
   docsUrl: 'https://modelcontextprotocol.io/docs/extensions/apps',
-  enabled: false,
-};
-
-export const MCP_UI_UI_RENDERER_0_0_1: UiRendererSpec = {
-  id: 'mcp-ui',
-  version: '0.0.1',
-  name: 'MCP UI',
-  description:
-    'An MCP tool answers with a UI resource — HTML, a remote page or a component — that the host renders in place of plain text.',
-  docsUrl: 'https://mcpui.dev/',
-  enabled: false,
+  enabled: true,
 };
 
 export const UI_RENDERER_CATALOGUE: Record<string, UiRendererSpec> = {
   a2ui: A2UI_UI_RENDERER_0_0_1,
   'mcp-apps': MCP_APPS_UI_RENDERER_0_0_1,
-  'mcp-ui': MCP_UI_UI_RENDERER_0_0_1,
 };
 
 /** The UI renderer a plugin's `renderers` or a `ui` choice names, or undefined. */

@@ -9,7 +9,7 @@
  * `mcp.extension.<name>` points when the MCP client and server read them
  * from contributions. The twin of
  * `agent_runtimes.protocols.mcp`. Its client, on the official
- * `@modelcontextprotocol/sdk`, is `./client`.
+ * `@modelcontextprotocol/client`, is `./client`.
  *
  * @module protocols/mcp
  */
@@ -18,7 +18,7 @@ import { contribution, definePlugin } from '@datalayer/reactor';
 import { DEFAULT_ORDER, ProtocolDescriptions } from '../core';
 
 export const MCP_PLUGIN = 'agent-runtimes.protocols.mcp';
-/** The MCP specification version of the `@modelcontextprotocol/sdk` installed (1.32: `LATEST_PROTOCOL_VERSION`); Python's `mcp` 2.1 speaks 2026-07-28. */
+/** The MCP specification version of the `@modelcontextprotocol/client` installed (2.6: `LATEST_PROTOCOL_VERSION`); Python's `mcp` 2.4 speaks 2026-07-28. */
 export const MCP_SPECIFICATION_VERSION = '2025-11-25';
 
 export const McpPlugin = definePlugin({

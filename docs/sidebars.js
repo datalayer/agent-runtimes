@@ -78,7 +78,6 @@ const sidebars = {
           label: 'MCP and A2A',
         },
         { type: 'doc', id: 'protocols/a2ui', label: 'A2UI' },
-        { type: 'doc', id: 'protocols/mcp-ui', label: 'MCP-UI' },
         { type: 'doc', id: 'protocols/mcp-apps', label: 'MCP Apps' },
         { type: 'doc', id: 'protocols/web-bot-auth', label: 'Web Bot Auth' },
         { type: 'doc', id: 'protocols/tap', label: 'TAP' },

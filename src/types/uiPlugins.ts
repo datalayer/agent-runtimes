@@ -20,7 +20,6 @@ import type { ProtocolEvent } from './protocol';
  */
 export type UIPluginType =
   | 'a2ui' // A2UI message rendering
-  | 'mcp-ui' // MCP UI resources
   | 'tool-approval' // Human-in-the-loop UI
   | 'dev-console' // Debug panel
   | 'activity' // Custom activity renderers

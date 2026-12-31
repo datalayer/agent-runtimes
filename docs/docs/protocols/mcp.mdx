@@ -15,7 +15,7 @@ handshake. The feature by feature inventory is in
 | | Python | TypeScript |
 | --- | --- | --- |
 | Package | `agent_runtimes.mcp`, `agent_runtimes.protocols.mcp` | `@datalayer/agent-runtimes/lib/protocols/mcp` |
-| SDK | `mcp>=2,<3`, `fastmcp-slim[client]`, `pydantic-ai-slim[mcp]` | `@modelcontextprotocol/sdk` `^1.32.1` |
+| SDK | `mcp>=2.4.1,<3`, `fastmcp-slim[client]`, `pydantic-ai-slim[mcp]` | `@modelcontextprotocol/client`, `/server` and `/core` `^2.6.0` |
 | Plugin | `agent-runtimes.protocols.mcp` | `McpPlugin` |
 
 ## Enable it
@@ -100,5 +100,5 @@ two sides agreed.
   sampling, elicitation, roots, logging, progress, completions and cancellation are
   not implemented.
 - The OAuth flow stores a token, and connecting does not yet attach it.
-- More in [MCP and A2A](./mcp-and-a2a#gaps). For interfaces carried over MCP, see
-  [MCP-UI](./mcp-ui) and [MCP Apps](./mcp-apps).
+- More in [MCP and A2A](./mcp-and-a2a#gaps). For the interface a server ships with a tool,
+  see [MCP Apps](./mcp-apps).

@@ -5,7 +5,7 @@
 
 /**
  * Protocol adapter types for chat component.
- * Supports AG-UI (SSE), A2A (SSE), ACP (WebSocket), MCP-UI.
+ * Supports AG-UI (SSE), A2A (SSE), ACP (WebSocket).
  *
  * @module types/protocol
  */
@@ -48,7 +48,7 @@ export type ProtocolTransport = 'sse' | 'websocket' | 'http';
 /**
  * UI format for interactive elements
  */
-export type Extension = 'mcp-ui' | 'a2ui';
+export type Extension = 'mcp-apps' | 'a2ui';
 
 /**
  * Protocol configuration for ChatBase

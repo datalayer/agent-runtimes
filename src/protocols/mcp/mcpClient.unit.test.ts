@@ -6,27 +6,23 @@
 /**
  * MCP conformance in TypeScript, as
  * `test_protocols_mcp.py`: the fixture's wire answers read through
- * `@modelcontextprotocol/sdk`'s schemas, and the `McpClient` reading a server
+ * `@modelcontextprotocol/core`'s schemas, and the `McpClient` reading a server
  * of the SDK that answers the fixture, in memory — the same readings the
  * Python suite expects from the same file.
  */
 
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
-  CallToolRequestSchema,
   CallToolResultSchema,
-  GetPromptRequestSchema,
   GetPromptResultSchema,
-  LATEST_PROTOCOL_VERSION,
-  ListPromptsRequestSchema,
-  ListResourcesRequestSchema,
-  ListToolsRequestSchema,
   ListToolsResultSchema,
-  ReadResourceRequestSchema,
   ReadResourceResultSchema,
+} from '@modelcontextprotocol/core';
+import {
+  InMemoryTransport,
+  LATEST_PROTOCOL_VERSION,
+  Server,
   type CallToolResult,
-} from '@modelcontextprotocol/sdk/types.js';
+} from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../agent_runtimes/protocols/mcp/fixtures/session.json';
 import {
@@ -46,10 +42,10 @@ function fixtureServer(): Server {
   const server = new Server(fixture.server, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
   });
-  server.setRequestHandler(ListToolsRequestSchema, () =>
+  server.setRequestHandler('tools/list', () =>
     ListToolsResultSchema.parse(fixture.tools.wire),
   );
-  server.setRequestHandler(CallToolRequestSchema, request => {
+  server.setRequestHandler('tools/call', request => {
     const call = fixture.calls.find(
       c =>
         c.tool === request.params.name &&
@@ -69,28 +65,28 @@ function fixtureServer(): Server {
     }
     return CallToolResultSchema.parse(call.wire);
   });
-  server.setRequestHandler(ListResourcesRequestSchema, () => ({
+  server.setRequestHandler('resources/list', () => ({
     resources: fixture.resources.map(({ uri, name, mimeType }) => ({
       uri,
       name,
       mimeType,
     })),
   }));
-  server.setRequestHandler(ReadResourceRequestSchema, request => {
+  server.setRequestHandler('resources/read', request => {
     const resource = fixture.resources.find(r => r.uri === request.params.uri);
     if (!resource) {
       throw new Error(`The fixture has no resource ${request.params.uri}.`);
     }
     return ReadResourceResultSchema.parse(resource.wire);
   });
-  server.setRequestHandler(ListPromptsRequestSchema, () => ({
+  server.setRequestHandler('prompts/list', () => ({
     prompts: fixture.prompts.map(({ name, description, arguments: args }) => ({
       name,
       description,
       arguments: args,
     })),
   }));
-  server.setRequestHandler(GetPromptRequestSchema, request => {
+  server.setRequestHandler('prompts/get', request => {
     const prompt = fixture.prompts.find(
       p =>
         p.name === request.params.name &&
@@ -180,7 +176,7 @@ describe('McpClient: a server of the SDK answering the fixture', () => {
       capabilities: { tools: {} },
       instructions: 'Paths are relative to the folder.',
     });
-    server.setRequestHandler(ListToolsRequestSchema, () =>
+    server.setRequestHandler('tools/list', () =>
       ListToolsResultSchema.parse(fixture.tools.wire),
     );
     await server.connect(serverSide);

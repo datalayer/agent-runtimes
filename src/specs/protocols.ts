@@ -111,7 +111,10 @@ export const MCP_PROTOCOL_0_0_1: ProtocolSpec = {
   roles: ['client', 'server'],
   packages: {
     python: ['mcp'],
-    typescript: ['@modelcontextprotocol/sdk', '@mcp-ui/client'],
+    typescript: [
+      '@modelcontextprotocol/client',
+      '@modelcontextprotocol/ext-apps',
+    ],
   },
   protocolTools: [],
 };

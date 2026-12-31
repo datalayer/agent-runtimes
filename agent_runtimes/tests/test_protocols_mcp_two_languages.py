@@ -6,7 +6,7 @@
 ``examples/protocols/mcp/fixture_server.py`` serves the conformance fixture's
 answers on localhost over Streamable HTTP with the ``mcp`` SDK, and the
 TypeScript ``McpClient`` of ``src/protocols/mcp`` (on
-``@modelcontextprotocol/sdk``) reads them (``mcpServer.integration.test.ts``):
+``@modelcontextprotocol/client``) reads them (``mcpServer.integration.test.ts``):
 one server, both languages' clients, the same readings, across the two SDKs'
 protocol versions. It needs the package's node modules; without them it is
 skipped, said so.

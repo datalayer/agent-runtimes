@@ -3245,7 +3245,7 @@ POPPY_SIGN_IN_UI_0_0_1 = UISpec(
     ),
     contribution_points=[],
     settings={},
-    renderers=["mcp-ui"],
+    renderers=["mcp-apps"],
     placements=["message"],
     header=None,
     supersedes=[],

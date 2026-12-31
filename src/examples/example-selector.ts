@@ -33,6 +33,8 @@ const DISPLAY_NAME_EXCEPTIONS: [RegExp, string][] = [
   [/\bCopilot Kit\b/g, 'CopilotKit'],
   [/\bGen Ui\b/g, 'Gen UI'],
   [/\bM C P\b/g, 'MCP'],
+  [/\bMcp\b/g, 'MCP'],
+  [/\bQr\b/g, 'QR'],
   [/\bOtel\b/g, 'OTEL'],
   [/\bAgentspecs\b/g, 'Agent Specifications'],
   // The document editor is Lexical underneath; the examples are about the
@@ -70,7 +72,7 @@ function inferTags(id: string): string[] {
     tags.add('observability');
   if (id.includes('Skills')) tags.add('skills');
   if (id.includes('Subagent')) tags.add('subagents');
-  if (id.includes('MCP')) tags.add('mcp');
+  if (id.includes('MCP') || id.startsWith('McpApps')) tags.add('mcp');
   return Array.from(tags);
 }
 
@@ -387,6 +389,37 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'ProtocolUcpCheckoutExample',
     () => import('./ProtocolUcpCheckoutExample'),
     'A UCP checkout at a test store in the page: the exact purchase proposed, approved on a card once, bought once.',
+  ),
+  // MCP Apps: the apps MCP servers ship with their tools, drawn in a sandbox.
+  makeEntry(
+    'McpAppsHostExample',
+    () => import('./McpAppsHostExample'),
+    "A host of MCP Apps with no model: lists the apps of an agent's MCP servers, calls the tool picked with the input typed and draws its app in a sandboxed frame. Needs `npm run server:mcp-apps-sandbox`.",
+  ),
+  makeEntry(
+    'McpAppsBasicExample',
+    () => import('./McpAppsBasicExample'),
+    'A chat whose agent has an MCP server with an app: the server time, with buttons that call the tool again, say something in the conversation and open a link. Needs `npm run server:mcp-apps-sandbox`.',
+  ),
+  makeEntry(
+    'McpAppsQrExample',
+    () => import('./McpAppsQrExample'),
+    "A chat whose agent turns a text or a link into a QR code, drawn by its MCP server's app in the conversation. Needs `npm run server:mcp-apps-sandbox`.",
+  ),
+  makeEntry(
+    'McpAppsSystemMonitorExample',
+    () => import('./McpAppsSystemMonitorExample'),
+    'A chat whose agent shows a live system monitor: an app that polls a tool its MCP server offers to the app alone. Needs `npm run server:mcp-apps-sandbox`.',
+  ),
+  makeEntry(
+    'McpAppsMapExample',
+    () => import('./McpAppsMapExample'),
+    'A chat whose agent shows a place on a map: an app that loads a library and map tiles from the origins its page declares. Needs `npm run server:mcp-apps-sandbox`.',
+  ),
+  makeEntry(
+    'McpAppsBudgetExample',
+    () => import('./McpAppsBudgetExample'),
+    "A chat whose agent opens a budget allocator: the app of a TypeScript MCP server, drawn from the tool's structured result. Needs `npm run server:mcp-apps-sandbox`.",
   ),
   // The Shield: a native agent behind it, and its policy's types.
   makeEntry(

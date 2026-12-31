@@ -109,6 +109,38 @@ describe('the Personal Agent Protocol group', () => {
   });
 });
 
+describe('the MCP Apps group', () => {
+  it('holds the host and a chat per example server, after UCP', () => {
+    const entries = getExampleEntries().filter(entry =>
+      entry.id.startsWith('McpApps'),
+    );
+    expect(entries.map(entry => entry.id)).toEqual([
+      'McpAppsHostExample',
+      'McpAppsBasicExample',
+      'McpAppsQrExample',
+      'McpAppsSystemMonitorExample',
+      'McpAppsMapExample',
+      'McpAppsBudgetExample',
+    ]);
+    for (const entry of entries) {
+      expect(getExampleGroup(entry.id), entry.id).toBe('MCP Apps');
+      expect(EXAMPLES[entry.id], entry.id).toBeTypeOf('function');
+      expect(entry.tags, entry.id).toContain('mcp');
+    }
+    const ucp = EXAMPLE_GROUP_ORDER.indexOf('UCP');
+    expect(EXAMPLE_GROUP_ORDER[ucp + 1]).toBe('MCP Apps');
+  });
+
+  it('says MCP and QR in capitals', () => {
+    const titles = Object.fromEntries(
+      getExampleEntries().map(entry => [entry.id, entry.title]),
+    );
+    expect(titles.McpAppsHostExample).toBe('MCP Apps Host');
+    expect(titles.McpAppsQrExample).toBe('MCP Apps QR');
+    expect(titles.McpAppsSystemMonitorExample).toBe('MCP Apps System Monitor');
+  });
+});
+
 describe('the examples merged from the second examples folder, and the Agent one', () => {
   it('are registered once, each in its group', () => {
     const ids = getExampleEntries().map(entry => entry.id);

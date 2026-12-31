@@ -112,7 +112,6 @@ class BaseAdapter(ABC):
 | `AGUIAdapter` | AG-UI | ✅ Implemented | Lightweight UI-focused protocol (Pydantic AI native) |
 | `A2AAdapter` | Agent-to-Agent | ✅ Implemented | Inter-agent communication |
 | `VercelAIAdapter` | Vercel AI SDK | ✅ Implemented | Vercel AI SDK compatible streaming (Pydantic AI native) |
-| `MCPUIAdapter` | MCP-UI | ✅ Implemented | Interactive UI resources protocol |
 
 ## Protocol Specifications
 
@@ -216,43 +215,22 @@ async def chat(request: Request):
 }
 ```
 
-### MCP-UI (Model Context Protocol UI)
+### MCP Apps (`io.modelcontextprotocol/ui`)
 
-- **Purpose**: Interactive UI resources in agent responses
-- **Standard**: https://mcpui.dev
-- **Transport**: HTTP POST with JSON
-- **Format**: MCP-UI resource format
-- **Features**: HTML content, external URLs, Remote DOM, secure sandboxing
-- **Implementation**: Uses `mcp-ui-server` Python SDK
+- **Purpose**: The interface an MCP server ships with a tool, drawn in the chat
+- **Standard**: https://modelcontextprotocol.io/docs/extensions/apps
+- **Not a transport**: an extension of MCP. The runtime is the client of the servers (`agent_runtimes/mcp/apps.py`) and the chat is the host of their apps (`src/agents/plugins/mcp-apps`)
+- **Format**: a tool's `_meta.ui.resourceUri` names a `ui://` page served as `text/html;profile=mcp-app`
+- **Features**: the extension declared to every MCP server; a call's app carried to the chat as a display beside the result (AG-UI, Vercel AI, reloaded history); the page drawn in a sandboxed frame on another origin; what it asks relayed to its own server and decided as a tool call of the agent
+- **Implementation**: `mcp>=2.4.1` in Python; `@modelcontextprotocol/ext-apps` 2.2 (`AppBridge`) and `@modelcontextprotocol/client` 2.6 in TypeScript
 
-**Example Request:**
-```json
-{
-  "message": "Show me a visualization",
-  "session_id": "session-123",
-  "ui_options": {}
-}
-```
-
-**Example Response:**
-```json
-{
-  "role": "assistant",
-  "content": [
-    {
-      "type": "text",
-      "text": "Here's your visualization:"
-    },
-    {
-      "type": "resource",
-      "resource": {
-        "uri": "ui://viz/chart",
-        "mimeType": "text/html",
-        "text": "<div>...</div>"
-      }
-    }
-  ]
-}
+**Relay routes:**
+```http
+GET  /api/v1/mcp/apps/{agent_id}
+POST /api/v1/mcp/apps/{agent_id}/{server_id}/tools/call
+POST /api/v1/mcp/apps/{agent_id}/{server_id}/resources/read
+POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call
+POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read
 ```
 
 ## Adding New Adapters

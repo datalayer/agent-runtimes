@@ -4,7 +4,7 @@
  */
 
 /**
- * UI plugin exports for the chat: how an agent's answer becomes an interface (A2UI, MCP UI).
+ * UI plugin exports for the chat: how an agent's answer becomes an interface (A2UI).
  *
  * @module components/uiPlugins
  */
@@ -17,11 +17,3 @@ export {
   A2UIPluginImpl,
   type A2UIMessage,
 } from './A2UIPlugin';
-
-export {
-  createMCPUIRenderer,
-  MCPUIPluginImpl,
-  MCP_UI_NOT_DRAWN,
-  type MCPUIMessage,
-  type MCPUIResource,
-} from './MCPUIPlugin';

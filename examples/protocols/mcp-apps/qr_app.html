@@ -1,0 +1,157 @@
+<!--
+  ~ Copyright (c) 2025-2026 Datalayer, Inc.
+  ~ Distributed under the terms of the Modified BSD License.
+-->
+
+<!--
+  Adapted from the page of the `qr-server` example of MCP Apps
+  (https://github.com/modelcontextprotocol/ext-apps, Apache-2.0 / MIT):
+  the image of the tool's result is shown as upstream shows it; the caption,
+  the theme and the code drawn in the page when no image came are added.
+-->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>QR code</title>
+    <style>
+      :root {
+        --fg: #1f2328;
+        --muted: #59636e;
+      }
+      :root[data-theme='dark'] {
+        --fg: #f0f6fc;
+        --muted: #9198a1;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--fg);
+        font:
+          13px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 20px;
+        width: 340px;
+      }
+      #qr {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 300px;
+        height: 300px;
+        color: var(--muted);
+      }
+      #qr img,
+      #qr canvas {
+        width: 300px;
+        height: 300px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        image-rendering: pixelated;
+      }
+      #caption {
+        margin: 0;
+        max-width: 300px;
+        overflow-wrap: anywhere;
+        text-align: center;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="qr">Waiting for the tool's result…</div>
+    <p id="caption"></p>
+    <script type="module">
+      import { App } from 'https://unpkg.com/@modelcontextprotocol/ext-apps@2.2.0/app-with-deps';
+
+      const holder = document.getElementById('qr');
+      const caption = document.getElementById('caption');
+      const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
+
+      /** The image the server drew. */
+      const showImage = image => {
+        const element = document.createElement('img');
+        const type = IMAGE_TYPES.includes(image.mimeType)
+          ? image.mimeType
+          : 'image/png';
+        element.src = `data:${type};base64,${image.data}`;
+        element.alt = 'QR code';
+        holder.replaceChildren(element);
+      };
+
+      /** The code drawn here, for a server without an imaging library. */
+      const drawCode = async settings => {
+        const { default: qrcode } = await import(
+          'https://unpkg.com/qrcode-generator@2.0.4/dist/qrcode.mjs'
+        );
+        const code = qrcode(0, settings.errorCorrection ?? 'M');
+        code.addData(String(settings.text ?? ''));
+        code.make();
+        const count = code.getModuleCount();
+        const border = Number(settings.border ?? 4);
+        const size = count + 2 * border;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+        context.fillStyle = settings.backColor ?? 'white';
+        context.fillRect(0, 0, size, size);
+        context.fillStyle = settings.fillColor ?? 'black';
+        for (let row = 0; row < count; row += 1) {
+          for (let column = 0; column < count; column += 1) {
+            if (code.isDark(row, column)) {
+              context.fillRect(column + border, row + border, 1, 1);
+            }
+          }
+        }
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'QR code');
+        holder.replaceChildren(canvas);
+      };
+
+      const app = new App({ name: 'QR code', version: '1.0.0' });
+
+      app.ontoolresult = async result => {
+        const settings = result?.structuredContent ?? {};
+        caption.textContent = settings.text ?? '';
+        const image = result?.content?.find(part => part.type === 'image');
+        if (image) {
+          showImage(image);
+          return;
+        }
+        if (result?.isError || !settings.text) {
+          holder.textContent =
+            result?.content?.find(part => part.type === 'text')?.text ??
+            'No QR code in the result.';
+          return;
+        }
+        try {
+          await drawCode(settings);
+        } catch (error) {
+          holder.textContent = `The code was not drawn: ${error?.message ?? error}`;
+        }
+      };
+
+      const applyContext = context => {
+        if (context?.theme) {
+          document.documentElement.dataset.theme = context.theme;
+        }
+      };
+      app.onhostcontextchanged = applyContext;
+
+      await app.connect();
+      applyContext(app.getHostContext());
+    </script>
+  </body>
+</html>

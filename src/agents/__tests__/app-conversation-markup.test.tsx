@@ -5,9 +5,9 @@
 
 /**
  * An agent's conversation draws no markup: what a model
- * writes as HTML in its markdown is shown as the text it is, and the MCP
- * UI's markup — a resource of HTML, an element built from a tool's props —
- * is refused in a sentence, in place.
+ * writes as HTML in its markdown is shown as the text it is, a frame that
+ * names an MCP server's page included: such a page is drawn only as an MCP
+ * App, in its sandbox (`agents/plugins/mcp-apps`).
  */
 
 import React, { act } from 'react';
@@ -15,8 +15,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ChatMarkdown } from '../../chat/messages/ChatMarkdown';
 import { REHYPE_PLUGINS_WITHOUT_HTML } from '../../chat/messages/markdownWithoutHtml';
-import { MCP_UI_NOT_DRAWN, createMCPUIRenderer } from '../../ui-plugins';
-import type { ChatMessage } from '../../types/messages';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -48,7 +46,7 @@ afterEach(() => {
 
 const SCRIPT = '<script>window.stolen = document.cookie</script>';
 const IMAGE = '<img src="x" onerror="window.stolen = 1">';
-const MCP_UI =
+const FRAME =
   '<iframe src="ui://weather/card" srcdoc="<script>parent.x=1</script>"></iframe>';
 
 function noMarkupIn(drawn: HTMLElement): void {
@@ -69,17 +67,17 @@ describe('markdown without markup', () => {
     ).toBe(false);
   });
 
-  it('shows a script, an image with onerror and MCP UI markup as text', async () => {
+  it('shows a script, an image with onerror and a frame as text', async () => {
     const drawn = await draw(
       <ChatMarkdown
-        text={`Here is the **report**.\n\n${SCRIPT}\n\nInline ${IMAGE} too.\n\n${MCP_UI}`}
+        text={`Here is the **report**.\n\n${SCRIPT}\n\nInline ${IMAGE} too.\n\n${FRAME}`}
       />,
     );
     noMarkupIn(drawn);
     const text = drawn.textContent ?? '';
     expect(text).toContain(SCRIPT);
     expect(text).toContain(IMAGE);
-    expect(text).toContain(MCP_UI);
+    expect(text).toContain(FRAME);
     // The markdown itself is still drawn.
     expect(drawn.querySelector('[data-streamdown="strong"]')?.textContent).toBe(
       'report',
@@ -98,61 +96,5 @@ describe('markdown without markup', () => {
     for (const link of links) {
       expect(link.getAttribute('href') ?? '').not.toMatch(/^javascript:/i);
     }
-  });
-});
-
-describe("the MCP UI's markup", () => {
-  const renderer = createMCPUIRenderer();
-  const render = (data: unknown) =>
-    renderer.render({
-      activityType: 'mcp-ui',
-      data,
-      message: {} as ChatMessage,
-    });
-
-  it('refuses a resource of HTML in a sentence', async () => {
-    const drawn = await draw(
-      render({
-        resourceContent: {
-          uri: 'ui://weather/card',
-          content: {
-            uri: 'ui://weather/card',
-            mimeType: 'text/html; charset=utf-8',
-            text: `${IMAGE}${SCRIPT}`,
-          },
-        },
-      }),
-    );
-    noMarkupIn(drawn);
-    expect(drawn.textContent).toBe(MCP_UI_NOT_DRAWN.html);
-  });
-
-  it('refuses an element built from a tool’s props', async () => {
-    const drawn = await draw(
-      render({
-        uiElement: {
-          type: 'container',
-          props: { dangerouslySetInnerHTML: { __html: SCRIPT } },
-          children: [
-            { uiElement: { type: 'image', props: { src: 'x', onerror: '1' } } },
-          ],
-        },
-      }),
-    );
-    noMarkupIn(drawn);
-    expect(drawn.textContent).toBe(MCP_UI_NOT_DRAWN.element);
-  });
-
-  it('still shows a resource of text as text', async () => {
-    const drawn = await draw(
-      render({
-        resourceContent: {
-          uri: 'ui://notes',
-          content: { uri: 'ui://notes', mimeType: 'text/plain', text: SCRIPT },
-        },
-      }),
-    );
-    noMarkupIn(drawn);
-    expect(drawn.querySelector('pre')?.textContent).toBe(SCRIPT);
   });
 });

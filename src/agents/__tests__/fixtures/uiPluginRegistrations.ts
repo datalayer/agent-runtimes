@@ -149,6 +149,8 @@ export const NOT_UI: Record<string, string> = {
   graph: 'A tool for whoever writes plugins: it draws how they connect.',
   'shield-displays':
     "A native agent's diffs and terminals, drawn where its tool results carry them in the chat, the embed and Activity: renderers, not a part of the interface an agent chooses (SH-16).",
+  'mcp-apps':
+    'The apps an MCP server ships with its tools, drawn where its tool results carry them in the chat: a renderer, not a part of the interface an agent chooses.',
   decks:
     'The deck editor, mounted by the decks package and not by the Agent editor.',
   assistant:

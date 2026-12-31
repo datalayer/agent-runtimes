@@ -52,6 +52,7 @@ import { A2uiSurfacePlugin } from './plugins/a2ui-surface';
 import { PapSignInPlugin } from './plugins/poppy-sign-in';
 import { BrowserSessionPlugin } from './plugins/browser-session';
 import { ShieldDisplaysPlugin } from './plugins/shield-displays';
+import { McpAppsPlugin } from './plugins/mcp-apps';
 import { AgentOutputsXlsxPlugin } from './plugins/agent-outputs/xlsx';
 import { ChatViewPlugin } from './plugins/chat-view';
 import { DocumentViewPlugin } from './plugins/document-view';
@@ -511,6 +512,10 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     // A native agent's diff and terminal, where its tool results carry them:
     // two renderers, no binding — the display says what it is.
     ShieldDisplaysPlugin,
+    // The app an MCP server ships with a tool, drawn where the tool call
+    // is: one renderer, no binding. Its frame and the MCP Apps SDK load when
+    // a first app is drawn.
+    McpAppsPlugin,
     // The agent's own: what its spec names under `ui` — each draws one of
     // its tools or one fact, so every other chat stays as it was.
     ...agentUiPluginsFor(agentUi, { anonymous: visitorUi }),

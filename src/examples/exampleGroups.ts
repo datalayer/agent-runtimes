@@ -20,6 +20,7 @@ export const EXAMPLE_GROUP_ORDER = [
   'Personal Agent Protocol',
   'Web Bot Auth',
   'UCP',
+  'MCP Apps',
   'Shield',
   'AG-UI',
   'Chat',
@@ -61,6 +62,9 @@ export const getExampleGroup = (id: string): string => {
   // The other agent protocols' examples, a group per protocol: signed requests, a UCP checkout.
   if (id === 'ProtocolSignedRequestsExample') return 'Web Bot Auth';
   if (id === 'ProtocolUcpCheckoutExample') return 'UCP';
+  // The apps an MCP server ships with its tools: a host of them, and a chat
+  // per example server.
+  if (id.startsWith('McpApps')) return 'MCP Apps';
   // The Shield: a native agent behind it, and its policy.
   if (id.startsWith('Shield')) return 'Shield';
   if (id.startsWith('AgUi')) return 'AG-UI';

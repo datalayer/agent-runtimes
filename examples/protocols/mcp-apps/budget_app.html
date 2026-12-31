@@ -1,0 +1,403 @@
+<!--
+  ~ Copyright (c) 2025-2026 Datalayer, Inc.
+  ~ Distributed under the terms of the Modified BSD License.
+-->
+
+<!--
+  Modelled on the page of the `budget-allocator-server` example of MCP Apps
+  (https://github.com/modelcontextprotocol/ext-apps, Apache-2.0 / MIT):
+  sliders by category, benchmarks by company stage and each category's
+  history, written anew without a charting library or a build.
+-->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Budget allocator</title>
+    <style>
+      :root {
+        --fg: #1f2328;
+        --muted: #59636e;
+        --border: #d1d9e0;
+        --subtle: #f6f8fa;
+        --accent: #0969da;
+        --on-accent: #ffffff;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+      }
+      :root[data-theme='dark'] {
+        --fg: #f0f6fc;
+        --muted: #9198a1;
+        --border: #3d444d;
+        --subtle: #151b23;
+        --accent: #4493f8;
+        --on-accent: #0d1117;
+        --ok: #3fb950;
+        --warn: #d29922;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        color: var(--fg);
+        font:
+          13px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: end;
+        justify-content: space-between;
+      }
+      h1 {
+        margin: 0;
+        font-size: 15px;
+      }
+      label {
+        display: grid;
+        gap: 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      select {
+        padding: 4px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--fg);
+        font: inherit;
+      }
+      .controls {
+        display: flex;
+        gap: 12px;
+      }
+      .category {
+        display: grid;
+        grid-template-columns: 110px 1fr 44px 84px 90px;
+        gap: 10px;
+        align-items: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .name {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-weight: 600;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: none;
+      }
+      .slider {
+        display: grid;
+        gap: 2px;
+      }
+      input[type='range'] {
+        width: 100%;
+        margin: 0;
+      }
+      .band {
+        position: relative;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--subtle);
+        border: 1px solid var(--border);
+      }
+      .band span {
+        position: absolute;
+        top: -1px;
+        height: 4px;
+        opacity: 0.55;
+        border-radius: 2px;
+      }
+      .band i {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 8px;
+        background: var(--fg);
+      }
+      .right {
+        text-align: right;
+      }
+      svg {
+        width: 90px;
+        height: 22px;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #total[data-state='ok'] {
+        color: var(--ok);
+      }
+      #total[data-state='off'] {
+        color: var(--warn);
+      }
+      button {
+        padding: 5px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .legend {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      @media (max-width: 520px) {
+        .category {
+          grid-template-columns: 96px 1fr 44px;
+        }
+        .amount,
+        svg {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Budget allocator</h1>
+        <div class="controls">
+          <label
+            >Budget
+            <select id="budget"></select>
+          </label>
+          <label
+            >Stage
+            <select id="stage"></select>
+          </label>
+        </div>
+      </header>
+      <div id="categories">Waiting for the tool's result…</div>
+      <p class="legend">
+        Under each slider: where companies of the stage are, from the 25th to
+        the 75th percentile, with their median. On the right: the last 24
+        months.
+      </p>
+      <footer>
+        <strong id="total" role="status"></strong>
+        <button id="ask" type="button">Ask about this allocation</button>
+      </footer>
+    </main>
+    <script type="module">
+      import { App } from 'https://unpkg.com/@modelcontextprotocol/ext-apps@2.2.0/app-with-deps';
+
+      const element = id => document.getElementById(id);
+      const holder = element('categories');
+
+      let data;
+      /** The share of each category, in percent, as the sliders say. */
+      const shares = new Map();
+
+      const money = amount =>
+        `${data.config.currencySymbol}${Math.round(amount).toLocaleString('en-US')}`;
+      const budget = () => Number(element('budget').value);
+      const benchmark = () =>
+        data.analytics.benchmarks.find(
+          each => each.stage === element('stage').value,
+        )?.categoryBenchmarks ?? {};
+
+      /** A category's history as a line. */
+      const sparkline = category => {
+        const values = data.analytics.history.map(
+          month => month.allocations[category.id] ?? 0,
+        );
+        const low = Math.min(...values);
+        const span = Math.max(...values) - low || 1;
+        const points = values
+          .map((value, index) => {
+            const x = (index / Math.max(values.length - 1, 1)) * 88 + 1;
+            const y = 20 - ((value - low) / span) * 18;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(' ');
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 90 22');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', `${category.name} over 24 months`);
+        const line = document.createElementNS(
+          'http://www.w3.org/2000/svg',
+          'polyline',
+        );
+        line.setAttribute('points', points);
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', category.color);
+        line.setAttribute('stroke-width', '1.5');
+        svg.append(line);
+        return svg;
+      };
+
+      const refresh = () => {
+        const marks = benchmark();
+        let total = 0;
+        for (const category of data.config.categories) {
+          const share = shares.get(category.id) ?? 0;
+          total += share;
+          const row = holder.querySelector(`[data-id="${category.id}"]`);
+          row.querySelector('.percent').textContent = `${share}%`;
+          row.querySelector('.amount').textContent = money(
+            (budget() * share) / 100,
+          );
+          const mark = marks[category.id];
+          const band = row.querySelector('.band');
+          band.hidden = !mark;
+          if (mark) {
+            const range = band.querySelector('span');
+            range.style.left = `${mark.p25}%`;
+            range.style.width = `${mark.p75 - mark.p25}%`;
+            band.querySelector('i').style.left = `${mark.p50}%`;
+            band.title = `${element('stage').value}: ${mark.p25}% to ${mark.p75}%, median ${mark.p50}%`;
+          }
+        }
+        const status = element('total');
+        status.dataset.state = total === 100 ? 'ok' : 'off';
+        status.textContent =
+          total === 100
+            ? `Allocated: 100% of ${money(budget())}`
+            : `Allocated: ${total}% of ${money(budget())} (${
+                total > 100 ? `${total - 100} over` : `${100 - total} left`
+              })`;
+      };
+
+      const draw = () => {
+        const { config, analytics } = data;
+        element('budget').replaceChildren(
+          ...config.presetBudgets.map(amount => {
+            const option = new Option(money(amount), String(amount));
+            option.selected = amount === config.defaultBudget;
+            return option;
+          }),
+        );
+        element('stage').replaceChildren(
+          ...analytics.stages.map(stage => {
+            const option = new Option(stage, stage);
+            option.selected = stage === analytics.defaultStage;
+            return option;
+          }),
+        );
+        holder.replaceChildren(
+          ...config.categories.map(category => {
+            shares.set(category.id, category.defaultPercent);
+            const row = document.createElement('div');
+            row.className = 'category';
+            row.dataset.id = category.id;
+
+            const name = document.createElement('span');
+            name.className = 'name';
+            const dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = category.color;
+            name.append(dot, category.name);
+
+            const slider = document.createElement('div');
+            slider.className = 'slider';
+            const input = document.createElement('input');
+            input.type = 'range';
+            input.min = '0';
+            input.max = '100';
+            input.value = String(category.defaultPercent);
+            input.setAttribute('aria-label', `${category.name}, percent`);
+            input.style.accentColor = category.color;
+            input.addEventListener('input', () => {
+              shares.set(category.id, Number(input.value));
+              refresh();
+            });
+            const band = document.createElement('div');
+            band.className = 'band';
+            const range = document.createElement('span');
+            range.style.background = category.color;
+            band.append(range, document.createElement('i'));
+            slider.append(input, band);
+
+            const percent = document.createElement('span');
+            percent.className = 'percent right';
+            const amount = document.createElement('span');
+            amount.className = 'amount right';
+
+            row.append(name, slider, percent, amount, sparkline(category));
+            return row;
+          }),
+        );
+        refresh();
+      };
+
+      const app = new App({ name: 'Budget allocator', version: '1.0.0' });
+
+      app.ontoolresult = result => {
+        const received = result?.structuredContent;
+        if (!received?.config?.categories || !received?.analytics) {
+          holder.textContent =
+            result?.content?.find(part => part.type === 'text')?.text ??
+            'No budget in the result.';
+          return;
+        }
+        data = received;
+        draw();
+      };
+
+      const applyContext = context => {
+        if (context?.theme) {
+          document.documentElement.dataset.theme = context.theme;
+        }
+      };
+      app.onhostcontextchanged = applyContext;
+
+      element('budget').addEventListener('change', () => data && refresh());
+      element('stage').addEventListener('change', () => data && refresh());
+
+      // The allocation, said in the conversation as the person in front of it.
+      element('ask').addEventListener('click', async () => {
+        if (!data) {
+          return;
+        }
+        const lines = data.config.categories.map(
+          category =>
+            `- ${category.name}: ${shares.get(category.id)}% (${money(
+              (budget() * (shares.get(category.id) ?? 0)) / 100,
+            )})`,
+        );
+        const text =
+          `Here is my allocation of a ${money(budget())} budget for a ` +
+          `${element('stage').value} company:\n${lines.join('\n')}\n` +
+          'How does it compare with the benchmarks of that stage?';
+        try {
+          await app.sendMessage({
+            role: 'user',
+            content: [{ type: 'text', text }],
+          });
+        } catch (error) {
+          element('total').textContent =
+            `The message was not sent: ${error?.message ?? error}`;
+        }
+      });
+
+      await app.connect();
+      applyContext(app.getHostContext());
+    </script>
+  </body>
+</html>

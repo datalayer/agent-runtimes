@@ -1325,13 +1325,20 @@ GET  /api/v1/a2ui/restaurant/health         # Whether that example is available
 GET  /api/v1/a2ui/support-assistant/health  # Whether that example is available
 ```
 
-### MCP-UI Endpoints
+### MCP Apps Endpoints
+
+What an [MCP App](/protocols/mcp-apps) drawn in the chat asks of its server,
+relayed to that server and no other; a tool call is decided as any tool call
+of the agent.
 
 ```http
-GET  /api/v1/mcp-ui/                    # MCP-UI protocol
-GET  /api/v1/mcp-ui/agents              # List MCP-UI agents
-POST /api/v1/mcp-ui/chat/{agent_id}     # One answer
-POST /api/v1/mcp-ui/stream/{agent_id}   # The same as JSON lines
+GET  /api/v1/mcp/apps/{agent_id}                             # The apps of the agent's MCP servers
+POST /api/v1/mcp/apps/{agent_id}/{server_id}/tools/call      # An app's tool call: {name, arguments}
+POST /api/v1/mcp/apps/{agent_id}/{server_id}/resources/read  # An app's page, or a resource it asks: {uri}
+
+# For an app drawn in a session of an agent, decided in the session
+POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call
+POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read
 ```
 
 ## Agent Nodes

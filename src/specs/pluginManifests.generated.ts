@@ -1298,8 +1298,8 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
               "mcp"
             ],
             "typescript": [
-              "@modelcontextprotocol/sdk",
-              "@mcp-ui/client"
+              "@modelcontextprotocol/client",
+              "@modelcontextprotocol/ext-apps"
             ]
           },
           "protocol_tools": [],

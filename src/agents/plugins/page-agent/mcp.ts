@@ -30,7 +30,7 @@
  * @module agents/plugins/page-agent/mcp
  */
 
-import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, Tool } from '@modelcontextprotocol/client';
 import type { PendingApproval } from '../../../chat/tools/ToolApprovalBanner';
 import {
   callReading,

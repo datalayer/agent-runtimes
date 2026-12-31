@@ -30,13 +30,13 @@ describe('the UI catalogue', () => {
     expect(getUI('a2ui')).toBeUndefined();
   });
 
-  it('lists the renderers apart: A2UI, MCP Apps and MCP UI', () => {
+  it('lists the renderers apart: A2UI and MCP Apps', () => {
     expect(Object.keys(UI_RENDERER_CATALOGUE).sort()).toEqual([
       'a2ui',
       'mcp-apps',
-      'mcp-ui',
     ]);
     expect(getUiRenderer('a2ui')?.enabled).toBe(true);
+    expect(getUiRenderer('mcp-apps')?.enabled).toBe(true);
   });
 
   it('is what an agent spec names, under ui', () => {

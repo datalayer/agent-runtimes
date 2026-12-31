@@ -3273,7 +3273,7 @@ export const POPPY_SIGN_IN_UI_0_0_1: UISpec = {
   },
   contributionPoints: [],
   settings: {},
-  renderers: ['mcp-ui'],
+  renderers: ['mcp-apps'],
   placements: ['message'],
   catalog: '',
   components: [],
