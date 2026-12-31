@@ -69,6 +69,11 @@ def _register_codemode_agent(monkeypatch: pytest.MonkeyPatch) -> str:
     # The only agent: one an earlier test left registered (a real codemode
     # agent, with every tool of its servers) would be listed beside it.
     monkeypatch.setattr(acp, "_agents", {agent_id: (adapter, object())})
+    # No server runs here: one an earlier test left running as the catalogue
+    # reaches it would vouch for this agent's tools, approved then by default.
+    from agent_runtimes.guardrails import read_only_tools
+
+    monkeypatch.setattr(read_only_tools, "_running_configs", lambda *ids: [])
     return agent_id
 
 

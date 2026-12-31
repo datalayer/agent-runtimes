@@ -346,8 +346,8 @@ test = [
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
-    # The suite runs on every core, a module's tests on one worker (`-n auto --dist loadfile`).
-    "pytest-xdist>=3.8.0",
+    # The suite runs on every core, a module's tests on one worker (`-n logical --dist loadfile`; psutil counts the cores).
+    "pytest-xdist[psutil]>=3.8.0",
     "pytest_jupyter>=0.10.1",
     "pytest-tornasync",
     "python-dotenv>=1.1.1",
