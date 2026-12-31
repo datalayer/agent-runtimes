@@ -26,8 +26,10 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "DEFAULT_GATEWAY_URL",
     "GATEWAY_SERVER_IDS",
+    "TEAMS_SERVER_ID",
     "gateway_query",
     "gateway_url",
+    "team_toolset",
     "toolsets_for_the_run",
     "toolsets_in_users_name_for_the_run",
 ]
@@ -38,6 +40,14 @@ DEFAULT_GATEWAY_URL = "https://mcp.datalayer.run/mcp"
 #: The ids a Datalayer gateway server is registered under: the catalog's, and
 #: the `/datalayer` chat command's.
 GATEWAY_SERVER_IDS = frozenset({"datalayer", "datalayer-mcp"})
+
+
+#: The id of the toolset that reaches the gateway's team tools, as the agent itself.
+TEAMS_SERVER_ID = "datalayer-teams"
+
+#: How a connection asks the gateway for its team tools alone, and for none of them.
+_ONLY_TEAMS = "only=teams"
+_WITHOUT_TEAMS = "without=teams"
 
 
 def gateway_url() -> str:
@@ -85,6 +95,47 @@ def gateway_query(server_id: str) -> str | None:
         if address.split("?")[0].rstrip("/") == DEFAULT_GATEWAY_URL:
             return address.partition("?")[2]
     return None
+
+
+def team_toolset(conversation: str = "") -> Any:
+    """
+    The gateway's team tools, reached as the agent this runtime runs.
+
+    Signed in with the runtime's own key
+    (`agent_runtimes.mcp.auth.agent_key`), never with a person's token nor
+    with a run's: what the agent sends in a team is the agent's own act.
+
+    Parameters
+    ----------
+    conversation : str
+        The conversation the run is a turn of; ``""`` says none.
+
+    Returns
+    -------
+    Any
+        The toolset, or None on a runtime that runs no agent of the
+        platform's: it has nobody to sign in as, and reaches no team tool.
+    """
+    from agent_runtimes.mcp import held_calls
+    from agent_runtimes.mcp.auth.agent_key import (
+        AgentKeyAuth,
+        sign_in_of_this_runtime,
+    )
+    from agent_runtimes.mcp.displays import DisplayMCPToolset
+
+    sign_in = sign_in_of_this_runtime()
+    if sign_in is None:
+        return None
+    headers = {held_calls.SESSION_HEADER: conversation} if conversation else {}
+    return DisplayMCPToolset(
+        f"{gateway_url()}?{_ONLY_TEAMS}",
+        id=TEAMS_SERVER_ID,
+        http_client=tracing_client(
+            headers=headers,
+            auth=AgentKeyAuth(sign_in),
+            transport=held_calls.HeldAnswers(),
+        ),
+    )
 
 
 def _left_out(server_id: str) -> None:
@@ -279,7 +330,7 @@ def toolsets_for_the_run(
             continue
         swapped.append(
             gateway_toolset(
-                f"{gateway_url()}?{query}" if query else gateway_url(),
+                f"{gateway_url()}?{query or _WITHOUT_TEAMS}",
                 server_id if query else "datalayer",
                 bearer,
                 None,
@@ -317,7 +368,7 @@ def toolsets_for_the_run(
             continue
         swapped.append(
             gateway_toolset(
-                f"{gateway_url()}?{query}" if query else gateway_url(),
+                f"{gateway_url()}?{query or _WITHOUT_TEAMS}",
                 server_id if query else "datalayer",
                 bearer,
                 renews,
@@ -370,6 +421,13 @@ def toolsets_for_the_run(
     if not reaches:
         # An agent not given the gateway is not given it by a delegation.
         return toolsets
+    # The team tools are the agent's own acts: no connection made with a
+    # person's token or a run's offers them (`without=teams`), and the agent
+    # reaches them signed in with its runtime's key.
+    if TEAMS_SERVER_ID not in held:
+        teams = team_toolset(conversation)
+        if teams is not None:
+            swapped.append(teams)
     return [*kept, *swapped]
 
 
