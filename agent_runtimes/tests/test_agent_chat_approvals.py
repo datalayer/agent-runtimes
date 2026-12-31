@@ -1324,7 +1324,7 @@ def test_approvals_says_the_messages_to_agents_that_wait_and_asks_nothing_for_th
     assert "A-1  post_invoice (tool) waits on you" in said
     assert (
         "A message's approval is decided in Datalayer, by the person its agent "
-        "is run as" in said
+        "is run as: /approvals web opens the page" in said
     )
     assert "Nothing waits" not in said and "no agent team" not in said
 
@@ -1332,6 +1332,39 @@ def test_approvals_says_the_messages_to_agents_that_wait_and_asks_nothing_for_th
     # what the first read for the calls, and nothing else.
     asyncio.run(approvals_slash.execute(tux))
     assert asked and len(platform.asked_of) == before + 2 * asked
+
+
+def test_approvals_web_opens_the_page_where_approvals_are_decided_and_prints_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    platform = Platform()
+    tux = _tux(monkeypatch, platform)
+    opened: List[str] = []
+    monkeypatch.setattr(approvals_slash.webbrowser, "open", opened.append)
+    monkeypatch.delenv("DATALAYER_UI_URL", raising=False)
+
+    asyncio.run(approvals_slash.execute(tux, "web"))
+    assert opened == ["https://datalayer.ai/agent-server/approvals"]
+    assert "Approvals in Datalayer: https://datalayer.ai/agent-server/approvals" in (
+        _said(tux)
+    )
+    # The site the terminal is told of, when it is another.
+    monkeypatch.setenv("DATALAYER_UI_URL", "https://site.test/")
+    asyncio.run(approvals_slash.execute(tux, " Web "))
+    assert opened[1:] == ["https://site.test/agent-server/approvals"]
+    # It reads nothing: no list, no request.
+    assert "● Approvals" not in _said(tux) and platform.asked_of == []
+
+    # Anything else is said in a sentence, and opens nothing.
+    asyncio.run(approvals_slash.execute(tux, "elsewhere"))
+    assert len(opened) == 2
+    assert (
+        "Unknown argument 'elsewhere': /approvals lists what waits, "
+        "/approvals web opens the page where approvals are decided." in _said(tux)
+    )
+    # Offered by completion.
+    [spec] = [s for s in build_registry(tux, discover=False) if s.name == "approvals"]
+    assert [list(arg.choices) for arg in spec.args] == [["web"]]
 
 
 def test_the_commands_say_why_a_chat_that_reads_nothing_has_none(

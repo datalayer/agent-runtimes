@@ -75,6 +75,14 @@ def page_of(uid: str) -> str:
     return f"{base}/agents/my/{uid}/run"
 
 
+def approvals_page() -> str:
+    """The page of the site where a person decides the approvals that wait on them."""
+    import os
+
+    base = (os.environ.get("DATALAYER_UI_URL") or SITE_URL).rstrip("/")
+    return f"{base}/agent-server/approvals"
+
+
 #: What the Operator says a caller who is not its owner may do with an agent shared with them.
 SHARED_ACCESSES = ("update", "execute", "view")
 
