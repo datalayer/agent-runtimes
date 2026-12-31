@@ -357,6 +357,58 @@ class McpServerUnreachable(RuntimeError):
     """An MCP server a run needs did not open: said in a sentence, the run ends."""
 
 
+#: The ``meta`` op of a session's ui socket that says a task of an MCP tool
+#: call changed: its body's one key, and the prefix of its id.
+TASK_OP = "mcp_task"
+
+
+def task_told(conversation: str, server: str, handle: Any) -> None:
+    """
+    Tell a conversation's page that a task one of its tool calls became changed.
+
+    The ``meta`` op ``mcp_task`` on the session's ui socket, its id
+    ``mcp_task:<task id>``: the task, its status (``working``,
+    ``input_required``, ``completed``, ``failed``, ``cancelled``), what the
+    server says of it, and who has to answer while it waits for somebody.
+    The same op again is the same task later: a page keeps the last.
+    Nothing is told for a run in no session, or one this runtime no longer
+    holds, and nothing here ever fails a tool call.
+
+    Parameters
+    ----------
+    conversation : str
+        The uid of the session the call was made in; ``""`` for none.
+    server : str
+        The id of the toolset the tool is of.
+    handle : TaskHandle
+        The task, as the server last said it.
+    """
+    if not conversation:
+        return
+    try:
+        from reactor.ui import MetaOp  # noqa: PLC0415
+
+        from agent_runtimes.agents.sessions import session_of  # noqa: PLC0415
+
+        live = session_of(conversation)
+        if live is None:
+            return
+        body = {
+            TASK_OP: {
+                "task_id": handle.task_id,
+                "server": server,
+                "status": handle.status,
+                "message": handle.status_message or "",
+                "waits_for": (handle.waits_for or "") if handle.needs_input else "",
+            }
+        }
+        live.show_op(
+            MetaOp(scope=live.uid, id=f"{TASK_OP}:{handle.task_id}", body=body)
+        )
+    except Exception as error:  # noqa: BLE001 - a page not told fails no call
+        logger.debug("A task's change was not told to its conversation: %s", error)
+
+
 class DisplayMCPToolset(MCPToolset):
     """
     An MCP toolset whose results' displays reach the page, not the model.
@@ -379,6 +431,8 @@ class DisplayMCPToolset(MCPToolset):
             # A pre-built Client carries its own; passing one beside it is refused.
             kwargs.setdefault("init_timeout", MCP_INIT_TIMEOUT)
         self._init_timeout = kwargs.get("init_timeout")
+        named = given if given is not None else kwargs.get("url")
+        self._address = named if isinstance(named, str) else ""
         self._renew_token = kwargs.pop("renew_token", None)
         on_held = kwargs.pop("on_held", None)
         self._bearer_client = kwargs.get("http_client")
@@ -441,9 +495,47 @@ class DisplayMCPToolset(MCPToolset):
         declares at ``initialize``, before it has connected.
         """
         client = super()._build_client(auth=auth, headers=headers)
-        client._extensions_arg = [*(client._extensions_arg or ()), apps_extension()]
+        client._extensions_arg = [
+            *(client._extensions_arg or ()),
+            apps_extension(),
+            *self._tasks_extension(),
+        ]
         client._session_kwargs.update(client._build_extension_kwargs())
         return client
+
+    def _tasks_extension(self) -> list[Any]:
+        """
+        Say the Tasks extension this client declares, when its server is Datalayer's.
+
+        The Datalayer MCP server answers a long tool (``team_ask``,
+        ``team_wait``) as a task to a client that declares the extension: the
+        call is followed to its end on one ``subscriptions/listen`` stream
+        (`agent_runtimes.mcp.tasks.TasksClient`) and answers the tool's
+        result, so the agent calls it as any tool. Any other server is
+        called as before: nothing is declared to it.
+
+        Returns
+        -------
+        list[Any]
+            The extension, told of each change of a task for the
+            conversation the toolset is in (`task_told`); empty for a
+            server that is not the Datalayer MCP server.
+        """
+        from agent_runtimes.mcp.datalayer_gateway import gateway_url  # noqa: PLC0415
+
+        if self._address.split("?")[0].rstrip("/") != gateway_url():
+            return []
+        from agent_runtimes.mcp.held_calls import SESSION_HEADER  # noqa: PLC0415
+        from agent_runtimes.mcp.tasks import TaskHandle, TasksClient  # noqa: PLC0415
+
+        headers = getattr(self._bearer_client, "headers", None) or {}
+        conversation = str(headers.get(SESSION_HEADER) or "")
+        server = str(getattr(self, "_id", None) or "")
+
+        def on_status(handle: TaskHandle) -> None:
+            task_told(conversation, server, handle)
+
+        return [TasksClient(on_status=on_status)]
 
     def _once_more_on_a_lost_session(self, request: Any) -> Any:
         """``request`` on the client, asked again once in a new session when

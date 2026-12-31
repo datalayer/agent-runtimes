@@ -38,6 +38,7 @@ from agent_runtimes.mcp.tasks import (
     TaskCancelled,
     TaskFailed,
     TaskHandle,
+    TasksClient,
     TaskTimeout,
     TaskUnsupported,
     TaskWatcher,
@@ -571,3 +572,244 @@ def test_terminal_is_the_three_that_end():
         assert TaskHandle(task_id="t", status=status).is_terminal
     for status in ("working", "input_required"):
         assert not TaskHandle(task_id="t", status=status).is_terminal
+
+
+# ---------------------------------------------------------------------------
+# The extension's shape (revision 2026-07-28), as reactor's server writes it
+# ---------------------------------------------------------------------------
+
+
+def wire_task(status: str = "working", **more) -> dict:
+    """A task as the extension writes it (`TasksExtension._task`)."""
+    said = {
+        "taskId": "tsk_1",
+        "status": status,
+        "createdAt": "2026-08-29T10:00:00Z",
+        "lastUpdatedAt": "2026-08-29T10:00:00Z",
+        "ttlMs": 900_000,
+    }
+    if status not in ("completed", "failed", "cancelled"):
+        said["pollIntervalMs"] = 2000
+    said.update(more)
+    return said
+
+
+def got(status: str = "working", **more) -> dict:
+    """`tasks/get`, as the extension answers it."""
+    return {"resultType": "complete", **wire_task(status, **more)}
+
+
+DONE = {"content": [{"type": "text", "text": "42"}]}
+
+
+class TestTheExtensionsShape:
+    @pytest.mark.asyncio
+    async def test_a_call_the_server_made_a_task_answers_a_handle(self):
+        """`resultType: "task"`, flat: read as an empty tool result, it would
+        be drawn as a tool that produced nothing."""
+        session = Session([{"resultType": "task", **wire_task()}])
+        answer = await call_tool_as_task(session, "team_ask", {"to": "@a"})
+        assert isinstance(answer, TaskHandle)
+        assert answer.task_id == "tsk_1"
+        assert answer.ttl_ms == 900_000
+        assert answer.poll_interval_ms == 2000
+        assert answer.poll_seconds == 2.0
+
+    @pytest.mark.asyncio
+    async def test_a_plain_answer_is_still_the_tools_result(self):
+        session = Session([{"resultType": "complete", **DONE}])
+        answer = await call_tool_as_task(session, "team_ask")
+        assert isinstance(answer, CallToolResult)
+        assert answer.content[0].text == "42"
+
+    @pytest.mark.asyncio
+    async def test_the_outcome_is_read_from_tasks_get_and_not_asked_again(self):
+        """The extension serves no `tasks/result`: asking for it is a
+        method that does not exist."""
+        session = Session([got("working"), got("completed", result=DONE)])
+        answer = await await_task(session, "tsk_1")
+        assert answer.content[0].text == "42"
+        assert session.methods == ["tasks/get", "tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_a_failure_says_the_servers_error(self):
+        session = Session(
+            [got("failed", error={"code": -32603, "message": "the agent stopped"})]
+        )
+        with pytest.raises(TaskFailed) as raised:
+            await await_task(session, "tsk_1")
+        assert "the agent stopped" in str(raised.value)
+        assert session.methods == ["tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_a_cancel_that_is_acknowledged_reads_how_the_task_ended(self):
+        session = Session([{}, got("cancelled")])
+        handle = await cancel_task(session, "tsk_1")
+        assert handle.status == "cancelled"
+        assert session.methods == ["tasks/cancel", "tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_a_cancel_that_answers_the_task_asks_nothing_more(self):
+        session = Session([task("cancelled")])
+        handle = await cancel_task(session, "tsk_1")
+        assert handle.status == "cancelled"
+        assert session.methods == ["tasks/cancel"]
+
+
+class TestATaskThatWaitsForAnAnswer:
+    @pytest.mark.asyncio
+    async def test_the_handle_says_what_is_asked_and_of_whom(self):
+        session = Session(
+            [
+                got(
+                    "input_required",
+                    statusMessage="waits for @ada",
+                    inputRequests={"approval": {"method": "elicitation/create"}},
+                )
+            ]
+        )
+        handle = await get_task(session, "tsk_1")
+        assert handle.needs_input
+        assert handle.waits_for == "@ada"
+        assert list(handle.input_requests) == ["approval"]
+
+    def test_who_waits_is_read_from_a_working_task_too(self):
+        """A server that cannot hand its requests to the caller keeps the
+        task working and says whose answer it waits for."""
+        handle = TaskHandle("tsk_1", "working", status_message="waits for the sponsor")
+        assert handle.waits_for == "the sponsor"
+        assert (
+            TaskHandle("tsk_1", "working", status_message="halfway").waits_for is None
+        )
+
+    @pytest.mark.asyncio
+    async def test_what_is_asked_is_answered_with_tasks_update_once(self):
+        waiting = got("input_required", inputRequests={"approval": {}})
+        session = Session([waiting, {}, got("working"), got("completed", result=DONE)])
+        asked: list[str] = []
+
+        async def on_input(handle):
+            asked.append(handle.task_id)
+            return {"approval": {"action": "accept"}}
+
+        answer = await await_task(session, "tsk_1", on_input=on_input)
+        assert answer.content[0].text == "42"
+        assert asked == ["tsk_1"]
+        assert session.methods == [
+            "tasks/get",
+            "tasks/update",
+            "tasks/get",
+            "tasks/get",
+        ]
+        update = session.sent[1].model_dump(by_alias=True, mode="json")
+        assert update["params"]["taskId"] == "tsk_1"
+        assert update["params"]["inputResponses"] == {"approval": {"action": "accept"}}
+
+    @pytest.mark.asyncio
+    async def test_somebody_elses_answer_is_waited_for_and_asked_of_nobody_twice(self):
+        waiting = got(
+            "input_required", statusMessage="waits for @ada", inputRequests={"a": {}}
+        )
+        session = Session([waiting, waiting, waiting, got("completed", result=DONE)])
+        seen: list[str | None] = []
+
+        async def on_input(handle):
+            seen.append(handle.waits_for)
+            return None
+
+        await await_task(session, "tsk_1", on_input=on_input)
+        assert seen == ["@ada"]
+        assert "tasks/update" not in session.methods
+
+
+class TestATaskThatIsFollowed:
+    @pytest.mark.asyncio
+    async def test_a_followed_task_is_never_polled(self):
+        """One `tasks/get`, to know where it is; every change after is told,
+        outcome included."""
+        watcher = TaskWatcher()
+        watcher.follow(["tsk_1"])
+        session = Session([got("working")])
+
+        async def told():
+            await asyncio.sleep(0)
+            await watcher.on_task(got("working", statusMessage="halfway"))
+            await asyncio.sleep(0)
+            await watcher.on_task(got("completed", result=DONE))
+
+        teller = asyncio.ensure_future(told())
+        answer = await await_task(session, "tsk_1", watcher=watcher)
+        await teller
+        assert answer.content[0].text == "42"
+        assert session.methods == ["tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_a_task_told_before_the_wait_asks_nothing_at_all(self):
+        watcher = TaskWatcher()
+        watcher.follow(["tsk_1"])
+        await watcher.on_task(got("completed", result=DONE))
+        session = Session([])
+        answer = await await_task(session, "tsk_1", watcher=watcher)
+        assert answer.content[0].text == "42"
+        assert session.methods == []
+
+    @pytest.mark.asyncio
+    async def test_a_stream_that_is_lost_goes_back_to_asking(self):
+        watcher = TaskWatcher()
+        watcher.follow(["tsk_1"])
+        session = Session([got("working"), got("completed", result=DONE)])
+
+        async def lost():
+            await asyncio.sleep(0)
+            watcher.unfollow()
+
+        loser = asyncio.ensure_future(lost())
+        answer = await await_task(session, "tsk_1", watcher=watcher)
+        await loser
+        assert answer.content[0].text == "42"
+        assert session.methods == ["tasks/get", "tasks/get"]
+        assert not watcher.follows("tsk_1")
+
+    @pytest.mark.asyncio
+    async def test_a_task_that_is_not_followed_is_polled_as_before(self, instant_sleep):
+        watcher = TaskWatcher()
+        watcher.follow(["tsk_other"])
+        session = Session([got("working"), got("completed", result=DONE)])
+        await await_task(session, "tsk_1", watcher=watcher)
+        assert session.methods == ["tasks/get", "tasks/get"]
+
+
+class TestTheClientExtension:
+    def test_it_declares_the_identifier_and_claims_the_task_result(self):
+        extension = TasksClient()
+        assert extension.identifier == TASKS_EXTENSION
+        (claim,) = extension.claims()
+        assert claim.result_type == "task"
+        assert claim.method == "tools/call"
+        assert [binding.method for binding in extension.notifications()] == [
+            "notifications/tasks",
+            "notifications/tasks/status",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_claimed_task_is_followed_to_the_tools_result(self):
+        extension = TasksClient()
+        (claim,) = extension.claims()
+        created = claim.model.model_validate({"resultType": "task", **wire_task()})
+        session = Session([got("completed", result=DONE)])
+
+        class Ctx:
+            pass
+
+        ctx = Ctx()
+        ctx.session = session
+        answer = await claim.resolve(created, ctx)
+        assert answer.content[0].text == "42"
+        assert session.methods == ["tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_its_notifications_reach_its_watcher(self):
+        extension = TasksClient()
+        binding = extension.notifications()[0]
+        await binding.handler(binding.params_type.model_validate(got("completed")))
+        assert extension.watcher.last_seen("tsk_1").status == "completed"
