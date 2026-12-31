@@ -658,6 +658,7 @@ def test_on_datalayer_a_session_is_opened_on_the_deployment_in_the_persons_name(
     assert judged.state == "passed", problems(judged)
     [opened] = runtime.opened
     assert opened == {
+        "goes_on": True,
         "opener": "Leo here: I am preparing the December accrual.",
         "name": "sarah-joins-leos-session: desk",
         "deployment_uid": "dep-1",
