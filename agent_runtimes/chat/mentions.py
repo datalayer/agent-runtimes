@@ -10,7 +10,7 @@ says in one read (``GET …/sessions/{uid}/mentionable``,
 session, never per keystroke, and filtered here as the person types.
 
 - `read_mentionable` makes that one call; a reader who may only read the
-  session (403) mentions nobody.
+  session (403) mentions nobody, and any other refusal is its sentence.
 - `MentionCompleter` completes the word under the cursor that starts with
   ``@``: each agent's mention, its emoji, and the account it runs as; an
   agent of another account is said to get the mention's text only.
@@ -91,7 +91,9 @@ def read_mentionable(
     Raises
     ------
     MentionsRefused
-        The runtime refused otherwise, or did not answer.
+        The runtime refused otherwise (a 403 that is not the reader's is the
+        sentence it carries: what the Datalayer MCP server refused), or did
+        not answer.
     """
     import httpx
 
@@ -105,8 +107,19 @@ def read_mentionable(
             f"Who may be mentioned was not read: {type(error).__name__}."
         ) from None
     if response.status_code == 403:
-        # Shared to read: nobody is mentioned from here.
-        return []
+        from agent_runtimes.sessions.shared import SHARED_TO_READ
+
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        detail = body.get("detail") if isinstance(body, dict) else None
+        sentence = " ".join(detail.split()) if isinstance(detail, str) else ""
+        if not sentence or sentence == SHARED_TO_READ:
+            # Shared to read: nobody is mentioned from here.
+            return []
+        # Any other refusal says why: the members were not read.
+        raise MentionsRefused(sentence)
     if response.status_code >= 300:
         raise MentionsRefused(
             f"Who may be mentioned was not read: the runtime answered {response.status_code}."

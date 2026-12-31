@@ -248,3 +248,63 @@ def test_new_and_fork_say_the_mode_and_every_listing_shows_it(
         json={"name": "Shared", "mode": "team"},
     )
     assert changed.status_code == 422 and "fixed for its life" in changed.text
+
+
+def test_a_deployed_agent_no_runtime_runs_is_refused_with_what_starts_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent sessions new <agent>` for an agent of yours that is deployed
+    and that no runtime runs: paused, always-on and not running, or not
+    always-on, each said with the command that starts it. Your deployments
+    are read once, only when the agent was not found running."""
+    from agent_runtimes.client import agent_client
+
+    uid = "01M8TC4K0Q6V0Z3S7F6YQ4W1AH"
+    reads: list[str] = []
+    deployments: list[dict[str, Any]] = []
+
+    class Runtimes:
+        def list(self) -> dict[str, Any]:
+            return {"runtimes": []}
+
+    class Client:
+        def __init__(self, **_: Any) -> None:
+            self.runtimes = Runtimes()
+
+    def deployments_of(token: str, agent_uid: str) -> list[dict[str, Any]]:
+        reads.append(agent_uid)
+        return deployments
+
+    monkeypatch.setattr(agent_client, "AgentClient", Client)
+    monkeypatch.setattr(command, "_token", lambda: "the-token")
+    monkeypatch.setattr(command, "_deployments_of", deployments_of)
+
+    def refused() -> str:
+        result = runner.invoke(command.app, ["new", uid.lower()])
+        assert result.exit_code == 1
+        return " ".join(result.output.split())
+
+    # Not deployed: as before, the runtimes are named.
+    assert "`agent runtimes resume <uid> --wait` runs a paused one" in refused()
+    deployments.append({"agent_uid": uid, "state": "live"})
+    said = refused()
+    assert f"Agent {uid} is deployed and not always-on: no runtime runs it now." in said
+    assert f"`agent specs deploy {uid} --always-on`" in said
+    assert "agent runtimes resume" not in said
+    deployments[0] = {
+        "agent_uid": uid,
+        "state": "live",
+        "always_on_record": {"state": "waiting", "why": "It has spent 50 of 50."},
+    }
+    said = refused()
+    assert (
+        f"Agent {uid} is always-on and does not run now (waiting: It has spent" in said
+    )
+    assert f"`agent get {uid}`" in said
+    deployments[0] = {"agent_uid": uid, "state": "paused"}
+    assert (
+        f"is deployed and paused: `agent specs deploy {uid}` resumes it." in refused()
+    )
+    assert reads == [uid] * 4
+    # Signed out, nothing is read.
+    assert command.deployed_not_running("", uid) == "" and len(reads) == 4

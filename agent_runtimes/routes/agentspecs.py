@@ -80,6 +80,7 @@ from agent_runtimes.agents.plugins import (
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
 from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
+from agent_runtimes.sessions.shared import SHARED_TO_READ
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
 
@@ -2114,13 +2115,6 @@ async def _may_drive(
         return follows or _shared_writes(live.address, authorized.caller)
     live.left_by(authorized.caller)
     return False
-
-
-#: Said to somebody a session is shared with to read, who posts in it.
-SHARED_TO_READ = (
-    "This session is shared with you to read: you post nothing in it. "
-    "Ask its person or the agent's owner to share it with you to write in."
-)
 
 
 def _shared_writes(address: str, caller: Caller) -> bool:

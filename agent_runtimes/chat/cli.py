@@ -1041,6 +1041,13 @@ def _agent_named(uid: str) -> AgentNamed:
             file=sys.stderr,
         )
         raise typer.Exit(1)
+    from agent_runtimes.commands.sessions import deployed_not_running
+
+    deployed = deployed_not_running(token, wanted)
+    if deployed:
+        # Deployed, and no runtime runs it: said with the command that starts it.
+        print(f"{GREEN_DARK}[ERROR]{RESET} {deployed}", file=sys.stderr)
+        raise typer.Exit(1)
     print(
         f"{GREEN_DARK}[ERROR]{RESET} There is no agent {wanted} on this machine"
         + (

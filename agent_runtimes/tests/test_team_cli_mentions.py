@@ -29,6 +29,7 @@ from agent_runtimes.chat.mentions import (
     mentionable_url,
     read_mentionable,
 )
+from agent_runtimes.sessions.shared import SHARED_TO_READ
 
 SESSIONS = "http://rt/api/v1/agents/01JLEAD/sessions"
 
@@ -86,6 +87,16 @@ def test_one_read_says_the_agents_capped() -> None:
 def test_a_reader_mentions_nobody_and_a_refusal_is_said() -> None:
     """A reader mentions nobody and a refusal is said."""
     assert read_mentionable("http://rt/x", {}, client=_client(403, {}, [])) == []
+    # Shared to read, as the runtime says it: nobody is mentioned, nothing is said.
+    reader = _client(403, {"detail": SHARED_TO_READ}, [])
+    assert read_mentionable("http://rt/x", {}, client=reader) == []
+    # Any other refusal is its sentence: what the MCP server refused.
+    sentence = "team_members needs the scope teams:read."
+    with pytest.raises(MentionsRefused) as refused:
+        read_mentionable(
+            "http://rt/x", {}, client=_client(403, {"detail": sentence}, [])
+        )
+    assert str(refused.value) == sentence
     with pytest.raises(MentionsRefused, match="answered 500"):
         read_mentionable("http://rt/x", {}, client=_client(500, {}, []))
 

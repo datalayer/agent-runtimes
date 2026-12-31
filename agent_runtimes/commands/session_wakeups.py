@@ -5,17 +5,19 @@
 
 A member of an agent team asks to be told later (`team_wake`): in a delay,
 at a time, or on a rule. A person who writes in the session reads those
-wake-ups, renews a repeating one that runs for them (it ends after 7 days
-otherwise), and ends any, through the same tool of the Datalayer MCP
-server, signed in as themselves:
+wake-ups, sets one for a member they name (it runs for them), renews a
+repeating one that runs for them (it ends after 7 days otherwise), and ends
+any, through the same tool of the Datalayer MCP server, signed in as
+themselves:
 
 - ``agent sessions wakeups ADDRESS`` (``ls``): the wake-ups pending in the
   session, soonest first (``--member``: those of one member);
+- ``agent sessions wakeups add ADDRESS MEMBER WHEN --note TEXT``;
 - ``agent sessions wakeups renew ADDRESS WAKE-UP``;
 - ``agent sessions wakeups rm ADDRESS WAKE-UP``.
 
 **What a command costs.** One MCP session and one ``tools/call``
-(``team_wake`` with the action ``list``, ``renew`` or ``end``). ``ls`` makes
+(``team_wake`` with the action ``list``, ``set``, ``renew`` or ``end``). ``ls`` makes
 a second call, ``team_members``, only when there is a wake-up to print, to
 say its member by name. The server's refusal is printed as its sentence,
 and the command exits 1 on it.
@@ -50,7 +52,7 @@ class _ListByDefault(TyperGroup):
 app = typer.Typer(
     name="wakeups",
     cls=_ListByDefault,
-    help="A session's wake-ups, set by its members: list them, `renew` a repeating one, `rm` one.",
+    help="A session's wake-ups: list them, `add` one for a member, `renew` a repeating one, `rm` one.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -143,6 +145,86 @@ def ls(
         _say("No wake-up is pending in this session.")
     for wake in wakes:
         _say(wake_line(wake, names))
+
+
+@app.command(name="add")
+def add(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    member: str = typer.Argument(
+        ..., help="The member to wake, by its name or its id."
+    ),
+    when: str = typer.Argument(
+        ...,
+        help=(
+            'When: a delay ("in 20m"), a time with its timezone '
+            '(2031-03-04T09:00+01:00), an interval ("every 10m") or a cron '
+            'rule ("0 9 * * 1-5").'
+        ),
+    ),
+    note: str = typer.Option(
+        ..., "--note", help="What the member reads when it is woken."
+    ),
+    start: str = typer.Option(
+        "",
+        "--start",
+        help="For an interval or a cron rule: the time before which it does not run.",
+    ),
+    end: str = typer.Option(
+        "",
+        "--end",
+        help="For an interval or a cron rule: the time after which it does not run.",
+    ),
+    timezone: str = typer.Option(
+        "",
+        "--timezone",
+        help="The timezone of a time written with no offset and of a cron rule (Europe/Brussels).",
+    ),
+) -> None:
+    """Set a wake-up for a member of a session: it starts a turn of that member, for you.
+
+    One call of the MCP server (`team_wake`, action `set`). The wake-up
+    runs for you and is paid by the account the member is run as. A member
+    holds 10 at most and a session 20; a repeating one runs at most once
+    every 5 minutes and ends after 7 days unless you renew it. A wake-up
+    starts no agent: one that comes while its member is not running is
+    lost, and you are told once.
+    """
+    from agent_runtimes.commands import sessions
+    from agent_runtimes.commands.session_board import _refused, _say
+
+    typed = member.strip().lstrip("@")
+    try:
+        answered, _ = _wake(
+            address,
+            "set",
+            member=typed,
+            when=when,
+            note=note,
+            start=start,
+            end=end,
+            timezone=timezone,
+        )
+    except sessions.SessionsRefused as refused:
+        _refused(refused)
+        return
+    # The answer is the member's pending wake-ups: the one set says this note.
+    said = " ".join(note.split())
+    mine = [
+        wake
+        for wake in answered.get("wake_ups") or []
+        if isinstance(wake, Mapping)
+        and " ".join(str(wake.get("note") or "").split()) == said
+    ]
+    kept = next((wake for wake in mine if str(wake.get("when") or "") == when), None)
+    if kept is None and mine:
+        kept = mine[-1]
+    if kept is None:
+        _say(f"Set: @{typed}  {when}")
+        return
+    uid = str(kept.get("member") or "").upper()
+    _say(f"Set: {wake_line(kept, {} if typed.upper() == uid else {uid: f'@{typed}'})}")
 
 
 def _one(address: str, wake_up: str, action: str, done: str) -> None:

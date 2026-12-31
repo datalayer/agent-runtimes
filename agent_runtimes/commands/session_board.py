@@ -43,6 +43,9 @@ TEAMS_TOOLSET = "teams"
 #: The states `--state` takes, as the board names them.
 STATES = ("blocked", "ready", "in_progress", "done")
 
+#: The outcomes of an item that ended: nobody takes it again.
+ENDED = ("done", "cancelled")
+
 SIGN_IN_FIRST = "Sign in first: `datalayer sign in`."
 
 
@@ -126,8 +129,9 @@ def with_team(work: Callable[[Any], Awaitable[Any]]) -> Any:
     Raises
     ------
     SessionsRefused
-        Signed out, the server's own sentence when a tool refuses, or one
-        line saying why the server was not reached.
+        Signed out, the server's own sentence when a tool refuses, one line
+        saying why the server was not reached, or one line saying that a
+        request on the open session was not answered.
     """
     import asyncio
 
@@ -147,6 +151,9 @@ def with_team(work: Callable[[Any], Awaitable[Any]]) -> Any:
         async with opening(toolsets=[TEAMS_TOOLSET], only=True, token=token) as client:
             return await work(client)
 
+    import anyio
+    import httpx
+
     try:
         return asyncio.run(go())
     except MCPToolError as refused:
@@ -158,6 +165,22 @@ def with_team(work: Callable[[Any], Awaitable[Any]]) -> Any:
     except MCPConnectError as unreached:
         raise sessions.SessionsRefused(
             f"The MCP server was not reached: {unreached}"
+        ) from None
+    except (
+        httpx.HTTPError,
+        anyio.BrokenResourceError,
+        anyio.ClosedResourceError,
+        anyio.EndOfStream,
+        ConnectionError,
+        TimeoutError,
+    ) as lost:
+        # The session was open and the request was not answered: nothing is
+        # sent again, and what the server did with it is not known.
+        why = " ".join(str(lost).split())
+        raise sessions.SessionsRefused(
+            "The MCP server did not answer the request "
+            f"({type(lost).__name__}{': ' + why if why else ''}): "
+            "what it did of it is not known."
         ) from None
 
 
@@ -196,11 +219,35 @@ async def member_names(client: Any, address: str) -> Dict[str, str]:
     for member in answered.get("members") or []:
         if not isinstance(member, Mapping):
             continue
-        mention = str(member.get("mention") or "")
+        mention = str(member.get("mention") or "").lstrip("@")
         names[str(member.get("agent_uid") or "").upper()] = (
             f"@{mention}" if mention else str(member.get("name") or "")
         )
     return names
+
+
+def typed_names(item: Mapping[str, Any], typed: str) -> Dict[str, str]:
+    """
+    Say an item's assignee as the person typed it, for an answer that carries no name.
+
+    Parameters
+    ----------
+    item : Mapping
+        The item a tool answered.
+    typed : str
+        The member as the person named it (``@researcher``, ``researcher``).
+
+    Returns
+    -------
+    dict
+        ``{AGENT_ULID: "@typed"}``; empty with no assignee, or when the
+        person typed its id.
+    """
+    uid = str(item.get("assignee") or "").upper()
+    said = typed.strip().lstrip("@")
+    if not uid or not said or said.upper() == uid:
+        return {}
+    return {uid: f"@{said}"}
 
 
 # --- a task that waits for a person -----------------------------------------------
@@ -294,34 +341,40 @@ def item_line(item: Mapping[str, Any], names: Mapping[str, str]) -> str:
     item : Mapping
         An item as ``board_list`` answers it.
     names : Mapping
-        The members by their id (`member_names`).
+        The members by their id (`member_names`, `typed_names`); a name
+        the item carries itself (``assignee_name``, ``holder_name``) is said
+        first.
 
     Returns
     -------
     str
         Its place, its state, its title, who it is meant for, who holds it,
-        what it waits for, its labels, and its id last.
+        what it waits for, its labels, the note of who gave it back while
+        it is not ended, and its id last.
     """
 
-    def named(uid: Any) -> str:
-        uid = str(uid or "").upper()
-        return names.get(uid) or uid
+    def named(role: str) -> str:
+        # The name the answer carries, else the member's as it was read or typed.
+        uid = str(item.get(role) or "").upper()
+        carried = " ".join(str(item.get(f"{role}_name") or "").split())
+        return carried or names.get(uid) or uid
 
-    state = str(item.get("outcome") or "") or str(item.get("state") or "")
+    outcome = str(item.get("outcome") or "")
+    state = outcome or str(item.get("state") or "")
     parts = [f"#{item.get('seq')}", f"{state:<11}", str(item.get("title") or "")]
     if item.get("assignee"):
-        parts.append(f"for {named(item['assignee'])}")
+        parts.append(f"for {named('assignee')}")
     if item.get("holder"):
         left = int(item.get("lease_s") or 0)
         parts.append(
-            f"held by {named(item['holder'])}"
-            + (f" ({left // 60} min left)" if left else "")
+            f"held by {named('holder')}" + (f" ({left // 60} min left)" if left else "")
         )
     if item.get("blocked_by"):
         parts.append("waits for " + ", ".join(str(one) for one in item["blocked_by"]))
     if item.get("labels"):
         parts.append("[" + ", ".join(str(one) for one in item["labels"]) + "]")
-    if item.get("note"):
+    if item.get("note") and outcome not in ENDED:
+        # Who held it before it was given back: nothing to say of an item that ended.
         parts.append(f"({item['note']})")
     parts.append(str(item.get("item_id") or ""))
     return "  ".join(part for part in parts if part)
@@ -458,11 +511,17 @@ def add(
     except SessionsRefused as refused:
         _refused(refused)
         return
-    _say(f"Added: {item_line(item, {})}")
+    _say(f"Added: {item_line(item, typed_names(item, assign))}")
 
 
-def _changed(what: str, address: str, tool: str, **arguments: Any) -> None:
-    """Call one tool that changes an item, and say the item as it is after."""
+def _changed(
+    what: str, address: str, tool: str, typed: str = "", **arguments: Any
+) -> None:
+    """Call one tool that changes an item, and say the item as it is after.
+
+    ``typed`` is the member the person named for it, said in place of its id
+    when the answer carries no name.
+    """
     from agent_runtimes.commands.sessions import SessionsRefused
 
     async def go(client: Any) -> Dict[str, Any]:
@@ -473,7 +532,7 @@ def _changed(what: str, address: str, tool: str, **arguments: Any) -> None:
     except SessionsRefused as refused:
         _refused(refused)
         return
-    _say(f"{what}: {item_line(item, {})}")
+    _say(f"{what}: {item_line(item, typed_names(item, typed))}")
 
 
 @app.command(name="assign")
@@ -506,6 +565,7 @@ def assign(
         "Assigned" if member else "Unassigned",
         address,
         "board_update",
+        typed=member or "",
         item_id=item,
         assignee=(member or "").lstrip("@"),
     )
@@ -560,6 +620,7 @@ __all__ = [
     "member_names",
     "request_statuses",
     "task_line",
+    "typed_names",
     "use_connect",
     "with_team",
 ]

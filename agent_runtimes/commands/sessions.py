@@ -112,7 +112,11 @@ def use_client(make: Any) -> None:
 
 
 def _exit(refused: Exception) -> None:
-    errors.print(f"[red]✗[/red] {refused}", markup=True)
+    """Print a refusal's sentence as it was said, on standard error, and exit 1."""
+    from rich.text import Text
+
+    # A sentence is text, whatever brackets it holds: only the mark is styled.
+    errors.print(Text.assemble(("✗", "red"), f" {refused}"), highlight=False)
     raise typer.Exit(1)
 
 
@@ -221,11 +225,9 @@ def _gone(runtime_uid: str) -> str:
     )
 
 
-def _why_not_running(token: str, agent_uid: str) -> str:
-    """Why an agent of yours does not run now, as its always-on record says
-    it (``waiting: It has spent 100 of its 100 credits for today``), or
-    ``""`` when it is not known: read from your deployments, once, when a
-    session's runtime was not reached.
+def _deployments_of(token: str, agent_uid: str) -> List[Dict[str, Any]]:
+    """Your deployments of an agent, as ai-agents says them; none when they
+    are not read. One read, asked only once something was refused.
     """
     from agent_runtimes.client.agent_client import AgentClient
     from agent_runtimes.commands.agent_list import _hosted_by
@@ -233,15 +235,68 @@ def _why_not_running(token: str, agent_uid: str) -> str:
     try:
         records = _hosted_by(AgentClient(api_key=token)).records()
     except Exception:  # noqa: BLE001 - unknown is said as unknown
+        return []
+    return [
+        deployment
+        for deployment in records
+        if str(deployment.get("agent_uid") or "").upper() == agent_uid.upper()
+    ]
+
+
+def _not_running_said(deployment: Mapping[str, Any]) -> str:
+    """What a deployment's always-on record says when it does not run
+    (``waiting: It has spent 100 of its 100 credits for today``), else ``""``.
+    """
+    record = deployment.get("always_on_record") or {}
+    state = str(record.get("state") or "").strip()
+    why = " ".join(str(record.get("why") or "").split()).rstrip(".")
+    if state and state != "running":
+        return f"{state}: {why}" if why else state
+    return ""
+
+
+def _why_not_running(token: str, agent_uid: str) -> str:
+    """Why an agent of yours does not run now, as its always-on record says
+    it (``waiting: It has spent 100 of its 100 credits for today``), or
+    ``""`` when it is not known: read from your deployments, once, when a
+    session's runtime was not reached.
+    """
+    for deployment in _deployments_of(token, agent_uid):
+        said = _not_running_said(deployment)
+        if said:
+            return said
+    return ""
+
+
+def deployed_not_running(token: str, agent_uid: str) -> str:
+    """What to say of an agent of yours that is deployed and that no runtime
+    runs, with the command that starts it; ``""`` for an agent that is not
+    deployed, or signed out. Read from your deployments, once, when an agent
+    was not found running.
+
+    A deployment that is not always-on has no runtime of its own: nothing in
+    a terminal starts it but keeping it always-on.
+    """
+    if not token:
         return ""
-    for deployment in records:
-        if str(deployment.get("agent_uid") or "").upper() != agent_uid.upper():
-            continue
-        record = deployment.get("always_on_record") or {}
-        state = str(record.get("state") or "").strip()
-        why = " ".join(str(record.get("why") or "").split()).rstrip(".")
-        if state and state != "running":
-            return f"{state}: {why}" if why else state
+    uid = agent_uid.upper()
+    for deployment in _deployments_of(token, uid):
+        if deployment.get("state") == "paused":
+            return (
+                f"Agent {uid} is deployed and paused: `agent specs deploy {uid}` "
+                "resumes it."
+            )
+        said = _not_running_said(deployment)
+        if said and said != "off":
+            return (
+                f"Agent {uid} is always-on and does not run now ({said}): "
+                f"`agent get {uid}` says its state."
+            )
+        return (
+            f"Agent {uid} is deployed and not always-on: no runtime runs it now. "
+            f"`agent specs deploy {uid} --always-on` keeps it on a runtime of its "
+            "own, within its spend limit; then open a session on it."
+        )
     return ""
 
 
@@ -1400,6 +1455,13 @@ def await_mentions(
 #: why a name on no list was not run: the runtime tells it at once.
 UNLISTED_QUIET_S = 1.5
 
+#: Said before a --say is posted, of an ``@word`` on no list of who may be
+#: named: the session's own agent, an agent that is away, or nobody.
+NAMES_NO_OTHER = (
+    "@{name} names no other agent you may message in this session now: "
+    "the message is sent as written."
+)
+
 
 def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
     """The names a text says with an ``@`` that are on no list of who may be
@@ -2362,6 +2424,9 @@ def _cloud_runtime_of(agent: str) -> str:
         ingress = str(record.get("ingress") or "").strip()
         if ingress and str(record.get("agent_uid") or "").upper() == uid:
             return build_agent_runtimes_base_url(ingress).rstrip("/")
+    deployed = deployed_not_running(token, uid)
+    if deployed:
+        raise SessionsRefused(deployed)
     raise SessionsRefused(
         f"Agent {uid} is neither on this machine nor run by a running runtime of yours: "
         "`agent runtimes ls` lists them, `agent runtimes resume <uid> --wait` runs a paused one."
@@ -3004,9 +3069,13 @@ def join(
     # A name on no list (an attached agent that is away): why it was not run
     # is told on the same socket, at once.
     unlisted: List[List[str]] = [[] for _ in say]
+    # Whether who may be named was read: only then is a name said to be no member's.
+    listed = False
+    own = address.partition(":")[0]
     if say and mentionable is not None:
-        agents = _mentionable_of(mentionable)
-        own = address.partition(":")[0]
+        read = _mentionable_read(mentionable)
+        listed = read is not None
+        agents = read or []
         named = [mentions_of(text, agents, own=own) for text in say]
         unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
@@ -3017,6 +3086,11 @@ def join(
     def post(text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()) -> int:
         # How many times the poster was told an agent they named was not run.
         refused = 0
+        for name in away if listed else ():
+            if name != own.lower():
+                errors.print(
+                    NAMES_NO_OTHER.format(name=name), markup=False, highlight=False
+                )
         answered = _run(place.say(text, session_uid=session_uid))
         if answered["status"] == "failed":
             raise SessionsRefused(
@@ -3120,17 +3194,24 @@ def _mentionable_later(place: Any, session_uid: str) -> Any:
     return future
 
 
-def _mentionable_of(future: Any) -> List["Mentionable"]:
-    """The agents a `_mentionable_later` read, else none, why said on standard error."""
+def _mentionable_read(future: Any) -> Optional[List["Mentionable"]]:
+    """The agents a `_mentionable_later` read; None when they were not read,
+    why said once on standard error.
+    """
     from agent_runtimes.chat.mentions import MentionsRefused
 
     if future is None:
-        return []
+        return None
     try:
         return list(future.result())
     except MentionsRefused as refused:
         errors.print(str(refused), markup=False, highlight=False)
-        return []
+        return None
+
+
+def _mentionable_of(future: Any) -> List["Mentionable"]:
+    """The agents a `_mentionable_later` read, else none, why said on standard error."""
+    return _mentionable_read(future) or []
 
 
 def let_act_in_session(place: Any, session_uid: str, token: str) -> None:
