@@ -27,12 +27,12 @@ import pytest
 from agent_teams.mentions import drive as driving
 from agent_teams.mentions.attach import AttachRefused, Bridge
 from agent_teams.mentions.invites import Grant
+from agent_teams.mentions.proofs import verify_http_proof
 
 from agent_runtimes.tests.test_team_attach import (
     ADDRESS,
     ATTACHED,
     KEY,
-    Runtime,
     _answer,
 )
 
@@ -80,6 +80,46 @@ if mode != "silent":
     with open(out, "w") as f:
         f.write("The test fails on a missing fixture. " + str(len(prompt)))
 """
+
+
+class Runtime:
+    """The session's messages route, as the runtime answers an attached token."""
+
+    def __init__(self) -> None:
+        self.calls: List[httpx.Request] = []
+        self.proofs: set[str] = set()
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        # The token with a proof by the machine's key, for this call: no bearer.
+        assert request.headers["Authorization"].startswith("DPoP att-")
+        proof = verify_http_proof(
+            request.headers["DPoP"],
+            method=request.method,
+            url=str(request.url).split("?")[0],
+            token=request.headers["Authorization"][5:],
+            jkt=KEY.jkt,
+        )
+        assert proof.replay_key not in self.proofs
+        self.proofs.add(proof.replay_key)
+        if request.method == "POST":
+            body = json.loads(request.content)
+            return httpx.Response(
+                200, json={"id": "p1", "replayed": False, "said": body}
+            )
+        since = request.url.params.get("since")
+        if since == "gone":
+            return httpx.Response(410, json={"detail": "Read again from the latest."})
+        return httpx.Response(
+            200,
+            json={
+                "address": ADDRESS,
+                "state": "open",
+                "messages": [{"id": "x2", "content": "hi"}],
+                "last": "x2",
+                "more": False,
+            },
+        )
 
 
 def _mention(uid: str, *, in_s: float = 600.0) -> Dict[str, Any]:

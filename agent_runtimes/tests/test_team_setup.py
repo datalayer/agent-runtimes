@@ -1,13 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent sessions invite --setup`` and ``agent sessions setup``: the machine's key approved and the config written, not pasted."""
+"""``agent sessions invite`` and ``agent sessions setup``: the address a native agent adds, and the key of the runner approved."""
 
 from __future__ import annotations
 
-import base64
-import json
-import tomllib
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -90,133 +87,49 @@ def test_an_invite_that_says_no_mode_is_refused_in_a_sentence(
     assert not (cli["home"] / ".codex").exists()
 
 
-def test_invite_setup_writes_codex_config_and_prints_no_block(
+def test_an_invite_prints_the_address_to_add_and_writes_nothing(
     cli: Dict[str, Any],
 ) -> None:
-    config = cli["home"] / ".codex" / "config.toml"
-    config.parent.mkdir()
-    config.write_text('model = "gpt-5"  # mine\n', encoding="utf-8")
-    result = CliRunner().invoke(
-        cli["app"], ["invite", ADDRESS, "-c", "codex", "--setup"]
-    )
+    """An invite says how the agent connects by itself, and how the runner is started."""
+    result = CliRunner().invoke(cli["app"], ["invite", ADDRESS, "-c", "codex"])
     assert result.exit_code == 0, result.stderr
-    assert cli["made"] == [
-        {"address": ADDRESS, "client": "codex", "sponsor_uid": "", "hours": None}
-    ]
-    text = config.read_text(encoding="utf-8")
-    assert text.startswith('model = "gpt-5"  # mine\n')
-    assert tomllib.loads(text)["mcp_servers"]["datalayer_session"] == {
-        "command": "/opt/agent",
-        "args": ["sessions", "attach", ADDRESS, "--client", "codex"],
-        "tool_timeout_sec": 120,
-    }
-    # The config holds the address and nothing secret; this machine's key,
-    # made in a file only its owner reads, was approved by the person signed in.
-    assert cli["approved"] == [
-        f"asked codex {ADDRESS}",
-        "approved tok ABCD-EFGH",
-    ]
-    key = cli["home"] / ".datalayer/agent-runtimes/attached/keys/codex.key"
-    assert key.stat().st_mode & 0o777 == 0o600
-    assert key.parent.stat().st_mode & 0o777 == 0o700
-    secret = key.read_bytes()
-    for written in (
-        secret.hex(),
-        base64.urlsafe_b64encode(secret).decode().rstrip("="),
-    ):
-        assert written not in text + result.stdout + result.stderr
-    assert "is added, nothing else changed" in result.stdout
-    assert "Revoke: agent sessions invite" in result.stdout
-    assert "[mcp_servers" not in result.stdout
-
-
-def test_setup_writes_the_folders_mcp_json_for_an_invite_made_elsewhere(
-    cli: Dict[str, Any],
-) -> None:
-    setup = ["setup", ADDRESS, "--client", "copilot", "--yes"]
-    result = CliRunner().invoke(cli["app"], setup)
-    assert result.exit_code == 0, result.stderr
-    assert cli["made"] == []
-    assert cli["approved"][-1] == "approved tok ABCD-EFGH"
-    written = json.loads(
-        (cli["work"] / ".vscode" / "mcp.json").read_text(encoding="utf-8")
+    printed = " ".join(result.stdout.split())
+    assert cli["made"][0]["client"] == "codex"
+    assert (
+        "The session is in session mode: the agent reads the whole session" in printed
     )
-    assert written["servers"]["datalayer-session"]["args"] == [
-        "sessions",
-        "attach",
-        ADDRESS,
-        "--client",
-        "copilot",
-    ]
-    again = CliRunner().invoke(cli["app"], setup)
-    assert "is unchanged" in again.stdout
-    # The key alone, no config: --no-config.
-    only = CliRunner().invoke(cli["app"], [*setup, "--no-config"])
-    assert only.exit_code == 0 and "unchanged" not in only.stdout
+    # The remote MCP server, and nothing of the session in what is pasted.
+    assert (
+        '[mcp_servers.datalayer_teams] url = "https://mcp.datalayer.run/mcp?only=teams"'
+        in printed
+    )
+    assert "signs in to the MCP server by itself" in printed
+    assert f"Tell it the session's address: {ADDRESS}" in printed
+    # Unattended work is the runner's, said as its one command.
+    assert f"agent sessions attach {ADDRESS} --drive codex" in printed
+    assert "--revoke 01JINVITE00000000000000000" in printed
+    # No bridge is configured, no key approved, nothing written on the machine.
+    assert "--client codex" not in printed and "stdio" not in printed
+    assert cli["approved"] == []
+    assert list(cli["home"].iterdir()) == [] and list(cli["work"].iterdir()) == []
+    # A client the runner does not start gets the address alone.
+    result = CliRunner().invoke(cli["app"], ["invite", ADDRESS, "-c", "copilot"])
+    assert result.exit_code == 0, result.stderr
+    assert '"type": "http"' in result.stdout and "--drive" not in result.stdout
+    # The invite writes no config: it has no --setup.
+    refused = CliRunner().invoke(cli["app"], ["invite", ADDRESS, "--setup"])
+    assert refused.exit_code == 2
 
 
-def test_setup_runs_claude_codes_own_commands(
+def test_setup_approves_the_key_of_the_runner_and_writes_no_config(
     cli: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ran: List[List[str]] = []
-
-    class Done:
-        returncode = 0
-        stdout = stderr = ""
-
-    monkeypatch.setattr(session_attach.shutil, "which", lambda name: f"/bin/{name}")
-
-    def run(argv: List[str], **_: Any) -> Done:
-        ran.append(argv)
-        return Done()
-
-    monkeypatch.setattr(session_attach.subprocess, "run", run)
-    result = CliRunner().invoke(cli["app"], ["setup", ADDRESS, "--yes"])
+    """`agent sessions setup`: this machine's key approved for the runner, nothing else."""
+    monkeypatch.setattr(invites, "machine_key", lambda client: object())
+    result = CliRunner().invoke(cli["app"], ["setup", ADDRESS, "-c", "codex", "--yes"])
     assert result.exit_code == 0, result.stderr
-    assert [argv[:3] for argv in ran] == [
-        ["claude", "mcp", "remove"],
-        ["claude", "mcp", "add-json"],
-    ]
-    assert json.loads(ran[1][-1])["args"] == [
-        "sessions",
-        "attach",
-        ADDRESS,
-        "--client",
-        "claude-code",
-    ]
-    assert (
-        "--dangerously-load-development-channels server:datalayer-session"
-        in result.stdout
-    )
-
-
-def test_a_config_that_cannot_be_merged_is_left_and_the_block_printed(
-    cli: Dict[str, Any],
-) -> None:
-    held = '{\n  // mine\n  "servers": {}\n}'
-    path = cli["work"] / ".vscode" / "mcp.json"
-    path.parent.mkdir()
-    path.write_text(held, encoding="utf-8")
-    result = CliRunner().invoke(
-        cli["app"], ["invite", ADDRESS, "-c", "copilot", "--setup"]
-    )
-    assert result.exit_code == 0
-    assert path.read_text(encoding="utf-8") == held
-    assert "Paste it yourself" in result.stderr
-    assert "Code (once" not in result.stdout
-    assert '"datalayer-session"' in result.stdout
-    refused = CliRunner().invoke(
-        cli["app"], ["setup", ADDRESS, "--client", "copilot", "--yes"]
-    )
-    assert refused.exit_code == 1 and "comments" in refused.stderr
-
-
-def test_setup_is_refused_before_an_invite_is_made(cli: Dict[str, Any]) -> None:
-    for extra, why in (
-        (["-c", "other"], "claude-code, codex, copilot"),
-        (["--for", "bob"], "your own agent"),
-        (["--json"], "without --json"),
-    ):
-        result = CliRunner().invoke(cli["app"], ["invite", ADDRESS, "--setup", *extra])
-        assert result.exit_code == 1 and why in result.stderr
-    assert cli["made"] == []
+    assert cli["approved"] == [f"asked codex {ADDRESS}", "approved tok ABCD-EFGH"]
+    assert "key is approved for session" in result.stdout
+    assert list(cli["home"].iterdir()) == [] and list(cli["work"].iterdir()) == []
+    refused = CliRunner().invoke(cli["app"], ["setup", ADDRESS, "-c", "emacs", "--yes"])
+    assert refused.exit_code == 1 and "not emacs" in refused.stderr

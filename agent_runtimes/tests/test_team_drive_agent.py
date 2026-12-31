@@ -952,4 +952,5 @@ def test_an_invite_of_a_local_agent_says_the_command_that_runs_it(
     refused = CliRunner().invoke(
         sessions.app, ["invite", ADDRESS, "--client", client, "--setup"]
     )
-    assert refused.exit_code == 1 and "--setup writes the config of" in refused.stderr
+    # Nothing is written beside an agent: the invite has no --setup.
+    assert refused.exit_code == 2 and "No such option" in refused.stderr

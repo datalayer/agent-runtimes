@@ -1,42 +1,29 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent attached to a session: invite, attach, wait.
+"""A native agent in a session: invite, approve, and the runner's start.
 
-ai-agents and the runtime are mocked: the invites' routes answer as
-ai-agents does, the session's socket says its nonce and hands mentions, and
-its messages route answers reads and posts presented with a proof by the
-machine's key. An in-memory MCP client drives the bridge's tools.
+ai-agents is mocked: the invites' routes answer as ai-agents does. The
+runner itself (its sign-in to the MCP server, its waits and answers) is in
+``test_team_runner``; here the command that starts it is driven with the
+runner stood in for.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import os
-import shutil
-import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 import httpx
 import pytest
-from agent_teams.mentions import attach as attach_module
 from agent_teams.mentions import invites
-from agent_teams.mentions.attach import AttachRefused, Bridge, ask_waits
-from agent_teams.mentions.attach_tools import AttachServer
 from agent_teams.mentions.invites import Grant
-from agent_teams.mentions.proofs import (
-    MachineKey,
-    verify_attach_assertion,
-    verify_hello_proof,
-    verify_http_proof,
-)
+from agent_teams.mentions.proofs import MachineKey, verify_attach_assertion
 from typer.testing import CliRunner
-
-from agent_runtimes.tests.test_sessions_said_live import Socket, _op
 
 AGENT = "01JLEAD000000000000000000A"
 SESSION = "01JSESSION0000000000000000"
@@ -56,6 +43,7 @@ def _answer(token: str = "att-1", exp: float = 0.0) -> Dict[str, Any]:
             "session": ADDRESS,
             "sponsor": {"uid": "ann", "name": "Ann"},
             "client": "claude-code",
+            "mode": "team",
             "agent_uid": ATTACHED,
             "expires": "2030-01-01T00:00:00+00:00",
             "revoked": False,
@@ -67,19 +55,6 @@ def _answer(token: str = "att-1", exp: float = 0.0) -> Dict[str, Any]:
             "emoji": "🤖",
             "client": "claude-code",
         },
-    }
-
-
-def _mention(uid: str = "m1", to: str = ATTACHED, late: bool = False) -> Dict[str, Any]:
-    """Mention."""
-    when = datetime.now(timezone.utc) + timedelta(minutes=-1 if late else 10)
-    return {
-        "uid": uid,
-        "to": to,
-        "text": "From Ada in session …: look at the failing test",
-        "by": "Ada",
-        "session": ADDRESS,
-        "deadline": when.isoformat(),
     }
 
 
@@ -132,25 +107,29 @@ def test_an_invite_is_one_call_and_its_configs_are_paste_ready(ai_agents: Any) -
         "hours": 2,
     }
     assert call.headers["Authorization"] == "Bearer tok"
-    configs = invites.client_configs(ADDRESS.lower(), "codex", "agent")
-    # The client invited first.
-    assert list(configs)[0].startswith("Codex")
-    assert (
-        f'args = ["sessions", "attach", "{ADDRESS}", "--client", "codex"]'
-        in configs["Codex (config.toml)"]
-    )
-    claude = configs["Claude Code"]
-    assert (
-        "claude mcp add --scope user --transport stdio datalayer-session -- "
-        f"agent sessions attach {ADDRESS} --client claude-code" in claude
-    )
-    assert "--dangerously-load-development-channels server:datalayer-session" in claude
-    vscode = json.loads(configs["VS Code (.vscode/mcp.json)"])
-    assert vscode["servers"]["datalayer-session"] == {
-        "type": "stdio",
-        "command": "agent",
-        "args": ["sessions", "attach", ADDRESS, "--client", "copilot"],
+    # What is pasted into the agent is the MCP server's address: no session, no key.
+    from agent_runtimes.commands.session_attach import direct_configs
+
+    url = "https://mcp.datalayer.run/mcp?only=teams"
+    assert direct_configs("codex") == {
+        "Codex (~/.codex/config.toml)": f'[mcp_servers.datalayer_teams]\nurl = "{url}"'
     }
+    assert direct_configs("claude-code") == {
+        "Claude Code": f"claude mcp add --scope user --transport http datalayer-teams {url}"
+    }
+    assert json.loads(direct_configs("copilot")["VS Code (.vscode/mcp.json)"]) == {
+        "servers": {"datalayer-teams": {"type": "http", "url": url}}
+    }
+    assert json.loads(direct_configs("opencode")["OpenCode (opencode.json)"]) == {
+        "mcp": {"datalayer-teams": {"type": "remote", "url": url}}
+    }
+    assert json.loads(direct_configs("cursor")["Cursor (mcp.json)"]) == {
+        "mcpServers": {"datalayer-teams": {"url": url}}
+    }
+    assert list(direct_configs("other").values()) == [url]
+    for config in ("codex", "claude-code", "copilot", "opencode", "cursor", "other"):
+        said = "".join(direct_configs(config).values())
+        assert ADDRESS not in said and "attach" not in said
 
 
 def test_a_wrong_client_or_too_long_an_invite_is_refused_before_any_call(
@@ -191,480 +170,10 @@ def test_the_token_is_asked_with_the_machines_key_and_nobodys_sign_in(
     assert len(ai_agents) == 1
 
 
-class Proved(Socket):
-    """The session's ui socket, which says its nonce when asked before the hello."""
-
-    NONCE = "nonce-of-this-connection"
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.asked = 0
-
-    async def send(self, text: str) -> None:
-        if json.loads(text) == {"t": "nonce"}:
-            self.asked += 1
-            return
-        await super().send(text)
-
-    async def recv(self) -> str:
-        if self.asked and not self.sent:
-            return json.dumps({"t": "nonce", "nonce": self.NONCE})
-        return await super().recv()
-
-
-class Runtime:
-    """The session's messages route, as the runtime answers an attached token."""
-
-    def __init__(self) -> None:
-        self.calls: List[httpx.Request] = []
-        self.proofs: set[str] = set()
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.calls.append(request)
-        # The token with a proof by the machine's key, for this call: no bearer.
-        assert request.headers["Authorization"].startswith("DPoP att-")
-        proof = verify_http_proof(
-            request.headers["DPoP"],
-            method=request.method,
-            url=str(request.url).split("?")[0],
-            token=request.headers["Authorization"][5:],
-            jkt=KEY.jkt,
-        )
-        assert proof.replay_key not in self.proofs
-        self.proofs.add(proof.replay_key)
-        if request.method == "POST":
-            body = json.loads(request.content)
-            return httpx.Response(
-                200, json={"id": "p1", "replayed": False, "said": body}
-            )
-        since = request.url.params.get("since")
-        if since == "gone":
-            return httpx.Response(410, json={"detail": "Read again from the latest."})
-        return httpx.Response(
-            200,
-            json={
-                "address": ADDRESS,
-                "state": "open",
-                "messages": [{"id": "x2", "content": "hi"}],
-                "last": "x2",
-                "more": False,
-            },
-        )
-
-
-def _bridge(sockets: List[Any], runtime: Runtime, **more: Any) -> Bridge:
-    """Bridge."""
-    opened: List[Any] = []
-
-    def connect(url: str, subprotocols: Any = None) -> Any:
-        """Connect."""
-        opened.append(url)
-        return sockets[len(opened) - 1]
-
-    async def renew() -> Grant:
-        """Renew."""
-        return Grant.of(_answer("att-2"))
-
-    return Bridge(
-        "http://rt",
-        more.pop("grant", None) or Grant.of(_answer()),
-        more.pop("renew", renew),
-        KEY,
-        http=httpx.AsyncClient(transport=httpx.MockTransport(runtime)),
-        connect=connect,
-        **more,
-    )
-
-
-async def _client(bridge: Bridge) -> Any:
-    """An in-memory MCP client: sends a line, reads what the server wrote."""
-    written: List[Dict[str, Any]] = []
-
-    async def write(line: str) -> None:
-        """Write."""
-        written.append(json.loads(line))
-
-    server = AttachServer(bridge, write)
-    return server, written
-
-
-async def _reply(written: List[Dict[str, Any]], ident: int) -> Dict[str, Any]:
-    """Reply."""
-    for _ in range(200):
-        for message in written:
-            if message.get("id") == ident:
-                return message
-        await asyncio.sleep(0.01)
-    raise AssertionError(f"No reply to {ident}: {written}")
-
-
-def test_the_tools_wait_read_and_answer_a_mention_once() -> None:
-    """The tools wait read and answer a mention once."""
-    runtime = Runtime()
-    gate = asyncio.Event()
-
-    class Held(Proved):
-        """Hands its frames, then stays open."""
-
-        async def __anext__(self) -> str:
-            if self.frames:
-                return self.frames.pop(0)
-            await gate.wait()
-            raise StopAsyncIteration
-
-    socket = Held(
-        1,
-        [
-            _op(1, {"team_mention": _mention("old")}),
-            _op(
-                2, {"team_mention": _mention("other", to="01JSOMEBODYELSE00000000000")}
-            ),
-            _op(3, {"team_mention": _mention("late", late=True)}),
-            _op(4, {"team_mention": _mention("m1")}),
-            _op(5, {"team_mention": _mention("m1")}),
-        ],
-    )
-
-    async def run() -> None:
-        bridge = _bridge([socket], runtime)
-        server, written = await _client(bridge)
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "method": "initialize",
-                    "params": {"protocolVersion": "2025-06-18"},
-                }
-            )
-        )
-        await server.handle(
-            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"})
-        )
-        await server.handle(
-            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        )
-        names = [t["name"] for t in (await _reply(written, 2))["result"]["tools"]]
-        assert names == ["session_read", "session_post", "session_wait", "session_info"]
-        # A wait answered the moment the mention comes, not on a timer.
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {"name": "session_wait", "arguments": {"timeout_s": 5}},
-                }
-            )
-        )
-        held = asyncio.ensure_future(bridge.run())
-        waited = (await _reply(written, 3))["result"]["structuredContent"]
-        # The replayed one is kept too (its deadline stands); another's, a late one and a repeat are not.
-        assert waited["mention"]["uid"] == "old"
-        assert [m["uid"] for m in bridge.waiting] == ["m1"]
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 4,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "session_post",
-                        "arguments": {"text": "Fixed.", "reply_to": "m1"},
-                    },
-                }
-            )
-        )
-        posted = (await _reply(written, 4))["result"]["structuredContent"]
-        assert posted["said"] == {"text": "Fixed.", "external_event_id": "m1"}
-        assert list(bridge.waiting) == []
-        # Read from the cursor; a 410 reads the latest again.
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 5,
-                    "method": "tools/call",
-                    "params": {"name": "session_read", "arguments": {}},
-                }
-            )
-        )
-        assert (await _reply(written, 5))["result"]["structuredContent"]["last"] == "x2"
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 6,
-                    "method": "tools/call",
-                    "params": {"name": "session_read", "arguments": {"since": "gone"}},
-                }
-            )
-        )
-        assert (await _reply(written, 6))["result"]["structuredContent"][
-            "reset"
-        ] is True
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 7,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "session_wait",
-                        "arguments": {"timeout_s": 0.05},
-                    },
-                }
-            )
-        )
-        assert (await _reply(written, 7))["result"]["structuredContent"] == {
-            "mention": None
-        }
-        await server.handle(
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 8,
-                    "method": "tools/call",
-                    "params": {"name": "nope"},
-                }
-            )
-        )
-        assert (await _reply(written, 8))["error"]["code"] == -32602
-        held.cancel()
-
-    asyncio.run(run())
-    reads = [c for c in runtime.calls if c.method == "GET"]
-    assert reads[0].url.path == f"/api/v1/agents/{AGENT}/sessions/{SESSION}/messages"
-    assert "since" not in reads[0].url.params
-    # The ui socket was asked its nonce, then said hello with the attached
-    # token and a proof over that nonce, on the session's scope.
-    token, _, proof = socket.sent[0]["token"].partition("~")
-    assert token == "att-1" and socket.sent[0]["scope"] == SESSION
-    verify_hello_proof(proof, nonce=Proved.NONCE, token=token, jkt=KEY.jkt)
-
-
-def test_a_wait_is_said_on_the_sessions_socket_as_it_opens_and_closes() -> None:
-    """The bridge says its open waits on the socket it holds: nothing else."""
-    runtime = Runtime()
-    gate = asyncio.Event()
-
-    class Held(Proved):
-        """Stays open, with nothing to hand."""
-
-        async def __anext__(self) -> str:
-            await gate.wait()
-            raise StopAsyncIteration
-
-    socket = Held(1, [])
-
-    async def settled() -> None:
-        for _ in range(10):
-            await asyncio.sleep(0)
-
-    async def run() -> None:
-        bridge = _bridge([socket], runtime)
-        held = asyncio.ensure_future(bridge.run())
-        await settled()
-        # Up, and nobody waits: the hello, and nothing more.
-        assert [frame["t"] for frame in socket.sent] == ["hello"]
-        wait = asyncio.ensure_future(bridge.next_mention(None))
-        await settled()
-        assert socket.sent[1:] == [{"t": "wait", "open": 1}]
-        wait.cancel()
-        await settled()
-        assert socket.sent[1:] == [{"t": "wait", "open": 1}, {"t": "wait", "open": 0}]
-        held.cancel()
-        # No request was made for it.
-        assert runtime.calls == []
-
-    asyncio.run(asyncio.wait_for(run(), 10))
-
-
-def test_the_token_is_renewed_before_it_ends_and_said_on_the_open_socket() -> None:
-    """The token is renewed before it ends, with the key, and said on the socket held."""
-    runtime = Runtime()
-    gate = asyncio.Event()
-
-    class Held(Proved):
-        """Stays open."""
-
-        async def __anext__(self) -> str:
-            if self.frames:
-                return self.frames.pop(0)
-            await gate.wait()
-            raise StopAsyncIteration
-
-    socket = Held(0, [])
-    renewed: List[str] = []
-
-    async def renew() -> Grant:
-        """Renew."""
-        renewed.append("asked")
-        return Grant.of(_answer("att-2"))
-
-    async def run() -> None:
-        soon = time.time() + attach_module.RENEW_EARLY_S + 0.05
-        bridge = _bridge(
-            [socket],
-            runtime,
-            grant=Grant.of(_answer("att-1", exp=soon)),
-            renew=renew,
-        )
-        held = asyncio.ensure_future(bridge.run())
-        for _ in range(200):
-            if len(socket.sent) > 1:
-                break
-            await asyncio.sleep(0.01)
-        assert bridge.grant.token == "att-2"
-        held.cancel()
-
-    asyncio.run(run())
-    assert renewed == ["asked"]
-    # One connection: its hello with the first token, then the renewed one
-    # said on it with a new proof over the same nonce.
-    assert socket.asked == 1 and socket.sent[0]["token"].startswith("att-1~")
-    said = socket.sent[1]
-    assert said["t"] == "renew"
-    token, _, proof = said["token"].partition("~")
-    assert token == "att-2"
-    verify_hello_proof(proof, nonce=Proved.NONCE, token=token, jkt=KEY.jkt)
-
-
-def test_a_revoked_invite_stops_the_bridge_and_says_why() -> None:
-    """A revoked invite stops the bridge and says why."""
-    runtime = Runtime()
-
-    async def refused() -> Grant:
-        """Refused."""
-        raise invites.InvitesRefused("This invite was revoked.", 404)
-
-    async def run() -> None:
-        # The socket closes at once; the renewal says the invite stands no more.
-        bridge = _bridge([Proved(0, [])], runtime, renew=refused)
-        await bridge.run()
-        assert "revoked" in bridge.stopped
-        with pytest.raises(AttachRefused, match="revoked"):
-            await bridge.next_mention(1.0)
-        with pytest.raises(AttachRefused, match="revoked"):
-            await bridge.post("late")
-
-    asyncio.run(run())
-    assert runtime.calls == []
-
-
-def test_a_hook_waits_on_the_local_socket(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A hook waits on the local socket."""
-
-    async def run() -> None:
-        bridge = _bridge([Proved(0, [])], Runtime())
-        server = await bridge.serve_waits(tmp_path)
-        assert (tmp_path / f"{SESSION}.sock").stat().st_mode & 0o777 == 0o600
-        asked = asyncio.ensure_future(ask_waits(tmp_path, wait=2.0))
-        await asyncio.sleep(0.05)
-        bridge.heard(_mention("m3"))
-        said = await asked
-        assert [m["uid"] for m in said["mentions"]] == ["m3"]
-        bridge.heard(_mention("m4"))
-        bridge.heard(_mention("m5"))
-        drained = await ask_waits(tmp_path, ADDRESS, drain=True)
-        assert [m["uid"] for m in drained["mentions"]] == ["m4", "m5"]
-        server.close()
-
-    asyncio.run(run())
-    with pytest.raises(AttachRefused, match="No agent is attached"):
-        asyncio.run(ask_waits(tmp_path, "01JNOBODY00000000000000000"))
-
-
-def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
-    short: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Wait hook wakes claude with exit 2 and context prints all."""
-    from agent_runtimes.commands.sessions import app
-
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
-
-    held: Dict[str, Any] = {"mentions": [_mention("m6")]}
-
-    async def asked(
-        folder: Path, session: str = "", *, drain: bool = False, wait: float = 0
-    ) -> Dict[str, Any]:
-        """Asked, in the folder the bridges serve in."""
-        assert folder == short / "datalayer" / "attached"
-        return dict(held)
-
-    monkeypatch.setattr(attach_module, "ask_waits", asked)
-    runner = CliRunner()
-    woken = runner.invoke(app, ["wait", "--hook"])
-    assert woken.exit_code == 2
-    assert 'session_post(text, reply_to="m6")' in woken.stderr
-    context = runner.invoke(app, ["wait", "--context"])
-    assert context.exit_code == 0 and "Mention m6" in context.stdout
-    plain = runner.invoke(app, ["wait"])
-    assert json.loads(plain.stdout)["mention"]["uid"] == "m6"
-    held["mentions"] = []
-    assert runner.invoke(app, ["wait", "--hook"]).exit_code == 0
-    assert json.loads(runner.invoke(app, ["wait"]).stdout) == {"mention": None}
-
-
-def test_the_configs_are_the_pages_word_for_word() -> None:
-    """The configs a page shows (`inviteConfigs` in src/portable/teamMentions.ts) are these, held by one fixture."""
-    import agent_runtimes
-
-    fixture = json.loads(
-        (
-            Path(agent_runtimes.__file__).parent.parent
-            / "src"
-            / "portable"
-            / "team-invite-configs.json"
-        ).read_text(encoding="utf-8")
-    )
-    for client, expected in fixture["configs"].items():
-        said = invites.client_configs(fixture["address"], client, fixture["program"])
-        assert [[title, text] for title, text in said.items()] == expected
-
-
-def test_a_token_the_runtime_refuses_after_a_renewal_stops_the_bridge() -> None:
-    """A token refused (4401) again after a renewal stops the bridge, no more retries."""
-    runtime = Runtime()
-
-    class Closed(Exception):
-        """The socket closed with a code."""
-
-        def __init__(self, code: int) -> None:
-            super().__init__(f"received {code} The host token names nobody.")
-            self.rcvd = type("Close", (), {"code": code})()
-
-    sockets = [Proved(0, [], Closed(4401)) for _ in range(5)]
-
-    async def run() -> None:
-        bridge = _bridge(sockets, runtime)
-        await asyncio.wait_for(bridge.run(), 10.0)
-        assert "4401" in bridge.stopped
-        with pytest.raises(AttachRefused, match="4401"):
-            await bridge.next_mention(1.0)
-
-    asyncio.run(run())
-    # The first refusal, the renewal, one more refusal: two sockets, not five.
-    assert [bool(s.sent) for s in sockets] == [True, True, False, False, False]
-
-
-def test_a_grant_carries_the_runtime_ai_agents_names() -> None:
-    """runtime_url: the address said, "" for none holding the session, None when unsaid."""
-    assert Grant.of(_answer()).runtime_url is None
-    said = Grant.of({**_answer(), "runtime_url": "https://r1/agent-runtimes/rt/"})
-    assert said.runtime_url == "https://r1/agent-runtimes/rt"
-    assert Grant.of({**_answer(), "runtime_url": ""}).runtime_url == ""
-
-
 class Cli:
-    """`agent sessions attach` and its approval, ai-agents and the bridge stood in for."""
+    """`agent sessions attach` and its approval, ai-agents and the runner stood in for."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from agent_teams.mentions import attach_tools
-
         from agent_runtimes.commands import session_attach
         from agent_runtimes.commands import sessions as sessions_module
 
@@ -672,12 +181,10 @@ class Cli:
         self.calls: List[str] = []
         #: What ai-agents answers each ask for a token, in turn; the last one again.
         self.tokens: List[Any] = []
+        #: The runner the command made: `(session, agent, mode, whose key)`, None for none.
         self.base: Any = None
-        #: Where the command had the bridge serve `agent sessions wait`.
-        self.waits_in: Any = None
-        #: The user's runtime folder: short, as a system gives it.
-        self.runtime_dir = Path(tempfile.mkdtemp(prefix="dl-", dir="/tmp"))
-        monkeypatch.setenv("XDG_RUNTIME_DIR", str(self.runtime_dir))
+        #: What the runner was started with.
+        self.driven: List[Any] = []
         self.signed_in = "tok"
         self.terminal = False
         cli = self
@@ -724,18 +231,20 @@ class Cli:
             cli.calls.append("sign-in read")
             return cli.signed_in
 
-        class Bridged:
-            """A bridge that records where it goes."""
+        class Stood:
+            """A runner that waits for nothing."""
 
-            def __init__(self, base: str, grant: Grant, renew: Any, key: Any) -> None:
-                cli.base = base
+            async def aclose(self) -> None:
+                """Close nothing."""
 
-            async def serve_waits(self, folder: Path) -> None:
-                """Serve no waits, in the folder the command says."""
-                cli.waits_in = folder
+        def runner_of(grant: Grant, key: Any, mode: str) -> Any:
+            """The runner, made from the grant and the machine's key: nothing asked."""
+            cli.base = (grant.address, grant.agent["uid"], mode, key.jkt)
+            return Stood()
 
-        async def serve(bridge: Any, waits: Any) -> None:
-            """Serve nothing."""
+        async def drive(runner: Any, where: Path, **how: Any) -> None:
+            """Start no agent."""
+            cli.driven.append((type(runner).__name__, how["driver"], how["sandbox"]))
 
         self.keys = tmp_path / "keys"
         monkeypatch.setattr(
@@ -749,8 +258,9 @@ class Cli:
         monkeypatch.setattr(sessions_module, "reached_session", reached)
         monkeypatch.setattr(session_attach, "on_terminal", lambda: cli.terminal)
         monkeypatch.setattr(session_attach, "APPROVAL_POLL_S", 0.0)
-        monkeypatch.setattr(attach_module, "Bridge", Bridged)
-        monkeypatch.setattr(attach_tools, "serve_stdio", serve)
+        monkeypatch.setattr(session_attach, "runner_of", runner_of)
+        monkeypatch.setattr("agent_teams.mentions.drive.drive", drive)
+        monkeypatch.setattr(session_attach.shutil, "which", lambda name: f"/bin/{name}")
 
     def key(self) -> MachineKey:
         """The key made on this machine for Claude Code."""
@@ -765,23 +275,8 @@ class Cli:
 
 @pytest.fixture
 def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Cli]:
-    """`agent sessions attach`, with ai-agents and the bridge stood in for."""
-    made = Cli(monkeypatch, tmp_path)
-    try:
-        yield made
-    finally:
-        shutil.rmtree(made.runtime_dir, ignore_errors=True)
-
-
-@pytest.fixture
-def short(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A short folder of the user's own, and no runtime folder said by the system."""
-    folder = Path(tempfile.mkdtemp(prefix="dl-", dir="/tmp"))
-    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
-    try:
-        yield folder
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    """`agent sessions attach`, with ai-agents and the runner stood in for."""
+    yield Cli(monkeypatch, tmp_path)
 
 
 # --- the invites listed -------------------------------------------------------------------
@@ -837,145 +332,59 @@ def test_the_list_says_an_invite_past_its_time_has_expired(
     assert standing.endswith("until 2999-01-02T18:00:00+00:00")
 
 
-# --- the bridge's local socket, in a short folder of the user's own ---------------------
-
-
-def test_the_sockets_are_in_the_user_s_runtime_folder(
-    short: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """$XDG_RUNTIME_DIR when the system says one, made for the user alone."""
-    from agent_runtimes.commands.session_attach import sockets_dir
-
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
-    where = sockets_dir()
-    assert where == short / "datalayer" / "attached"
-    assert where.stat().st_mode & 0o777 == 0o700
-    assert where.parent.stat().st_mode & 0o777 == 0o700
-    assert sockets_dir() == where
-
-
-def test_without_a_runtime_folder_they_are_in_a_folder_of_the_user_s_own(
-    short: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Under the temporary folder, by the user's id, mode 0700: never the shared folder itself."""
-    from agent_runtimes.commands.session_attach import sockets_dir
-
-    monkeypatch.setattr(tempfile, "tempdir", str(short))
-    own = short / f"datalayer-{os.getuid()}"
-    where = sockets_dir()
-    assert where == own / "attached" and where.parent != short
-    assert own.stat().st_mode & 0o777 == 0o700
-    assert where.stat().st_mode & 0o777 == 0o700
-
-
-def test_a_folder_open_to_others_or_linked_is_refused(
-    short: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Somebody who made the folder first, open or as a link, gets no socket in it."""
-    from agent_runtimes.commands.session_attach import sockets_dir
-
-    monkeypatch.setattr(tempfile, "tempdir", str(short))
-    own = short / f"datalayer-{os.getuid()}"
-    own.mkdir(mode=0o700)
-    own.chmod(0o777)
-    with pytest.raises(ValueError, match="not a folder of your own"):
-        sockets_dir()
-    own.rmdir()
-    elsewhere = short / "elsewhere"
-    elsewhere.mkdir(mode=0o700)
-    own.symlink_to(elsewhere)
-    with pytest.raises(ValueError, match="not a folder of your own"):
-        sockets_dir()
-    assert list(elsewhere.iterdir()) == []
-
-
-def test_a_bridge_under_a_long_home_folder_serves_and_is_asked(
-    short: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A home folder too long for a socket: the bridge serves in the short folder, and `wait` asks it there."""
-    from agent_runtimes.commands.session_attach import sockets_dir
-    from agent_runtimes.commands.sessions import app
-
-    home = tmp_path / ("a-long-home-folder-" * 8)
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
-    # A socket under the home folder would be too long for the system.
-    assert len(str(attach_module.waits_path(home / ".datalayer", SESSION))) > 108
-
-    async def run() -> Any:
-        bridge = _bridge([Proved(0, [])], Runtime())
-        at = attach_module.waits_path(sockets_dir(), SESSION)
-        server = await bridge.serve_waits(sockets_dir())
-        assert at.stat().st_mode & 0o777 == 0o600
-        bridge.heard(_mention("m7"))
-        try:
-            return await asyncio.to_thread(
-                CliRunner().invoke, app, ["wait", "--session", ADDRESS, "--context"]
-            )
-        finally:
-            server.close()
-
-    said = asyncio.run(run())
-    assert said.exit_code == 0, said.stderr
-    assert "Mention m7" in said.stdout
-
-
-def test_attach_serves_its_socket_in_the_short_folder(cli: Cli) -> None:
-    """The command says the folder the bridge serves in: the user's runtime folder."""
-    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
-    done = cli.run(*ATTACH)
-    assert done.exit_code == 0, done.stderr
-    assert cli.waits_in == cli.runtime_dir / "datalayer" / "attached"
-
-
-def test_a_runtime_folder_too_long_is_refused_in_a_sentence(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """No traceback: the sentence says what to set."""
-    far = cli.runtime_dir / ("a-long-runtime-folder-" * 5)
-    far.mkdir()
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(far))
-    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
-    done = cli.run(*ATTACH)
-    assert done.exit_code == 1 and cli.waits_in is None
-    said = " ".join(done.stderr.split())
-    assert "is too long for a local socket" in said and "XDG_RUNTIME_DIR" in said
-    assert "Traceback" not in said
-    waited = cli.run("wait")
-    assert waited.exit_code == 1 and "is too long for a local socket" in waited.stderr
-
-
-NOT_APPROVED = invites.InvitesRefused("No key of this machine is approved.", 404)
+NOT_APPROVED = invites.InvitesRefused(
+    "No key of this machine is approved for this session.", 404
+)
 PENDING = invites.InvitesRefused("Its sponsor has not approved yet.", 409)
-ATTACH = ("attach", ADDRESS, "--client", "claude-code")
+ATTACH = ("attach", ADDRESS, "--drive", "claude-code")
 
 
-def test_attach_goes_to_the_runtime_ai_agents_names_without_a_lookup(cli: Cli) -> None:
-    """A runtime_url said: the bridge goes there with the key alone; none said refuses."""
-    cli.tokens = [{**_answer(), "runtime_url": "https://r1/rt"}]
-    done = cli.run(*ATTACH)
-    assert done.exit_code == 0, done.stderr
-    # The machine's key asked, and nothing else: no sign-in read, no lookup.
-    assert (cli.base, cli.calls) == ("https://r1/rt", ["token claude-code"])
-    assert "Attached as Claude Code" in done.stderr and done.stdout == ""
+def test_the_runner_starts_with_the_key_alone_and_looks_up_no_runtime(cli: Cli) -> None:
+    """The machine's key asked once, and nothing else: no sign-in read, no runtime looked up."""
+    for said in ("https://r1/rt", "", None):
+        # Whether a runtime holds the session is not the runner's to know: it reaches the MCP server.
+        cli.tokens = [{**_answer(), "runtime_url": said}]
+        done = cli.run(*ATTACH)
+        assert done.exit_code == 0, done.stderr
+        assert cli.calls == ["token claude-code"]
+        assert cli.base == (ADDRESS, ATTACHED, "team", cli.key().jkt)
+    assert cli.driven[-1] == ("Stood", "claude-code", "read-only")
+    assert "Joined session" in done.stderr and "as Claude Code" in done.stderr
+    assert "reads the messages addressed to it" in " ".join(done.stderr.split())
+    assert done.stdout == ""
     # The key was made on the machine, in a file only its owner reads.
     kept = cli.keys / "claude-code.key"
     assert kept.stat().st_mode & 0o777 == 0o600
     assert cli.keys.stat().st_mode & 0o777 == 0o700
-    for said in ("", None):
-        cli.tokens = [{**_answer(), "runtime_url": said}]
-        done = cli.run(*ATTACH)
-        assert done.exit_code == 1 and "runs on no runtime now" in done.stderr
-        assert cli.base is None and cli.calls == ["token claude-code"]
+    # Session mode is said as what it is: the whole session is read.
+    answer = _answer()
+    answer["invite"]["mode"] = "session"
+    cli.tokens = [answer]
+    done = cli.run(*ATTACH)
+    assert cli.base[2] == "session"
+    assert "reads the whole session" in " ".join(done.stderr.split())
+    # An invite that says no mode is never read as team mode.
+    answer = _answer()
+    del answer["invite"]["mode"]
+    cli.tokens = [answer]
+    done = cli.run(*ATTACH)
+    assert done.exit_code == 1 and "says no mode" in " ".join(done.stderr.split())
+    assert cli.base is None
 
 
-def test_attach_says_which_agent_it_is(cli: Cli) -> None:
-    """No client said, or one nobody knows, is refused before anything is asked."""
-    for args in (("attach", ADDRESS), ("attach", ADDRESS, "--client", "emacs")):
+def test_attach_is_the_runner_and_nothing_else(cli: Cli) -> None:
+    """With no --drive nothing is served: a native agent with its person connects by itself."""
+    for args in (("attach", ADDRESS), ("attach", ADDRESS, "--client", "claude-code")):
         done = cli.run(*args)
-        assert done.exit_code == 1 and "--client claude-code" in done.stderr
-        assert cli.calls == [] and not cli.keys.exists()
+        said = " ".join(done.stderr.split())
+        assert done.exit_code == 1 and "--drive codex, claude-code, agent" in said
+        assert "connects to the Datalayer MCP server by itself" in said
+        assert cli.calls == [] and not cli.keys.exists() and cli.driven == []
+    done = cli.run("attach", ADDRESS, "--drive", "emacs")
+    assert done.exit_code == 1 and "not emacs" in done.stderr
+    # No local server, no socket and no hook are left to ask for.
+    assert cli.run("wait").exit_code == 2
+    assert cli.run("attach", ADDRESS, "--server", "http://rt").exit_code == 2
 
 
 def test_a_key_file_others_can_read_is_refused_and_left(cli: Cli) -> None:
@@ -1004,7 +413,7 @@ def test_a_machine_not_approved_started_by_an_agent_says_the_code_and_stops(
     """Started with no terminal: the request is made, its code said on stderr, nothing served."""
     cli.tokens = [NOT_APPROVED]
     done = cli.run(*ATTACH)
-    assert done.exit_code == 1 and cli.base is None
+    assert done.exit_code == 1 and cli.base is None and cli.driven == []
     assert "agent attached approve ABCD-EFGH" in done.stderr
     assert "not approved for session" in done.stderr and done.stdout == ""
     # Asked with this machine's key; nobody's sign-in read, nothing approved.
@@ -1021,7 +430,7 @@ def test_wait_holds_until_the_sponsor_approved_elsewhere(cli: Cli) -> None:
     ]
     done = cli.run(*ATTACH, "--wait")
     assert done.exit_code == 0, done.stderr
-    assert cli.base == "https://r1/rt"
+    assert cli.base[:2] == (ADDRESS, ATTACHED)
     assert cli.calls == [
         "token claude-code",
         "ask claude-code True",
@@ -1048,7 +457,7 @@ def test_on_a_terminal_the_sponsor_is_shown_the_request_and_approves_it(
         "Claude Code on ann-laptop (key kLmN0pQrStUvWxYz) will read all of session "
         f"Release notes ({ADDRESS}) and post in it as your agent." in done.stderr
     )
-    assert cli.base == "https://r1/rt"
+    assert cli.base[:2] == (ADDRESS, ATTACHED)
     assert cli.calls == [
         "token claude-code",
         "sign-in read",
@@ -1070,24 +479,15 @@ def test_on_a_terminal_the_sponsor_is_shown_the_request_and_approves_it(
     assert cli.calls == ["token claude-code", "sign-in read"]
 
 
-def test_setup_approves_this_machines_key_and_writes_the_config(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch
+def test_setup_approves_this_machines_key_and_writes_nothing(
+    cli: Cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """`agent sessions setup <address>`: the key approved by its sponsor, then the config."""
-    from agent_runtimes.commands import session_attach
-
-    wrote: List[Any] = []
-
-    def write_setup(client: str, address: str, cwd: Any = None) -> str:
-        """The config, written."""
-        wrote.append((client, address))
-        return "Written."
-
-    monkeypatch.setattr(session_attach, "write_setup", write_setup)
-    # Not on a terminal and not sure: refused, nothing asked, nothing written.
+    """`agent sessions setup <address>`: the key approved by its sponsor, for the runner."""
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    # Not on a terminal and not sure: refused, nothing asked.
     done = cli.run("setup", ADDRESS, "--client", "codex")
     assert done.exit_code == 1 and "--yes" in done.stderr
-    assert cli.calls == ["sign-in read"] and wrote == []
+    assert cli.calls == ["sign-in read"]
     done = cli.run("setup", ADDRESS, "--client", "codex", "--yes")
     assert done.exit_code == 0, done.stderr
     assert cli.calls == [
@@ -1096,10 +496,11 @@ def test_setup_approves_this_machines_key_and_writes_the_config(
         "asked tok ABCD-EFGH",
         "approve tok ABCD-EFGH",
     ]
-    assert wrote == [("codex", ADDRESS)] and "Written." in done.stdout
     assert "key is approved for session" in done.stdout
-    # Each client has its own key on the machine.
+    # Each client has its own key on the machine, and no config of any agent is written.
     assert (cli.keys / "codex.key").stat().st_mode & 0o777 == 0o600
+    assert not (tmp_path / "home").exists()
+    assert cli.run("setup", ADDRESS, "--no-config").exit_code == 2
 
 
 def test_attached_approve_shows_the_request_and_approves_as_the_sponsor(

@@ -165,14 +165,16 @@ command exits 1.
 | `agent sessions ls --shared [--agent <ULID>] [--ended] [--json]` | The sessions other people shared with you on Datalayer, each with whose it is, who shared it (`shared_by_uid`), what you do in it (**You**: *read* or *read and write*; `shared_level` in JSON), its state, turns and title. You read them (`agent sessions messages <address>`) and, in the open ones shared with you to write in, post as yourself (`agent sessions join <address>`); renaming, forking, deleting and sharing stay with the session's person and the agent's owner. |
 | `agent sessions share <address> [-u <user>]… [-t <team>]… [-o <organization>]… [-l view\|execute] [--remove] [--show] [--json]` | Share a session you opened, or any session of an agent you own, with collaborators of its agent: `view` reads it, `execute` (the default) also writes in it. Naming nobody (or `--show`) says who it is shared with and who it may be shared with; `--remove` shares it with them no more. Somebody who is no collaborator of the agent, or a level above what the agent gives them, is refused in a sentence. See [Sharing a session](./sharing.mdx). |
 | `agent sessions channels <address> [--installations] [--json]`, `channels add <address> --slack <workspace> \| --discord <server> --channel <channel id> [--name <label>]`, `channels rm <address> <channel>` | The channels a session is part of: list them (and, with `--installations`, the Slack workspaces and Discord servers its agent is installed in), make a Slack or a Discord channel part of it (exactly one of `--slack` and `--discord`), remove one. What is asked of @Datalayer in that channel is then a turn of the session, said by `<name> in Slack channel <channel id>` (or `in Discord channel`). By the agent's owner alone. See [Session channels](./channels.mdx). |
+| `agent sessions board <address> [--state blocked\|ready\|in_progress\|done] [--assignee <member>] [--label <label>] [--after <cursor>] [--json]`, `board add <address> <title> [--text <text>] [--assign <member>] [--blocked-by <item>]… [--label <label>]… [--message <id>]`, `board assign <address> <item> <member> \| --nobody`, `board release <address> <item>`, `board cancel <address> <item> [--reason <why>]` | The session's board of work items, in team mode and in session mode, as yourself: list one page of it (50 items, oldest first; a page that has more prints the `--after` that reads the next), add an item, say who one is meant for, give one back (ready again, for any member) or end one that will not be done. Whoever writes in the session assigns, releases and cancels any item. See [the board](#the-board-and-the-wake-ups). |
+| `agent sessions wakeups <address> [--member <member>] [--json]`, `wakeups renew <address> <wake-up>`, `wakeups rm <address> <wake-up>` | The wake-ups the session's members set for themselves: list those pending, soonest first; renew a repeating one that runs for you (it ends after 7 days otherwise); end one. Whoever writes in the session ends any wake-up of it. See [the wake-ups](#the-board-and-the-wake-ups). |
+| `agent sessions request <address> <request>` | The state of a message sent to an agent, in one line: not started yet, working, answered, refused, or waiting for a person. A turn that stopped on an approval says who has to answer: `Message <request> waits for <who> to answer an approval (input_required): its time to answer does not run meanwhile.` Exits 1 for a message that was refused or stopped. |
 | `agent sessions ls --ended [--agent <ulid\|agentspec>] [--json]` | Your ended sessions on Datalayer, whose conversations are kept, most recently ended first: read with `agent sessions messages <address>`. |
 | `agent sessions messages <address> [--agent <uid\|name>] [--json]` | A session's conversation, each turn with who wrote it: `🐢 Bob Smith (bob): …` for a person (their profile's emoji when they chose one, then name and uid; `(author unsaid)` for a message kept before authors were stamped), `agent: …` for the agent. From the runtime that holds it — open or paused: your own session of an agent shared with you at the agent's address, another person's at your runtime — or as Datalayer keeps a paused or ended one no runtime holds. "No runtime" is said only when none runs it, and a runtime to resume is named only when it is yours. The agent's owner reads every person's session of it, said `joinable` or `read only`; `--agent` names the agent of yours it is of (looked for among your agents unsaid). |
 | `agent sessions join <address> [--say <text>]… [--in-my-name] [--agent <uid\|name>]` | Join a session of an agent you own, or one shared with you (at `view` its conversation is printed and nothing is posted: `--say` is refused in a sentence): its conversation so far is printed, then each `--say` is posted in turn as yourself (`POST …/sessions/{s}/messages`, stamped with your name) and the agent's answer printed. A `--say` that names only other agents prints no `agent:` line: the session's own agent is not run for it ([who answers a message](./agents.mdx)). A `--say` that names other agents (`@name`) then prints what becomes of each, as the session tells it: `… team-codex (agent) is working`, its answer (`team-codex (agent) › …`), or why it was not run (`agent: @team-local is not attached now: it was not run.`, told to you alone); the command ends once each answered or was refused, and names on standard error an agent no word came of in 20 seconds while none is at work. In a terminal with no `--say`, each message is asked for until an empty line, and what the others in the session say is printed as they say it — each person's message led by their emoji (else their `@handle`), e.g. `🐢 bob: …`, and the agent's answer to them as `agent: …`; your own turns are not printed again; who comes and leaves is said in a quiet line (`● 🦊 @ana joined from web`, `● 🦊 @ana left`), and `/who` and `/collaborators` at its prompt say who is connected now. Under the conversation, one line says who is in the session, people and agents, `●` for those there now and `○` for those who wrote and left, and the next names the agents `@` mentions; another agent's message prints as `🔬 Researcher (agent) › …`, and `… 🔬 Researcher (agent) is working` while it answers ([agents in a session](#agents-in-a-session)). A paused or ended session is read, not joined. Somebody a session is shared with reaches the agent where ai-agents says it runs for that session (`GET …/deployments/at/<slug>?session=<address>`, as its page does), so an agent deployed without `--addresses` is joined all the same; a refusal is ai-agents' sentence. What the agent remembers in your turns is kept in the opener's memories, not yours ([a joined session](./index.mdx#a-session-the-agents-owner-joined)). A deployed agent reaches its connections `as: user` only for a person who let it act in their name, whoever opened the session: until you do, your turns go without those servers, the agent says so, and a line on standard error names them. `--in-my-name` lets it act in your name for 90 days, once, before your first post (what `agent ask --in-my-name` and *Let it act in my name* on the agent's page do); see it with `agent permissions in-my-name` and end it with `agent permissions in-my-name end <agent>`, or in *Settings → In your name* ([acting in each person's name](./sharing.mdx#in-your-name)). |
-| `agent sessions invite <address> [--client claude-code\|codex\|copilot\|opencode\|cursor\|datalayer\|agentcore\|other] [--for me\|<handle>] [--hours <h>] [--setup] [--list] [--revoke <uid>] [--json]` | Invite your own agent (Claude Code, Codex, Copilot, OpenCode, Cursor, another one, or a local Datalayer agent: `datalayer`, `agentcore`), or a collaborator's who writes in the session, into it: by the session's person or its agent's owner. A native agent enters a session only by an invite, in team mode and in session mode. Prints the config to paste into that agent: the `claude mcp add` command for Claude Code, the `config.toml` block for Codex, the `mcp.json` entry for VS Code; for a local Datalayer agent, the `agent sessions attach --drive agent` command that runs it. It holds the session's address and nothing secret: no code is handed over. `--setup` writes that config for you instead, on this machine, for your own agent, and approves this machine's key: nothing to paste. The invite stands 8 hours unsaid, 7 days at most. What the agent reads is the session's mode, said as it is invited: in team mode the messages addressed to it and its own; in session mode the whole session, which it sends to its person's model provider (the invite is the consent to that). It posts in the session. `--list` says the invites, each with whether it stands (`until <time>`, or `expired <time>`, `revoked`, `session ended`), `--revoke <uid>` ends one and closes its agent's connection at once. See [your own agent in a session](#your-own-agent-in-a-session). |
-| `agent sessions setup <address> [--client claude-code\|codex\|copilot] [--cwd <folder>] [--yes] [--no-config]` | Set this machine up for your own agent in a session you were invited into (the session's Share on the web or in the desktop app, or `agent sessions invite`), or one you may share yourself. Signed in as yourself, you approve the key made on this machine for that session: it shows which agent, on which machine and with which key, will read the session, and asks (`--yes` skips the question). The private key stays in `~/.datalayer/agent-runtimes/attached/keys/<client>.key`, readable by you alone, and is never sent. Then it writes your agent's config: Claude Code through its own `claude mcp` commands, the `[mcp_servers.datalayer_session]` table of `~/.codex/config.toml`, the `datalayer-session` entry of the folder's `.vscode/mcp.json`. Only the session's entry changes; a config that cannot be merged safely (a `mcp.json` with comments, a Codex config that is not valid TOML) is refused in a sentence and left as it is. `--no-config` approves the key only. |
-| `agent sessions attach <address> --client claude-code\|codex\|copilot\|datalayer\|agentcore\|other [--wait] [--server <url>]` | What your agent starts (stdio MCP). It joins with the key made on this machine: a token of 5 minutes bound to that key, renewed while it runs, and nobody's sign-in is read (but with `--drive agent`, whose model calls use yours). Then the session's tools are served: `session_read`, `session_post`, `session_wait`, `session_info`. On a machine not approved yet it asks to join: in a terminal you are shown what will read the session and approve it there, signed in; started by an agent, it prints an approval code on standard error and stops (approve it with `agent attached approve <code>`, then start it again), and `--wait` waits for that approval instead. `--drive codex\|claude-code` answers the mentions by running the agent itself, with no MCP; `--drive agent --spec <agentspec> [--target agentcore]` answers them with a [local Datalayer agent](#a-local-datalayer-agent-answers---drive-agent), which has no tool; its model is called through Datalayer's inference service with your sign-in, billed in credits to your account, never with a provider key of your machine. |
+| `agent sessions invite <address> [--client claude-code\|codex\|copilot\|opencode\|cursor\|datalayer\|agentcore\|other] [--for me\|<handle>] [--hours <h>] [--list] [--revoke <uid>] [--json]` | Invite a native agent into a session, and print how it connects: the Datalayer MCP server's address, to add to it as a remote MCP server. Nothing is installed beside it: it signs in there in its person's browser, and is told the session's address. For `codex` and `claude-code` it also prints the runner's command. `--list` lists the session's invites, `--revoke` ends one at once. |
+| `agent sessions setup <address> [--client <client>] [--yes]` | Approve this machine's key for the runner, ahead of its first start. It writes no configuration. |
+| `agent sessions attach <address> --drive codex\|claude-code\|agent [--spec <agentspec>] [--target agentcore] [--cwd <folder>] [--sandbox read-only\|workspace-write] [--wait]` | The runner, for unattended work: it waits on the Datalayer MCP server in the agent's place and starts one turn of the agent per message. It signs in with the key made on this machine: a token of 5 minutes bound to the key, renewed by the key alone. |
 | `agent attached approve <code> [--yes]` | Approve the machine that asked to join a session with that code, as its sponsor: you are shown which agent, on which machine and with which key, will read which session, and asked. The code names the request and grants nothing: only your own sign-in approves it, for an agent of yours that was invited (or a session you may share). |
-| `agent sessions wait [--session <address>] [--hook\|--context] [--timeout <s>]` | The next mention of the agent attached on this machine, from its bridge, the moment it comes: as JSON; `--hook` prints it for Claude Code and exits 2, which wakes Claude; `--context` prints every mention held, at once, for Codex's next prompt. |
 | `agent sessions who <address> [--agent <uid\|name>] [--json]` | Who is connected to a session now, and from where: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `slack`, `discord`, `whatsapp`, `api`…) and since when — `🦉 @eric · Owner · cli, web · 12m` (led by their profile's emoji, else 👤). Read on the runtime that runs it (`GET …/sessions/{s}/presence`) by whoever reads the session; a session no runtime runs has nobody connected. `--json`: `{address, held, connected, people}`, each person `{uid, name, handle, emoji, role, channels, places, since, last_seen, connections}`. |
 | `agent sessions info <address> [--json]` | The chat's `/info` out of a chat, in one request at ai-agents, open, paused or ended: name, agent and the account it runs as, state and what you are to it, opened, last active and duration, turns, tokens and credits, its runtime and image, and its people (its person, whom it is shared with and at what level, and the agent's collaborators for whoever says its sharing). |
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, name, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
@@ -252,6 +254,79 @@ session, and at `agent sessions join`'s, the terminal shows it this way:
 … 🔬 Researcher (agent) is working
 🔬 Researcher (agent) › Here are three papers…
 ```
+
+## The board and the wake-ups
+
+A session of an agent team has one board of work items and the wake-ups its
+members set. Both are kept by the Datalayer MCP server, and these commands
+call its tools signed in as yourself (`datalayer sign in`): one connection
+and one call per command, so each answers in the time of one request. A
+refusal is the server's own sentence, and the command exits 1.
+
+```text
+$ agent sessions board add 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ "Read the report" --assign researcher --label q3
+Added: #1  ready        Read the report  for 01M8TD0Z8QW5R2N7K4P1V9B3HM  [q3]  01M8TF3C2B7Y5T9K1N4R6V8W0Q
+$ agent sessions board 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
+#1  in_progress  Read the report  for @researcher  held by @researcher (28 min left)  [q3]  01M8TF3C2B7Y5T9K1N4R6V8W0Q
+#2  blocked      Write the summary  waits for 01M8TF3C2B7Y5T9K1N4R6V8W0Q  01M8TF4D9H2M6P0S3X5Z7A1C8E
+$ agent sessions board release 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ 01M8TF3C2B7Y5T9K1N4R6V8W0Q
+Released: #1  ready        Read the report  for 01M8TD0Z8QW5R2N7K4P1V9B3HM  [q3]  01M8TF3C2B7Y5T9K1N4R6V8W0Q
+```
+
+- **An item** has a place (`#1`), a state (`blocked`, `ready`,
+  `in_progress`, `done`; once ended, its outcome: `done`, `cancelled`), a
+  title, the member it is meant for, the member that holds it and the
+  minutes its lease has left, the items it waits for, its labels, and its
+  id last: the id is what `assign`, `release`, `cancel` and `--blocked-by`
+  take.
+- **`board ls`** prints one page, 50 items at most. `--state`,
+  `--assignee` and `--label` keep the items that match; a page that has
+  more ends with the command that reads the next (`More: agent sessions
+  board ls <address> --after 50`). A member is said by its `@` name, read
+  in one more call only when an item names one.
+- **`board add`** adds an item as yourself. With `--assign`, that member is
+  told; with none, the item wakes nobody and any member takes it.
+  `--message` names the message of the session it came from: the item's
+  result is posted as an answer to it.
+- **`board assign <item> <member>`** says who the item is meant for now,
+  `--nobody` that any member takes it. **`board release`** gives an item
+  back, whoever holds it: it is `ready` again. **`board cancel`** ends it,
+  not done: the items that waited for it are blocked and their creators are
+  told.
+
+```text
+$ agent sessions wakeups 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
+@researcher  every 10m  due 2031-03-04T09:00:00+00:00  ends 2031-03-11T09:00:00+00:00 unless renewed  “Check the build”  01M8TG7K1Q4V8Z2S6F0YQ3W5AH
+$ agent sessions wakeups renew 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ 01M8TG7K1Q4V8Z2S6F0YQ3W5AH
+Renewed: 01M8TD0Z8QW5R2N7K4P1V9B3HM  every 10m  due 2031-03-04T09:00:00+00:00  ends 2031-03-11T09:10:00+00:00 unless renewed  “Check the build”  01M8TG7K1Q4V8Z2S6F0YQ3W5AH
+$ agent sessions wakeups rm 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ 01M8TG7K1Q4V8Z2S6F0YQ3W5AH
+Ended: 01M8TG7K1Q4V8Z2S6F0YQ3W5AH
+```
+
+- **A wake-up** is said with its member, what was said when it was set
+  (`in 20m`, `every 10m`, a time, a cron rule), when it is due next (`due at
+  its member's next wait` for one that came while a native agent was away),
+  when a repeating one ends, its note, and its id last.
+- **`wakeups renew`** is for the person a repeating wake-up runs for: it
+  ends 7 days from now. **`wakeups rm`** ends one, by anybody who writes in
+  the session. A session holds 20 pending at most, 10 per member.
+
+### A turn that waits for a person
+
+An agent's turn that stops on an approval is not working and has not
+failed: its task is `input_required`, and it goes on once the person who
+has to answer did. The terminal says so in one line, with who that is:
+
+```text
+$ agent sessions request 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ 01M8TH2B5N8R1T4W7Z0C3F6J9M
+Message 01M8TH2B5N8R1T4W7Z0C3F6J9M waits for Ann to answer an approval (input_required): its time to answer does not run meanwhile.
+```
+
+`agent sessions join --say` says the same of an agent the message names,
+once, in place of waiting silently (`@researcher waits for Ann to answer an
+approval (input_required): …`), and goes on waiting for its answer until the
+message's deadline. For an agent run as an organization, its owners and
+admins answer; in a chain, the person the chain runs for.
 
 ## Your own agent in a session
 

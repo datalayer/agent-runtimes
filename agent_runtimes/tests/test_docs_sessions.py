@@ -51,9 +51,17 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "invite",
         "attach",
         "setup",
-        "wait",
         "end",
+        "request",
     }
+    # The two groups of the board and the wake-ups, each with its row.
+    groups = {
+        group.typer_instance.info.name for group in sessions_app.registered_groups
+    }
+    assert {"board", "wakeups"} <= groups
+    for group in ("board", "wakeups"):
+        assert group in result.output, group
+        assert f"`agent sessions {group} <address>" in _text("cli.mdx"), group
     for verb in verbs:
         assert verb in result.output, verb
     page = _text("cli.mdx")
