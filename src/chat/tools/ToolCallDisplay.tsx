@@ -28,7 +28,7 @@ import {
   type ExecutionResult,
   type DisplayToolCallStatus,
 } from '../../types';
-import { SpecMark, hasMark, type Marks } from '../marks';
+import { SKILLS_TOOLS, SpecMark, hasMark, type Marks } from '../marks';
 import { poppyToolOf } from './poppy';
 
 export { poppyToolOf } from './poppy';
@@ -417,8 +417,15 @@ export function ToolCallDisplay({
         )}
       </Box>
 
-      {/* What every tool answered, drawn without opening the row: its JSON in the row, opened. */}
-      {status === 'complete' && result !== undefined && !error ? (
+      {/*
+       * What a tool answered, drawn without opening the row: its JSON in the
+       * row, opened. Not what a tool of the skills answered, which its agent
+       * reads: that call stays a closed row like any other, until opened.
+       */}
+      {status === 'complete' &&
+      result !== undefined &&
+      !error &&
+      !SKILLS_TOOLS.has(toolName) ? (
         <Box
           px={compact ? 1 : 2}
           data-tool-result-view=""

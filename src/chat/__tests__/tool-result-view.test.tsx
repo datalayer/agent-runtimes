@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ToolCallDisplay } from '../tools/ToolCallDisplay';
+import { ToolPart } from '../parts/ToolPart';
 import {
   RESULT_LIMITS,
   cellText,
@@ -106,6 +107,53 @@ describe('a tool’s answer, drawn', () => {
         '[data-tool-result]',
       ),
     ).toBeNull();
+  });
+
+  it('keeps the call of a tool of the skills a closed row: its answer is for the agent, drawn once opened', () => {
+    const skill = '# Skill: jokes\n**Available Scripts:**\n- random_joke';
+    for (const toolName of [
+      'list_skills',
+      'load_skill',
+      'read_skill_resource',
+      'run_skill_script',
+    ]) {
+      const host = draw({
+        toolName,
+        args: { skill_name: 'jokes' },
+        status: 'complete',
+        result: skill,
+      });
+      expect(host.querySelector('[data-tool-result-view]')).toBeNull();
+      expect(host.textContent).not.toContain('Available Scripts');
+      // The row says what was called, and a person opens it for the rest.
+      expect(host.textContent).toContain('jokes');
+      const row = host.querySelector('button')!;
+      act(() => row.click());
+      expect(host.textContent).toContain('Available Scripts');
+      expect(host.querySelector('[data-tool-result-view]')).toBeNull();
+    }
+  });
+
+  it('starts a message part of a tool of the skills closed, and any other as it was', () => {
+    const part = (tool: string) =>
+      ({
+        type: `tool-${tool}`,
+        toolCallId: 'call-1',
+        state: 'output-available',
+        input: { skill_name: 'jokes' },
+        output: '# Skill: jokes',
+      }) as any;
+    const drawn = (tool: string): HTMLElement => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      act(() => createRoot(host).render(<ToolPart part={part(tool)} />));
+      return host;
+    };
+    const skill = drawn('load_skill');
+    expect(skill.textContent).not.toContain('# Skill: jokes');
+    act(() => skill.querySelector('button')!.click());
+    expect(skill.textContent).toContain('# Skill: jokes');
+    expect(drawn('say').textContent).toContain('# Skill: jokes');
   });
 
   it('cuts what is long, saying the rest is in the row', () => {

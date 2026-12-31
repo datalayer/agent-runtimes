@@ -16,7 +16,7 @@ import { Text, Button } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { ChevronDownIcon, AlertIcon } from '@primer/octicons-react';
 import { printedOf, type ExecutionResult } from '../../types/execution';
-import { SpecMark, hasMark, marksOfToolCall } from '../marks';
+import { SKILLS_TOOLS, SpecMark, hasMark, marksOfToolCall } from '../marks';
 
 export interface ToolPartProps {
   /** Tool UI part data */
@@ -110,12 +110,16 @@ function getStatusInfo(
  * - Rich error display with execution vs code error distinction
  */
 export function ToolPart({ part }: ToolPartProps) {
-  const [isExpanded, setIsExpanded] = React.useState(true);
+  const toolName = part.type.split('-').slice(1).join('-') || part.type;
+  // What a tool of the skills answers is for its agent to read: closed until
+  // a person opens it.
+  const [isExpanded, setIsExpanded] = React.useState(
+    () => !SKILLS_TOOLS.has(toolName),
+  );
 
   // Extract execution result if present in output
   const executionResult = extractExecutionResult(part.output);
   const statusInfo = getStatusInfo(part.state, executionResult);
-  const toolName = part.type.split('-').slice(1).join('-') || part.type;
   // Whose tool it is, from the catalogues: its icon, else its emoji, else nothing.
   const marks = marksOfToolCall(
     toolName,
