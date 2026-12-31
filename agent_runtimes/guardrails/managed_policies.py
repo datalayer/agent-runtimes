@@ -21,7 +21,10 @@ that fans a change out to every agent and every session's budget.
 
 **For one Agent.** A runtime the Operator launched for an Agent says its uid
 in ``DATALAYER_AGENT_UID`` (the Operator's Agent, never the runtime nor its
-pod). It reads ``GET /mcp-policies/shield/agents/{agent_uid}`` in place of
+pod); a runtime taken from the pool, made before it was anybody's, is told
+its Agent by the proof of its launch instead (`agent_of_runtime`), and
+documents read before that are read again for the Agent
+(:meth:`RuntimePolicies.read_for_agent`). It reads ``GET /mcp-policies/shield/agents/{agent_uid}`` in place of
 the account's route: the policies of the one entity the agent runs as (a
 team: its organization's and the team's; an organization: its own; a person:
 nothing of the owner's memberships) and the agent's own document last, which
@@ -65,7 +68,17 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Awaitable, Callable, List, Mapping, Optional, Tuple, Union
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    List,
+    Mapping,
+    Optional,
+    Set,
+    Tuple,
+    Union,
+)
 
 from agent_shield.policy import Policy, PolicyRefused
 from agent_shield.saas import (
@@ -133,8 +146,21 @@ def ai_agents_socket_url(ai_agents_url: str, token: str) -> str:
 
 
 def agent_of_runtime() -> str:
-    """The Agent this runtime serves (``DATALAYER_AGENT_UID``), or ``""`` when it serves none."""
-    return (os.environ.get(AGENT_UID_VARIABLE) or "").strip()
+    """The Agent this runtime serves, or ``""`` when it serves none.
+
+    What the Operator said at its launch (``DATALAYER_AGENT_UID``), else the
+    Agent the proof of its launch names (`principal.launched_agent`): a
+    runtime taken from the pool is made before it is anybody's, so its
+    environment says no Agent, and its proof, given as it is assigned, does.
+    The two never differ: a proof naming another Agent than the environment
+    is refused as it is given (`principal.give_runtime_proof`).
+    """
+    told = (os.environ.get(AGENT_UID_VARIABLE) or "").strip()
+    if told:
+        return told
+    from agent_runtimes.agents.principal import launched_agent  # noqa: PLC0415
+
+    return launched_agent()
 
 
 def shield_agent_policies_path(agent_uid: str) -> str:
@@ -314,6 +340,8 @@ class RuntimePolicies:
         self._listeners: List[Tuple[OnChange, OnUnavailable]] = []
         self._watcher: Optional[asyncio.Task[None]] = None
         self._socket: Optional[asyncio.Task[None]] = None
+        #: The pull under way since the proof said the Agent, kept so that it is not collected.
+        self._reading: Set["asyncio.Task[None]"] = set()
         self.poll_seconds = POLL_SECONDS
         #: How many pushes the socket took (for a test, and the panel).
         self.pushed = 0
@@ -422,6 +450,66 @@ class RuntimePolicies:
                 return None
             self._managed = ManagedPolicies(source, poll_seconds=self.poll_seconds)
         return self._managed
+
+    def read_for_agent(self) -> bool:
+        """Read the documents for the Agent this runtime serves, when they were read for its account.
+
+        A runtime taken from the pool learns its Agent with the proof of its
+        launch (`agent_of_runtime`). Documents built before that were the
+        account's: they are dropped here, so that nothing more is decided
+        with them, and the Agent's are pulled at once, off the caller's
+        path (who listens is told them, or the outage). Until that pull
+        answers, a read pulls them itself or refuses: the account's are never
+        read in their place.
+
+        Returns
+        -------
+        bool
+            Whether the documents are now read for another Agent than before.
+            ``False`` when nothing was built yet (the first read is the
+            Agent's then), when they are that Agent's already, on a runtime
+            that serves none, and under a test's source.
+        """
+        agent = agent_of_runtime()
+        if (
+            self._managed is None
+            or self._source_override is not None
+            or not agent
+            or agent == self._agent
+        ):
+            return False
+        iam_url = (os.environ.get(IAM_URL_VARIABLE) or "").strip().rstrip("/")
+        self.stop_watching()
+        self._agent = agent
+        self._managed = ManagedPolicies(
+            CurrentCredentialSource(
+                iam_url, self.credential_now, self._account, agent_uid=agent
+            ),
+            poll_seconds=self.poll_seconds,
+        )
+        logger.info("Shield policies: read for the agent %s from now on", agent)
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return True
+        task = loop.create_task(self._first_of_agent(), name="shield-policies-agent")
+        self._reading.add(task)
+        task.add_done_callback(self._reading.discard)
+        return True
+
+    async def _first_of_agent(self) -> None:
+        """Pull the Agent's documents now and tell who listens; then watch them."""
+        managed = self._managed
+        if managed is None:
+            return
+        try:
+            policies = await asyncio.to_thread(managed.pull)
+        except PolicyUnavailable as unavailable:
+            await self._unavailable(str(unavailable))
+        else:
+            await self._changed(policies)
+        if self._listeners:
+            self.ensure_watching()
 
     @property
     def is_managed(self) -> bool:

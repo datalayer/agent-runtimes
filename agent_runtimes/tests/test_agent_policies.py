@@ -203,6 +203,165 @@ class TestTheShieldsDocuments:
         assert iam.paths() == [f"{SHIELD_AGENT}{AGENT}"]
 
 
+def proof_of(agent: str = "") -> str:
+    """A launch proof as the Operator mints it, naming its Agent when one is said."""
+    import jwt
+
+    claims = {"sub": "runtime-1", "deployment_uid": "01DEPLOYMENT"}
+    if agent:
+        claims["agent_uid"] = agent
+    return jwt.encode(claims, "signed-by-the-operator", algorithm="HS256")
+
+
+class TestTheAgentTheProofNames:
+    """A runtime taken from the pool is told its Agent by the proof of its launch."""
+
+    @pytest.fixture(autouse=True)
+    def no_proof(self, iam: Iam, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+        from agent_runtimes.agents.principal import forget_runtime_proof
+
+        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://ai-agents.test")
+        monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "https://mcp.test/mcp")
+        forget_runtime_proof()
+        yield
+        forget_runtime_proof()
+
+    def test_the_proofs_agent_is_the_runtimes_and_signs_in(self, iam: Iam) -> None:
+        from agent_runtimes.agents.principal import give_runtime_proof, launched_agent
+        from agent_runtimes.mcp.auth.agent_key import sign_in_of_this_runtime
+
+        assert managed_policies.agent_of_runtime() == ""
+        assert sign_in_of_this_runtime() is None
+        give_runtime_proof(proof_of(AGENT.lower()), "the-pods-secret")
+        assert launched_agent() == AGENT
+        assert managed_policies.agent_of_runtime() == AGENT
+        sign_in = sign_in_of_this_runtime()
+        assert sign_in is not None and sign_in.client_id == f"agent:{AGENT}"
+
+    def test_documents_first_read_after_the_proof_are_the_agents(
+        self, iam: Iam
+    ) -> None:
+        from agent_runtimes.agents.principal import give_runtime_proof
+
+        expires = datetime.now(timezone.utc) + timedelta(minutes=5)
+        iam.answers[SHIELD_AGENT] = served_documents(
+            document("session", AGENT, 1, expires), expires=expires
+        )
+        iam.answers[PERMISSIONS_AGENT] = (200, {"layers": []})
+        give_runtime_proof(proof_of(AGENT), "the-pods-secret")
+        assert [p.scope for p in runtime_policies().in_force()] == ["session"]
+        agent_permissions()
+        assert iam.paths() == [
+            f"{SHIELD_AGENT}{AGENT}",
+            f"{PERMISSIONS_AGENT}{AGENT}",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_documents_read_for_the_account_are_read_again_for_the_agent(
+        self, iam: Iam
+    ) -> None:
+        import asyncio
+
+        from agent_runtimes.agents.principal import give_runtime_proof
+
+        expires = datetime.now(timezone.utc) + timedelta(minutes=5)
+        iam.answers[SHIELD_ACCOUNT] = served_documents(
+            document("organization", ORG, 3, expires), expires=expires
+        )
+        iam.answers[SHIELD_AGENT] = served_documents(
+            document("team", TEAM, 2, expires),
+            document("session", AGENT, 1, expires),
+            expires=expires,
+        )
+        policies = runtime_policies()
+        assert [p.scope for p in policies.in_force()] == ["organization"]
+        told: List[List[str]] = []
+        stop = policies.listen(
+            lambda changed: told.append([p.scope for p in changed]), lambda _: None
+        )
+        try:
+            give_runtime_proof(proof_of(AGENT), "the-pods-secret")
+            # At once: nothing more is decided with the account's documents.
+            assert policies.agent_uid == AGENT
+            managed = policies.managed()
+            assert managed is not None and managed.kept is None
+            for _ in range(200):
+                if told:
+                    break
+                await asyncio.sleep(0.01)
+            # Pulled off the call, and told to who listens.
+            assert told == [["team", "session"]]
+            assert iam.paths()[:2] == [
+                f"{SHIELD_ACCOUNT}{OWNER}",
+                f"{SHIELD_AGENT}{AGENT}",
+            ]
+            assert f"{SHIELD_ACCOUNT}{OWNER}" not in iam.paths()[1:]
+            # The same proof given again reads nothing again.
+            assert policies.read_for_agent() is False
+        finally:
+            stop()
+            from agent_runtimes.mcp.auth import agent_key
+
+            for task in list(agent_key._WARMING):
+                task.cancel()
+
+    def test_the_agents_route_refused_after_the_proof_is_never_the_accounts(
+        self, iam: Iam
+    ) -> None:
+        from agent_runtimes.agents.principal import give_runtime_proof
+
+        expires = datetime.now(timezone.utc) + timedelta(minutes=5)
+        iam.answers[SHIELD_ACCOUNT] = served_documents(
+            document("organization", ORG, 3, expires), expires=expires
+        )
+        iam.answers[SHIELD_AGENT] = (403, {"detail": "refused"})
+        assert [p.scope for p in runtime_policies().in_force()] == ["organization"]
+        give_runtime_proof(proof_of(AGENT), "the-pods-secret")
+        with pytest.raises(PolicyUnavailable, match="holds no copy"):
+            runtime_policies().in_force()
+        assert iam.paths() == [f"{SHIELD_ACCOUNT}{OWNER}", f"{SHIELD_AGENT}{AGENT}"]
+
+    def test_a_proof_naming_another_agent_than_the_environment_is_refused(
+        self, iam: Iam, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.agents.principal import (
+            give_runtime_proof,
+            holds_a_pod_secret,
+            launched_for,
+        )
+
+        monkeypatch.setenv("DATALAYER_AGENT_UID", AGENT)
+        with pytest.raises(ValueError, match=f"names the agent {OTHER_AGENT}"):
+            give_runtime_proof(proof_of(OTHER_AGENT), "the-pods-secret")
+        # Nothing of it is kept.
+        assert launched_for() == "" and not holds_a_pod_secret()
+        assert managed_policies.agent_of_runtime() == AGENT
+        # The same Agent in both, whatever the case, is kept.
+        give_runtime_proof(proof_of(AGENT.lower()), "the-pods-secret")
+        assert launched_for() == "01DEPLOYMENT"
+
+    def test_a_proof_that_names_no_agent_changes_nothing(
+        self, iam: Iam, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.agents.principal import give_runtime_proof, launched_agent
+        from agent_runtimes.mcp.auth.agent_key import sign_in_of_this_runtime
+
+        expires = datetime.now(timezone.utc) + timedelta(minutes=5)
+        iam.answers[SHIELD_ACCOUNT] = served_documents(
+            document("organization", ORG, 3, expires), expires=expires
+        )
+        assert [p.scope for p in runtime_policies().in_force()] == ["organization"]
+        assert give_runtime_proof(proof_of(), "the-pods-secret") == "01DEPLOYMENT"
+        assert launched_agent() == "" and managed_policies.agent_of_runtime() == ""
+        assert sign_in_of_this_runtime() is None
+        assert runtime_policies().read_for_agent() is False
+        assert [p.scope for p in runtime_policies().in_force()] == ["organization"]
+        assert iam.paths() == [f"{SHIELD_ACCOUNT}{OWNER}"]
+        # With the Agent in the environment, as a runtime made for it has it.
+        monkeypatch.setenv("DATALAYER_AGENT_UID", AGENT)
+        assert managed_policies.agent_of_runtime() == AGENT
+
+
 class TestPushes:
     @pytest.fixture
     def pulls(self, monkeypatch: pytest.MonkeyPatch) -> List[int]:
