@@ -791,7 +791,13 @@ function ChatBaseInner({
   headerItems,
   kernelIndicatorState,
   kernelIndicatorPlacement = 'left',
-  kernelIndicatorPosition = 's',
+  // The details open below the indicator and away from the edge it sits at,
+  // so they are never cut off by the side of the page.
+  kernelIndicatorPosition = kernelIndicatorPlacement === 'left'
+    ? 'se'
+    : kernelIndicatorPlacement === 'right'
+      ? 'sw'
+      : 's',
   kernel,
   kernelEnvironmentName,
   kernelCpu,
