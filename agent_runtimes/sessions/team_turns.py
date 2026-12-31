@@ -134,6 +134,15 @@ NOT_SIGNED_IN = (
     "This runtime runs no agent of the platform's: it has no key to answer in a "
     "team with, so no turn is started."
 )
+NO_PROOF = (
+    "This runtime was launched for no deployment, so it holds no proof of its "
+    "launch to register its agent's key with: it has no key to answer in a team "
+    "with, so no turn is started."
+)
+NO_AGENT_SAID = (
+    "This runtime was not told which Agent it runs, at its launch or by its "
+    "proof: it has no key to answer in a team with, so no turn is started."
+)
 FAILED = "I could not answer this message: my turn failed ({why})."
 NOTHING = "I could not answer this message: my turn ended with nothing to say."
 
@@ -191,6 +200,27 @@ def _client() -> Any:
     return held[1]
 
 
+def _no_key() -> str:
+    """
+    Say what this runtime lacks to sign its agent in, read in this process.
+
+    Returns
+    -------
+    str
+        The sentence a turn is refused with (503): no proof of a launch for
+        a deployment, no Agent said, else that it runs no agent of the
+        platform's.
+    """
+    from ..agents.principal import launched_for
+    from ..guardrails.managed_policies import agent_of_runtime
+
+    if not launched_for():
+        return NO_PROOF
+    if not agent_of_runtime():
+        return NO_AGENT_SAID
+    return NOT_SIGNED_IN
+
+
 async def drained() -> None:
     """Wait for the turns under way (a test, and at shutdown)."""
     while _TURNS:
@@ -224,14 +254,16 @@ async def _presented(agent_uid: str, request: Any) -> Any:
     -------
     MentionToken
         The token, verified with ai-agents' published keys, for this agent
-        on the runtime that is its deployment.
+        on a runtime that takes its turns (`team_host.RuntimeHost.turn_refusal`).
 
     Raises
     ------
     HTTPException
         In one sentence: 401 for no token or one that does not verify, 403
-        for another agent's, 404 for an agent this runtime does not run, 503
-        on a runtime not told where the keys are published.
+        for another agent's, 404 for an agent this runtime takes no turn
+        for (none here, or one with no deployment that is not its owner's
+        agent run on a runtime of the platform's), 503 on a runtime not told
+        where the keys are published.
     """
     from agent_teams.mentions.host import NoSessionKeys
     from agent_teams.mentions.presented import published_keys
@@ -261,10 +293,9 @@ async def _presented(agent_uid: str, request: Any) -> Any:
         raise HTTPException(
             status_code=401, detail=f"The mention token is refused: {refused}"
         ) from None
-    if not host().runs_agent(agent_uid):
-        raise HTTPException(
-            status_code=404, detail=f"No agent {agent_uid.upper()} is on this runtime."
-        )
+    refusal = host().turn_refusal(agent_uid)
+    if refusal:
+        raise HTTPException(status_code=404, detail=refusal)
     return mention
 
 
@@ -695,7 +726,7 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
         )
     if _client() is None:
         # A turn that could not be answered is not started.
-        raise HTTPException(status_code=503, detail=NOT_SIGNED_IN)
+        raise HTTPException(status_code=503, detail=_no_key())
     seen = _seen()
     try:
         twice = seen.seen(mention.jti)

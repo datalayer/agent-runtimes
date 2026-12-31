@@ -44,6 +44,7 @@ from agent_runtimes.mcp.team_client import TeamClient, TeamRefusal, TeamUnreacha
 from agent_runtimes.sessions import agent_uid_of, team_turns
 from agent_runtimes.sessions.team_turns import TeamTurn, prompt_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
+    ASSISTANT,
     Runtime,
     remote,
     runtime,
@@ -491,6 +492,166 @@ def test_a_runtime_with_no_sign_in_starts_no_turn(
     told = _tell(remote, ring, "m-1", "hello")
     assert told.status_code == 503 and "no key to answer" in told.json()["detail"]
     assert owned.models["notes-assistant"].prompts == []
+
+
+@pytest.fixture()
+def run_as_agent(
+    runtime: Runtime,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Runtime]:
+    """
+    Bob runs *Notes Assistant* as an agent (``agent run``) on a runtime of the
+    platform's that is his: it serves no deployment, and holds no proof.
+
+    Yields
+    ------
+    Runtime
+        The runtime, assigned to Bob.
+    """
+    from agent_runtimes.agents import principal
+    from agent_runtimes.routes import agents
+
+    principal.forget_runtime_proof()
+    # A pod of the platform's answers once its companion gave it its secret.
+    principal.give_pod_secret("the-pods-secret")
+    monkeypatch.setenv("DATALAYER_RUNTIME_ID", "runtime-of-bob")
+    monkeypatch.setenv("DATALAYER_USER_UID", "bob")
+    monkeypatch.delenv("DATALAYER_AGENT_UID", raising=False)
+    runtime.make("notes-assistant", ASSISTANT, {})
+    # Made with no agent spec of the platform's: an agent run as such.
+    agents._agentspecs["notes-assistant"] = {
+        "agent_spec_id": "notes-assistant",
+        "name": "Notes Assistant",
+    }
+    yield runtime
+    principal.forget_runtime_proof()
+
+
+def test_the_agent_its_owner_runs_with_no_deployment_takes_its_owners_turn(
+    run_as_agent: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = _tell(remote, ring, "m-1", "what is a monad?")
+    assert told.status_code == 202, told.text
+    [answer] = team.replies()
+    assert answer["request_id"] == "r-m-1" and answer["text"].startswith("Heard 1")
+    own = held_sessions.session_of(told.json()["session"].partition(":")[2])
+    assert own is not None and own.deployment_uid == ""
+    # It runs as its owner, the poster: no principal, and no token of anybody's.
+    assert own.acts_as == {"kind": "person", "uid": "bob"}
+    assert own.runs_on == {"kind": relay.RELAYED, "address": S}
+    # Team mode continues that session.
+    again = _tell(remote, ring, "m-2", "and a functor?", context_id=own.uid)
+    assert again.status_code == 202, again.text
+    assert again.json() == {"started": True, "session": own.address}
+    assert "Heard 2" in team.replies(2)[1]["text"]
+    # Said the Agent this runtime runs, it is that one.
+    monkeypatch.setenv("DATALAYER_AGENT_UID", _agent().lower())
+    assert _tell(remote, ring, "m-3", "and an applicative?").status_code == 202
+    team.replies(3)
+    # What two turns read: the keys once, and nothing else of anybody.
+    assert ring.fetches == 1
+
+
+def test_a_turn_for_an_agent_with_no_deployment_is_bound_as_any_other(
+    run_as_agent: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused(response: Any, status: int) -> str:
+        assert response.status_code == status, response.text
+        return str(response.json()["detail"])
+
+    signed = _token(ring, _turn("m-1", "hello"))
+    # A token for another agent, another session, another text.
+    other = new_ulid()
+    assert "another agent" in refused(
+        _tell(remote, ring, "m-1", "hello", authorization=signed, agent_uid=other), 403
+    )
+    elsewhere = {**_turn("m-1", "hello"), "session": f"{new_ulid()}:{new_ulid()}"}
+    assert "another turn" in refused(
+        remote.post(
+            f"/api/v1/agents/{_agent()}/team/turns",
+            headers={"Authorization": signed},
+            json=elsewhere,
+        ),
+        401,
+    )
+    assert "another turn" in refused(
+        _tell(remote, ring, "m-1", "something else", authorization=signed), 401
+    )
+    # An agent that is not on this runtime, named as it was sent.
+    assert refused(_tell(remote, ring, "m-1", "hello", agent_uid=other), 404) == (
+        f"No agent {other} is on this runtime."
+    )
+    # Told the Agent it runs, this runtime takes a turn for no other.
+    monkeypatch.setenv("DATALAYER_AGENT_UID", other)
+    assert "serves no deployment on this runtime" in refused(
+        _tell(remote, ring, "m-1", "hello"), 404
+    )
+    monkeypatch.delenv("DATALAYER_AGENT_UID")
+    # Anybody but the runtime's owner: it has no principal to run as.
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
+    assert "its owner's mention alone" in refused(
+        _tell(remote, ring, "m-1", "hello"), 403
+    )
+    monkeypatch.setenv("DATALAYER_USER_UID", "bob")
+    assert run_as_agent.models["notes-assistant"].prompts == [] and team.calls == []
+    # Refused, nothing ran: the turn told again is run, once.
+    assert _tell(remote, ring, "m-1", "hello", authorization=signed).status_code == 202
+    team.replies()
+    assert "presented already" in refused(
+        _tell(remote, ring, "m-1", "hello", authorization=signed), 409
+    )
+
+
+def test_an_agent_with_no_deployment_takes_no_turn_on_a_machine_or_as_a_preview(
+    run_as_agent: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.routes import agents
+    from agent_runtimes.sessions.team_host import host
+
+    assert host().runs_agent(_agent()) is True
+    # A machine's own runtime: its agents are mentioned from the session
+    # they are named in, never told a turn.
+    monkeypatch.delenv("DATALAYER_RUNTIME_ID")
+    told = _tell(remote, ring, "m-1", "hello")
+    assert told.status_code == 404, told.text
+    assert told.json()["detail"].startswith(
+        f"The agent {_agent()} serves no deployment on this runtime"
+    )
+    monkeypatch.setenv("DATALAYER_RUNTIME_ID", "runtime-of-bob")
+    # A Preview: it runs with its person's token, and a turn carries none.
+    agents._agentspecs["notes-assistant"] = {
+        "agentspec": ASSISTANT,
+        "agentspec_instance": {"agentspec_uid": "app-1", "version": 3},
+    }
+    assert _tell(remote, ring, "m-2", "hello").status_code == 404
+    assert host().runs_agent(_agent()) is False
+    assert run_as_agent.models["notes-assistant"].prompts == [] and team.calls == []
+
+
+def test_a_runtime_launched_for_no_deployment_says_it_has_no_proof_to_sign_in_with(
+    run_as_agent: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+) -> None:
+    # The turn is the agent's to take, and it has no key to answer with: no
+    # proof is minted for a runtime launched for no deployment.
+    told = _tell(remote, ring, "m-1", "hello")
+    assert told.status_code == 503, told.text
+    assert "launched for no deployment" in told.json()["detail"]
+    assert "no key to answer in a team with" in told.json()["detail"]
+    assert run_as_agent.models["notes-assistant"].prompts == []
 
 
 def test_the_team_tools_are_the_agents_for_a_team_turn_alone() -> None:
