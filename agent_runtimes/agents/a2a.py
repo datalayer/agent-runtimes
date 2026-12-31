@@ -15,7 +15,8 @@ modes) — a Jupyter notebook, as an artifact beside the text
 (`agent_runtimes.output.formats`).
 
 **Who it answers.** The machine itself, without a token: a developer's
-browser and a local server. Anybody else holds a key granted to this route
+own page and a local server, never another site's page open in a browser on
+the machine (`callers.from_a_strangers_page`). Anybody else holds a key granted to this route
 and nothing more: a token IAM exchanged from a task grant (`task_grant_uid`)
 whose task is this route on this runtime (:func:`task_prefix`). It is checked
 with IAM, as every caller of an agent's routes is
@@ -68,6 +69,7 @@ from agent_runtimes.agents.callers import (
     CallerVerifier,
     _unverified_claims,
     bearer_of,
+    from_a_strangers_page,
     is_the_pod,
 )
 from agent_runtimes.agents.visitors import (
@@ -518,9 +520,11 @@ class A2AGate:
             key.decode().lower(): value.decode()
             for key, value in scope.get("headers") or []
         }
+        # The machine itself, never another site's page in a browser on it:
+        # the loopback is that page's peer too, and proves nothing of it.
         if is_the_pod(
             client[0] if client else None, headers.get(POD_SECRET_HEADER.lower())
-        ):
+        ) and not from_a_strangers_page(headers):
             await self.app(scope, receive, send)
             return
         token = bearer_of(headers.get("authorization"))

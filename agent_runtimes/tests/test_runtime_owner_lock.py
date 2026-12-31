@@ -270,6 +270,9 @@ def a_runtime_of_the_owner(monkeypatch: pytest.MonkeyPatch) -> _Verifier:
     )
     monkeypatch.setenv("DATALAYER_USER_UID", OWNER)
     monkeypatch.delenv("DATALAYER_USER_TOKEN", raising=False)
+    # No key of the machine the tests run on names an owner.
+    monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
+    monkeypatch.delenv("DATALAYER_RUNTIME_ID", raising=False)
     monkeypatch.setitem(offered._given, "token", None)
     callers.forget_proofs()
     callers.forget_reservation_owner()
@@ -379,6 +382,15 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     )
     assert own_routes.route_class("GET", card.format("shop")) == "agent"
     assert own_routes.route_class("POST", "/api/v1/a2a/agents/shop/") == "agent"
+    assert own_routes.route_class("GET", card.format("default")) == "owner"
+    # An agent its owner served over A2A, with no instance on the platform (a
+    # scene's member on a local runtime), is behind its gate too.
+    from agent_runtimes.agents import a2a
+
+    assert own_routes.route_class("GET", card.format("analyst")) == "owner"
+    monkeypatch.setattr(a2a, "_SERVED", {"analyst"})
+    assert own_routes.route_class("GET", card.format("analyst")) == "agent"
+    assert own_routes.route_class("POST", "/api/v1/a2a/agents/analyst/") == "agent"
     assert own_routes.route_class("GET", card.format("default")) == "owner"
     # On a runtime that serves an agent they are its page's (`path_answered`).
     assert own_routes.held_to_own_routes()
@@ -828,6 +840,62 @@ def test_the_owner_is_whom_the_runtime_was_assigned_or_whose_token_it_holds(
     assert callers.runtime_owner_uid() == ""
     monkeypatch.setitem(offered._given, "token", "not-a-token")
     assert callers.runtime_owner_uid() == ""
+
+
+def test_a_runtime_on_a_persons_machine_is_whose_key_it_was_started_with(
+    apps: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import jwt
+
+    monkeypatch.delenv("DATALAYER_USER_UID")
+    monkeypatch.setenv(
+        "DATALAYER_API_KEY", jwt.encode({"sub": OWNER}, "k" * 32, algorithm="HS256")
+    )
+    assert callers.runtime_owner_uid() == OWNER
+    client = _client(apps["enforce"], LOOPBACK)
+    page = {"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-site"}
+    # A page of the machine, as the examples are: the person signed in on it
+    # sends their own token, and makes, lists and reads the runtime's agents.
+    assert (
+        client.get(
+            "/api/v1/runtime-agents", headers={**page, **_bearer("owner-token")}
+        ).status_code
+        == 200
+    )
+    # The same page with no token, and anybody else's, prove nothing.
+    refused = client.get("/api/v1/runtime-agents", headers=page)
+    assert refused.status_code == 401
+    assert refused.json()["detail"] == own_routes.NOT_PROVEN
+    assert (
+        client.get(
+            "/api/v1/runtime-agents", headers={**page, **_bearer("another-token")}
+        ).status_code
+        == 401
+    )
+    # A key that is no token of the platform names nobody.
+    callers.forget_proofs()
+    monkeypatch.setenv("DATALAYER_API_KEY", "not-a-token")
+    assert callers.runtime_owner_uid() == ""
+    # A principal's own key is nobody's, as wherever one is held.
+    monkeypatch.setenv(
+        "DATALAYER_API_KEY",
+        jwt.encode(
+            {"sub": "01AGENT", "agent_uid": "01AGENT"}, "k" * 32, algorithm="HS256"
+        ),
+    )
+    assert callers.runtime_owner_uid() == ""
+    # On a Datalayer runtime the key a pod is given is not who it is assigned to.
+    monkeypatch.setenv(
+        "DATALAYER_API_KEY", jwt.encode({"sub": OWNER}, "k" * 32, algorithm="HS256")
+    )
+    monkeypatch.setenv("DATALAYER_RUNTIME_ID", "rt-1")
+    assert callers.runtime_owner_uid() == ""
+    assert (
+        client.get(
+            "/api/v1/runtime-agents", headers={**page, **_bearer("owner-token")}
+        ).status_code
+        == 401
+    )
 
 
 def test_a_runtime_assigned_with_no_agent_takes_its_owners_token(
