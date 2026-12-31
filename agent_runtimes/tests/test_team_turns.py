@@ -22,8 +22,16 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple
 import jwt
 import pytest
 from agent_teams.mentions import presented, relay
-from agent_teams.mentions.a2a import mention_call
-from agent_teams.mentions.tokens import ISSUER, KEYS_NAME, KEYS_PATH, Poster
+from agent_teams.mentions.tokens import (
+    ISSUER,
+    KEYS_NAME,
+    KEYS_PATH,
+    MentionToken,
+    Poster,
+    agent_audience,
+    turn_sha256,
+)
+from agent_teams.mentions.turns import turn_call
 from agent_teams.mentions.verifier import PublishedKeys
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -186,20 +194,54 @@ def _agent() -> str:
     return agent_uid_of("notes-assistant")
 
 
-def _token(ring: Ring, message_id: str, text: str, agent_uid: str = "") -> str:
-    """The mention token ai-agents signs for a turn: its ``Authorization`` header."""
-    call = mention_call(
-        ring.sign,
-        agent_uid=agent_uid or _agent(),
-        session=S,
-        message_id=_message(message_id),
-        text=text,
+def _turn(
+    message_id: str, text: str, mode: str = "team", **said: Any
+) -> Dict[str, Any]:
+    """A turn's fields, as a test tells them."""
+    return {
+        "session": S,
+        "mode": mode,
+        "request_id": f"r-{message_id}",
+        "message_id": _message(message_id),
+        "text": text,
+        **said,
+    }
+
+
+def _token(ring: Ring, turn: Dict[str, Any], agent_uid: str = "") -> str:
+    """A mention token signed for these fields, whatever they are: the
+    ``Authorization`` header of a turn the platform itself would not send.
+    """
+    signed = {
+        name: turn[name]
+        for name in ("request_id", "mode", "text", "context", "context_id", "deadline")
+        if name in turn
+    }
+    if signed.get("mode") not in ("team", "session"):
+        # No token says a mode that is none: the body is refused as it is read.
+        signed["mode"] = "team"
+    mention = MentionToken(
+        agent_uid=(agent_uid or _agent()).upper(),
+        session=str(turn["session"]),
+        message_id=str(turn["message_id"]),
+        turn_sha256=turn_sha256(
+            session=str(turn["session"]),
+            agent_uid=(agent_uid or _agent()).upper(),
+            message_id=str(turn["message_id"]),
+            **signed,
+        ),
         poster=BOB,
-        agent_runs_as={"kind": "user", "handle": "ada"},
         runs_as="ada",
         verified=True,
     )
-    return call.headers["Authorization"]
+    token, _ = ring.sign(
+        typ=MentionToken.TYP,
+        audience=mention.audience,
+        life_seconds=MentionToken.LIFE_S,
+        claims=mention.claims(),
+        jti=mention.jti,
+    )
+    return f"Bearer {token}"
 
 
 def _tell(
@@ -211,23 +253,35 @@ def _tell(
     mode: str = "team",
     authorization: Optional[str] = None,
     agent_uid: str = "",
+    raw: bool = False,
     **said: Any,
 ) -> Any:
-    body = {
-        "session": S,
-        "mode": mode,
-        "request_id": f"r-{message_id}",
-        "message_id": _message(message_id),
-        "text": text,
+    """Tell a turn as ai-agents does (`turn_call`: the headers and the body, as
+    they are). ``authorization`` presents another token with the body;
+    ``raw`` signs and sends fields that are no turn the platform sends.
+    """
+    at = f"/api/v1/agents/{agent_uid or _agent()}/team/turns"
+    if raw or authorization:
+        body = _turn(message_id, text, mode, **said)
+        return client.post(
+            at,
+            headers={"Authorization": authorization or _token(ring, body, agent_uid)},
+            json=body,
+        )
+    call = turn_call(
+        ring.sign,
+        agent_uid=agent_uid or _agent(),
+        session=S,
+        mode=mode,
+        request_id=f"r-{message_id}",
+        message_id=_message(message_id),
+        text=text,
+        poster=BOB,
+        runs_as="ada",
+        verified=True,
         **said,
-    }
-    return client.post(
-        f"/api/v1/agents/{agent_uid or _agent()}/team/turns",
-        headers={
-            "Authorization": authorization or _token(ring, message_id, text, agent_uid)
-        },
-        json=body,
     )
+    return client.post(at, headers=call.headers, json=call.body)
 
 
 def test_a_team_mode_turn_is_answered_with_one_reply_and_the_next_continues_its_session(
@@ -295,8 +349,20 @@ def test_a_session_mode_turn_is_rebuilt_from_what_it_carries_and_keeps_nothing(
     while held_sessions.session_of(opened.partition(":")[2]) is not None:
         assert time.monotonic() < until, "The turn's session was not ended."
         time.sleep(0.02)
-    # A context_id is not read in session mode: the next turn starts from
-    # what it carries, in a session of its own.
+    # A session to continue is refused in session mode: the next turn starts
+    # from what it carries, in a session of its own.
+    continued = _tell(
+        remote,
+        ring,
+        "m-2",
+        "write step two",
+        mode="session",
+        raw=True,
+        context="Notes Assistant (agent): Step one is written.",
+        context_id=opened.partition(":")[2],
+    )
+    assert continued.status_code == 422, continued.text
+    assert "team mode alone" in continued.json()["detail"]
     again = _tell(
         remote,
         ring,
@@ -304,7 +370,6 @@ def test_a_session_mode_turn_is_rebuilt_from_what_it_carries_and_keeps_nothing(
         "write step two",
         mode="session",
         context="Notes Assistant (agent): Step one is written.",
-        context_id=opened.partition(":")[2],
     )
     assert again.status_code == 202, again.text
     assert again.json()["session"] != opened
@@ -340,12 +405,51 @@ def test_what_is_not_a_turn_the_token_says_is_refused_before_anything_runs(
         _tell(remote, ring, "m-1", "hello", authorization="Bearer ada"), 401
     )
     # Signed for another text, another message, another agent.
-    signed = _token(ring, "m-1", "hello")
-    assert "another text" in refused(
+    signed = _token(ring, _turn("m-1", "hello"))
+    assert "another turn" in refused(
         _tell(remote, ring, "m-1", "something else", authorization=signed), 401
     )
     assert "another turn" in refused(
         _tell(remote, ring, "m-9", "hello", authorization=signed), 401
+    )
+    # The token signs the whole turn: one field changed, added or taken out
+    # on the way is another turn, and the session is the token's, upper case.
+    for changed in (
+        {"mode": "session"},
+        {"request_id": "r-other"},
+        {"context_id": new_ulid()},
+        {"deadline": 4102444800.0},
+        {"session": S.lower()},
+    ):
+        body = {**_turn("m-1", "hello"), **changed}
+        tampered = remote.post(
+            f"/api/v1/agents/{_agent()}/team/turns",
+            headers={"Authorization": signed},
+            json=body,
+        )
+        assert "another turn" in refused(tampered, 401), changed
+    in_context = _token(ring, _turn("m-1", "hello", "session", context="what was said"))
+    assert "another turn" in refused(
+        _tell(remote, ring, "m-1", "hello", mode="session", authorization=in_context),
+        401,
+    )
+    # A token of the earlier form, which said the hash of a text alone.
+    earlier, _ = ring.sign(
+        typ=MentionToken.TYP,
+        audience=agent_audience(_agent().upper()),
+        life_seconds=60,
+        claims={
+            "sub": "bob",
+            "mention": {
+                "session": S,
+                "message_id": _message("m-1"),
+                "text_sha256": "0" * 64,
+            },
+        },
+        jti="team:earlier",
+    )
+    assert "refused" in refused(
+        _tell(remote, ring, "m-1", "hello", authorization=f"Bearer {earlier}"), 401
     )
     nowhere = new_ulid()
     assert "another agent" in refused(
@@ -357,10 +461,12 @@ def test_what_is_not_a_turn_the_token_says_is_refused_before_anything_runs(
     )
     # A context in team mode, a mode that is none, a field that is no turn's.
     assert "session mode alone" in refused(
-        _tell(remote, ring, "m-1", "hello", context="what was said"), 422
+        _tell(remote, ring, "m-1", "hello", raw=True, context="what was said"), 422
     )
-    assert _tell(remote, ring, "m-1", "hello", mode="both").status_code == 422
-    assert _tell(remote, ring, "m-1", "hello", author="eve").status_code == 422
+    assert _tell(remote, ring, "m-1", "hello", raw=True, mode="both").status_code == 422
+    assert (
+        _tell(remote, ring, "m-1", "hello", raw=True, author="eve").status_code == 422
+    )
     assert owned.models["notes-assistant"].prompts == [] and team.calls == []
     # Nothing ran: the turn is told, once; the same token again runs nothing.
     assert _tell(remote, ring, "m-1", "hello", authorization=signed).status_code == 202

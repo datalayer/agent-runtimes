@@ -388,10 +388,19 @@ The route answers at once, 202, `{"started": true, "session": "<the agent's
 session>"}`, and the turn runs beside it. A turn told again under the same
 token is refused (409): it ran.
 
+The mention token signs the whole turn: the agent it is for and every field
+above (`mention.form` 2, `mention.turn_sha256`). The runtime runs the turn
+told only when it is the one that was signed
+(`agent_teams.mentions.turns.signs`): one field changed, added or taken out
+on the way, a `session` that is not the token's (upper case, as it is sent),
+or a token of the earlier form, which said the hash of the text alone, is
+refused (401) before anything runs. The bounds of a turn are agent-teams'
+(`TURN_TEXT_CHARS`, `TURN_CONTEXT_CHARS`).
+
 | Mode | What the runtime does |
 | --- | --- |
 | `team` | Continues the agent's own session for that person (`context_id`), or opens one under the session it was named in. `context` is refused: in team mode an agent's context is its own session. Send the `session` of the answer as the next `context_id`. |
-| `session` | Rebuilds the turn from what it carries: `context` (what the agent has not read of the session, bounded by the platform, the shared summary first, one line per tool under each answer), fenced as data, then `text`. It runs in a session made for the turn and ended as soon as it answered: the runtime keeps no history of a session in session mode. `context_id` is not read. |
+| `session` | Rebuilds the turn from what it carries: `context` (what the agent has not read of the session, bounded by the platform, the shared summary first, one line per tool under each answer), fenced as data, then `text`. It runs in a session made for the turn and ended as soon as it answered: the runtime keeps no history of a session in session mode. `context_id` is refused (422): a session is continued in team mode alone. |
 
 **The answer** is one `team_reply` for `request_id`, on the one MCP
 connection the runtime keeps open to the team tools: no sign-in and no
