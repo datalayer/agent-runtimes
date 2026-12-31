@@ -7,7 +7,7 @@ what it holds, and who has it.
 Its computer is the sandbox its agent runs on. Three permissions of its
 agent spec say what the agent may do there, each off until it is turned on:
 
-- **shell**: run code on it — `execute_code` (Codemode), `run_skill_script`;
+- **shell**: run code of its own on it — `execute_code` (Codemode);
 - **files**: read and write its files — `list_computer_files`,
   `read_computer_file`, `write_computer_file`, given here
   (`computer_toolset`);
@@ -18,6 +18,12 @@ agent spec say what the agent may do there, each off until it is turned on:
 
 A part that is off gives no tool: the agent is never shown one
 (`AgentRulesCapability.prepare_tools`, beside what its connections give).
+
+A script of a skill runs on its computer too (`run_skill_script`), and is no
+part of its shell: the agent writes none of it. It names a script a skill
+declares and gives it arguments, as a command line; agent-skills runs that
+file and no other. So the agent is lent it when its agent spec names skills,
+its shell on or off (`SKILL_SCRIPT_TOOLS`, `computer_gives`).
 
 A person may **take over** its computer: what runs on it is interrupted, and
 every call its agent makes to a tool of its computer waits until they **hand
@@ -43,8 +49,15 @@ from agent_runtimes.types import AgentSpec
 #: The parts of a computer, in the order a person reads them.
 PARTS: tuple[str, ...] = ("browse", "files", "shell")
 
-#: Tools that run code on the agent's computer.
-SHELL_TOOLS: FrozenSet[str] = frozenset({"execute_code", "run_skill_script"})
+#: Tools that run code the agent writes on its computer: its shell.
+SHELL_TOOLS: FrozenSet[str] = frozenset({"execute_code"})
+
+#: The tool that runs a script a skill declares, with the arguments the agent
+#: gives it: never code of the agent's own, so no tool of its shell.
+SKILL_SCRIPT_TOOLS: FrozenSet[str] = frozenset({"run_skill_script"})
+
+#: Every tool that runs code on the agent's computer.
+CODE_TOOLS: FrozenSet[str] = SHELL_TOOLS | SKILL_SCRIPT_TOOLS
 
 #: The tools of its files, and what each does (by action class).
 FILE_CLASSES: Mapping[str, List[str]] = {
@@ -117,12 +130,20 @@ def has_computer(app: AgentSpec) -> bool:
     return any(parts_on(app).values())
 
 
+def on_its_computer(tool_name: str) -> bool:
+    """Whether a tool works on the agent's computer: one of a part, or a skill's script."""
+    return part_of(tool_name) is not None or tool_name in SKILL_SCRIPT_TOOLS
+
+
 def computer_gives(app: AgentSpec, tool_name: str) -> bool:
     """Whether its computer gives the agent a tool.
 
     Always for a tool of no computer; for one of a part, only when that part
-    is on.
+    is on; for the runner of a skill's scripts, when its agent spec names
+    skills (or its shell is on, which runs any code).
     """
+    if tool_name in SKILL_SCRIPT_TOOLS:
+        return bool(app.skills) or parts_on(app)["shell"]
     part = part_of(tool_name)
     return part is None or parts_on(app)[part]
 
@@ -436,12 +457,14 @@ def browser_toolset(app: AgentSpec, agent_id: Optional[str]) -> Any:
 __all__ = [
     "BROWSE_CLASSES",
     "BROWSE_TOOLS",
+    "CODE_TOOLS",
     "COMPUTER_CLASSES",
     "FILE_CLASSES",
     "FILE_TOOLS",
     "PARTS",
     "PART_TOOLS",
     "SHELL_TOOLS",
+    "SKILL_SCRIPT_TOOLS",
     "ComputerRefused",
     "Holder",
     "browser_toolset",
@@ -454,6 +477,7 @@ __all__ = [
     "holder_of",
     "inside",
     "list_files",
+    "on_its_computer",
     "part_of",
     "parts_on",
     "read_file",

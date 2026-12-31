@@ -57,6 +57,13 @@ export type SandboxSnapshot = {
    * Whoever sets the state knows the reason; this is where it travels.
    */
   errorReason?: string;
+  /**
+   * Why there is no agent to talk to yet on a server of the host's own: it
+   * is being made there, or could not be (the server's sentence). Unset once
+   * the agent is there. The chat sends nothing meanwhile: a run posted
+   * before its agent exists is answered 404.
+   */
+  agentAwaited?: string;
   variant?: string;
   kernelId?: string;
   jupyterUrl?: string;

@@ -99,6 +99,7 @@ import type {
 } from '../../types/tools';
 import { ToolEventTurns } from '../../tools/toolEventTurns';
 import { runPageTool } from './pageTool';
+import { approvalStartsARun } from './approvalContinuation';
 import {
   hostMcpToolNames,
   hostMcpToolSwitched,
@@ -791,7 +792,13 @@ function ChatBaseInner({
   headerItems,
   kernelIndicatorState,
   kernelIndicatorPlacement = 'left',
-  kernelIndicatorPosition = 's',
+  // The details open below the indicator and away from the edge it sits at,
+  // so they are never cut off by the side of the page.
+  kernelIndicatorPosition = kernelIndicatorPlacement === 'left'
+    ? 'se'
+    : kernelIndicatorPlacement === 'right'
+      ? 'sw'
+      : 's',
   kernel,
   kernelEnvironmentName,
   kernelCpu,
@@ -5035,11 +5042,6 @@ function ChatBaseInner({
           const alreadyDispatched = resultRecord._alreadyDispatched === true;
           const requiresClientContinuation =
             existingToolCall.status === 'inProgress';
-          const rawToolName =
-            typeof resultRecord.toolName === 'string'
-              ? (resultRecord.toolName as string)
-              : existingToolCall.toolName;
-          const isMcpApprovalTool = rawToolName.includes('__');
 
           try {
             const approvalId =
@@ -5073,10 +5075,16 @@ function ChatBaseInner({
               }
             }
 
-            // MCP approvals are unblocked server-side by the websocket decision
-            // and continue on the same stream. Avoid sending an extra
-            // sendToolResult continuation, which can trigger duplicate approvals.
-            if (isMcpApprovalTool && !requiresClientContinuation) {
+            // A run that holds its stream while it waits goes on by itself
+            // once the decision is said: a continuation sent besides would be
+            // a second run with nothing new to answer, which the runtime
+            // refuses after the answer. Whatever the tool is named.
+            if (
+              !approvalStartsARun({
+                leftPending: requiresClientContinuation,
+                runUnderWay: loadingRef.current,
+              })
+            ) {
               return;
             }
 

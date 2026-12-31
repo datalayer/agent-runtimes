@@ -372,6 +372,34 @@ def _waits_for(handle: Any) -> str:
     return handle.waits_for or ""
 
 
+#: The attribute of a held session holding since when each of its tasks
+#: waits: ``{task id: (who it waits for, since)}``, for the tasks that wait now.
+_WAITS = "_mcp_task_waits"
+
+
+def _waits_since(live: Any, handle: Any, waits_for: str) -> str:
+    """Since when a task waits for who it waits for now, as an ISO 8601 time.
+
+    Kept with the session while the task waits, so the same wait told again
+    says the same time; forgotten once the task goes on or ends. ``""`` for
+    a task that waits for nobody.
+    """
+    held = getattr(live, _WAITS, None)
+    if held is None:
+        held = {}
+        setattr(live, _WAITS, held)
+    if handle.is_terminal or not (waits_for or handle.status == "input_required"):
+        held.pop(handle.task_id, None)
+        return ""
+    who, since = held.get(handle.task_id, ("", ""))
+    if not since or who != waits_for:
+        from datetime import datetime, timezone  # noqa: PLC0415
+
+        since = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        held[handle.task_id] = (waits_for, since)
+    return str(since)
+
+
 def task_told(conversation: str, server: str, handle: Any, *, to: str = "") -> None:
     """
     Tell a conversation's page that a task one of its tool calls became changed.
@@ -379,7 +407,8 @@ def task_told(conversation: str, server: str, handle: Any, *, to: str = "") -> N
     The ``meta`` op ``mcp_task`` on the session's ui socket, its id
     ``mcp_task:<task id>``: the task, its status (``working``,
     ``input_required``, ``completed``, ``failed``, ``cancelled``), what the
-    server says of it, and who has to answer while it waits for somebody.
+    server says of it, and who has to answer while it waits for somebody,
+    with since when (``since``, said only while it waits).
     The same op again is the same task later: a page keeps the last.
     Nothing is told for a run in no session, or one this runtime no longer
     holds, and nothing here ever fails a tool call.
@@ -406,13 +435,16 @@ def task_told(conversation: str, server: str, handle: Any, *, to: str = "") -> N
         live = session_of(conversation)
         if live is None:
             return
+        waits_for = _waits_for(handle)
+        since = _waits_since(live, handle, waits_for)
         body = {
             TASK_OP: {
                 "task_id": handle.task_id,
                 "server": server,
                 "status": handle.status,
                 "message": handle.status_message or "",
-                "waits_for": _waits_for(handle),
+                "waits_for": waits_for,
+                **({"since": since} if since else {}),
                 **({"to": to} if to else {}),
             }
         }

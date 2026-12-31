@@ -382,6 +382,11 @@ export const AgentsPlugin = definePlugin<AgentsConfig, unknown, AgentsOutput>({
         // Read from the workspace, not from the signal: this is called during
         // the chat's render, and the workspace is what React re-runs it for.
         check: workspace => {
+          // No agent yet on the host's own server (being made, or refused):
+          // nothing is sent before it is there.
+          if (workspace.sandbox.agentAwaited) {
+            return workspace.sandbox.agentAwaited;
+          }
           const target =
             (workspace.sandbox.target as SandboxTarget) ??
             sandbox.target.peek();

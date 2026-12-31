@@ -34,6 +34,22 @@ describe('what the page says of an AG-UI refusal', () => {
     expect(agUiRefusal(404, 'Not Found', html)).toBe(AG_UI_NOT_ON_RUNTIME);
   });
 
+  it('says it where the runtime has no agent mounted, whose 404 is the framework’s own', () => {
+    // FastAPI's answer where no route is: the agent was never made on this
+    // runtime, or the runtime was restarted since.
+    expect(agUiRefusal(404, 'Not Found', '{"detail":"Not Found"}')).toBe(
+      AG_UI_NOT_ON_RUNTIME,
+    );
+    // A sentence about the agent still wins.
+    expect(
+      agUiRefusal(
+        404,
+        'Not Found',
+        '{"detail":"No agent \'a\' on this runtime."}',
+      ),
+    ).toBe("No agent 'a' on this runtime.");
+  });
+
   it('says the platform’s own sentence when the refusal carried one', () => {
     // What the runtime answers for an agent whose sandbox is the page's
     // (`browser_sandbox_refusal`): about this agent, so it wins over ours.

@@ -681,9 +681,15 @@ one, where its connections' tools are filtered (`AgentRulesCapability.prepare_to
 
 | Part     | The tools its agent is given                                                                   |
 | -------- | ---------------------------------------------------------------------------------------------- |
-| `shell`  | `execute_code` (Codemode) and `run_skill_script`: code run on it                               |
+| `shell`  | `execute_code` (Codemode): code of its own run on it                                           |
 | `files`  | `list_computer_files`, `read_computer_file`, `write_computer_file`, in its working directory   |
 | `browse` | `open_page`, `read_page`, `page_screenshot` (they read); `click_on_page`, `type_on_page` (they act) |
+
+A skill's script is no part of its shell. `run_skill_script` runs a script a
+skill declares, with the arguments the agent gives it and no code of the
+agent's own, so an agent whose spec names skills is lent it with its shell on
+or off. It still works on its computer: it waits while a person has taken the
+computer over, and the Shield decides it as an `execute` action.
 
 ### Its browser
 

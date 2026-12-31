@@ -8,6 +8,10 @@ answers at once, ``team_ask`` becomes a task that ends when the member
 answers. One MCP session is opened for the person and kept; the members are
 read once and remembered; each member named costs one ``tools/call`` and
 one ``subscriptions/listen``, and nothing is polled.
+
+A refusal the server answers the request with (a scope it asks for) is its
+sentence, on the session kept, and runs nobody: no model turn, no call to a
+member. Only a request that was not answered drops the session.
 """
 
 from __future__ import annotations
@@ -22,7 +26,8 @@ from agent_teams.mentions.contract import agent_author
 from agent_teams.mentions.envelope import quoted_post
 from mcp.client import Client
 from mcp.server.auth.provider import AccessToken
-from mcp.types import CallToolResult, TextContent
+from mcp.shared.exceptions import ConnectionClosedError, MCPError
+from mcp.types import CONNECTION_CLOSED, INVALID_REQUEST, CallToolResult, TextContent
 from mcp.types.version import LATEST_MODERN_VERSION
 from reactor import PluginManifest
 from reactor_mcp_server import McpExtension, build_host, tool
@@ -30,6 +35,7 @@ from reactor_mcp_server import oauth as reactor_oauth
 from reactor_mcp_server.extensions import tasks as served
 from reactor_mcp_server.extensions.tasks import TaskSettings
 
+from agent_runtimes.mcp.team_client import TeamRefusal, TeamUnreachable
 from agent_runtimes.sessions import team_sends
 from agent_runtimes.sessions.team_sends import Addressed, PersonTeam
 
@@ -82,6 +88,8 @@ class TeamTools(McpExtension):
     def __init__(self) -> None:
         self.gate = asyncio.Event()
         self.asked: List[Dict[str, Any]] = []
+        #: Whether the team tools know no such session.
+        self.unknown = False
 
     def manifest(self) -> PluginManifest:
         return PluginManifest(name="teams", version="1.0.0")
@@ -89,6 +97,10 @@ class TeamTools(McpExtension):
     @tool()
     async def team_members(self, session: str) -> CallToolResult:
         """Who is in the session."""
+        if self.unknown:
+            return _answered(
+                {"refused": "no_session", "sentence": "No such session."}, error=True
+            )
         return _answered({"session": session, "mode": "team", "members": MEMBERS})
 
     @tool(task="optional")
@@ -204,6 +216,7 @@ def team(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
         .server
     )
     sent: List[str] = []
+    answers: List[Exception] = []
 
     @asynccontextmanager
     async def opening(tasks: Any, auth: Any) -> AsyncIterator[Any]:
@@ -222,6 +235,9 @@ def team(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
             ) -> Any:
                 if method != "tools/list":
                     sent.append(method)
+                if method == "tools/call" and answers:
+                    # What the server answers the request with, or does not.
+                    raise answers.pop(0)
                 return await raw(method, params, opts)
 
             dispatcher.send_raw_request = send_raw_request
@@ -237,7 +253,14 @@ def team(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
         lambda uid: live if uid == live.uid else None,
     )
     team_sends.forget()
-    yield {"tools": tools, "sent": sent, "held": held, "host": host, "live": live}
+    yield {
+        "tools": tools,
+        "sent": sent,
+        "held": held,
+        "host": host,
+        "live": live,
+        "answers": answers,
+    }
     team_sends.forget()
 
 
@@ -387,3 +410,77 @@ async def test_only_a_persons_message_outside_a_teams_turn_is_sent(
     team_sends.send(live, "@critic x", Bob(), "", read=Addressed(True, MEMBERS))
     await asyncio.sleep(0.05)
     assert sent == [] and team["held"].opened == 0
+
+
+SCOPE = "team_members needs the scope teams:read, which this sign-in does not carry."
+
+
+@pytest.mark.asyncio
+async def test_a_refusal_the_server_answers_runs_nobody_and_keeps_the_session(
+    team: Dict[str, Any],
+) -> None:
+    live, sent, held = team["live"], team["sent"], team["held"]
+    bob = Bob()
+    team["answers"].append(MCPError(INVALID_REQUEST, SCOPE))
+    read = await team_sends.addressed(live, "@researcher normalize this", bob)
+    # Not read: nobody is run, the session's own agent no more than another.
+    assert read.elsewhere is True and read.members is None
+    assert isinstance(read.failed, team_sends.TeamNotRead)
+    assert (read.failed.status, read.failed.reason) == (403, SCOPE)
+    team_sends.send(live, "@researcher normalize this", bob, "m1", read=read)
+    await _settled()
+    # One sentence to the poster alone, as the server said it; nobody asked.
+    assert _refusals(live) == [f"The agents you mention were not run: {SCOPE}"]
+    [refusal] = [op for op in live.ops if "said" in op.body]
+    assert refusal.body["only_for"] and refusal.body["by"] == "bob"
+    assert team["tools"].asked == [] and live.said == []
+    assert sent == ["tools/call"]
+    # The MCP session is kept: the next read is one request on it.
+    rows = await team_sends.mentionable(live, bob)
+    assert [row["mention"] for row in rows] == ["@researcher", "@critic"]
+    assert held.opened == 1 and sent == ["tools/call", "tools/call"]
+    await held.close()
+
+
+@pytest.mark.asyncio
+async def test_a_request_not_answered_is_unreachable_and_drops_the_session(
+    team: Dict[str, Any],
+) -> None:
+    held = team["held"]
+    team["answers"].append(ConnectionClosedError(CONNECTION_CLOSED, "closed"))
+    with pytest.raises(TeamUnreachable) as away:
+        await held.call("team_members", {"session": SESSION})
+    assert "did not answer team_members" in str(away.value)
+    team["answers"].append(MCPError(INVALID_REQUEST, SCOPE))
+    with pytest.raises(TeamRefusal) as refused:
+        await held.call("team_members", {"session": SESSION})
+    assert refused.value.sentence == SCOPE
+    # Dropped once, by the request that was not answered; kept by the refusal.
+    assert held.opened == 2
+    answered = await held.call("team_members", {"session": SESSION})
+    assert len(answered["members"]) == 3 and held.opened == 2
+    await held.close()
+
+
+@pytest.mark.asyncio
+async def test_a_message_that_names_nobody_reads_nothing_whatever_the_server_says(
+    team: Dict[str, Any],
+) -> None:
+    live = team["live"]
+    team["answers"].append(MCPError(INVALID_REQUEST, SCOPE))
+    read = await team_sends.addressed(live, "Nobody is named here", Bob())
+    assert read.elsewhere is False and read.failed is None
+    assert team["sent"] == [] and team["held"].opened == 0
+
+
+@pytest.mark.asyncio
+async def test_no_team_to_read_leaves_the_sessions_own_agent_to_answer(
+    team: Dict[str, Any],
+) -> None:
+    live = team["live"]
+    team["tools"].unknown = True
+    read = await team_sends.addressed(live, "What is @dataclass?", Bob())
+    assert isinstance(read.failed, team_sends.TeamNotRead)
+    assert (read.failed.status, read.failed.why) == (403, "no_session")
+    assert read.elsewhere is False
+    await team["held"].close()

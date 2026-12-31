@@ -15,10 +15,13 @@ What a call is, before it is decided:
   bare name when one connected server serves it;
 - a tool of the catalogue, by its id or by the method that runs it;
 - `call_tool`, which names the MCP tool it calls;
-- `execute_code` and `run_skill_script`, which run code on the agent's
-  computer: allowed only when its permissions turn the shell on, and then
-  every MCP tool the code names is decided too — without its arguments,
-  which code does not show, so for the worst that tool can do;
+- `execute_code`, which runs code of the agent's own on its computer:
+  allowed only when its permissions turn the shell on, and then every MCP
+  tool the code names is decided too — without its arguments, which code
+  does not show, so for the worst that tool can do;
+- `run_skill_script`, which runs a script a skill declares and no code of
+  the agent's own: allowed when its agent spec names skills, its shell on
+  or off, and classed `execute` for the Shield like any code;
 - the tools of its files (`list_computer_files`…), which read or write;
 - a few tools of the runtime itself that only look (`search_tools`,
   `load_skill`…), which are reading;
@@ -38,7 +41,7 @@ Before that, the agent is given only the tools of its servers that the
 agent's connections give, at their level (`prepare_tools`,
 `rules.gives`): a connection that only reads carries no tool that writes. And
 only the tools of the parts of its computer its permissions turn on — browse,
-files, shell, each off until it is turned on (`computer.computer_gives`): its shell off, it is shown no tool that runs code; its files off, none
+files, shell, each off until it is turned on (`computer.computer_gives`): its shell off, it is shown no tool that runs code of its own (a skill's script is lent with the skills its spec names); its files off, none
 of its files; there is no browser tool at all yet. The tools of its files are
 given here (`get_toolset`), and while a person has taken its computer over,
 each call to a tool of its computer waits until they hand it back.
@@ -114,11 +117,13 @@ from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 
 from agent_runtimes.agents.computer import (
+    CODE_TOOLS,
     COMPUTER_CLASSES,
-    SHELL_TOOLS,
+    SKILL_SCRIPT_TOOLS,
     browser_toolset,
     computer_gives,
     computer_toolset,
+    on_its_computer,
     part_of,
     wait_until_handed_back,
 )
@@ -200,11 +205,11 @@ READING_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-#: Tools that run code on the agent's computer.
-CODE_TOOLS: frozenset[str] = SHELL_TOOLS
-
 #: Why a call was decided as it was, beside the reasons of `rules`.
 NO_SHELL = "no_shell"
+
+#: A skill's script asked of an agent whose spec names no skill.
+NO_SKILL = "no_skill"
 
 #: A call of the MCP proxy with no code of the agent running.
 NO_CODE_RUNNING = "no_code_running"
@@ -308,6 +313,11 @@ def sentence_of(decision: Decision) -> str:
         return (
             f"`{decision.tool}` runs code on the agent's computer, "
             "and its shell is off: it is left to you."
+        )
+    if decision.because == NO_SKILL:
+        return (
+            f"`{decision.tool}` runs a script of a skill, and the agent's "
+            "spec names no skill: it is left to you."
         )
     if decision.because == SPACE_NOT_GRANTED:
         return (
@@ -1029,8 +1039,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
         return decision_for(self.app, ref, arguments=arguments)
 
     def _decide_code(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
-        if not self.app.permissions.computer.shell:
-            refused = Decision(LEAVE_TO_ME, tool_name, ("write",), NO_SHELL)
+        if not computer_gives(self.app, tool_name):
+            because = NO_SKILL if tool_name in SKILL_SCRIPT_TOOLS else NO_SHELL
+            refused = Decision(LEAVE_TO_ME, tool_name, ("write",), because)
             return Enforced(tool_name, refused)
         code = args.get("code")
         references: Iterable[Tuple[str, Optional[str]]] = ()
@@ -1098,7 +1109,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if tool_name in OUTPUT_TOOLS:
             # Only in a run whose caller accepts what it composes.
             return tool_given(tool_name)
-        if part_of(tool_name) is not None or tool_name in READING_TOOLS:
+        if on_its_computer(tool_name) or tool_name in READING_TOOLS:
             return True
         granted = company_actions(self.app, tool_name)
         if granted is not None:
@@ -1301,7 +1312,11 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if runs_in_the_page(self.app, call.tool_name, tool_def):
             return None
         enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
-        if part_of(call.tool_name) in ("shell", "files") and not enforced.parts:
+        its_own = (
+            part_of(call.tool_name) in ("shell", "files")
+            or call.tool_name in SKILL_SCRIPT_TOOLS
+        )
+        if its_own and not enforced.parts:
             return None
         for decision in enforced.parts or (enforced.decision,):
             if not is_read_only(decision.classes):
@@ -1853,7 +1868,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     async def _computer_free(self, tool_name: str) -> None:
         """A call to a tool of its computer waits while a person has it."""
-        if part_of(tool_name) is not None:
+        if on_its_computer(tool_name):
             await wait_until_handed_back(self.agent_id)
 
 
@@ -1936,7 +1951,7 @@ def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
     its shell, its files — is its own, and code is decided by the tools it
     names.
     """
-    if part_of(tool_name) is not None and not enforced.parts:
+    if on_its_computer(tool_name) and not enforced.parts:
         return None
     for decision in enforced.parts or (enforced.decision,):
         if _acts(decision) and not decision.rule:
@@ -1994,6 +2009,7 @@ def _strictest(decisions: Sequence[Decision]) -> Decision:
 __all__ = [
     "CODE_TOOLS",
     "NO_SHELL",
+    "NO_SKILL",
     "READING_TOOLS",
     "AgentRuleBlockedError",
     "AgentRulesCapability",

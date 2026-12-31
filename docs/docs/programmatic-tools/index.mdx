@@ -46,6 +46,8 @@ Skills are reusable workflows packaged with instructions, resources, and executa
 
 **Skills require a sandbox.** Script execution (`run_skill_script`) runs inside a sandbox. If no `sandbox_variant` is specified but Skills are enabled, an `eval` sandbox is created automatically.
 
+**A skill's script is not the agent's shell.** `run_skill_script` names a script a skill declares and gives it arguments; agent-skills runs that file, with the arguments as its command line, in the agent's sandbox (30 seconds at most), and refuses a script the skill does not declare. The agent writes none of the code, so an agent whose spec names skills is lent `run_skill_script` whether its shell (`permissions.computer.shell`) is on or off, while `execute_code` needs the shell. The call is an `execute` action for the Shield, so a policy or an organization's rule that denies it still refuses it, and an organization's `skills` rule still withholds a skill. An agent that is not lent the runner (its spec names no skill, its shell is off) reads its skills: no skill lists a script, and a skill that has some says why the agent cannot run them.
+
 ### Dependency summary
 
 ```

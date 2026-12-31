@@ -82,6 +82,8 @@ from agent_teams.mentions.names import mention_key, named_in
 
 from agent_runtimes.mcp.team_client import TeamRefusal, TeamUnreachable
 
+from .said import NOT_YET
+
 __all__ = [
     "Addressed",
     "IDLE_SECONDS",
@@ -116,6 +118,8 @@ _TURN_WAIT_S = 600.0
 #: The id of the toolset the team tools are told of a page as.
 TEAMS_SERVER = "datalayer-teams"
 
+#: The server's word for a session its team tools do not know.
+NO_SESSION = "no_session"
 #: The attribute of a held session holding what its own agent is typed as.
 _OWN = "_team_own_names"
 #: The attribute of a held session holding its posting lock.
@@ -146,18 +150,22 @@ class TeamNotRead(Exception):
         The HTTP status a route answers.
     reason : str
         Why, in one sentence.
+    why : str
+        The server's word for its refusal (``no_session``), when it said one.
     """
 
-    def __init__(self, status: int, reason: str) -> None:
+    def __init__(self, status: int, reason: str, why: str = "") -> None:
         super().__init__(reason)
         self.status = status
         self.reason = reason
+        self.why = why
 
 
 class Addressed(NamedTuple):
     """Who a person's message is for in S, and what was read to say so."""
 
     #: Whether it names other agents alone: S's own agent is then not run.
+    #: True too when the members were not read (``failed``): nobody is run.
     elsewhere: bool
     #: The members of S, when they were read; ``None`` when they were not.
     members: Optional[List[Dict[str, Any]]] = None
@@ -343,6 +351,12 @@ class PersonTeam:
             except (asyncio.TimeoutError, asyncio.CancelledError, Exception):  # noqa: BLE001
                 holder.cancel()
 
+    async def _gone(self, client: Any) -> None:
+        """Let go of the MCP session a call failed on, unless another was opened since."""
+        async with self._lock:  # type: ignore[union-attr]
+            if self._client is client:
+                await self._dropped()
+
     async def call(
         self,
         tool: str,
@@ -370,10 +384,20 @@ class PersonTeam:
         Raises
         ------
         TeamRefusal
-            When the tool refused, in the server's sentence.
+            When the server refused, in its sentence: a tool's error, or an
+            error it answered the request with (a scope it asks for, say).
+            The MCP session is kept.
         TeamUnreachable
-            When the server was not reached, or closed the session.
+            When the server was not reached, did not answer in time, or
+            closed the session: the session is dropped.
         """
+        from mcp.shared.exceptions import (  # noqa: PLC0415
+            ConnectionClosedError,
+            MCPError,
+            RequestTimeoutError,
+            SessionNotFoundError,
+        )
+
         from agent_runtimes.mcp.tasks import (  # noqa: PLC0415
             TaskCancelled,
             TaskFailed,
@@ -396,10 +420,23 @@ class PersonTeam:
                 raise TeamUnreachable(str(late)) from None
             except asyncio.CancelledError:
                 raise
+            except (
+                RequestTimeoutError,
+                ConnectionClosedError,
+                SessionNotFoundError,
+            ) as error:
+                await self._gone(client)
+                raise TeamUnreachable(
+                    f"The MCP server did not answer {tool}: {_short(error)}"
+                ) from None
+            except MCPError as refused:
+                # An error the server answered: its sentence, on a session
+                # that still stands.
+                raise TeamRefusal(
+                    tool, str(refused)[:300] or "The MCP server refused the call."
+                ) from None
             except Exception as error:  # noqa: BLE001 - the session is gone
-                async with self._lock:  # type: ignore[union-attr]
-                    if self._client is client:
-                        await self._dropped()
+                await self._gone(client)
                 raise TeamUnreachable(
                     f"The MCP server did not answer {tool}: {_short(error)}"
                 ) from None
@@ -408,6 +445,7 @@ class PersonTeam:
                 raise TeamRefusal(
                     tool,
                     str(answered.get("sentence") or _text_of(result) or "refused"),
+                    str(answered.get("refused") or ""),
                 )
             return answered
         finally:
@@ -550,7 +588,7 @@ async def members_of(live: Any, caller: Any) -> List[Dict[str, Any]]:
     try:
         answered = await team.call(TEAM_MEMBERS, {"session": address})
     except TeamRefusal as refused:
-        raise TeamNotRead(403, refused.sentence) from None
+        raise TeamNotRead(403, refused.sentence, refused.why) from None
     except TeamUnreachable as away:
         raise TeamNotRead(503, str(away)) from None
     members = [
@@ -708,7 +746,11 @@ async def addressed(live: Any, text: str, caller: Any) -> Addressed:
     ``@word`` no member is typed as, that anybody but a person posted, and
     any message of a session a team's turn runs in. Only a message whose
     every name is another member's is for them alone. When the members are
-    not read, S's own agent answers: nothing more runs than the poster asked.
+    not read, nobody is run: the message names agents that cannot be told
+    from S's own, so no model turn is spent on it, and `send` tells the
+    poster alone what failed, as the server said it. Only where there is no
+    team to name anybody in (`_no_team`) does S's own agent answer, as it
+    does a plain ``@word``.
 
     A text that names nobody, or S's own agent by its id or name, is
     answered with nothing read. Any other reads the members once; hand the
@@ -739,8 +781,8 @@ async def addressed(live: Any, text: str, caller: Any) -> Addressed:
         return Addressed(False, own=_typed_as(live, own))
     try:
         members = await members_of(live, caller)
-    except Exception as error:  # noqa: BLE001 - not read: S's own agent answers, `send` says why
-        return Addressed(False, failed=error, own=_typed_as(live, own))
+    except Exception as error:  # noqa: BLE001 - not read: `send` says why
+        return Addressed(not _no_team(error), failed=error, own=_typed_as(live, own))
     own_listed = {
         mention_key(str(member.get("mention") or ""))
         for member in members
@@ -756,6 +798,15 @@ async def addressed(live: Any, text: str, caller: Any) -> Addressed:
     if any(name in own_listed or name not in others for name in names):
         return Addressed(False, members, own=typed)
     return Addressed(True, members, own=typed)
+
+
+def _no_team(error: BaseException) -> bool:
+    """Whether the members were not read because there is no team to read:
+    nobody signed in, or a session the team tools do not know.
+    """
+    return isinstance(error, TeamNotRead) and (
+        error.status == 401 or error.why == NO_SESSION
+    )
 
 
 # --- the message sent -------------------------------------------------------------------
@@ -932,7 +983,7 @@ async def _one(
             tell_refused(
                 live,
                 caller,
-                f"@{typed} has not answered yet"
+                f"@{typed} {NOT_YET}"
                 + (f": it waits for {waits}." if waits else ".")
                 + " Its answer is posted in the session when it comes.",
             )

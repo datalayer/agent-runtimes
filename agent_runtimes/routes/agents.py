@@ -29,6 +29,7 @@ from pydantic_ai import DeferredToolRequests
 
 from ..adapters.pydantic_ai_adapter import PydanticAIAdapter
 from ..agents.callers import refuse_a_strangers_page
+from ..agents.computer import computer_gives
 from ..agents.today import today_instruction
 from ..capabilities import (
     LLMContextUsageCapability,
@@ -3110,6 +3111,10 @@ async def _create_agent(
                 skills=request.skills,
                 skills_path=skills_path,
                 shared_sandbox=shared_sandbox,
+                # An agent whose spec names skills is lent the runner of
+                # their scripts; one that is not reads them, and is told why.
+                runs_scripts=running_app is None
+                or computer_gives(running_app, "run_skill_script"),
             )
             if skills_toolset:
                 non_mcp_toolsets.append(skills_toolset)

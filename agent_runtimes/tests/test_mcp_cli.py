@@ -663,7 +663,7 @@ def transport(monkeypatch):
     import mcp.client.streamable_http
     import mcp.shared._httpx_utils
 
-    state = {"plan": [], "initialized": 0, "hooks": None}
+    state = {"plan": [], "initialized": 0, "hooks": None, "grouped": False}
 
     class FakeHTTP:
         event_hooks: dict = {}
@@ -687,6 +687,9 @@ def transport(monkeypatch):
             return self
 
         async def __aexit__(self, *exc):
+            if state["grouped"] and exc[1] is not None:
+                # As the SDK's session does: its task group wraps what its block raised.
+                raise ExceptionGroup("unhandled errors in a TaskGroup", [exc[1]])
             return False
 
         async def initialize(self):
@@ -771,6 +774,20 @@ def test_connect_never_retries_once_the_session_is_open(transport):
 
     with pytest.raises(MCPError):
         asyncio.run(go())
+    assert transport["initialized"] == 1
+
+
+def test_connect_says_what_its_block_raised_out_of_the_task_group(transport):
+    transport["plan"] = []
+    transport["grouped"] = True
+
+    async def go():
+        async with connect(GATEWAY, retry_wait=0):
+            raise MCPToolError("board_list", "board_list needs the scope teams:read.")
+
+    with pytest.raises(MCPToolError) as caught:
+        asyncio.run(go())
+    assert caught.value.text == "board_list needs the scope teams:read."
     assert transport["initialized"] == 1
 
 

@@ -9,13 +9,15 @@ answer. Each command opens one session and calls one tool; `ls` calls
 `team_members` too only when an item names a member. A refusal of the
 server is its sentence, exit 1. A message whose task is `input_required`
 is said with who has to answer, by `agent sessions request` and by
-`agent sessions join --say` while it waits.
+`agent sessions join --say` while it waits. `agent sessions stop` is one
+call, `team_stop`; `join --say` counts the agents it was told were not run.
 """
 
 from __future__ import annotations
 
 import json
 import queue
+import re
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Iterator, List, Tuple
 
@@ -80,6 +82,12 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
     session_board.use_connect(made.connect)
     yield made
     session_board.use_connect(None)
+
+
+def test_sessions_help_names_stop() -> None:
+    result = runner.invoke(sessions.app, ["stop", "--help"])
+    assert result.exit_code == 0
+    assert "--wake-ups" in re.sub(r"\x1b\[[0-9;]*m", "", result.output)
 
 
 def test_help_names_the_five_verbs() -> None:
@@ -330,6 +338,63 @@ def test_request_refused_exits_1(server: Server) -> None:
     assert "was refused: Researcher is not running now." in result.output
 
 
+def test_stop_is_one_call_and_says_what_was_stopped(server: Server) -> None:
+    server.answers["team_stop"] = {"stopped": 2, "wake_ups": 0}
+    result = runner.invoke(sessions.app, ["stop", ADDRESS])
+    assert result.exit_code == 0, result.output
+    assert len(server.opened) == 1
+    assert server.opened[0]["toolsets"] == ["teams"] and server.opened[0]["only"]
+    assert server.calls == [("team_stop", {"session": ADDRESS, "wake_ups": False})]
+    assert "Stopped 2 chains: a turn that is running finishes" in result.output
+    assert "wake-up" not in result.output
+
+
+def test_stop_ends_the_wake_ups_when_asked_and_says_nothing_was_running(
+    server: Server,
+) -> None:
+    server.answers["team_stop"] = {"stopped": 0, "wake_ups": 1}
+    result = runner.invoke(sessions.app, ["stop", ADDRESS, "--wake-ups"])
+    assert result.exit_code == 0, result.output
+    assert server.calls == [("team_stop", {"session": ADDRESS, "wake_ups": True})]
+    assert "No chain was running in this session. Ended 1 wake-up." in result.output
+
+
+def test_stop_refused_is_the_servers_sentence_and_exits_1(server: Server) -> None:
+    sentence = "You do not write in that session."
+    server.answers["team_stop"] = MCPToolError("team_stop", sentence)
+    result = runner.invoke(sessions.app, ["stop", ADDRESS])
+    assert result.exit_code == 1
+    assert sentence in result.output
+    assert "team_stop:" not in result.output and "Traceback" not in result.output
+
+
+def _told(content: str) -> Dict[str, Any]:
+    """A sentence told to the poster alone, as the session's socket yields it."""
+    return {
+        "said": {"id": "n1", "role": "assistant", "content": content},
+        "by": "bob",
+        "only_for": "bob",
+    }
+
+
+def test_join_counts_the_agents_it_was_told_were_not_run(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    heard: Any = queue.Queue()
+    heard.put(_told("The agents you mention were not run: no scope teams:read."))
+    assert sessions.told_refusals(heard, "bob", quiet_s=0.2) == 1
+    assert "were not run: no scope teams:read." in capsys.readouterr().out
+    # An agent that was run and is still to answer is no refusal.
+    heard.put(_told("@researcher has not answered yet: it waits for Ann."))
+    assert sessions.told_refusals(heard, "bob", quiet_s=0.2) == 0
+    assert sessions.told_refusals(queue.Queue(), "bob", quiet_s=0.1) == 0
+    followed = Followed()
+    followed.working = set()
+    heard.put(_told("@researcher is not running."))
+    assert sessions.await_mentions(heard, followed, ADDRESS, quiet_s=0.2) == 1
+    assert sessions.await_mentions(queue.Queue(), followed, ADDRESS, quiet_s=0.1) == 0
+
+
 class Followed:
     """`MentionsFollowed`, as `await_mentions` reads it: one agent waited for, at work."""
 
@@ -369,6 +434,8 @@ def test_join_says_once_that_a_named_agent_waits_for_a_person(
     monkeypatch.setattr(session_board, "request_statuses", statuses)
     heard: Any = queue.Queue()
     # Told as the task changes: at work, waiting (twice), and another agent's.
+    # What the socket replays is an earlier message's task: not said.
+    heard.put({**_task("input_required", "Zed"), "replayed": True})
     heard.put(_task("working", ""))
     heard.put(_task("working", "Ann"))
     heard.put(_task("input_required", "Ann"))
@@ -381,7 +448,7 @@ def test_join_says_once_that_a_named_agent_waits_for_a_person(
         )
         == 1
     )
-    assert "Bob" not in said.out
+    assert "Bob" not in said.out and "Zed" not in said.out
     assert "No word of @researcher" not in said.err
 
 

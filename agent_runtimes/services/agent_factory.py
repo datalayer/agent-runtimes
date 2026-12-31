@@ -10,6 +10,8 @@ Used by both app.py (CLI agents) and routes/agents.py (API agents).
 
 import logging
 import os
+from dataclasses import replace
+from functools import cache
 from pathlib import Path
 from typing import Any, Callable, cast
 
@@ -22,9 +24,19 @@ def create_skills_toolset(
     skills: list[str],
     skills_path: str,
     shared_sandbox: Any | None = None,
+    runs_scripts: bool = True,
 ) -> Any | None:
     """
     Create an AgentSkillsToolset with the specified skills.
+
+    A skill's script is run by agent-skills: the file the skill declares,
+    with the arguments the agent gives as its command line, in the agent's
+    sandbox (``SandboxExecutor``). An agent that is not lent the runner
+    (``runs_scripts=False``: its agent spec names no skill and its shell is
+    off) reads its skills and runs none. Its toolset has no
+    ``run_skill_script``, no sandbox is made for it, no skill lists a script,
+    and a skill that has some says in a sentence why the agent cannot run
+    them (``skills_without_scripts``).
 
     Skills are loaded via two complementary mechanisms, tried in order:
 
@@ -66,6 +78,8 @@ def create_skills_toolset(
             ``AGENT_RUNTIMES_SKILLS_FOLDER=/mnt/shared-agent/skills`` in the
             Kubernetes pod to point at the shared volume.
         shared_sandbox: Optional shared sandbox for state persistence.
+        runs_scripts: Whether the agent is lent the runner of its skills'
+            scripts (``computer.computer_gives``), or runs under no agent spec.
 
     Returns:
         AgentSkillsToolset instance, or ``None`` if agent-skills is not
@@ -261,6 +275,17 @@ def create_skills_toolset(
             if still_missing:
                 logger.warning(f"Requested skills not found: {sorted(still_missing)}")
 
+        if not runs_scripts:
+            skills_toolset = skills_without_scripts(AgentSkillsToolset)(
+                skills=[skill_without_scripts(skill) for skill in selected_skills],
+            )
+            logger.info(
+                "Created AgentSkillsToolset with %d skills, read only: "
+                "the agent is not lent the runner of their scripts",
+                len(selected_skills),
+            )
+            return skills_toolset
+
         # Create executor - use shared sandbox if available
         if shared_sandbox is not None:
             executor = SandboxExecutor(CodeSandboxClient(shared_sandbox))
@@ -291,6 +316,53 @@ def create_skills_toolset(
     except ImportError as e:
         logger.warning(f"agent-skills package not installed, skills disabled: {e}")
         return None
+
+
+#: What a skill with scripts says to an agent that is not lent their runner.
+NO_RUNNER_FOR_SCRIPTS = (
+    "This agent cannot run this skill's scripts ({scripts}): it has no "
+    "`run_skill_script` tool, which an agent is lent when its agent spec "
+    "names skills (`skills`) or turns its shell on "
+    "(`permissions.computer.shell`). Do what the skill describes yourself "
+    "where its instructions and resources are enough, and say this reason "
+    "plainly where the request needs a script."
+)
+
+#: What the skills' instructions say after their usage, the runner not lent.
+NO_RUNNER_FOR_SKILLS = (
+    "You have no `run_skill_script` tool: your agent spec names no skill and "
+    "your shell is off, so your skills are read (`list_skills`, `load_skill`, "
+    "`read_skill_resource`), never run."
+)
+
+
+def skill_without_scripts(skill: Any) -> Any:
+    """A skill as an agent without the runner is lent it: no script, and why."""
+    if not skill.scripts:
+        return skill
+    reason = NO_RUNNER_FOR_SCRIPTS.format(
+        scripts=", ".join(f"`{script.name}`" for script in skill.scripts)
+    )
+    return replace(skill, scripts=[], content=f"{reason}\n\n{skill.content}")
+
+
+@cache
+def skills_without_scripts(toolset: type) -> type:
+    """The skills toolset of an agent without the runner: nothing in it runs a script."""
+
+    class SkillsWithoutScripts(toolset):
+        async def get_tools(self, ctx: Any) -> dict[str, Any]:
+            tools = await super().get_tools(ctx)
+            tools.pop("run_skill_script", None)
+            return tools
+
+        async def get_instructions(self, ctx: Any = None) -> str:
+            instructions = await super().get_instructions(ctx)
+            if not instructions:
+                return instructions
+            return f"{instructions}\n{NO_RUNNER_FOR_SKILLS}"
+
+    return SkillsWithoutScripts
 
 
 def create_codemode_toolset(

@@ -37,6 +37,11 @@ spec's own suggestions. Around it:
   plugins; neither draws the other's tools. There is no render prop.
   [Plugins → Drawing a tool's result](/plugins#drawing-a-tools-result) shows
   how a plugin contributes one, and what the model reads of a display.
+- **A tool's answer is drawn under its closed row**: a list of records as a
+  table, one record as its fields, words as words; its JSON is in the row,
+  opened. What a tool of the skills answers (`list_skills`, `load_skill`,
+  `read_skill_resource`, `run_skill_script`) is for the agent to read: its
+  call stays a closed row, and a person opens it to read the skill's text.
 - **`onSendReady`** hands the host imperative controls — `send`, `stop`,
   `newChat` — for a page whose input lives outside the component (the Agent
   workspace's prompt does).

@@ -53,6 +53,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "setup",
         "end",
         "request",
+        "stop",
     }
     # The two groups of the board and the wake-ups, each with its row.
     groups = {

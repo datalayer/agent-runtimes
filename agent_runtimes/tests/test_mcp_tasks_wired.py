@@ -11,6 +11,7 @@ server declares nothing more than before. Each change of a task is one
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -85,6 +86,8 @@ def test_a_task_s_change_is_one_op_on_its_session(
     tasks._on_status(waiting)
     [op] = live.ops
     assert op.scope == "S1" and op.id == f"{TASK_OP}:T1"
+    since = op.body[TASK_OP]["since"]
+    assert datetime.fromisoformat(since).tzinfo is not None
     assert op.body == {
         TASK_OP: {
             "task_id": "T1",
@@ -92,8 +95,44 @@ def test_a_task_s_change_is_one_op_on_its_session(
             "status": "input_required",
             "message": "waits for Ann",
             "waits_for": waiting.waits_for or "",
+            "since": since,
         }
     }
+
+
+def test_a_task_says_since_when_it_waits_and_no_longer_once_it_goes_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    live = Live("S1")
+    monkeypatch.setattr(
+        "agent_runtimes.agents.sessions.session_of",
+        lambda uid: live if uid == "S1" else None,
+    )
+
+    def told(status: str, message: str = "") -> dict[str, Any]:
+        task_told(
+            "S1",
+            "datalayer-teams",
+            TaskHandle(task_id="T1", status=status, status_message=message),
+            to="01MRESEARCHER",
+        )
+        return dict(live.ops[-1].body[TASK_OP])
+
+    assert "since" not in told("working")
+    first = told("input_required", "waits for Ann")
+    assert first["waits_for"] == "Ann" and first["since"]
+    # The same wait told again says the same time; another person, a time of its own.
+    held = getattr(live, displays._WAITS)
+    held["T1"] = ("Ann", "2031-03-04T09:00:00+00:00")
+    assert told("input_required", "waits for Ann")["since"] == held["T1"][1]
+    assert told("input_required", "waits for Bob")["since"] != (
+        "2031-03-04T09:00:00+00:00"
+    )
+    # Going on, or ended: nothing waits, and nothing is kept of it.
+    assert "since" not in told("working")
+    assert held == {}
+    told("input_required", "waits for Ann")
+    assert "since" not in told("completed") and held == {}
 
 
 def test_nothing_is_told_outside_a_session_or_for_one_not_held(

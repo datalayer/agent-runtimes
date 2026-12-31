@@ -55,12 +55,15 @@ class TeamRefusal(RuntimeError):
         The tool called.
     sentence : str
         What the server said.
+    why : str
+        The server's word for the refusal (``no_session``), when it said one.
     """
 
-    def __init__(self, tool: str, sentence: str) -> None:
+    def __init__(self, tool: str, sentence: str, why: str = "") -> None:
         super().__init__(sentence)
         self.tool = tool
         self.sentence = sentence
+        self.why = why
 
 
 class TeamUnreachable(RuntimeError):

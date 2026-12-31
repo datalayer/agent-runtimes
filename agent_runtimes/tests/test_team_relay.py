@@ -808,7 +808,7 @@ def test_its_sessions_own_agent_answers_when_named_or_when_nobody_is(
     assert len(relayed.handed) == posts
 
 
-def test_a_list_not_read_leaves_its_sessions_own_agent_to_answer(
+def test_a_list_not_read_runs_nobody_and_tells_the_poster_why(
     relayed: Team,
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
@@ -832,10 +832,32 @@ def test_a_list_not_read_leaves_its_sessions_own_agent_to_answer(
     assert told["said"]["content"] == (
         "The agents you mention were not run: ai-agents did not say who may be mentioned."
     )
-    # Its own agent answered, as it always did; nothing was handed; one read.
+    # No model turn was spent on a message that names an agent: its own
+    # agent was not run, nothing was handed, and the members were read once.
+    assert "Heard" not in "".join(str(event.get("delta") or "") for event in events)
+    assert len(owned.models["notes-assistant"].prompts) == 1
+    assert relayed.handed == [] and reads == ["bob"]
+
+
+def test_a_session_with_no_team_leaves_its_own_agent_to_answer(
+    relayed: Team,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    async def unknown(live: Any, caller: Any) -> List[Member]:
+        raise team_sends.TeamNotRead(403, "No such session.", team_sends.NO_SESSION)
+
+    team_sends.use(members=unknown)
+    live, at = _held(remote, "s-no-team")
+    events = events_of(
+        remote.post(
+            f"{at}/messages", headers=as_("bob"), json={"text": "What is @dataclass?"}
+        )
+    )
+    # Nobody can be named where there is no team: a plain @word, answered.
     assert "Heard" in "".join(str(event.get("delta") or "") for event in events)
     assert len(owned.models["notes-assistant"].prompts) == 2
-    assert relayed.handed == [] and reads == ["bob"]
+    assert relayed.handed == []
 
 
 def test_a_run_of_the_chat_for_other_agents_alone_is_an_empty_run(
@@ -1038,3 +1060,69 @@ def test_join_say_prints_no_answer_of_an_agent_that_was_not_run(
     assert [line[:12] for line in lines] == ["agent: Heard"] * 3
     assert lines[-1].endswith("Go on")
     assert len(owned.models["notes-assistant"].prompts) == 3
+
+
+def test_join_say_exits_1_when_a_named_agent_was_not_run(
+    relayed: Team,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent sessions join --say "@name …"` whose members were not read: the
+    sentence told to the poster alone is printed, every --say is posted, no
+    model turn is spent on the message that names an agent, and it exits 1."""
+    import queue
+    import threading
+    from concurrent.futures import Future
+
+    from typer.testing import CliRunner
+
+    from agent_runtimes.commands import sessions as command
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    sentence = "team_members needs the scope teams:read."
+
+    async def refuses(live: Any, caller: Any) -> List[Member]:
+        raise team_sends.TeamNotRead(403, sentence)
+
+    team_sends.use(members=refuses)
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-join-refused")
+    place = RuntimePlace(
+        base="http://testserver",
+        agent_uid=agent_uid_of("notes-assistant"),
+        headers=as_("bob"),
+        client=remote,
+    )
+    nobody: "Future[List[Any]]" = Future()
+    nobody.set_result([])
+    heard: Any = queue.Queue()
+    heard.put(
+        {
+            "said": {
+                "id": "n1",
+                "role": "assistant",
+                "content": f"The agents you mention were not run: {sentence}",
+            },
+            "by": "bob",
+            "only_for": "bob",
+        }
+    )
+    ready = threading.Event()
+    ready.set()
+    monkeypatch.setattr(command, "_token", lambda: "bob")
+    monkeypatch.setattr(command, "reached_session", lambda *a, **k: (place, None))
+    monkeypatch.setattr(command, "_mentionable_later", lambda *a, **k: nobody)
+    monkeypatch.setattr(command, "hear_said", lambda *a, **k: (heard, ready))
+    before = len(owned.models["notes-assistant"].prompts)
+    joined = CliRunner().invoke(
+        command.app,
+        ["join", live.address, "--say", "@researcher normalize", "--say", "Go on"],
+    )
+    assert joined.exit_code == 1, joined.output
+    assert f"The agents you mention were not run: {sentence}" in joined.output
+    # One turn of its own agent: for the message that named nobody.
+    assert len(owned.models["notes-assistant"].prompts) == before + 1
+    assert [
+        line for line in joined.output.splitlines() if line.startswith("agent: Heard")
+    ][-1].endswith("Go on")

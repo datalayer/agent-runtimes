@@ -38,6 +38,12 @@ export type ApprovalRecord = {
   /** The execution waiting on it, when a run the control plane dispatched asked. */
   execution_id?: string;
   executionId?: string;
+  /** The session it was asked in, by its uid, or `''`: a call asked in none. */
+  session_uid: string;
+  sessionUid: string;
+  /** The agent that asked, by its uid, or `''`; `agent_id` is its runtime's own name for it. */
+  agent_uid: string;
+  agentUid: string;
   /** The team and the seat that asked, when a team seat did. */
   team?: string;
   seat?: string;
@@ -117,6 +123,8 @@ export function normalizeApproval(raw: unknown): ApprovalRecord | null {
   const resolvedAtRaw = str(rec.resolved_at ?? rec.resolvedAt);
   const status = str(rec.status ?? 'pending');
   const executionId = str(rec.execution_id ?? rec.executionId);
+  const sessionUid = str(rec.session_uid ?? rec.sessionUid);
+  const agentUid = str(rec.agent_uid ?? rec.agentUid);
   const asker = seatOfApproval({
     agent_id: agent,
     team: str(rec.team),
@@ -164,6 +172,10 @@ export function normalizeApproval(raw: unknown): ApprovalRecord | null {
     read: typeof rec.read === 'boolean' ? rec.read : undefined,
     execution_id: executionId || undefined,
     executionId: executionId || undefined,
+    session_uid: sessionUid,
+    sessionUid,
+    agent_uid: agentUid,
+    agentUid,
     team: asker?.team,
     seat: asker?.seat,
     kind: (KINDS.includes(str(rec.kind)) ? rec.kind : 'tool') as ApprovalKind,

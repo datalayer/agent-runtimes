@@ -302,8 +302,8 @@ class SessionRoster:
 
     Fed by what the session's ui socket says (`sessions.said.listen`): who
     is connected (its presence), each message's author, the agents at work
-    on a mention; and by the agents one may mention, read once. Nothing is
-    asked of the network here.
+    on a mention, the messages to agents that wait for somebody; and by the
+    agents one may mention, read once. Nothing is asked of the network here.
 
     Parameters
     ----------
@@ -321,6 +321,9 @@ class SessionRoster:
         self.working: dict[str, dict[str, Any]] = {}
         #: The agents one may mention (`Mentionable`).
         self.mentionable: list[Mentionable] = []
+        #: The messages to agents that wait for somebody now, by task: each
+        #: as the socket last told it (`mcp.displays.task_told`).
+        self.waiting: dict[str, dict[str, Any]] = {}
 
     def heard(self, body: Any) -> None:
         """Keep what one of `listen`'s bodies says of who is in the session.
@@ -328,11 +331,12 @@ class SessionRoster:
         Parameters
         ----------
         body : dict
-            ``{presence}``, ``{agent_working, uid}``, or ``{said, by}``.
+            ``{presence}``, ``{agent_working, uid}``, ``{mcp_task}``, or
+            ``{said, by}``.
         """
         from agent_teams.mentions.contract import WORKING_OP
 
-        from agent_runtimes.sessions.said import PRESENCE_KEY, SAID_KEY
+        from agent_runtimes.sessions.said import PRESENCE_KEY, SAID_KEY, TASK_KEY
 
         if not isinstance(body, dict):
             return
@@ -344,6 +348,18 @@ class SessionRoster:
                 self.working[str(working["uid"])] = working
             else:
                 self.working.pop(str(body.get("uid") or ""), None)
+        elif isinstance(body.get(TASK_KEY), dict):
+            # A message to an agent that waits is kept, its latest word; one
+            # that goes on or ended leaves.
+            task = body[TASK_KEY]
+            waits = (
+                bool(str(task.get("waits_for") or "").strip())
+                or task.get("status") == "input_required"
+            )
+            if task.get("to") and waits:
+                self.waiting[str(task.get("task_id") or "")] = task
+            else:
+                self.waiting.pop(str(task.get("task_id") or ""), None)
         elif isinstance(body.get(SAID_KEY), dict):
             self.saw(body[SAID_KEY].get("author"))
 
@@ -404,6 +420,68 @@ class SessionRoster:
             else:
                 add(uid, lead_of(author), False, False)
         return [*people.values(), *agents.values()]
+
+    def agent_named(self, uid: str) -> str:
+        """An agent of the session as it is named: ``@researcher``.
+
+        Parameters
+        ----------
+        uid : str
+            The agent's uid.
+
+        Returns
+        -------
+        str
+            Its mention, as one types it; else its name as the session told
+            it (at work, or an author); else its uid.
+        """
+        from agent_teams.mentions.contract import AGENT
+
+        from agent_runtimes.sessions.said import agent_lead
+
+        from .mentions import mention_of
+
+        uid = str(uid).upper()
+        for agent in self.mentionable:
+            if str(agent.get("agent_uid") or "").upper() == uid:
+                return mention_of(agent)
+        for known in (self.working, self.authors):
+            for held, told in known.items():
+                if held.upper() == uid:
+                    return agent_lead({**told, "kind": AGENT})
+        return uid
+
+    def waiting_lines(self, now: Optional[float] = None) -> list[str]:
+        """The messages to agents that wait for somebody, a line each.
+
+        Parameters
+        ----------
+        now : float, optional
+            The wall clock, in seconds.
+
+        Returns
+        -------
+        list of str
+            What `commands.session_board.task_line` says of each, as
+            `agent sessions request` does, then since when it waits:
+            ``@researcher waits for Ann to answer an approval
+            (input_required): its time to answer does not run meanwhile.
+            For 12m.``
+        """
+        from agent_runtimes.commands.session_board import task_line
+        from agent_runtimes.sessions.presence import since_said
+
+        lines = []
+        for task in self.waiting.values():
+            line = task_line(
+                {"task": "input_required", "waits_for": task.get("waits_for")},
+                self.agent_named(str(task.get("to") or "")),
+            )
+            since = since_said(str(task.get("since") or ""), now)
+            if since:
+                line += " Since just now." if since == "now" else f" For {since}."
+            lines.append(line)
+        return lines
 
     def header(self, plain: bool = False) -> Any:
         """The line at the head of the chat: who is in the session, present ones bright.

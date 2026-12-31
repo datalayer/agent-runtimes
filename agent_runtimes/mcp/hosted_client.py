@@ -583,6 +583,9 @@ async def connect(
     ------
     MCPConnectError
         When the session could not be opened, with a one-line diagnosis.
+    Exception
+        What failed once the session was open (an `MCPToolError`, say), as
+        it was raised: never inside an exception group.
     """
     import anyio  # noqa: PLC0415
     from mcp.client.session import ClientSession  # noqa: PLC0415
@@ -626,7 +629,12 @@ async def connect(
             return
         except Exception as error:
             if opened:
-                raise
+                # What the caller's own block raised, or what ended the session
+                # under it: said itself, out of the task groups it crossed.
+                inner = _innermost(error)
+                if inner is error or not isinstance(inner, Exception):
+                    raise
+                raise inner from None
             status = statuses[-1] if statuses else None
             if attempt < attempts and _retryable(error, status):
                 wait = retry_wait * 2 ** (attempt - 1)

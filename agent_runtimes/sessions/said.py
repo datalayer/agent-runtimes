@@ -60,9 +60,18 @@ UI_WS_PROTOCOL = "reactor.ui.v1"
 #: runtime).
 SAID_KEY = "said"
 
+#: What a poster is told of an agent that was run and has not answered yet
+#: (`sessions.team_sends`): the one sentence told to them alone that is no
+#: refusal.
+NOT_YET = "has not answered yet"
+
 #: The key of a ``meta`` op's body that carries who is in the session
 #: (`sessions.presence.PRESENCE_KEY`).
 PRESENCE_KEY = "presence"
+
+#: The key of a ``meta`` op's body that carries a task of an MCP tool call
+#: as it changes (`mcp.displays.TASK_OP`): a message sent to an agent is one.
+TASK_KEY = "mcp_task"
 
 #: What leads the words of an agent's message, after who it is.
 AGENT_MARK = "›"
@@ -327,6 +336,27 @@ class MentionsFollowed:
         return said_line(body, self.me), False
 
 
+def not_run(body: Any) -> bool:
+    """Whether a body the socket yields tells its reader alone that an agent
+    they named was not run: a sentence for them alone (`ONLY_FOR`) that does
+    not say the agent is still to answer (`NOT_YET`).
+
+    Parameters
+    ----------
+    body : Any
+        What `listen` yields.
+
+    Returns
+    -------
+    bool
+        True for a refusal.
+    """
+    if not (isinstance(body, Mapping) and body.get(ONLY_FOR)):
+        return False
+    said = body.get(SAID_KEY)
+    return isinstance(said, Mapping) and NOT_YET not in str(said.get("content") or "")
+
+
 def said_record(body: Mapping[str, Any]) -> Dict[str, Any]:
     """A said op as the ``json`` and ``yaml`` outputs print it: the message
     and who posted the turn, its author as the runtime stamped it.
@@ -366,12 +396,15 @@ async def listen(
     mention, as ``{agent_working: AgentWorking | None, uid, replayed}``;
     and a mention handed to an attached agent (`agent_teams.mentions.contract.MENTION_OP`),
     as ``{team_mention: AttachedMention, replayed}``: whom it is for is
-    the reader's to check.
+    the reader's to check; and a task of an MCP tool call as it changes
+    (`mcp.displays.task_told`), as ``{mcp_task: {...}, replayed}``: a
+    message sent to an agent is one, and says who it waits for.
 
     The socket's hello replays what it keeps: those, numbered up to its
     welcome's ``seq``, are what was said before and are passed over — but
-    the presence, the working ops and the mentions among them are yielded, ``replayed``,
-    so the reader knows who is there, and which agent works, when it comes
+    the presence, the working ops, the mentions and the tasks among them are
+    yielded, ``replayed``, so the reader knows who is there, which agent
+    works and which message waits for somebody, when it comes
     (the last one replayed is the truth). A
     reader too slow is closed (4429) and goes on from its last op.
 
@@ -402,7 +435,8 @@ async def listen(
     ------
     dict
         ``{said, by}``, ``{presence, replayed}``,
-        ``{agent_working, uid, replayed}``, or ``{team_mention, replayed}``.
+        ``{agent_working, uid, replayed}``, ``{team_mention, replayed}``,
+        or ``{mcp_task, replayed}``.
 
     Raises
     ------
@@ -485,6 +519,13 @@ async def listen(
                             "replayed": seq <= welcomed,
                         }
                         continue
+                    if isinstance(body.get(TASK_KEY), dict):
+                        since = max(since, seq)
+                        yield {
+                            TASK_KEY: body[TASK_KEY],
+                            "replayed": seq <= welcomed,
+                        }
+                        continue
                     if seq <= since:
                         continue
                     since = seq
@@ -505,9 +546,11 @@ async def listen(
 
 __all__ = [
     "AGENT_MARK",
+    "NOT_YET",
     "PRESENCE_KEY",
     "SAID_KEY",
     "SaidRefused",
+    "TASK_KEY",
     "UI_SOCKET_PATH",
     "agent_lead",
     "lead_of",

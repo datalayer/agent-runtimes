@@ -27,6 +27,7 @@ export {
 } from './SpecMark';
 export {
   SKILL_TOOLS,
+  SKILLS_TOOLS,
   marksOfFrontendTool,
   marksOfMcpServer,
   marksOfRuntimeTool,

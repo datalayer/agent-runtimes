@@ -162,6 +162,11 @@ const RECONNECT_MAX_MS = 30000;
 export function createServerSandboxService(
   serverUrl: string,
   token?: ServerToken,
+  /**
+   * Called when the status socket opens again after it closed: the server
+   * went away and came back, and may hold nothing of what it held.
+   */
+  onReconnected?: () => void,
 ): SandboxService {
   const status: Signal<SandboxStatusPayload | null> = signal(null);
   const lifecycle: Signal<SandboxState> = signal<SandboxState>('idle');
@@ -203,7 +208,11 @@ export function createServerSandboxService(
         );
 
         socket.onopen = () => {
+          const again = attempts > 0;
           attempts = 0;
+          if (again) {
+            onReconnected?.();
+          }
         };
         socket.onmessage = event => {
           try {

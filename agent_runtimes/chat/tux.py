@@ -754,6 +754,8 @@ class CliTux:
     ) -> None:
         """Read a session's said ops (`sessions.said.listen`) and print each
         line `said_line` writes, above the prompt; why it stopped is said once.
+        A message to an agent that comes to wait for somebody is said once,
+        in a quiet line, and kept for ``/approvals`` (`SessionRoster.waiting`).
         With the ``json`` and ``yaml`` outputs, each message is printed as a
         record, its author as the runtime stamped it (`said_record`).
         """
@@ -762,6 +764,7 @@ class CliTux:
 
         from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
         from agent_runtimes.sessions.said import (
+            TASK_KEY,
             SaidRefused,
             listen,
             said_line,
@@ -818,7 +821,18 @@ class CliTux:
 
         try:
             async for body in listen(base, token, session_uid, channel="cli"):
+                waited = set(self.roster.waiting)
                 self.roster.heard(body)
+                if TASK_KEY in body:
+                    # Who a message to an agent waits for, said once as it comes to wait.
+                    came = (
+                        []
+                        if body.get("replayed") or set(self.roster.waiting) <= waited
+                        else self.roster.waiting_lines()[-1:]
+                    )
+                    for waiting in came:
+                        await run_in_terminal(lambda waiting=waiting: show(waiting))
+                    continue
                 if PRESENCE_KEY in body:
                     # Who came or left, in a quiet line; who was there as it
                     # connected is said once, at the chat's head.

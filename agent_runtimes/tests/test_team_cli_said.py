@@ -24,6 +24,7 @@ from agent_runtimes.chat.output import dump_turn
 from agent_runtimes.chat.welcome import SessionRoster
 from agent_runtimes.commands.sessions import said_turns, turn_lines
 from agent_runtimes.sessions.said import (
+    TASK_KEY,
     lead_of,
     listen,
     said_line,
@@ -221,3 +222,85 @@ def test_the_head_lists_people_and_agents_present_ones_bright() -> None:
 def test_an_empty_session_says_nobody_else() -> None:
     """An empty session says nobody else."""
     assert "nobody else yet" in _render(SessionRoster("bob"), plain=True)
+
+
+def _task(
+    task_id: str, status: str, waits_for: str = "", to: str = AGENT_UID, **more: Any
+) -> Dict[str, Any]:
+    """A message's task, as the session's socket tells it."""
+    return {
+        TASK_KEY: {
+            "task_id": task_id,
+            "server": "datalayer-teams",
+            "status": status,
+            "message": f"waits for {waits_for}" if waits_for else "",
+            "waits_for": waits_for,
+            **({"to": to} if to else {}),
+            **more,
+        }
+    }
+
+
+def test_listen_yields_a_task_s_changes_replayed_or_not() -> None:
+    """Listen yields a task's changes, replayed or not: the op the runtime tells."""
+    from agent_runtimes.mcp.displays import TASK_OP
+
+    assert TASK_KEY == TASK_OP
+    waits = _task("T1", "input_required", "Ann")
+    goes_on = _task("T1", "working")
+    socket = Socket(1, [_op(1, waits), _op(2, goes_on)])
+
+    async def gather() -> List[Dict[str, Any]]:
+        """Gather."""
+        return [
+            body
+            async for body in listen(
+                "http://rt", "tok", "S1", connect=lambda *a, **k: socket
+            )
+        ]
+
+    assert asyncio.run(gather()) == [
+        {**waits, "replayed": True},
+        {**goes_on, "replayed": False},
+    ]
+
+
+def test_the_roster_keeps_the_messages_that_wait_and_says_each_in_a_line() -> None:
+    """The roster keeps the messages that wait, and says each in a line."""
+    now = 1_900_000_000.0
+    roster = SessionRoster("bob")
+    roster.mentionable = [
+        cast(
+            Mentionable,
+            {"agent_uid": AGENT_UID, "name": "Researcher", "mention": "researcher"},
+        )
+    ]
+    assert roster.waiting_lines(now) == []
+    since = "2030-03-17T17:34:40+00:00"  # twelve minutes before ``now``
+    roster.heard(_task("T1", "working"))
+    roster.heard(
+        {**_task("T1", "input_required", "Ann", since=since), "replayed": True}
+    )
+    # Told again, it is the same message: its latest word is kept.
+    roster.heard(_task("T1", "input_required", "Ann", since=since))
+    # A member nobody may mention here is named as the session told it, else by its uid.
+    roster.heard(
+        {"agent_working": {"uid": "01JWRITER", "name": "Writer", "emoji": "✍️"}}
+    )
+    roster.heard(_task("T2", "input_required", "", to="01jwriter"))
+    roster.heard(_task("T3", "input_required", "Bob", to="01JNOBODY"))
+    # A task that is no message to an agent is not one of them.
+    roster.heard(_task("T4", "input_required", "Ann", to=""))
+    assert roster.waiting_lines(now) == [
+        "@researcher waits for Ann to answer an approval (input_required): "
+        "its time to answer does not run meanwhile. For 12m.",
+        "✍️ Writer (agent) waits for a person to answer an approval (input_required): "
+        "its time to answer does not run meanwhile.",
+        "01JNOBODY waits for Bob to answer an approval (input_required): "
+        "its time to answer does not run meanwhile.",
+    ]
+    # One that goes on, and one that ended, leave.
+    roster.heard(_task("T1", "working"))
+    roster.heard(_task("T2", "completed"))
+    roster.heard(_task("T3", "cancelled"))
+    assert roster.waiting == {}

@@ -53,6 +53,13 @@ export const SKILL_TOOLS = new Set([
   'read_skill_resource',
 ]);
 
+/**
+ * Every tool of the skills. What one answers is for the agent to read (the
+ * skills it has, a skill's text, a resource, what a script printed): the chat
+ * draws none of it under the call's closed row, and all of it once opened.
+ */
+export const SKILLS_TOOLS = new Set(['list_skills', ...SKILL_TOOLS]);
+
 function marksOf(entry: Marks | undefined): Marks {
   return { icon: entry?.icon, emoji: entry?.emoji };
 }
