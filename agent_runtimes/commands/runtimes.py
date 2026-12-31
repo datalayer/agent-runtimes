@@ -287,6 +287,9 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "kind": str(record.get("kind") or ""),
         # Always on, as the Operator says it: an attribute of the agent, never a kind.
         "always_on": record.get("always_on") is True,
+        # Why it does not run yet: its keeper's words while an always-on agent waits
+        # (its spend limit for today, a back-off), the scheduler's for a pod with no node.
+        "waiting": str(record.get("waiting") or ""),
         "agent_spec_id": str(record.get("agent_spec_id") or ""),
         "environment": environment_of(record),
         "sessions": sessions_count_of(record),
@@ -295,6 +298,15 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         # No expiry at all: the platform's own launches (`unmetered`), never culled for time.
         "unmetered": record.get("unmetered") is True,
     }
+
+
+def phase_said(row: Mapping[str, Any]) -> str:
+    """The phase as a person reads it: an always-on agent's runtime held by
+    its keeper is ``waiting``, where its object says ``pending``.
+    """
+    if row["phase"] == "pending" and row["always_on"] and row["waiting"]:
+        return "waiting"
+    return str(row["phase"])
 
 
 def _markdown_table(names: Sequence[str], rows: Sequence[Sequence[str]]) -> List[str]:
@@ -593,7 +605,7 @@ def ls(
         (
             row["uid"],
             row["name"],
-            row["phase"],
+            phase_said(row),
             row["kind"],
             "yes" if row["always_on"] else "",
             row["agent_spec_id"],
@@ -781,7 +793,8 @@ def get(
         f"uid          {row['uid']}"
         + (f"  (resumed from {uid}, which still names it)" if moved else ""),
         f"name         {row['name'] or '(none)'}",
-        f"phase        {row['phase']}",
+        f"phase        {phase_said(row)}"
+        + (f": {row['waiting']}" if row["waiting"] else ""),
         f"kind         {row['kind'] or '(unsaid)'}",
         f"always on    {'yes' if row['always_on'] else 'no'}",
         f"agentspec    {row['agent_spec_id'] or '(none)'}",

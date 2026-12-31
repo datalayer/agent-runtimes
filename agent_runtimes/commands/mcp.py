@@ -43,6 +43,7 @@ from agent_runtimes.mcp.hosted_client import (
     DEFAULT_TOKEN_ENV,
     HostedMCPClient,
     MCPConnectError,
+    MCPHeldError,
     MCPToolError,
     _innermost,
     coerce_arguments,
@@ -294,6 +295,11 @@ def _run(coroutine: Any, token_env: str) -> Any:
         inner = _innermost(error)
         if isinstance(inner, (typer.Exit, typer.BadParameter, MCPToolError)):
             raise inner from None
+        if isinstance(inner, MCPHeldError):
+            # Held for an approval: said in one sentence, and not a failure
+            # of the session. Exit 3, apart from a tool's error (1).
+            typer.secho(str(inner), fg="yellow", err=True)
+            raise typer.Exit(3) from None
         if isinstance(inner, MCPConnectError):
             typer.secho(f"MCP session failed: {inner}", fg="red", err=True)
         else:

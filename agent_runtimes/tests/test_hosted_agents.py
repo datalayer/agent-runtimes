@@ -369,6 +369,15 @@ def test_a_file_is_deployed_for_a_team_private_at_its_addresses(
     again = _cli("specs", "deploy", uid, "--run-as", "team:finance")
     assert again.exit_code == 0, again.output
     assert "Already at version 1." in again.output
+    assert "Changed:" not in again.output
+    # A setting alone: the version is already there, and what was set is said.
+    limited = _cli("specs", "deploy", uid, "--spend-limit", "5")
+    assert limited.exit_code == 0, limited.output
+    assert "Already at version 1." in limited.output
+    assert "Changed: spend limit." in limited.output
+    as_json = _cli("specs", "deploy", uid, "--spend-limit", "5", "--json")
+    assert json.loads(as_json.stdout)["done"] == "unchanged"
+    assert json.loads(as_json.stdout)["changed"] == ["spend_limit"]
     assert "runs as @finance (team of @acme)" in again.output
     assert "Shared with: private" in again.output
     other = _cli("specs", "deploy", uid, "--run-as", "team:sales")

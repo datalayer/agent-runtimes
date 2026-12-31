@@ -1469,6 +1469,11 @@ class StartSessionRequest(BaseModel):
         description="The deployment it runs as, checked against the agent's; none for a Preview",
     )
     opener: str = Field("", description="The first message, answered at once")
+    goes_on: bool = Field(
+        False,
+        description="The turn goes on when this request is closed before it ends: asked by "
+        "who may not stay to read it; never honoured for a visitor's session",
+    )
     settings: Dict[str, Any] = Field(default_factory=dict)
     profile: str = Field(
         "", description="The profile it is with (P-20); the first when unsaid"
@@ -1533,6 +1538,11 @@ class SessionMessageRequest(BaseModel):
     )
     provenance: Optional[TurnProvenance] = Field(
         None, description="Where a host's turn comes from"
+    )
+    goes_on: bool = Field(
+        False,
+        description="The turn goes on when this request is closed before it ends: asked by "
+        "who may not stay to read it; never honoured for a visitor's session",
     )
 
     _provenance = field_validator("provenance")(_provenance_within_limit)
@@ -1928,19 +1938,25 @@ def _prune() -> None:
 def _check_instance(
     body: StartSessionRequest, agent_id: str, app: AgentSpec, instance: Dict[str, Any]
 ) -> None:
-    """The session asked for is the one the agent runs: the same deployment, or a Preview."""
+    """The session asked for is the one the agent runs.
+
+    A body that names a deployment names the one the agent serves, or is
+    refused (409); so is one naming a deployment on an agent that runs a
+    Preview. A body that names none on an agent that serves a deployment
+    opens a session of that deployment: the runtime knows what it runs, and
+    whoever may open a session there (its owner, somebody it is shared
+    with — decided after this, `_acts_as`) is not asked to learn its uid
+    first, which the runtime tells its owner alone.
+    """
     from agent_runtimes.agents.sessions import SessionRefused
 
     runs = str(instance.get("deployment_uid") or "")
-    if body.deployment_uid != runs:
+    if body.deployment_uid and body.deployment_uid != runs:
         raise _refused(
             SessionRefused(
                 409,
                 f"The agent {agent_id} runs {app.name} as deployment {runs}, "
                 f"not {body.deployment_uid}."
-                if runs and body.deployment_uid
-                else f"The agent {agent_id} runs {app.name} as deployment {runs}: "
-                "a Preview runs on an agent of its own."
                 if runs
                 else f"The agent {agent_id} runs a Preview of {app.name}, not "
                 f"deployment {body.deployment_uid}.",
@@ -2958,19 +2974,27 @@ async def _opened(
                 asked,
                 live,
                 body.external_event_id,
-                lambda head: live.open(
-                    opener=body.opener.strip(),
-                    woken_by=woken_by or None,
-                    head=head,
-                    bearer=bearer,
+                lambda head: _going_on(
+                    live,
+                    live.open(
+                        opener=body.opener.strip(),
+                        woken_by=woken_by or None,
+                        head=head,
+                        bearer=bearer,
+                    ),
+                    body,
                 ),
             )
         return _stream(
-            live.open(
-                opener=body.opener.strip(),
-                woken_by=woken_by or None,
-                head=live.session_event(),
-                bearer=bearer,
+            _going_on(
+                live,
+                live.open(
+                    opener=body.opener.strip(),
+                    woken_by=woken_by or None,
+                    head=live.session_event(),
+                    bearer=bearer,
+                ),
+                body,
             )
         )
     except SessionRefused as refused:
@@ -4247,6 +4271,15 @@ async def session_message(
     return await message_turn(live, bearer, caller, body, request)
 
 
+def _going_on(live: Any, stream: Any, body: Any) -> Any:
+    """The stream of a turn just started, the turn let go on without its
+    reader when its poster asked so (``goes_on``, `LiveSession.turn_goes_on`).
+    """
+    if body.goes_on:
+        live.turn_goes_on()
+    return stream
+
+
 async def message_turn(
     live: Any,
     bearer: str,
@@ -4280,10 +4313,16 @@ async def _turn_of(
                 asked,
                 live,
                 body.external_event_id,
-                lambda head: live.message(body.text, bearer=bearer, head=head),
+                lambda head: _going_on(
+                    live, live.message(body.text, bearer=bearer, head=head), body
+                ),
             )
         return _stream(
-            live.message(body.text, bearer=bearer, head=live.session_event())
+            _going_on(
+                live,
+                live.message(body.text, bearer=bearer, head=live.session_event()),
+                body,
+            )
         )
     except SessionRefused as refused:
         raise _refused(refused) from None

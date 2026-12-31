@@ -1188,6 +1188,14 @@ def tool_approvals_watch(
     me = client.me
 
     def emit(event: str, what: Any, became: Optional[Became]) -> None:
+        # Piped or redirected, the output is block-buffered: each event is
+        # written out as it is said, or a follower reads nothing for minutes.
+        try:
+            _emit(event, what, became)
+        finally:
+            console.file.flush()
+
+    def _emit(event: str, what: Any, became: Optional[Became]) -> None:
         if as_json:
             record = (
                 {"event": "note", "note": what}

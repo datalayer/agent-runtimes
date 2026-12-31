@@ -623,9 +623,14 @@ def mentionables(live: Any) -> List[Mentionable]:
         Each with ``reach: "attached"``; ``@claude-code``, or
         ``@claude-code-<sponsor handle>`` when two share a name.
     """
+    from agent_runtimes.sessions.mentioned import _account_of_s
+
     now = clock()
     held = [e for e in LEDGER.get(str(live.uid), {}).values() if e.guard.present(now)]
     bases = [_slug(e.author["name"]) or "agent" for e in held]
+    # An attached agent is an Agent of its sponsor: run as the same account as
+    # the session's own agent when its sponsor is that account.
+    account = str(_account_of_s(live) or "").upper() if held else ""
     found: List[Mentionable] = []
     for entry, base in zip(held, bases):
         mention = (
@@ -640,7 +645,9 @@ def mentionables(live: Any) -> List[Mentionable]:
                 "mention": f"@{mention}",
                 "emoji": entry.author["emoji"],
                 "runs_as": entry.author["runs_as"],
-                "same_account": False,
+                "same_account": bool(account)
+                and str((entry.author.get("sponsor") or {}).get("uid") or "").upper()
+                == account,
                 "reach": "attached",
             }
         )

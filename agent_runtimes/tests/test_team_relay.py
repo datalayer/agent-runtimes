@@ -1128,7 +1128,7 @@ def test_join_say_exits_1_when_a_named_agent_was_not_run(
     ][-1].endswith("Go on")
 
 
-def test_join_say_says_an_at_word_that_names_nobody_before_it_posts(
+def test_join_say_says_an_at_word_that_names_nobody_once_it_is_posted(
     relayed: Team,
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
@@ -1182,8 +1182,9 @@ def test_join_say_says_an_at_word_that_names_nobody_before_it_posts(
     line = command.NAMES_NO_OTHER.format(name="reseacher")
     said = " ".join(joined.output.split())
     assert said.count(line) == 1
-    # Said before the post: the answer of the session's own agent comes after.
-    assert said.index(line) < said.rindex("agent: Heard")
+    # Said once the session told nothing of that name: after the answer of
+    # the session's own agent, never beside a refusal the session says itself.
+    assert said.index(line) > said.rindex("agent: Heard")
     assert len(owned.models["notes-assistant"].prompts) == before + 1
     # The list was read once, for the mentions: nothing more for this line.
     assert len(reads) == 1

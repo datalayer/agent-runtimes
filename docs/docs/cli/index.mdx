@@ -325,7 +325,7 @@ agent approvals reject 01M6Y1AA --note "not this file"
 | --- | --- |
 | `ls` | Lists what waits: your pending approvals (id, tool, agent, when it was asked, and its arguments or the reason), then the calls Datalayer holds: your own calls an organization holds for its owners, which says on whom each waits, and the held calls of an organization you own, which are yours to settle. `--all` adds the decided ones, held calls included, with who decided. `--status` takes `approved`, `rejected`, `expired` or `all` (approvals only). `--session <uid>`, `--agent <id, uid or name>` and `--tool` filter. What could not be read is said under the list. |
 | `show <id>` | Says one call whole, waiting or decided: where it stands (on whom it waits, or what it became, by whom, with the note), its kind, its arguments, who asked, in which session, whose rule holds it and why, who settles it, and when it expires. |
-| `watch` | Follows the calls live: prints each call as it comes to wait and what each becomes, until you press Ctrl+C. `--session` and `--agent` narrow it. |
+| `watch` | Follows the calls live: prints each call as it comes to wait and what each becomes, until you press Ctrl+C. `--session` and `--agent` narrow it. Piped or sent to a file, each line is written as it comes. |
 | `approve <id>` | Approves the call; the waiting run goes on with it. A held call runs at the asker's next message in its session. `--note` is kept with the decision. |
 | `reject <id>` | Rejects the call; the waiting run is refused it, and the agent is told your `--note`. |
 
@@ -660,7 +660,16 @@ with you, by its uid. Of an always-on agent of yours that does not run, it says
 why beside its limit: `Always on: yes, at most 50.0 credits a day (waiting: It
 has spent 61.36 of its 50.00 credits for today: its computer is started again
 tomorrow (UTC), or when you raise its limit.)`; `--json` says it as
-`always_on_state` and `always_on_why`.
+`always_on_state` and `always_on_why`. Such an agent's phase reads `waiting`, in
+`agent ls`, `agent get` and `agent runtimes ls`.
+
+An agent shared with you is opened by its uid: `agent --connect <uid>` opens a
+session of yours on it, and `agent sessions new <uid>` does the same without
+the chat. What you may do there is what its owner shared.
+
+`agent rm <uid>` deletes an agent of yours. Given the uid of an agent already
+deleted whose deployment is still listed, it takes that deployment down and
+frees its address.
 
 ```bash
 agent ls

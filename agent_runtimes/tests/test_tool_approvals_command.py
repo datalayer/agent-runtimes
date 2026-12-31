@@ -164,3 +164,36 @@ def test_a_decided_approval_says_so(ai_agents: FakeAiAgents) -> None:
 def test_no_token_is_refused() -> None:
     with pytest.raises(ApprovalsError, match="Not signed in"):
         ApprovalsClient("https://ai-agents.test", "")
+
+
+def test_watch_writes_each_event_out_as_it_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Piped, the output is block-buffered: unflushed, a follower reads nothing while calls wait."""
+    import io
+    from types import SimpleNamespace
+
+    from rich.console import Console
+
+    class Piped(io.StringIO):
+        flushed_with: list[str] = []
+
+        def flush(self) -> None:
+            Piped.flushed_with.append(self.getvalue())
+
+    async def watch(client: Any, feed: Any, emit: Any, **_: Any) -> None:
+        emit("note", "The live line is lost.", None)
+        assert Piped.flushed_with[-1].endswith("The live line is lost.\n")
+
+    monkeypatch.setattr(command, "console", Console(file=Piped(), width=200))
+    monkeypatch.setattr(command, "watch", watch)
+    monkeypatch.setattr(
+        command,
+        "_client",
+        lambda *_: SimpleNamespace(
+            me="01ME", base_url="https://x.test", token="t", owned_organizations=list
+        ),
+    )
+    result = CliRunner().invoke(command.app, ["watch"])
+    assert result.exit_code == 0, result.output
+    assert Piped.flushed_with

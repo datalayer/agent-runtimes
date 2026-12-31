@@ -2107,6 +2107,9 @@ def apps_deploy(
                     "agent_uid": uid,
                     "deployment_uid": deployment.uid,
                     "done": done,
+                    "changed": sorted(
+                        name for name, value in changes.items() if value is not None
+                    ),
                     "made": bool(made),
                     "version": deployment.version,
                     "slug": deployment.slug,
@@ -2130,6 +2133,11 @@ def apps_deploy(
         "unchanged": "Already at",
     }[done]
     console.print(f"[green]✓[/green] {said} version {deployment.version}.")
+    set_now = sorted(
+        name.replace("_", " ") for name, value in changes.items() if value is not None
+    )
+    if set_now:
+        console.print(f"  Changed: {', '.join(set_now)}.", markup=False)
     console.print(
         f"  Agent {uid}, runs as {entity_says(entity)}.",
         markup=False,

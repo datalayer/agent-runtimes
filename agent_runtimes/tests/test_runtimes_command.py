@@ -375,6 +375,7 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
         "phase": "paused",
         "kind": "agent",
         "always_on": True,
+        "waiting": "",
         "agent_spec_id": "data-analyst",
         "environment": "ai-agents-env",
         "sessions": 1,
@@ -794,7 +795,11 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
     (session_uid,) = runtime.sessions
     assert opened.stderr.strip().endswith(f"Session {AGENT}:{session_uid} opened.")
     assert opened.stdout.strip() == "Heard: My name is Ada."
-    assert runtime.asked[0] == ("open", AGENT, {"opener": "My name is Ada."})
+    assert runtime.asked[0] == (
+        "open",
+        AGENT,
+        {"opener": "My name is Ada.", "goes_on": True},
+    )
 
     again = runner.invoke(
         command.app,
@@ -821,7 +826,11 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
 
     titled = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--name", "Tea"])
     assert titled.exit_code == 0, titled.output
-    assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "name": "Tea"})
+    assert runtime.asked[-1] == (
+        "open",
+        AGENT,
+        {"opener": "Hello", "goes_on": True, "name": "Tea"},
+    )
 
 
 def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(
@@ -838,7 +847,7 @@ def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(
     assert runtime.asked[-1] == (
         "open",
         AGENT,
-        {"opener": "Hello", "deployment_uid": "dep-7"},
+        {"opener": "Hello", "goes_on": True, "deployment_uid": "dep-7"},
     )
     # The next turn of the session names nothing: the session is the deployment's already.
     (session_uid,) = runtime.sessions
