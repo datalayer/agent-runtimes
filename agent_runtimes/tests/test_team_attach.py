@@ -275,7 +275,14 @@ class Cli:
 
 @pytest.fixture
 def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Cli]:
-    """`agent sessions attach`, with ai-agents and the runner stood in for."""
+    """
+    Stand in for ai-agents and the runner behind `agent sessions attach`.
+
+    Yields
+    ------
+    Cli
+        The command, as a test runs it.
+    """
     yield Cli(monkeypatch, tmp_path)
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Any
 
 from agent_runtimes.mcp.tracing import tracing_client
@@ -29,6 +30,7 @@ __all__ = [
     "TEAMS_SERVER_ID",
     "gateway_query",
     "gateway_url",
+    "in_team_turn",
     "team_toolset",
     "toolsets_for_the_run",
     "toolsets_in_users_name_for_the_run",
@@ -97,6 +99,29 @@ def gateway_query(server_id: str) -> str | None:
     return None
 
 
+#: Whether the run under way is a turn of an agent team (`sessions.team_turns`).
+_TEAM_TURN: ContextVar[bool] = ContextVar("agent_runtimes_team_turn", default=False)
+
+
+def in_team_turn(said: bool | None = None) -> bool:
+    """
+    Whether the run under way is a turn of an agent team, or say that it is.
+
+    Parameters
+    ----------
+    said : bool | None
+        Given, it is kept for the rest of the current task and those it starts.
+
+    Returns
+    -------
+    bool
+        Whether a team's turn is under way.
+    """
+    if said is not None:
+        _TEAM_TURN.set(said)
+    return _TEAM_TURN.get()
+
+
 def team_toolset(conversation: str = "") -> Any:
     """
     The gateway's team tools, reached as the agent this runtime runs.
@@ -130,6 +155,9 @@ def team_toolset(conversation: str = "") -> Any:
     return DisplayMCPToolset(
         f"{gateway_url()}?{_ONLY_TEAMS}",
         id=TEAMS_SERVER_ID,
+        # How to behave in a team is the server's to say: its instructions
+        # are the agent's for the run, and nothing of them is written here.
+        include_instructions=True,
         http_client=tracing_client(
             headers=headers,
             auth=AgentKeyAuth(sign_in),
@@ -419,7 +447,13 @@ def toolsets_for_the_run(
             company = company.filtered(_only(company_tools))
         swapped.append(company.prefixed(tool_prefix(sid)))
     if not reaches:
-        # An agent not given the gateway is not given it by a delegation.
+        # An agent not given the gateway is not given it by a delegation. A
+        # turn of an agent team is the exception for the team tools alone:
+        # they are built into the runtime, whatever the agent selected.
+        if in_team_turn() and TEAMS_SERVER_ID not in held:
+            teams = team_toolset(conversation)
+            if teams is not None:
+                return [*toolsets, teams]
         return toolsets
     # The team tools are the agent's own acts: no connection made with a
     # person's token or a run's offers them (`without=teams`), and the agent

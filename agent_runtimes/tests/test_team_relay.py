@@ -485,11 +485,11 @@ def test_ai_agents_refusing_the_whole_message_is_told_to_the_poster(
         )
 
 
-def test_a_session_is_not_opened_for_a_mention_outside_a2a(
+def test_a_session_is_not_opened_for_a_mention_outside_the_team_route(
     relayed: AiAgents,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    # A mention is sent over A2A (`test_team_a2a`): the session API refuses it.
+    # A turn is told at the team route (`test_team_turns`): the session API refuses it.
     refused = remote.post(
         S(),
         headers=as_("bob"),
@@ -500,7 +500,7 @@ def test_a_session_is_not_opened_for_a_mention_outside_a2a(
         },
     )
     assert refused.status_code == 422
-    assert "sent over A2A" in refused.text
+    assert "told at /agents/{agent_uid}/team/turns" in refused.text
     assert relayed.handed == []
 
 

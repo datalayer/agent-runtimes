@@ -41,7 +41,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
     uid,
 )
-from agent_runtimes.tests.test_team_a2a import Ring, ring  # noqa: F401 - fixture
+from agent_runtimes.tests.test_team_turns import Ring, ring  # noqa: F401 - fixture
 
 #: The harness agent, as the runtime started with ``--harness`` names it.
 CODER = "claude-code"
@@ -124,27 +124,33 @@ def test_a_hosted_native_agent_never_deployed_takes_no_mention_over_a2a(
         agent_runs_as={"kind": "user", "handle": "ada"},
         runs_as="ada",
         verified=True,
-        stream=False,
     )
+    turn = {
+        "session": live.address,
+        "mode": "team",
+        "request_id": "r-harness-1",
+        "message_id": "m-harness-1",
+        "text": f"From Ada in session {live.address}: @{CODER} hello",
+    }
     held = set(held_sessions._SESSIONS)
     # ai-agents sends it from another machine: not the machine itself.
     machine = hosted._transport.client
     hosted._transport.client = ("10.0.0.4", 50000)
     try:
         refused = hosted.post(
-            f"/api/v1/agents/{coder}/a2a/", headers=sent.headers, json=sent.body
+            f"/api/v1/agents/{coder}/team/turns",
+            headers={"Authorization": sent.headers["Authorization"]},
+            json=turn,
         )
         signed_in = hosted.post(
-            f"/api/v1/agents/{coder}/a2a/",
-            headers={**sent.headers, "Authorization": "Bearer ada"},
-            json=sent.body,
+            f"/api/v1/agents/{coder}/team/turns",
+            headers={"Authorization": "Bearer ada"},
+            json=turn,
         )
     finally:
         hosted._transport.client = machine
     assert refused.status_code == 404, refused.text
-    assert refused.json()["error"]["message"] == (
-        f"No agent {coder} is on this runtime."
-    )
+    assert refused.json()["detail"] == f"No agent {coder} is on this runtime."
     assert signed_in.status_code == 401, signed_in.text
     # No session was opened, and nothing was relayed.
     assert set(held_sessions._SESSIONS) == held

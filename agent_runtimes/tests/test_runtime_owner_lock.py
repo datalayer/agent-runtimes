@@ -101,9 +101,7 @@ AGENT_ROUTES = {
     ("GET", "/api/v1/agents/{agent_uid}/presence"),
     # Mentions: the agent over A2A, who may be mentioned in a session, and an
     # attached agent let go of.
-    ("POST", "/api/v1/agents/{agent_uid}/a2a"),
-    ("POST", "/api/v1/agents/{agent_uid}/a2a/"),
-    ("GET", "/api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json"),
+    ("POST", "/api/v1/agents/{agent_uid}/team/turns"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable"),
     (
         "DELETE",
