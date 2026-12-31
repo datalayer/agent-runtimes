@@ -480,6 +480,37 @@ async def test_a_team_tool_under_its_bare_name_is_decided_the_same() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_rule_a_person_adds_to_the_session_wins_over_a_team_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """*Ask before every write*, added to a running session: a team tool that
+    writes asks first, as any write does; one that reads is still done."""
+    from agent_runtimes.agents import record
+    from agent_runtimes.agents.enforcement import SESSION_RULE
+    from agent_runtimes.guardrails import session_rules
+
+    monkeypatch.setattr(record, "current_session", lambda: "S-1")
+    monkeypatch.setattr(
+        session_rules,
+        "tightened",
+        lambda session, classes, behaviour: (
+            ("ask_first", "Ask before every write")
+            if session == "S-1" and "write" in classes
+            else (behaviour, None)
+        ),
+    )
+    harness = Harness(TRIAGE)
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    decided = harness.recorded[-1].decision
+    assert (decided.behaviour, decided.because) == ("ask_first", SESSION_RULE)
+    assert decided.rule == "Ask before every write"
+    assert [tool for tool, _ in harness.asked] == ["team_reply"]
+    await harness.call("team_read", {}, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+    assert harness.recorded[-1].decision.because == TEAM_TOOL
+
+
+@pytest.mark.asyncio
 async def test_a_team_tool_nobody_classed_is_left_to_the_person() -> None:
     harness = Harness(TRIAGE)
     with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):

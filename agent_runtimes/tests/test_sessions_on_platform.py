@@ -847,3 +847,81 @@ def test_a_codes_question_counts_the_persons_messages_on_the_platform_at_once(
     [said] = [c for c in cloud.of("PATCH") if c["body"].get("turns") == 2]
     assert said["path"] == f"{platform.SESSIONS_PATH}/{session}"
     assert said["authorization"] == "Bearer ada"
+
+
+def _team_turn_session(deployment: str = "dep-1") -> Any:
+    """A session a team's turn started: its poster a person whose sign-in is not here."""
+    from types import SimpleNamespace
+
+    from agent_teams.mentions.contract import RELAYED
+
+    return SimpleNamespace(
+        uid="01J0000000000000000000000S",
+        agent_uid="01J0000000000000000000000A",
+        address="01J0000000000000000000000A:01J0000000000000000000000S",
+        agent_spec="notes-assistant",
+        deployment_uid=deployment,
+        instance={"deployment_uid": deployment},
+        harness="",
+        opened_by=Caller(kind="person", uid="ada"),
+        acts_as={"kind": "principal", "uid": "principal-7"},
+        runs_on={"kind": RELAYED, "address": "01J0000000000000000000000B:TEAM"},
+        info=SimpleNamespace(mode="chat"),
+        name="Member in a team",
+    )
+
+
+def test_a_team_turns_session_is_opened_with_the_runtimes_proof_as_its_principals(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+) -> None:
+    _proved()
+    live = _team_turn_session()
+    assert platform.is_team_turn(live) and not platform.off_the_platform(live)
+    # Its poster's sign-in is not here, and none is used: the proof alone.
+    for bearer in ("", "a-token"):
+        assert platform.credentials_of_session(live, bearer) == {
+            principal.RUNTIME_PROOF_HEADER: PROOF
+        }
+    opening = platform.opening_of(live)
+    assert opening["opened_by"] == "principal:principal-7"
+    assert opening["owner"] == {"principalUid": "principal-7"}
+    assert opening["runs"]["deploymentUid"] == "dep-1"
+    assert asyncio.run(platform.open_on_platform(live, "")) is True
+    (call,) = cloud.calls
+    assert call["proof"] == PROOF and call["authorization"] is None
+    assert call["body"]["opened_by"] == "principal:principal-7"
+    # A person's own session is still theirs, with their bearer.
+    live.runs_on = {"kind": "runtime", "uid": "rt"}
+    assert platform.credentials_of_session(live, "ada") == {
+        "Authorization": "Bearer ada"
+    }
+
+
+def test_a_team_turns_session_with_no_proof_of_a_deployment_stays_on_its_runtime(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # An agent its owner runs with no deployment: the Operator has no object
+    # for its team turns, and ai-agents would refuse each event (404).
+    live = _team_turn_session(deployment="")
+    assert platform.off_the_platform(live)
+    assert platform.credentials_of_session(live, "a-token") == {}
+    with caplog.at_level(logging.WARNING):
+        assert asyncio.run(platform.open_on_platform(live, "")) is False
+    assert cloud.calls == [] and caplog.text == ""
+    sent: List[str] = []
+    monkeypatch.setattr(
+        sessions.session_events, "emit", lambda address, kind, **_: sent.append(kind)
+    )
+    sessions.LiveSession._platform_event(live, "run.finished", run="r-1")
+    assert sent == []
+    # Opened on the platform, its events are sent as its deployment's.
+    _proved()
+    live.deployment_uid = "dep-1"
+    sessions.LiveSession._platform_event(live, "run.finished", run="r-1")
+    assert sent == ["run.finished"]

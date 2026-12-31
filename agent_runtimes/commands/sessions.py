@@ -1214,6 +1214,7 @@ def follow_said(
     session_uid: str,
     seen: Optional[Dict[str, Any]] = None,
     roster: Optional[Any] = None,
+    agent_uid: str = "",
 ) -> threading.Thread:
     """Print what the others in a session say, as they say it, until the
     command ends: a thread of its own reading the session's ui socket
@@ -1236,6 +1237,10 @@ def follow_said(
         Who is in the session, people and agents (`chat.welcome`): printed
         once, as the socket first says who is connected; an agent at work
         on a mention is said in a quiet line.
+    agent_uid : str, optional
+        The session's own agent: with it, what the members of its agent
+        team post in a session of the platform's is printed as it is posted
+        (`sessions.said.posts_of`).
 
     Returns
     -------
@@ -1248,6 +1253,7 @@ def follow_said(
     from agent_runtimes.sessions.said import (
         SaidRefused,
         listen,
+        posts_of,
         said_line,
         uid_of_token,
         working_line,
@@ -1258,7 +1264,13 @@ def follow_said(
 
     async def follow() -> None:
         headed = roster is None
-        async for body in listen(base, token, session_uid, channel="cli"):
+        async for body in listen(
+            base,
+            token,
+            session_uid,
+            channel="cli",
+            posts=posts_of(base, token, agent_uid, session_uid),
+        ):
             if roster is not None:
                 roster.heard(body)
             if WORKING_OP in body:
@@ -1301,10 +1313,14 @@ def follow_said(
 MENTION_QUIET_S = 20.0
 
 
-def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.Event]:
+def hear_said(
+    base: str, token: str, session_uid: str, agent_uid: str = ""
+) -> Tuple[Any, threading.Event]:
     """Read a session's ui socket in a thread of its own (`sessions.said.listen`),
     each body put on a queue as it comes; a refusal of the socket is put on
-    it too (`SaidRefused`), and ends the reading.
+    it too (`SaidRefused`), and ends the reading. With the session's own
+    agent (``agent_uid``), what the members of its agent team post in a
+    session of the platform's comes on the same queue (`sessions.said.posts_of`).
 
     Returns
     -------
@@ -1314,7 +1330,7 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
     """
     import queue
 
-    from agent_runtimes.sessions.said import SaidRefused, listen
+    from agent_runtimes.sessions.said import SaidRefused, listen, posts_of
 
     heard: Any = queue.Queue()
     ready = threading.Event()
@@ -1324,7 +1340,12 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
 
     async def follow() -> None:
         async for body in listen(
-            base, token, session_uid, channel="cli", opened=opened
+            base,
+            token,
+            session_uid,
+            channel="cli",
+            opened=opened,
+            posts=posts_of(base, token, agent_uid, session_uid),
         ):
             ready.set()
             heard.put(body)
@@ -3080,7 +3101,7 @@ def join(
         unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
     if any(named) or any(unlisted):
-        heard, ready = hear_said(place.base, token, session_uid)
+        heard, ready = hear_said(place.base, token, session_uid, own)
         ready.wait(5)
 
     def post(text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()) -> int:
@@ -3150,7 +3171,14 @@ def join(
             roster.mentionable = agents
             ask = mention_prompt(MentionCompleter(agents))
             # What the others say, printed as they say it.
-            follow_said(place.base, token, address.rpartition(":")[2], seen, roster)
+            follow_said(
+                place.base,
+                token,
+                address.rpartition(":")[2],
+                seen,
+                roster,
+                address.partition(":")[0],
+            )
         while ask is not None:
             text = ask("you: ")
             if not text.strip():

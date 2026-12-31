@@ -378,7 +378,273 @@ def said_record(body: Mapping[str, Any]) -> Dict[str, Any]:
     return record
 
 
+#: What ai-agents tells whoever reads a session, on its own WebSocket, when a
+#: member of its agent team posts in it (an answer, a progress post): the
+#: event, and the prefix of the session's channel there.
+POST_EVENT = "team_post"
+POST_CHANNEL = "session:"
+#: The key of a said body that came as such a post: its ids and marks.
+POST_KEY = "post"
+#: The waits before a session's channel is asked for again once ai-agents
+#: said it is not heard (who reads the session changed, or could not be
+#: read): after the last, the posts are followed no more.
+POST_AGAIN_SECONDS = (1.0, 2.0, 4.0)
+#: The first and the longest wait before ai-agents' socket is opened again.
+POST_BACKOFF_SECONDS = (1.0, 30.0)
+#: How many posts are remembered, to say each once.
+POSTS_REMEMBERED = 256
+
+
+def said_of_post(data: Any) -> Optional[Dict[str, Any]]:
+    """A member's post, as ai-agents tells it (``team_post``), as a said body.
+
+    Parameters
+    ----------
+    data : Any
+        The event's data: ``{session, author, text, message_id, reply_to,
+        late, progress}``, as the MCP server stamped it.
+
+    Returns
+    -------
+    dict or None
+        ``{said: {role, content, author}, by: "", post: {message_id,
+        reply_to, late, progress}}``: what `said_line` writes as any agent's
+        message. ``None`` for what is no post of an agent's, or says nothing.
+    """
+    if not isinstance(data, Mapping):
+        return None
+    author, text = data.get("author"), data.get("text")
+    if not isinstance(author, Mapping) or not isinstance(text, str):
+        return None
+    if not agent_said_by(author) or not text.strip():
+        return None
+    return {
+        SAID_KEY: {"role": "assistant", "content": text, "author": dict(author)},
+        "by": "",
+        POST_KEY: {
+            "message_id": str(data.get("message_id") or ""),
+            "reply_to": str(data.get("reply_to") or ""),
+            "late": bool(data.get("late")),
+            "progress": bool(data.get("progress")),
+        },
+    }
+
+
+def _post_key(body: Mapping[str, Any]) -> Optional[Tuple[str, str]]:
+    """What tells an agent's message from another: its agent and its words.
+    ``None`` for a body that is no agent's message."""
+    said = body.get(SAID_KEY)
+    if not isinstance(said, Mapping):
+        return None
+    author, words = said.get("author"), said.get("content")
+    if not isinstance(author, Mapping) or not isinstance(words, str):
+        return None
+    if not agent_said_by(author):
+        return None
+    return str(author.get("uid") or "").upper(), " ".join(words.split())
+
+
+async def listen_posts(
+    ai_agents: str,
+    token: str,
+    address: str,
+    *,
+    opener: Optional[Callable[[str, str], Any]] = None,
+) -> AsyncIterator[Dict[str, Any]]:
+    """Each post a member of a session's agent team makes, from now on, as a
+    said body (`said_of_post`): pushed by ai-agents on its WebSocket, on the
+    session's channel, to whoever reads the session. Nothing is polled, and
+    nothing is read: the post comes whole.
+
+    One socket, one subscription. A socket that ends is opened again (1 s,
+    doubled up to 30 s). A channel ai-agents says is not heard is asked for
+    again (`POST_AGAIN_SECONDS`): who reads a session changes, and whoever
+    still may subscribes again. After the last, it ends: the reader does not
+    read this session there.
+
+    Parameters
+    ----------
+    ai_agents : str
+        The address of ai-agents.
+    token : str
+        The reader's own sign-in.
+    address : str
+        The session's address, ``<AGENT>:<SESSION>``.
+    opener : callable, optional
+        How the socket is opened, from its address and the token (a test).
+
+    Yields
+    ------
+    dict
+        ``{said, by, post}``.
+    """
+    import asyncio
+
+    from agent_runtimes.commands.approvals_feed import _open, ws_url
+
+    open_socket = opener or _open
+    channel = f"{POST_CHANNEL}{address.strip().upper()}"
+    subscribe = json.dumps({"subscribe": {"channels": [channel]}})
+    backoff, refused = POST_BACKOFF_SECONDS[0], 0
+    while True:
+        try:
+            async with open_socket(ws_url(ai_agents), token) as socket:
+                await socket.send(subscribe)
+                backoff = POST_BACKOFF_SECONDS[0]
+                while True:
+                    try:
+                        message = json.loads(await socket.recv())
+                    except (TypeError, ValueError):
+                        continue
+                    if not isinstance(message, dict):
+                        continue
+                    if message.get("channel") != channel:
+                        continue
+                    if message.get("type") == "subscribe_refused":
+                        if refused >= len(POST_AGAIN_SECONDS):
+                            logger.info(
+                                "The posts of %s are not followed: %s",
+                                address,
+                                message.get("error"),
+                            )
+                            return
+                        await asyncio.sleep(POST_AGAIN_SECONDS[refused])
+                        refused += 1
+                        await socket.send(subscribe)
+                        continue
+                    if message.get("event") != POST_EVENT:
+                        continue
+                    body = said_of_post(message.get("data"))
+                    if body is not None:
+                        refused = 0
+                        yield body
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # noqa: BLE001 - opened again, quietly
+            logger.debug("ai-agents' socket ended (%s).", type(error).__name__)
+        await asyncio.sleep(backoff)
+        backoff = min(backoff * 2.0, POST_BACKOFF_SECONDS[1])
+
+
+def posts_of(
+    base: str, token: str, agent_uid: str, session_uid: str
+) -> Optional[AsyncIterator[Dict[str, Any]]]:
+    """The posts of a session held on a runtime of the platform's
+    (`listen_posts`), for `listen`; ``None`` for a session of this machine
+    (the platform knows none of it), for one whose agent is unsaid, and
+    when no ai-agents is configured.
+    """
+    if not agent_uid or not session_uid or not token:
+        return None
+    if not base or "127.0.0.1" in base or "localhost" in base:
+        return None
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    ai_agents = str(
+        getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
+    )
+    if not ai_agents:
+        return None
+    return listen_posts(ai_agents, token, f"{agent_uid}:{session_uid}")
+
+
 async def listen(
+    base: str,
+    token: str,
+    session_uid: str,
+    *,
+    channel: str = "cli",
+    connect: Optional[Callable[..., Any]] = None,
+    opened: Optional[
+        Callable[[Callable[[str], Awaitable[None]]], Awaitable[None]]
+    ] = None,
+    prove: Optional[Callable[[str], str]] = None,
+    posts: Optional[AsyncIterator[Dict[str, Any]]] = None,
+) -> AsyncIterator[Dict[str, Any]]:
+    """What a session's ui socket tells (`listen_socket`), and with ``posts``
+    what the members of its agent team post in it (`listen_posts`), as one
+    stream.
+
+    An agent's message is yielded once: the runtime that holds the session
+    tells the answer to a message it followed itself, and ai-agents tells
+    the same answer as a post; the second to come, same agent and same
+    words, is passed over. A progress post, an answer to another agent and
+    a post nobody asked for come by ai-agents alone.
+
+    Parameters
+    ----------
+    posts : AsyncIterator, optional
+        The session's posts (`listen_posts`); without it, the socket alone.
+
+    Raises
+    ------
+    SaidRefused
+        As `listen_socket` raises it. The posts ending ends nothing.
+    """
+    socket = listen_socket(
+        base,
+        token,
+        session_uid,
+        channel=channel,
+        connect=connect,
+        opened=opened,
+        prove=prove,
+    )
+    if posts is None:
+        async for body in socket:
+            yield body
+        return
+
+    import asyncio
+    from collections import OrderedDict
+
+    heard: "asyncio.Queue[Tuple[str, Any]]" = asyncio.Queue()
+
+    async def read(source: AsyncIterator[Dict[str, Any]], ends: bool) -> None:
+        try:
+            async for body in source:
+                heard.put_nowait(("socket" if ends else "post", body))
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # noqa: BLE001 - given to the reader, or logged
+            if ends:
+                heard.put_nowait(("error", error))
+                return
+            logger.debug("The posts ended (%s).", type(error).__name__)
+        if ends:
+            heard.put_nowait(("end", None))
+
+    readers = [
+        asyncio.ensure_future(read(socket, True)),
+        asyncio.ensure_future(read(posts, False)),
+    ]
+    # An agent's message heard by one way, until its other way brings it.
+    said_once: "OrderedDict[Tuple[str, str], str]" = OrderedDict()
+    try:
+        while True:
+            kind, body = await heard.get()
+            if kind == "error":
+                raise body
+            if kind == "end":
+                return
+            key = _post_key(body) if not body.get(ONLY_FOR) else None
+            if key is not None:
+                if said_once.get(key, kind) != kind:
+                    # The same message by its other way: said already.
+                    del said_once[key]
+                    continue
+                said_once[key] = kind
+                said_once.move_to_end(key)
+                while len(said_once) > POSTS_REMEMBERED:
+                    said_once.popitem(last=False)
+            yield body
+    finally:
+        for reader in readers:
+            reader.cancel()
+        await asyncio.gather(*readers, return_exceptions=True)
+
+
+async def listen_socket(
     base: str,
     token: str,
     session_uid: str,
@@ -547,6 +813,8 @@ async def listen(
 __all__ = [
     "AGENT_MARK",
     "NOT_YET",
+    "POST_EVENT",
+    "POST_KEY",
     "PRESENCE_KEY",
     "SAID_KEY",
     "SaidRefused",
@@ -555,7 +823,11 @@ __all__ = [
     "agent_lead",
     "lead_of",
     "listen",
+    "listen_posts",
+    "listen_socket",
+    "posts_of",
     "said_line",
+    "said_of_post",
     "said_record",
     "uid_of_token",
     "ui_socket_url",

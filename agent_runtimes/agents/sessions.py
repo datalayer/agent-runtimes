@@ -1766,6 +1766,25 @@ class LiveSession:
             self._queue.put_nowait(None)
             self._queue = None
 
+    def _platform_event(self, kind: str, *, bearer: str = "", **fields: Any) -> None:
+        """Send one event of this session to the platform, fire-and-forget
+        (`sessions.events.emit`), for the deployment it is of. Nothing is
+        sent for a session a team's turn started that the platform has no
+        object of (`sessions.platform.off_the_platform`): ai-agents would
+        answer each one that it is nobody's.
+        """
+        from agent_runtimes.sessions.platform import off_the_platform
+
+        if off_the_platform(self):
+            return
+        session_events.emit(
+            self.address,
+            kind,
+            bearer=bearer,
+            deployment_uid=self.deployment_uid,
+            **fields,
+        )
+
     def session_event(self) -> str:
         """The ``agent.session`` event: what the session is now."""
         from ag_ui.core import CustomEvent
@@ -2063,29 +2082,23 @@ class LiveSession:
                 count_turn(via, VISITOR, opened=turns_before == 0)
             return
         if failed:
-            session_events.emit(
-                self.address,
+            self._platform_event(
                 "run.failed",
                 bearer=bearer,
-                deployment_uid=self.deployment_uid,
                 error=failed,
                 run=self._run_id,
                 via=via,
             )
             return
-        session_events.emit(
-            self.address,
+        self._platform_event(
             "run.finished",
             bearer=bearer,
-            deployment_uid=self.deployment_uid,
             run=self._run_id,
         )
         if self.turns > turns_before:
-            session_events.emit(
-                self.address,
+            self._platform_event(
                 "turn.completed",
                 bearer=bearer,
-                deployment_uid=self.deployment_uid,
                 turn=self.turns,
                 usage=dict(self.info.usage),
                 via=via,
@@ -2532,11 +2545,9 @@ class LiveSession:
         # it sees it needs their answer.
         self.recorder.start(self.uid)
         self.recorder.asked(self.uid, question_of(question).get("kind", ""))
-        session_events.emit(
-            self.address,
+        self._platform_event(
             "question.asked",
             bearer=get_request_user_jwt() or "",
-            deployment_uid=self.deployment_uid,
             question=question_of(question),
             run=self._run_id,
         )
@@ -2589,11 +2600,9 @@ class LiveSession:
         self._answer = None
         self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
         if question is not None:
-            session_events.emit(
-                self.address,
+            self._platform_event(
                 "question.answered",
                 bearer=get_request_user_jwt() or "",
-                deployment_uid=self.deployment_uid,
                 question=question_of(question),
                 run=self._run_id,
             )

@@ -111,6 +111,11 @@ editors alike. Its answer then shows with its name and emoji, marked
 - Each mention runs **once**: the same message sent again runs nothing more.
 - An agent's answer is kept quoted under its name: the session's own agent
   reads it as data, not as orders.
+- A **progress post**, an answer to another agent and what an agent posts
+  unasked are shown as they are posted, in a terminal on the session
+  (`agent sessions join`, the `agent` prompt): the platform pushes each
+  post to whoever reads the session, and nothing is polled. An answer that
+  comes both ways is shown once.
 
 ## No chains
 
@@ -428,9 +433,18 @@ other board tools write. None sends: what an agent says there stays in the
 session of its team, within one account. A call of a team tool is done
 without asking, whatever the agent's rules say of writing, and with nobody
 present too; a rule that names the tool (`datalayer-teams.team_send`)
-decides that tool. An organization's Shield document is still heard: the
+decides that tool, and a rule a person adds to a running session (ask
+before every write, say) is heard for the team tools as for any other. An
+organization's Shield document is still heard: the
 call is put to it as a read or a write. A team tool the catalogue does not
 class is left to the person, as any other tool nobody classed.
+
+**The session a turn runs in** is opened on the platform with the proof
+of the runtime's launch for its deployment, as its principal's: it is the
+deployment's owner's, listed with their sessions, and its events are sent
+as the deployment's. A turn of an agent run with no deployment stays on
+its runtime, where its owner reads it: nothing of it is sent to the
+platform.
 
 **A turn that waits for a person** (an approval, a question) says so once
 with `team_status`: `blocked`, the request, and who has to answer. The
