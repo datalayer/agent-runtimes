@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.54",
+    "agentspecs>=0.5.56",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -84,7 +84,8 @@ dependencies = [
     # admitted where it is kept (`Safeguard.check`).
     # 1.1.24: a team's turn (`mentions.turns`: `TeamTurn`, `signs`), and a
     # member's `emoji` and `same_account` in `team_members`.
-    "agent-teams[mentions]>=1.1.24,<2",
+    # 1.1.25: the tools of a team's board are `team_board_*`.
+    "agent-teams[mentions]>=1.1.25,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports
