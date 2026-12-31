@@ -79,6 +79,7 @@ from agent_runtimes.agents.plugins import (
     rules_for,
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
+from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
 
@@ -4252,6 +4253,81 @@ async def session_page(
     live, _ = await _held(agent_uid, session_uid, request)
     try:
         return _stream(live.run_page(body.inputs, head=live.session_event()))
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+@router.post("/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call")
+async def session_app_tool_call(
+    agent_uid: str,
+    session_uid: str,
+    server_id: str,
+    body: AppToolCall,
+    request: Request,
+) -> Dict[str, Any]:
+    """A tool call an MCP App drawn in the session makes, relayed to the
+    server the app came from and to no other (`mcp.apps.app_tool_call`):
+    decided in the session, as a tool call of its turns is — its rules, the
+    Shield's mediator, the person asked when they say so — with the token of
+    whoever is in front of the app. Not a turn: nothing is said in the
+    conversation. The body is MCP's ``tools/call`` params, ``{name,
+    arguments}``; the answer the ``CallToolResult``, a refusal one marked
+    ``isError``.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+    from agent_runtimes.mcp.apps import app_tool_call
+
+    # Whoever writes in the session acts in it: its driver, the agent's owner
+    # who joined, somebody it is shared with to write.
+    live, bearer = await _held(agent_uid, session_uid, request, shared=True)
+    try:
+        return await relayed(
+            live.acted_in(
+                lambda: app_tool_call(
+                    live.agent_id,
+                    server_id,
+                    body.name,
+                    body.arguments,
+                    bearer=live.run_token(bearer),
+                    conversation=live.uid,
+                )
+            )
+        )
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+@router.post("/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read")
+async def session_app_resource_read(
+    agent_uid: str,
+    session_uid: str,
+    server_id: str,
+    body: AppResourceRead,
+    request: Request,
+) -> Dict[str, Any]:
+    """An MCP App's page, or a resource the app asks for, read from the
+    server the app came from (`mcp.apps.app_resource_read`). The body is
+    MCP's ``resources/read`` params, ``{uri}``; the answer the
+    ``ReadResourceResult``.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+    from agent_runtimes.mcp.apps import app_resource_read
+
+    # Whoever writes in the session acts in it: its driver, the agent's owner
+    # who joined, somebody it is shared with to write.
+    live, bearer = await _held(agent_uid, session_uid, request, shared=True)
+    try:
+        return await relayed(
+            live.acted_in(
+                lambda: app_resource_read(
+                    live.agent_id,
+                    server_id,
+                    body.uri,
+                    bearer=live.run_token(bearer),
+                    conversation=live.uid,
+                )
+            )
+        )
     except SessionRefused as refused:
         raise _refused(refused) from None
 

@@ -25,13 +25,6 @@ from .clients import (
     connect_acp,
     connect_agui,
 )
-
-# Optional for the same reason: the MCP-UI transport needs `mcp-ui-server`,
-# which only the `ui` extra installs.
-try:
-    from .mcp_ui import MCPUITransport
-except ImportError:  # pragma: no cover - depends on what is installed
-    MCPUITransport = None  # type: ignore[assignment,misc]
 from .vercel_ai import VercelAITransport
 
 __all__ = [
@@ -41,7 +34,6 @@ __all__ = [
     "AGUITransport",
     "A2ATransport",
     "VercelAITransport",
-    "MCPUITransport",
     # Client-side protocol clients
     "ACPClient",
     "ACPClientError",

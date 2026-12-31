@@ -25,7 +25,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai._event_stream import VercelAIEventStream
 from pydantic_ai.ui.vercel_ai.response_types import ToolOutputAvailableChunk
 
-from ..mcp.displays import page_meta
+from ..mcp.displays import page_meta, page_view
 
 __all__ = ["DisplayVercelAIAdapter", "DisplayVercelAIEventStream"]
 
@@ -51,14 +51,7 @@ class DisplayVercelAIEventStream(VercelAIEventStream[Any, Any]):
         meta = page_meta(event.part)
         async for sent in super().handle_function_tool_result(event):
             if meta is not None and isinstance(sent, ToolOutputAvailableChunk):
-                if not isinstance(sent.output, dict):
-                    raise TypeError(
-                        "A display's model view is an object, not "
-                        f"{type(sent.output)!r}"
-                    )
-                sent = sent.model_copy(
-                    update={"output": {**sent.output, "_meta": meta}}
-                )
+                sent = sent.model_copy(update={"output": page_view(sent.output, meta)})
             yield sent
 
 

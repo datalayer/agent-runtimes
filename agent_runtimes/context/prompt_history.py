@@ -12,7 +12,7 @@ sent an hour ago may be gone from it. The history is the person's, and it
 outlives all of that: it is never compacted, only capped.
 
 **Where prompts are recorded.** Not in the protocol routes. The Vercel AI
-transport, A2A, ACP and MCP-UI each receive a prompt in their own shape, and
+transport, A2A and ACP each receive a prompt in their own shape, and
 a call in each of them is a call the next protocol forgets. What they share
 is the run itself: every one of them ends in the pydantic-ai agent running,
 and pydantic-ai hands each run to the agent's *capabilities* first — the same

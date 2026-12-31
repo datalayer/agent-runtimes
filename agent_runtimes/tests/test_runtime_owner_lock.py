@@ -142,6 +142,14 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/fork"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/interrupt"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    (
+        "POST",
+        "/api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/resources/read",
+    ),
+    (
+        "POST",
+        "/api/v1/agents/{agent_uid}/sessions/{session_uid}/mcp-apps/{server_id}/tools/call",
+    ),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/page"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/press"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/resume"),
