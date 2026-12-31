@@ -143,7 +143,7 @@ def app_display(
     Parameters
     ----------
     record : dict[str, Any]
-        pydantic-ai's MCP Apps record of the call (``MCPAppToolResult``): the
+        The MCP Apps record pydantic-ai makes of the call (``MCPAppToolResult``): the
         page's ``resource_uri``, the ``tool_input`` the model sent, the
         server's whole ``result`` in wire form, the ``toolset_id``.
     tool_name : str

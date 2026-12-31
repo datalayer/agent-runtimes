@@ -370,7 +370,14 @@ class AgentKeyAuth(httpx.Auth):
     async def async_auth_flow(
         self, request: httpx.Request
     ) -> AsyncGenerator[httpx.Request, httpx.Response]:
-        """Sign the request as the agent, and once more with a new token when it is answered ``401``."""
+        """
+        Sign the request as the agent, and once more with a new token when it is answered ``401``.
+
+        Yields
+        ------
+        httpx.Request
+            The request signed, then signed again after a ``401``.
+        """
         await self._signed(request)
         response = yield request
         if response.status_code != 401:

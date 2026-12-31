@@ -51,7 +51,8 @@ HTML = "<html><body>clock</body></html>"
 
 def clock(name: str = "clock") -> MCPServer:
     """A server with an app: a tool the model and the app call, one the model
-    alone, one for the app alone, and a resource that is no page."""
+    alone, one for the app alone, and a resource that is no page.
+    """
     apps = Apps()
 
     @apps.tool(resource_uri=PAGE, description="The time, with a clock to look at.")
@@ -106,7 +107,14 @@ class Seen(AbstractCapability[Any]):
 
 @pytest.fixture
 def held() -> Iterator[Any]:
-    """Agents this runtime runs, by name; forgotten after the test."""
+    """
+    Hold the agents this runtime runs, by name; forgotten after the test.
+
+    Yields
+    ------
+    Any
+        The function that adds an agent to the runtime's.
+    """
     added: list[str] = []
 
     def hold(

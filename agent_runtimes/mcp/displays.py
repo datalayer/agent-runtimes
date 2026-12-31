@@ -434,7 +434,7 @@ class DisplayMCPToolset(MCPToolset):
         self.client.call_tool = call_tool
 
     def _build_client(self, *, auth: Any, headers: Any) -> Any:
-        """pydantic-ai's client for the server, declaring MCP Apps to it.
+        """Build pydantic-ai's client for the server, declaring MCP Apps to it.
 
         The extension is one of the client's own (``Client(extensions=...)``,
         which pydantic-ai's builder does not take): added to what the client
@@ -574,7 +574,7 @@ class DisplayMCPToolset(MCPToolset):
     async def call_tool_for_app(
         self, name: str, arguments: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        """pydantic-ai's call of a tool for an MCP App's page, as a call of
+        """Call a tool for an MCP App's page as pydantic-ai does, as a call of
         this toolset: a display its result carries is the page's already
         (the result goes to the app whole), and a token whose execution has
         ended is renewed as for the model's calls.

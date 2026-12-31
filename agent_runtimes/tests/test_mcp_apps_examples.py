@@ -97,7 +97,14 @@ SERVERS: dict[str, dict[str, Any]] = {
 
 @pytest.fixture
 def held() -> Iterator[Any]:
-    """Agents this runtime runs, by name; forgotten after the test."""
+    """
+    Hold the agents this runtime runs, by name; forgotten after the test.
+
+    Yields
+    ------
+    Any
+        The function that adds an agent to the runtime's.
+    """
     added: list[str] = []
     # The runtime's own table, which holds its adapters: a stand-in here.
     agents: dict[str, Any] = acp._agents

@@ -477,7 +477,14 @@ def test_a_new_process_makes_a_new_key(platform: Platform) -> None:
 
 @pytest.fixture
 def runtime(monkeypatch: Any) -> Any:
-    """A runtime launched for a deployment, running an agent of the platform's."""
+    """
+    Make a runtime launched for a deployment, running an agent of the platform's.
+
+    Yields
+    ------
+    None
+        While the test runs; the sign-in is forgotten after it.
+    """
     monkeypatch.setenv(managed_policies.AGENT_UID_VARIABLE, AGENT)
     monkeypatch.setenv("DATALAYER_IAM_URL", IAM)
     monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", MCP)
