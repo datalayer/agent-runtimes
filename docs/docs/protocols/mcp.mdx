@@ -129,6 +129,18 @@ async with Client(url, extensions=[TasksClient()]) as client:
 `TasksClient(on_status=…, on_input=…)` is told each change, and asked for the
 answer when a task waits for one.
 
+**A task that asks.** A task may stop and ask the client that holds it
+something before it goes on (`input_required`, with its requests). In a
+session the one who answers is its person, where they answer every other
+approval: each request that is a confirmation (`elicitation/create` with no
+field to fill) is one tool approval in the chat, naming the tool and what is
+asked. Approved is sent back as `accept`, rejected as `decline`, not decided
+in time as `cancel`, with one `tasks/update`. A form with fields to fill is
+answered `cancel`: nothing is filled in a person's name. A task that waits
+for somebody else (a member's turn stopped on an approval at its own
+runtime) asks nothing here: the `mcp_task` op says who it waits for, and the
+chat shows it as a line, *Researcher (agent) waits for Ann*.
+
 ## Events: told at once
 
 A server that speaks the Events extension (`io.modelcontextprotocol/events`)

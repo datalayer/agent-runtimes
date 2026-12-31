@@ -449,6 +449,10 @@ class DisplayMCPToolset(MCPToolset):
             # read before anything raises, and given to the model as what it is.
             raises = kw.get("raise_on_error", True)
             kw["raise_on_error"] = False
+            # The tool an approval names, when its call becomes a task that asks.
+            from agent_runtimes.mcp.task_inputs import calling  # noqa: PLC0415
+
+            calling(str(kw.get("name") or (a[0] if a else "")))
             result = await call(*a, **kw)
             if isinstance(result, CallToolResult) and result.is_error:
                 held = (result.meta or {}).get(HELD_META_KEY)
@@ -518,8 +522,10 @@ class DisplayMCPToolset(MCPToolset):
         -------
         list[Any]
             The extension, told of each change of a task for the
-            conversation the toolset is in (`task_told`); empty for a
-            server that is not the Datalayer MCP server.
+            conversation the toolset is in (`task_told`), and answering what
+            a task asks by that conversation's person
+            (`agent_runtimes.mcp.task_inputs`); empty for a server that is
+            not the Datalayer MCP server.
         """
         from agent_runtimes.mcp.datalayer_gateway import gateway_url  # noqa: PLC0415
 
@@ -535,7 +541,16 @@ class DisplayMCPToolset(MCPToolset):
         def on_status(handle: TaskHandle) -> None:
             task_told(conversation, server, handle)
 
-        return [TasksClient(on_status=on_status)]
+        async def on_input(handle: TaskHandle) -> Any:
+            # What the task asks of this client, answered by the session's
+            # person where they answer approvals; sent back with tasks/update.
+            from agent_runtimes.mcp.task_inputs import (  # noqa: PLC0415
+                answered_by_the_person,
+            )
+
+            return await answered_by_the_person(conversation, server, handle)
+
+        return [TasksClient(on_status=on_status, on_input=on_input)]
 
     def _once_more_on_a_lost_session(self, request: Any) -> Any:
         """``request`` on the client, asked again once in a new session when
