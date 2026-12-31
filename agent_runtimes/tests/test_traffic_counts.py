@@ -347,8 +347,9 @@ def _live(kind: str, **caller: Any) -> Any:
         name="Opening hours",
     )
     # Its events go as any session's do (`LiveSession._platform_event`).
+    as_session: Any = live
     live._platform_event = lambda kind, **fields: sessions.LiveSession._platform_event(
-        live, kind, **fields
+        as_session, kind, **fields
     )
     return live
 

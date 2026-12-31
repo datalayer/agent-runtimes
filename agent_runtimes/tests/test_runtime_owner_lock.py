@@ -155,6 +155,7 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/stop"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/window"),
     ("PUT", "/api/v1/agents/a2a"),
+    ("PUT", "/api/v1/agents/agent-proof"),
     ("PUT", "/api/v1/agents/contexts"),
     ("PUT", "/api/v1/agents/pod-secret"),
     ("PUT", "/api/v1/agents/runtime-proof"),
