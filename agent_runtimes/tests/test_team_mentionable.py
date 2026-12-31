@@ -260,3 +260,52 @@ def test_the_route_answers_who_may_post_and_refuses_a_reader(
         "agent_teams.mentions.contract.MENTIONABLE_ROWS", 2, raising=True
     )
     assert len(_mentionable(remote, "team-bob", "bob").json()["agents"]) == 2
+
+
+def test_the_own_agent_and_the_invited_are_said_apart_from_one_read(
+    tools: Tools,
+) -> None:
+    """The session's own agent, and a native agent invited that has not joined:
+    neither is offered to be named, and both are said, from the same read."""
+    why = "Its sponsor has not approved its key yet."
+    tools.members.append(
+        _member(
+            "01JCLAUDE00000000000000000",
+            "Claude",
+            "ada",
+            reach="attached",
+            present=False,
+            invited=True,
+            why=why,
+        )
+    )
+    caller = Caller(kind="person", uid="bob", handle="bob")
+    members = asyncio.run(team_sends.members_of(Live(), caller))
+    assert "@claude" not in [
+        row["mention"] for row in team_sends._rows(Live(), members)
+    ]
+    assert team_sends.named_apart(Live(), members) == {
+        "own": ["@notes"],
+        "invited": [{"mention": "@claude", "name": "Claude", "why": why}],
+    }
+    assert len(tools.asked) == 1
+
+
+def test_the_route_says_them_beside_who_may_be_named(
+    tools: Tools,
+    owned: Runtime,  # noqa: F811 - the fixture
+    platform: Platform,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    tools.members.append(
+        _member(
+            "01JCLAUDE00000000000000000", "Claude", "ada", invited=True, why="Away."
+        )
+    )
+    _open(remote, "team-bob", "bob")
+    answer = _mentionable(remote, "team-bob", "bob").json()
+    assert "@claude" not in [row["mention"] for row in answer["agents"]]
+    assert answer["invited"] == [
+        {"mention": "@claude", "name": "Claude", "why": "Away."}
+    ]
+    assert isinstance(answer["own"], list)

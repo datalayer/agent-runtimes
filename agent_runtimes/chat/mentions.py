@@ -21,9 +21,21 @@ session, never per keystroke, and filtered here as the person types.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Iterable, List, Mapping, Optional, Sequence, cast
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    cast,
+)
 
 from agent_teams.mentions.contract import MENTIONABLE_ROWS, Mentionable
+from agent_teams.mentions.names import mention_key
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
 
@@ -63,6 +75,26 @@ def mentionable_url(sessions_url: str, session_uid: str) -> str:
     return f"{sessions_url.rstrip('/')}/{session_uid}/mentionable"
 
 
+class Mentionables(List[Mentionable]):
+    """The agents a poster may mention in a session, with the names the same
+    read says no message is sent to.
+
+    Attributes
+    ----------
+    own : set of str
+        What the session's own agent is typed as (`mention_key`): it names
+        no other agent.
+    invited : dict
+        The native agents invited that have not joined, by what each is
+        typed as: why no message reaches it, in the server's sentence.
+    """
+
+    def __init__(self, agents: Iterable[Mentionable] = ()) -> None:
+        super().__init__(agents)
+        self.own: Set[str] = set()
+        self.invited: Dict[str, str] = {}
+
+
 def read_mentionable(
     url: str,
     headers: Mapping[str, str],
@@ -85,8 +117,10 @@ def read_mentionable(
 
     Returns
     -------
-    list of Mentionable
-        At most `MENTIONABLE_ROWS`; none for a reader who may only read it.
+    Mentionables
+        At most `MENTIONABLE_ROWS`, with the session's own agent's names and
+        the invited ones (`Mentionables`); none for a reader who may only
+        read it.
 
     Raises
     ------
@@ -117,19 +151,31 @@ def read_mentionable(
         sentence = " ".join(detail.split()) if isinstance(detail, str) else ""
         if not sentence or sentence == SHARED_TO_READ:
             # Shared to read: nobody is mentioned from here.
-            return []
+            return Mentionables()
         # Any other refusal says why: the members were not read.
         raise MentionsRefused(sentence)
     if response.status_code >= 300:
         raise MentionsRefused(
             f"Who may be mentioned was not read: the runtime answered {response.status_code}."
         )
-    agents = response.json().get("agents")
+    said = response.json()
+    agents = said.get("agents")
     if not isinstance(agents, list):
         raise MentionsRefused("Who may be mentioned was not read: no agents said.")
-    return [cast(Mentionable, row) for row in agents if isinstance(row, dict)][
-        :MENTIONABLE_ROWS
-    ]
+    read = Mentionables(
+        [cast(Mentionable, row) for row in agents if isinstance(row, dict)][
+            :MENTIONABLE_ROWS
+        ]
+    )
+    read.own = {
+        mention_key(name) for name in said.get("own") or [] if isinstance(name, str)
+    }
+    read.invited = {
+        mention_key(str(row.get("mention") or "")): str(row.get("why") or "")
+        for row in said.get("invited") or []
+        if isinstance(row, dict) and row.get("mention")
+    }
+    return read
 
 
 def mention_of(agent: Mapping[str, Any]) -> str:

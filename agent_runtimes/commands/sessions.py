@@ -1487,12 +1487,37 @@ NAMES_NO_OTHER = (
 def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
     """The names a text says with an ``@`` that are on no list of who may be
     mentioned: an attached agent that is away is one, and its poster is told
-    at once, on the session's socket, that it was not run.
+    at once, on the session's socket, that it was not run. The session's
+    own agent is none: named, it answers the message as it does any
+    (``agents.own``, `chat.mentions.Mentionables`).
     """
     from agent_teams.mentions.names import mention_key, named_in
 
     listed = {mention_key(str(agent.get("mention") or "")) for agent in agents}
+    listed |= set(getattr(agents, "own", ()))
     return [name for name in named_in(text) if name not in listed]
+
+
+#: Said of a ``--say`` that names a native agent invited that has not
+#: joined: nothing is posted, and why no message reaches it is the server's.
+INVITED_NOT_SENT = "@{name} was invited and has not joined: {why} Nothing was posted."
+INVITED_NO_REASON = "no message reaches it yet."
+
+
+def invited_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
+    """Why a text is not posted: one sentence per name it says with an ``@``
+    that is a native agent invited and not joined (``agents.invited``,
+    `chat.mentions.Mentionables`), with the server's reason. Empty when it
+    names none: read from what was already read, nothing asked.
+    """
+    from agent_teams.mentions.names import named_in
+
+    invited: Mapping[str, str] = getattr(agents, "invited", None) or {}
+    return [
+        INVITED_NOT_SENT.format(name=name, why=invited[name] or INVITED_NO_REASON)
+        for name in named_in(text)
+        if name in invited
+    ]
 
 
 def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> int:
@@ -3097,6 +3122,11 @@ def join(
         read = _mentionable_read(mentionable)
         listed = read is not None
         agents = read or []
+        # A native agent invited that has not joined: refused here, with the
+        # server's reason, before anything is posted.
+        not_joined = [line for text in say for line in invited_names(text, agents)]
+        if not_joined:
+            _exit(SessionsRefused("\n".join(not_joined)))
         named = [mentions_of(text, agents, own=own) for text in say]
         unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
@@ -3231,7 +3261,8 @@ def _mentionable_read(future: Any) -> Optional[List["Mentionable"]]:
     if future is None:
         return None
     try:
-        return list(future.result())
+        read: List["Mentionable"] = future.result()
+        return read
     except MentionsRefused as refused:
         errors.print(str(refused), markup=False, highlight=False)
         return None
