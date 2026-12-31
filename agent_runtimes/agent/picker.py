@@ -132,11 +132,6 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
             )
         if row.state == "open" and here:
             return f"Session {row.session_address} is open in a prompt on this machine: pause it there first (/pause)."
-        if not here and row.state != "open":
-            return (
-                f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
-                f"delete it on its page at {WEB_SESSIONS}, or resume it first."
-            )
         return ""
     if action == "start_over":
         if row.deployment_uid:

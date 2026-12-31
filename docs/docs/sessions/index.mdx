@@ -74,7 +74,7 @@ refused and never read as team mode.
 | **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way, in its source's mode or the one the body's `mode` (`--mode`) says. On Datalayer the fork is the platform's like any session, opened with its source's agent and opener: listed, renamed, ended, and its conversation kept on a pause or a delete. |
 | **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
 | **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
-| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions rm`, `/sessions rm` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions rm`, `/sessions rm` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, `agent sessions rm` asks the platform (`DELETE /api/ai-agents/v1/agents/sessions/{address}`, one request), which deletes the session whether or not a runtime holds it, with its conversation, its events, its sharing and its invites; no runtime is started. A person's `DELETE` on the runtime itself, and `/sessions rm`, end it through the platform, which keeps the conversation as an ended one, readable; the platform's own call is what deletes on the runtime. |
 | **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
 | **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
 
@@ -241,7 +241,7 @@ token) and keeps them; when it resumes the runtime, it creates the agents
 with their recorded ULIDs (`POST /api/v1/runtime-agents {name, agent_spec_id,
 agent_uid}`: an agent the runtime made already, holding no session, is
 answered under that ULID) and puts the conversations back
-(`PUT …/conversations`). A person's delete on Datalayer goes through
+(`PUT …/conversations`). A person's `DELETE` on the runtime goes through
 Runtimes to the Operator, which ends the session, asks this runtime for the
 export (`DELETE …/sessions/{session_uid}`, the runtime's own token) and keeps
 it as an ended conversation; the person is answered what the Operator

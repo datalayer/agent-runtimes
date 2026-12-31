@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.40
+
+- **`agent sessions rm <address>` deletes a session no runtime holds.** One paused with its runtime, or that its agent's runtime does not hold since it was started again, was refused: the runtime had to be resumed, and paid for, to delete it. A session on Datalayer is now deleted by the platform in one request (`DELETE /api/ai-agents/v1/agents/sessions/{address}`), whether or not a runtime holds it, and nothing of it is left as an ended session. Ctrl-D in the `agent --resume` picker does the same. Only its own person deletes it.
+- **`agent sessions rm --export <file>` writes the file first.** From the runtime that holds the session, else from the conversation Datalayer keeps; when neither has one, or the file cannot be written, nothing is deleted.
+- **`agent sessions show` reads a session its agent's runtime does not hold**, as Datalayer lists it, and says so, where it answered "No session … is kept here."
+
 ## 1.14.39
 
 - **A session with no name is called "Unnamed session" everywhere.** The CLI's tables, picker, start screen and session lines said "(unnamed)", and the sessions pane of the chat said "A conversation"; the info panel and `/info` already said "Unnamed session". One constant on each side: `agent_runtimes.agent.paused.NO_NAME` and `UNNAMED_SESSION` of `portable/sessionInfo`.

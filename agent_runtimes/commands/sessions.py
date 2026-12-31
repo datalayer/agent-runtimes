@@ -2070,18 +2070,127 @@ def export_to_file(row: Any, token: str, folder: Optional[Path] = None) -> str:
     return f"Exported {row.session_address}: {len(exported.get('messages') or [])} messages → {out}."
 
 
-def delete_session(address: str, token: str, export_to: Optional[Path] = None) -> str:
-    """A session deleted for good where it is kept; its conversation written
-    to ``export_to`` first when a file is named.
+def delete_session(
+    address: str,
+    token: str,
+    export_to: Optional[Path] = None,
+    server: Optional[str] = None,
+) -> str:
+    """A session deleted for good where it is kept: at the runtime named with
+    ``--server``, in this machine's files, else on Datalayer, whether or not a
+    runtime holds it there (`cloud_sessions.delete_session`, one request).
+    With a file named, its conversation is written there first: one that
+    cannot be read, or written, deletes nothing.
+
+    Raises
+    ------
+    SessionsRefused
+        For an address that is none, no such session of yours, a conversation
+        to export that is kept nowhere, or a refusal in its sentence.
     """
-    exported = _run(
-        place_of_address(address, token=token).delete(address.rpartition(":")[2])
+    from agent_runtimes.agent import cloud_sessions
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    try:
+        parsed = parse_address(address)
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    at_a_place = _on_a_runtime(server) or parsed.agent_uid in set(
+        local_agent_uids().values()
     )
+    if at_a_place or not token:
+        # Signed out, an address of no agent of this machine is refused here.
+        place = place_of_address(address, server=server, token=token)
+        exported = _run(place.export(parsed.session_uid)) if export_to else {}
+    else:
+        place = None
+        exported = _cloud_conversation(str(parsed), token) if export_to else {}
     said = f"Deleted {address}: nothing of it is kept."
     if export_to is not None:
-        export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
+        try:
+            export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
+        except OSError as unwritten:
+            raise SessionsRefused(
+                f"Session {address} was not deleted: its conversation could not be written to {export_to} ({unwritten})."
+            ) from None
         said += f" Its conversation ({len(exported.get('messages') or [])} messages) is in {export_to}."
+    if place is not None:
+        _run(place.delete(parsed.session_uid))
+    else:
+        _cloud(cloud_sessions.delete_session(token, str(parsed)))
     return said
+
+
+def _cloud_conversation(address: str, token: str) -> Dict[str, Any]:
+    """The conversation of a session of yours on Datalayer: from the runtime
+    that holds it, else as the platform keeps it.
+
+    Raises
+    ------
+    SessionsRefused
+        When neither has one.
+    """
+    from agent_runtimes.agent.cloud_sessions import kept_conversation
+
+    try:
+        place = place_of_address(address, token=token, cloud=True)
+        return dict(_run(place.export(address.rpartition(":")[2])))
+    except SessionNotLive:
+        why = ""
+    except SessionsRefused as refused:
+        why = f" ({refused})"
+    kept = _cloud(kept_conversation(token, address))
+    # The agent's owner reads another person's conversation, and deletes none.
+    if kept is None or kept.get("joinable"):
+        raise SessionsRefused(
+            f"Session {address} was not deleted: no conversation of yours is kept there to export{why}. "
+            "Without `--export`, `agent sessions rm` deletes the session."
+        )
+    return {key: value for key, value in kept.items() if key != "success"}
+
+
+async def _held_at(
+    place: Any, session_uid: str, server: Optional[str]
+) -> Optional[Dict[str, Any]]:
+    """A session as ``place`` answers it, or ``None`` when that is the runtime
+    Datalayer says runs it (none was named) and it does not hold it (404).
+    """
+    from agent_runtimes.sessions.refused import SessionsRefused as Refused
+
+    try:
+        return dict(await place.get(session_uid))
+    except Refused as refused:
+        if (
+            refused.status == 404
+            and place.where == "cloud"
+            and not _on_a_runtime(server)
+        ):
+            return None
+        raise
+
+
+def _listed_not_held(address: str, token: str) -> Dict[str, Any]:
+    """A session Datalayer lists and its agent's runtime does not hold (it was
+    started again since), as the Operator keeps it: one read.
+
+    Raises
+    ------
+    SessionsRefused
+        When the Operator has none of yours by that address.
+    """
+    _, found = _runtime_of_cloud_session(token, address.rpartition(":")[2])
+    if str(found.get("address") or "").upper() != address.upper():
+        raise SessionNotLive(f"No session {address} is kept here.")
+    return {
+        **found,
+        "opened_at": found.get("started_at"),
+        "why": "its agent's runtime was started again since and does not hold it",
+        # With no turn there is nothing to give back.
+        **(
+            {"resume": f"agent sessions resume {address}"} if found.get("turns") else {}
+        ),
+    }
 
 
 #: The answers `delete_across` takes for each session.
@@ -2508,7 +2617,8 @@ def show(
             session = (
                 session_of_kept(kept)
                 if kept is not None
-                else _run(place.get(address.rpartition(":")[2]))
+                else _run(_held_at(place, address.rpartition(":")[2], server))
+                or _listed_not_held(address, token)
             )
     except SessionsRefused as refused:
         _exit(refused)
@@ -2918,8 +3028,9 @@ def rm(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Remove a session for good, where it is kept.
+    """Remove a session for good, where it is kept: on this machine, or on Datalayer.
 
+    A session on Datalayer is removed whether or not a runtime holds it; none is started.
     Nothing of it stays: `--export <file>` keeps its conversation in a file first.
     """
     _quiet()
@@ -2939,19 +3050,9 @@ def rm(
         ):
             console.print("Not deleted.")
             return
-        if server:
-            exported = _run(
-                place_of_address(address, server=server, token=_token()).delete(
-                    address.rpartition(":")[2]
-                )
-            )
-            said = f"Deleted {address}: nothing of it is kept."
-            if export_to is not None:
-                export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
-                said += f" Its conversation is in {export_to}."
-            console.print(said, markup=False)
-            return
-        console.print(delete_session(address, _token(), export_to), markup=False)
+        console.print(
+            delete_session(address, _token(), export_to, server), markup=False
+        )
     except SessionsRefused as refused:
         _exit(refused)
 

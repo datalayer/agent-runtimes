@@ -77,8 +77,9 @@ Piped or redirected, it is a markdown table with nothing cut.
   session of the same agent, with nothing of this conversation.
 - An action that does not apply to the highlighted session says why, in a
   sentence, under the list: a paused session on Datalayer with no runtime
-  running it is forked, exported or deleted on its page at
-  `https://datalayer.ai/agent-server/sessions`, or resumed first.
+  running it is forked or exported on its page at
+  `https://datalayer.ai/agent-server/sessions`, or resumed first. It is
+  deleted as any other: no runtime is started for it.
 - Without a terminal the two groups are printed, each a markdown table;
   `agent sessions --json` prints them as JSON (`{signed_in, local: [...],
   cloud: [...]}`, `cloud` null when signed out), each row with its `address`.
@@ -183,7 +184,7 @@ command exits 1.
 | `agent sessions rename <address> <name>` | Its name, at most 200 characters; `''` takes it back. |
 | `agent sessions pause <address> [--json]` | Pause this one session on the runtime that runs it: what runs in it is cancelled and its conversation is given to the agent's memory first, when its agentspec has one. **The agent runs on, with its other sessions**: to pause the agent itself, with every session on it, `agent runtimes pause <uid>`. A session its runtime does not hold live (after the runtime's resume) is held again first. `--criu` is refused: a CRIU checkpoint is of a whole runtime (`agent runtimes pause <uid> --criu`). A session in this machine's files has nothing running it: `--server <url>` names the local runtime that does. |
 | `agent sessions resume <address> [--json]` | Resume a paused session on the runtime that holds it, its conversation given back (`--json`: the session as its runtime answers it, with `replayed`, the turns given back; for a pause, with `remembered`, what its memory was given); a session paused already, or open already, is refused in a sentence (exit 1), nothing done to it; then `agent --connect <address>` or `agent runtimes say <uid> --session <address>` goes on with it. A session paused with its runtime comes back with the runtime: `agent runtimes resume <uid> --wait`. |
-| `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
+| `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. A session on Datalayer is removed whether or not a runtime holds it, and none is started. `--export <file>` writes its conversation first; when none can be read or written, nothing is removed. Without an address, every session is gone through, each asked of in turn. |
 | `agent sessions end <address> [--yes]` | End one session on Datalayer, open or paused, for good: by its person or the agent's owner (`POST …/sessions/{address}/end` at ai-agents). The Operator ends it, its conversation is kept read only (`agent sessions show`, `export`), nobody posts in it again, and every invite still standing into it is revoked, so an attached agent leaves it. Somebody it is shared with is refused in a sentence. `rm` deletes a session instead. |
 | `agent sessions fork <address> [--at <n>] [--name <n>] [--mode team\|session]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`), in its source's mode, or in the one `--mode` says: the way to go on in the other mode. |
 | `agent sessions export <address> [--to <file>]` | Its conversation as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`; `<agent>-<session>.session.json` beside you unsaid. A paused or ended one on Datalayer as it is kept, with `kind`, `title`, `turns`, `at`, `why`, `owner_uid` and `readonly`; each request says who wrote it (`metadata.author`). |
