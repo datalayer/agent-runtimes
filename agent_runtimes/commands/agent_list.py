@@ -453,8 +453,19 @@ def remove_agents_command(
         try:
             client.delete_agent(uid)
         except AgentRefusedError as refused:
+            # A delete Runtimes did not confirm may have been done all the
+            # same (the Operator went on after Runtimes stopped waiting):
+            # read once, and say what is true now.
+            if _gone(client, uid):
+                console.print(
+                    f"Deleted {agent.get('name') or uid} ({uid}); Runtimes did "
+                    f"not confirm it ({_reason_of(refused)}).",
+                    markup=False,
+                    highlight=False,
+                )
+                continue
             failed += 1
-            _say(f"{uid} could not be deleted: {refused.reason}")
+            _say(f"{uid} could not be deleted: {_reason_of(refused)}")
             continue
         console.print(
             f"Deleted {agent.get('name') or uid} ({uid}).",
@@ -463,6 +474,22 @@ def remove_agents_command(
         )
     if failed:
         raise typer.Exit(1)
+
+
+def _reason_of(refused: Any) -> str:
+    """Why a call was refused, in the service's words; said plainly when it gave none."""
+    reason = " ".join(str(getattr(refused, "reason", "") or "").split())
+    if not reason or reason.endswith(":"):
+        return f"{reason} no reason was given".strip()
+    return reason
+
+
+def _gone(client: Any, uid: str) -> bool:
+    """Whether an agent is no longer among the caller's: one read. False when it could not be read."""
+    try:
+        return all(str(agent.get("uid") or "") != uid for agent in client.list_agents())
+    except AgentRefusedError:
+        return False
 
 
 def _where_and_who(

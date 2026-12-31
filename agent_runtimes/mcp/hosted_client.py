@@ -45,6 +45,7 @@ __all__ = [
     "DEFAULT_TOKEN_ENV",
     "HostedMCPClient",
     "MCPConnectError",
+    "MCPHeldError",
     "MCPToolError",
     "coerce_arguments",
     "coerce_value",
@@ -80,6 +81,19 @@ class MCPToolError(RuntimeError):
         self.tool = tool
         self.text = text
         self.result = result
+
+
+class MCPHeldError(RuntimeError):
+    """A call the server holds for an approval: answered with a task, not run."""
+
+    def __init__(self, tool: str, task_id: str = "") -> None:
+        super().__init__(
+            f"{tool} was not run: it waits for an approval, and nothing was "
+            "changed yet. `agent approvals ls` lists what waits; once it is "
+            "approved, make the same call again."
+        )
+        self.tool = tool
+        self.task_id = task_id
 
 
 class MCPConnectError(RuntimeError):
@@ -424,20 +438,40 @@ class HostedMCPClient:
         return coerce_arguments(arguments, schema, from_text=from_text)
 
     async def call_raw(self, tool: str, /, **arguments: Any) -> Any:
-        """The `CallToolResult` as the server sent it, error or not."""
+        """The `CallToolResult` as the server sent it, error or not.
+
+        Raises
+        ------
+        MCPHeldError
+            The server answered the call with a task (``resultType``
+            ``task``): the Datalayer MCP server holds it for an approval.
+        """
         from mcp.types import (  # noqa: PLC0415
             CallToolRequest,
             CallToolRequestParams,
             CallToolResult,
         )
+        from pydantic import BaseModel, ConfigDict  # noqa: PLC0415
 
-        return await self.session.send_request(
+        class Answered(BaseModel):
+            """A ``tools/call`` answer, a result or a task, read as it came."""
+
+            model_config = ConfigDict(extra="allow")
+
+        answered = await self.session.send_request(
             CallToolRequest(
                 method="tools/call",
                 params=CallToolRequestParams(name=tool, arguments=arguments),
             ),
-            CallToolResult,
+            Answered,
         )
+        said = answered.model_dump(by_alias=True)
+        if said.get("resultType") == "task":
+            task = said.get("task")
+            raise MCPHeldError(
+                tool, str(task.get("taskId") or "") if isinstance(task, dict) else ""
+            )
+        return CallToolResult.model_validate(said)
 
     async def call(
         self, tool: str, /, *, coerce: bool = False, **arguments: Any

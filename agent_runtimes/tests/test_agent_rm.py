@@ -90,3 +90,38 @@ def test_needs_uids_or_a_phase_not_both(monkeypatch) -> None:
         ].exit_code
         == 1
     )
+
+
+def test_a_delete_runtimes_did_not_confirm_is_read_once(monkeypatch) -> None:
+    """Runtimes answered 502 with no reason while the Operator went on and
+    deleted the agent: read once, the agent is gone, and that is said."""
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    class Unconfirmed(FakeClient):
+        gone = True
+
+        def list_agents(self, phase: Optional[str] = None) -> list[dict[str, Any]]:
+            rows = super().list_agents(phase)
+            if self.deleted and self.gone:
+                rows = [a for a in rows if a["uid"] not in self.deleted]
+            return rows
+
+        def delete_agent(self, uid: str) -> None:
+            self.deleted.append(uid)
+            raise AgentRefusedError(502, "The Operator could not be asked: ")
+
+    client = Unconfirmed()
+    monkeypatch.setattr(agent_list, "_make_client", lambda **_: client)
+    result = CliRunner().invoke(app, ["rm", "01AAAAAAAAAAAAAAAAAAAAAAAA", "--yes"])
+    said = " ".join(result.output.split())
+    assert result.exit_code == 0, result.output
+    assert "Deleted Draft one (01AAAAAAAAAAAAAAAAAAAAAAAA); Runtimes did not" in said
+    assert "The Operator could not be asked: no reason was given" in said
+    # Still there: it was not deleted, and the missing reason is said as such.
+    client = Unconfirmed()
+    client.gone = False
+    monkeypatch.setattr(agent_list, "_make_client", lambda **_: client)
+    result = CliRunner().invoke(app, ["rm", "01AAAAAAAAAAAAAAAAAAAAAAAA", "--yes"])
+    said = " ".join(result.output.split())
+    assert result.exit_code == 1
+    assert "could not be deleted: The Operator could not be asked: no reason" in said
