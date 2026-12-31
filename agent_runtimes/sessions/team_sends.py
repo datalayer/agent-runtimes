@@ -648,8 +648,48 @@ def _rows(live: Any, members: Iterable[Mapping[str, Any]]) -> List[Mentionable]:
     return [
         _row(member)
         for member in members
-        if not _is_own(live, member) and member.get("may_message")
+        if not _is_own(live, member)
+        and member.get("may_message")
+        and not member.get("invited")
     ]
+
+
+def named_apart(live: Any, members: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
+    """
+    Say the members no message is sent to, from the members already read.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    members : iterable of Mapping
+        The rows ``team_members`` answered (`members_of`).
+
+    Returns
+    -------
+    dict
+        ``own``: what the session's own agent is typed as (its mentions),
+        which names no other agent. ``invited``: the native agents invited
+        that have not joined, each ``{mention, name, why}``, ``why`` the
+        server's own sentence of why no message reaches it.
+    """
+    own: List[str] = []
+    invited: List[Dict[str, str]] = []
+    for member in members:
+        mention = "@" + str(member.get("mention") or "").lstrip("@")
+        if mention == "@":
+            continue
+        if _is_own(live, member):
+            own.append(mention)
+        elif member.get("invited"):
+            invited.append(
+                {
+                    "mention": mention,
+                    "name": str(member.get("name") or ""),
+                    "why": " ".join(str(member.get("why") or "").split()),
+                }
+            )
+    return {"own": own, "invited": invited}
 
 
 async def mentionable(live: Any, caller: Any) -> List[Mentionable]:

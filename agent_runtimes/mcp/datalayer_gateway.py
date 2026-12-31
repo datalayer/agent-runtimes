@@ -84,7 +84,9 @@ def gateway_query(server_id: str) -> str | None:
     str | None
         ``""`` for the gateway itself, the query of the address a catalogue
         server gives the gateway (``only=odoo-accounting``), or None for a
-        server that is not the gateway.
+        server that is not the gateway. The team tools (`TEAMS_SERVER_ID`)
+        are a reference entry of the catalogue with no address: None, so no
+        token of a person's or a run's reaches them.
     """
     if server_id in GATEWAY_SERVER_IDS:
         return ""

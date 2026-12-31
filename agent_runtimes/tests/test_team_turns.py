@@ -640,16 +640,16 @@ def test_an_agent_with_no_deployment_takes_no_turn_on_a_machine_or_as_a_preview(
     assert run_as_agent.models["notes-assistant"].prompts == [] and team.calls == []
 
 
-def test_a_runtime_launched_for_no_deployment_says_it_has_no_proof_to_sign_in_with(
+def test_a_runtime_that_holds_no_proof_says_it_has_none_to_sign_in_with(
     run_as_agent: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
     ring: Ring,
 ) -> None:
-    # The turn is the agent's to take, and it has no key to answer with: no
-    # proof is minted for a runtime launched for no deployment.
+    # The turn is the agent's to take, and it has no key to answer with: the
+    # runtime was given no proof of its launch, a deployment's or its Agent's.
     told = _tell(remote, ring, "m-1", "hello")
     assert told.status_code == 503, told.text
-    assert "launched for no deployment" in told.json()["detail"]
+    assert "holds no proof of its launch" in told.json()["detail"]
     assert "no key to answer in a team with" in told.json()["detail"]
     assert run_as_agent.models["notes-assistant"].prompts == []
 

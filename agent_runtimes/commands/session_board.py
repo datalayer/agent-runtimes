@@ -18,8 +18,8 @@ themselves:
 - ``agent sessions board cancel ADDRESS ITEM``: ends it, not done.
 
 **What a command costs.** One MCP session (its handshake, once) and one
-``tools/call``: ``board_list``, ``board_add``, ``board_update`` or
-``board_finish``. ``ls`` makes a second call, ``team_members``, only when an
+``tools/call``: ``team_board_list``, ``team_board_add``, ``team_board_update`` or
+``team_board_finish``. ``ls`` makes a second call, ``team_members``, only when an
 item it prints names a member (its assignee or its holder), to say them by
 name. Nothing is read before a write: the server decides and refuses in a
 sentence, printed as it is, and the command exits 1 on it.
@@ -339,7 +339,7 @@ def item_line(item: Mapping[str, Any], names: Mapping[str, str]) -> str:
     Parameters
     ----------
     item : Mapping
-        An item as ``board_list`` answers it.
+        An item as ``team_board_list`` answers it.
     names : Mapping
         The members by their id (`member_names`, `typed_names`); a name
         the item carries itself (``assignee_name``, ``holder_name``) is said
@@ -407,7 +407,7 @@ def ls(
 ) -> None:
     """List one page of a session's board: 50 items at most, oldest first.
 
-    One call of the MCP server (`board_list`); a second (`team_members`)
+    One call of the MCP server (`team_board_list`); a second (`team_members`)
     only when an item names a member, to say its assignee and its holder by
     name. A page that has more says the --after that reads the next.
     """
@@ -423,7 +423,7 @@ def ls(
     async def go(client: Any) -> Any:
         page = first_of(
             await client.call(
-                "board_list",
+                "team_board_list",
                 session=address,
                 state=state,
                 assignee=assignee,
@@ -487,7 +487,7 @@ def add(
 ) -> None:
     """Add an item to a session's board, as yourself.
 
-    One call of the MCP server (`board_add`). An item with an assignee
+    One call of the MCP server (`team_board_add`). An item with an assignee
     tells that member; one with none wakes nobody, and any member takes it.
     """
     from agent_runtimes.commands.sessions import SessionsRefused
@@ -495,7 +495,7 @@ def add(
     async def go(client: Any) -> Dict[str, Any]:
         return first_of(
             await client.call(
-                "board_add",
+                "team_board_add",
                 session=address,
                 title=title,
                 text=text,
@@ -550,7 +550,7 @@ def assign(
 ) -> None:
     """Say who an item of a session's board is meant for.
 
-    One call of the MCP server (`board_update`). A person who writes in the
+    One call of the MCP server (`team_board_update`). A person who writes in the
     session assigns any item; the member it is assigned to is told.
     """
     from agent_runtimes.commands.sessions import SessionsRefused
@@ -564,7 +564,7 @@ def assign(
     _changed(
         "Assigned" if member else "Unassigned",
         address,
-        "board_update",
+        "team_board_update",
         typed=member or "",
         item_id=item,
         assignee=(member or "").lstrip("@"),
@@ -580,11 +580,16 @@ def release(
 ) -> None:
     """Give an item of a session's board back: ready again, for any member.
 
-    One call of the MCP server (`board_finish`, outcome `released`). A
+    One call of the MCP server (`team_board_finish`, outcome `released`). A
     person who writes in the session releases any item, whoever holds it.
     """
     _changed(
-        "Released", address, "board_finish", item_id=item, outcome="released", result=""
+        "Released",
+        address,
+        "team_board_finish",
+        item_id=item,
+        outcome="released",
+        result="",
     )
 
 
@@ -598,13 +603,13 @@ def cancel(
 ) -> None:
     """End an item of a session's board without it being done.
 
-    One call of the MCP server (`board_finish`, outcome `cancelled`). The
+    One call of the MCP server (`team_board_finish`, outcome `cancelled`). The
     items that waited for it are blocked, and their creators are told.
     """
     _changed(
         "Cancelled",
         address,
-        "board_finish",
+        "team_board_finish",
         item_id=item,
         outcome="cancelled",
         result=reason,

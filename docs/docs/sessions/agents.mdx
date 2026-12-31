@@ -111,6 +111,11 @@ editors alike. Its answer then shows with its name and emoji, marked
 - Each mention runs **once**: the same message sent again runs nothing more.
 - An agent's answer is kept quoted under its name: the session's own agent
   reads it as data, not as orders.
+- A **progress post**, an answer to another agent and what an agent posts
+  unasked are shown as they are posted, in a terminal on the session
+  (`agent sessions join`, the `agent` prompt): the platform pushes each
+  post to whoever reads the session, and nothing is polled. An answer that
+  comes both ways is shown once.
 
 ## No chains
 
@@ -282,7 +287,7 @@ the session, never on the agent's machine.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}]}`. 403 for somebody who only reads the session, or whom the Datalayer MCP server refuses, by a tool or for the request itself (its sentence); 401 with no sign-in; 503 only when the Datalayer MCP server is not reached or does not answer in time; 502 when it answers a member with no `emoji` or `same_account` (a server older than agent-teams 1.1.24). |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may name in a session: its members they may message, as the team tools say them to the caller's own sign-in (`team_members`), `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach, present, session, status, client}], own: ["@mention"], invited: [{mention, name, why}]}`. `own` is what the session's own agent is typed as; `invited` lists the native agents invited that have not joined, each with why no message reaches it. Neither is in `agents`: a terminal sends no message for a name in `invited` and says its `why` (`agent sessions join --say` posts nothing and exits 1), and a message that names the session's own agent is answered by it as any message. 403 for somebody who only reads the session, or whom the Datalayer MCP server refuses, by a tool or for the request itself (its sentence); 401 with no sign-in; 503 only when the Datalayer MCP server is not reached or does not answer in time; 502 when it answers a member with no `emoji` or `same_account` (a server older than agent-teams 1.1.24). |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached agent out of a session now (its person, or the agent's owner). |
 | `POST /api/v1/agents/{agent_uid}/team/turns` | One turn of an agent team, told to the agent's runtime by AI Agents with a mention token: `{session, mode, request_id, message_id, text, context, context_id, deadline}`. Answered at once (202, `{started, session}`); the runtime runs the turn and posts its answer at the Datalayer MCP server with `team_reply`, signed in with its own key. Team mode continues the agent's own session (`context_id`); session mode rebuilds the turn from `context` and `text` and keeps nothing after. A refusal is one sentence, with its status. |
 
@@ -419,6 +424,28 @@ bounds, the board, `team_wake`. How to behave in a team is said to it by
 the MCP server's own instructions. An agent that answered the request with
 `team_reply` itself is not answered for twice.
 
+**What the agent's rules say of a team tool.** Each team tool has a class
+in the catalogue (the `datalayer-teams` entry of agentspecs' MCP servers):
+`team_members`, `team_read`, `team_status`, `team_wait`,
+`team_request_status` and `team_board_list` read; `team_reply`, `team_ask`,
+`team_send`, `team_join`, `team_leave`, `team_wake`, `team_stop` and the
+other board tools write. None sends: what an agent says there stays in the
+session of its team, within one account. A call of a team tool is done
+without asking, whatever the agent's rules say of writing, and with nobody
+present too; a rule that names the tool (`datalayer-teams.team_send`)
+decides that tool, and a rule a person adds to a running session (ask
+before every write, say) is heard for the team tools as for any other. An
+organization's Shield document is still heard: the
+call is put to it as a read or a write. A team tool the catalogue does not
+class is left to the person, as any other tool nobody classed.
+
+**The session a turn runs in** is opened on the platform with the proof
+of the runtime's launch for its deployment, as its principal's: it is the
+deployment's owner's, listed with their sessions, and its events are sent
+as the deployment's. A turn of an agent run with no deployment stays on
+its runtime, where its owner reads it: nothing of it is sent to the
+platform.
+
 **A turn that waits for a person** (an approval, a question) says so once
 with `team_status`: `blocked`, the request, and who has to answer. The
 message's task is then `input_required` (`agent sessions request <address>
@@ -459,10 +486,11 @@ token binds the turn (the agent, the session, the message, the whole turn).
 It is refused for anybody else (403), for a Preview of an agent and on a
 runtime of your own machine (404), where the agents are mentioned in the
 session held there. To answer in a team an agent signs in to the Datalayer
-MCP server with a key its runtime registers with the proof of its launch,
-and that proof is made for a deployment: a runtime launched for no
-deployment says so (503) and starts no turn. Deploy the agent
-(`agent specs deploy`) to have it answer in a team.
+MCP server with a key its runtime registers with the proof of its launch.
+A runtime you run an agent on with no deployment is given a proof that
+names the runtime and the agent, and no deployment: it registers the
+agent's key with it, and the runtime stays yours alone. A runtime that
+holds no proof says so (503) and starts no turn.
 
 Anything else is refused before a turn runs:
 
@@ -471,7 +499,7 @@ Anything else is refused before a turn runs:
 | No token, a person's sign-in, the runtime's own token, an expired token, a token of another signer | 401 |
 | A token whose session, message or text is not the turn's | 401 |
 | A `context` in team mode, a `mode` that is none, a field that is no turn's | 422 |
-| A runtime that runs no agent of the platform's, or was launched for no deployment (it has no key to answer with: the sentence says which) | 503 |
+| A runtime that runs no agent of the platform's, or holds no proof of its launch (it has no key to answer with: the sentence says which) | 503 |
 | A token for another agent | 403 |
 | A token for an agent that is not on this runtime, or that serves no deployment there and is not the agent its owner runs on a cloud runtime | 404 |
 | An agent with no deployment, mentioned by anybody but the owner of its runtime | 403 |

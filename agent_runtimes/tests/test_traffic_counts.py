@@ -333,7 +333,9 @@ def test_the_minutes_go_to_the_ai_agents_of_the_proof_with_the_proof(
 
 
 def _live(kind: str, **caller: Any) -> Any:
-    return SimpleNamespace(
+    from agent_runtimes.agents import sessions
+
+    live = SimpleNamespace(
         opened_by=SimpleNamespace(kind=kind, deployment_uid="", **caller),
         _turn_via="",
         turn="idle",
@@ -344,6 +346,12 @@ def _live(kind: str, **caller: Any) -> Any:
         info=SimpleNamespace(usage={"requests": 1}),
         name="Opening hours",
     )
+    # Its events go as any session's do (`LiveSession._platform_event`).
+    as_session: Any = live
+    live._platform_event = lambda kind, **fields: sessions.LiveSession._platform_event(
+        as_session, kind, **fields
+    )
+    return live
 
 
 @pytest.fixture()

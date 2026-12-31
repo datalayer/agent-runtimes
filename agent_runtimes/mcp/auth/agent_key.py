@@ -34,8 +34,11 @@ token (the MCP extension ``io.modelcontextprotocol/oauth-client-credentials``):
    proof for that request (`AgentKeyAuth`): one local signature, and no call
    to anybody.
 
-A runtime launched for no deployment holds no proof and has no agent of the
-platform's to sign in as: `sign_in_of_this_runtime` answers ``None`` there.
+The runtime its owner runs an Agent on with no deployment holds a proof that
+names the runtime and the Agent (`principal.give_agent_proof`): it registers
+its key with ``deployment_uid`` empty, and signs in the same way. A runtime
+that holds no proof has no agent of the platform's to sign in as:
+`sign_in_of_this_runtime` answers ``None`` there.
 
 @module agent_runtimes.mcp.auth.agent_key
 """
@@ -65,6 +68,7 @@ __all__ = [
     "AgentSignIn",
     "forget_sign_in",
     "sign_in_of_this_runtime",
+    "unregister_key",
     "warm_up",
 ]
 
@@ -88,6 +92,9 @@ KEY_PATH = "/api/ai-agents/v1/machines/agents/{agent_uid}/key"
 
 #: How long the identity service and ai-agents are given to answer.
 TIMEOUT_SECONDS = 10.0
+
+#: How long ai-agents is given to forget a key as the runtime stops.
+UNREGISTER_SECONDS = 5.0
 
 _DPOP_HEADER = "DPoP"
 _DPOP_TYP = "dpop+jwt"
@@ -194,6 +201,7 @@ class AgentSignIn:
             raise MachineAuthError(
                 "An agent signs in with its uid, at the identity service, for the MCP server: one is missing."
             )
+        self.agent_uid = agent
         self.client_id = f"{CLIENT_PREFIX}{agent}"
         self.issuer = f"{issuer}{OAUTH_PATH}"
         self.token_endpoint = f"{self.issuer}/token"
@@ -205,6 +213,11 @@ class AgentSignIn:
         self._clock = clock
         self._token: Optional[OAuthToken] = None
         self._lock = asyncio.Lock()
+
+    @property
+    def registered(self) -> bool:
+        """Whether ai-agents keeps this process's key."""
+        return self._registered
 
     @property
     def jkt(self) -> str:
@@ -398,7 +411,9 @@ _SIGN_IN: dict[str, AgentSignIn] = {}
 
 
 def _register_with_ai_agents(agent_uid: str, deployment_uid: str) -> Register:
-    """How this runtime registers its key: with ai-agents, as it knew it when it was given its proof."""
+    """How this runtime registers its key: with ai-agents, as it knew it when it was given its
+    proof. ``deployment_uid`` is empty for an Agent its owner runs with no deployment.
+    """
 
     async def register(jwk: dict[str, str]) -> None:
         from agent_runtimes.agents.principal import (  # noqa: PLC0415
@@ -442,19 +457,21 @@ def sign_in_of_this_runtime() -> Optional[AgentSignIn]:
 
     Made once per process, with a new key: the runtime of an Agent
     (``DATALAYER_AGENT_UID``, else the Agent its proof names:
-    `managed_policies.agent_of_runtime`) launched for a deployment, which
-    holds the proof of its launch. Any other runtime (a person's own, a
-    machine's, one launched for an agent with no deployment: no proof is
-    minted for it, so it has nothing to register a key with) has no agent
-    to sign in as.
+    `managed_policies.agent_of_runtime`) that holds the proof of its launch,
+    for a deployment or for the Agent its owner runs on it with none. Any
+    other runtime (a person's own, a machine's: no proof is minted for it,
+    so it has nothing to register a key with) has no agent to sign in as.
     """
-    from agent_runtimes.agents.principal import launched_for  # noqa: PLC0415
+    from agent_runtimes.agents.principal import (  # noqa: PLC0415
+        holds_a_runtime_proof,
+        launched_for,
+    )
     from agent_runtimes.guardrails.managed_policies import (  # noqa: PLC0415
         agent_of_runtime,
     )
 
     agent_uid, deployment_uid = agent_of_runtime(), launched_for()
-    if not agent_uid or not deployment_uid:
+    if not agent_uid or not holds_a_runtime_proof():
         return None
     held = _SIGN_IN.get(agent_uid)
     if held is None:
@@ -505,6 +522,47 @@ def warm_up() -> None:
     task = loop.create_task(signed_in())
     _WARMING.add(task)
     task.add_done_callback(_WARMING.discard)
+
+
+async def unregister_key() -> bool:
+    """Ask ai-agents to forget this runtime's key, as the runtime stops.
+
+    One ``DELETE`` with the runtime's proof, the deployment it was launched
+    for in the query and none for an Agent run with no deployment. Only a
+    key this process registered is forgotten; nothing is raised, and nothing
+    is asked on a runtime that registered none.
+
+    Returns
+    -------
+    bool
+        True once ai-agents forgot it.
+    """
+    from agent_runtimes.agents.principal import (  # noqa: PLC0415
+        launched_ai_agents_url,
+        launched_for,
+        runtime_proof_header,
+    )
+
+    held = next(iter(_SIGN_IN.values()), None)
+    base = launched_ai_agents_url()
+    proof = runtime_proof_header(base) if base else {}
+    if held is None or not held.registered or not proof:
+        return False
+    deployment_uid = launched_for()
+    try:
+        async with httpx.AsyncClient(timeout=UNREGISTER_SECONDS) as client:
+            response = await client.delete(
+                base + KEY_PATH.format(agent_uid=quote(held.agent_uid, safe="")),
+                params={"deployment_uid": deployment_uid} if deployment_uid else None,
+                headers=proof,
+            )
+    except httpx.HTTPError as error:
+        logger.warning(
+            "This runtime's key was not forgotten by ai-agents (%s).",
+            type(error).__name__,
+        )
+        return False
+    return response.status_code == 200
 
 
 def forget_sign_in() -> None:

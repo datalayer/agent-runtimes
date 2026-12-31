@@ -5,7 +5,7 @@
 platform tells an agent one turn of an agent team.
 
 ``GET {api_prefix}/agents/{agent_uid}/sessions/{session_uid}/mentionable``
-answers ``{"agents": [Mentionable, …]}`` to anybody who may post in the
+answers ``{"agents": [Mentionable, …], "own": [...], "invited": [...]}`` to anybody who may post in the
 session: its person, the agent's owner who joined it, somebody it is shared
 with to write in. The agents are the session's members the caller may
 message, read with the caller's own sign-in from the team tools
@@ -54,14 +54,25 @@ async def session_mentionable(
     from agent_teams.mentions.contract import MENTIONABLE_ROWS
 
     from agent_runtimes.routes.agentspecs import _held_by
-    from agent_runtimes.sessions.team_sends import TeamNotRead, mentionable
+    from agent_runtimes.sessions.team_sends import (
+        TeamNotRead,
+        _rows,
+        members_of,
+        named_apart,
+    )
 
     live, _, caller = await _held_by(agent_uid, session_uid, request, shared=True)
     try:
-        agents = await mentionable(live, caller)
+        members = await members_of(live, caller)
     except TeamNotRead as unread:
         raise HTTPException(status_code=unread.status, detail=unread.reason) from None
-    return {"agents": agents[:MENTIONABLE_ROWS]}
+    # From the same read: what the session's own agent is typed as (``own``),
+    # and the native agents invited that have not joined, with why no message
+    # reaches each (``invited``). Neither is offered by an ``@`` menu.
+    return {
+        "agents": _rows(live, members)[:MENTIONABLE_ROWS],
+        **named_apart(live, members),
+    }
 
 
 @router.post(TURNS_PATH.removeprefix("/agents"), status_code=202)

@@ -767,6 +767,7 @@ class CliTux:
             TASK_KEY,
             SaidRefused,
             listen,
+            posts_of,
             said_line,
             said_record,
             uid_of_token,
@@ -820,7 +821,18 @@ class CliTux:
                 await run_in_terminal(lambda: show(why))
 
         try:
-            async for body in listen(base, token, session_uid, channel="cli"):
+            async for body in listen(
+                base,
+                token,
+                session_uid,
+                channel="cli",
+                posts=posts_of(
+                    base,
+                    token,
+                    str(getattr(self.session, "agent_uid", "") or ""),
+                    session_uid,
+                ),
+            ):
                 waited = set(self.roster.waiting)
                 self.roster.heard(body)
                 if TASK_KEY in body:

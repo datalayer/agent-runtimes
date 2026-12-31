@@ -65,7 +65,7 @@ const membersApp = (members: unknown[] = []): McpAppData => ({
 const boardApp = (): McpAppData => ({
   serverId: 'datalayer',
   resourceUri: 'ui://team/board.html',
-  toolName: 'board_add',
+  toolName: 'team_board_add',
   toolInput: { session: SESSION, title: 'Write the report' },
   result: result({ item_id: 'i1', seq: 1, state: 'ready' }),
 });
@@ -109,12 +109,16 @@ describe('what an event changes of a session', () => {
   it('names a team tool’s change, with or without its server before it', () => {
     expect(sessionChangesOfTool('team_status')).toEqual(['members']);
     expect(sessionChangesOfTool('datalayer__team_ask')).toEqual(['requests']);
-    expect(sessionChangesOfTool('datalayer-board_take')).toEqual(['board']);
-    expect(sessionChangesOfTool('datalayer.board_finish')).toEqual(['board']);
+    expect(sessionChangesOfTool('datalayer-team_board_take')).toEqual([
+      'board',
+    ]);
+    expect(sessionChangesOfTool('datalayer.team_board_finish')).toEqual([
+      'board',
+    ]);
   });
 
   it('says nothing for a read, and nothing for another tool', () => {
-    expect(sessionChangesOfTool('board_list')).toEqual([]);
+    expect(sessionChangesOfTool('team_board_list')).toEqual([]);
     expect(sessionChangesOfTool('team_members')).toEqual([]);
     expect(sessionChangesOfTool('team_read')).toEqual([]);
     expect(sessionChangesOfTool('team_request_status')).toEqual([]);
@@ -230,7 +234,9 @@ describe('the reads the host makes for the apps it draws', () => {
     pusher.drawn(drawnOf(chainApp(), relay).drawn);
     pusher.changed('board');
     await settle();
-    expect(asked).toEqual([{ name: 'board_list', args: { session: SESSION } }]);
+    expect(asked).toEqual([
+      { name: 'team_board_list', args: { session: SESSION } },
+    ]);
   });
 
   it('never calls again the tool an app was opened by when that tool acts', async () => {
@@ -251,9 +257,11 @@ describe('the reads the host makes for the apps it draws', () => {
     expect(sent).toHaveLength(1);
     for (const rule of Object.values(TEAM_APP_RULES)) {
       const read = rule.read(chainApp());
-      expect(['team_members', 'team_request_status', 'board_list']).toContain(
-        read?.name,
-      );
+      expect([
+        'team_members',
+        'team_request_status',
+        'team_board_list',
+      ]).toContain(read?.name);
     }
   });
 

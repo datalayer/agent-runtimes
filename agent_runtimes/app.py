@@ -615,6 +615,17 @@ async def _create_and_register_cli_agent(
             agent_id,
         )
 
+    # Its sessions, as any agent the runtime makes: under the ULID its
+    # agentspec keeps on this machine, or a new one on a cloud runtime. The
+    # agent's conversations are sessions (`agent`, `agent --prompt`), and an
+    # agent made without them is refused every one.
+    from .sessions import new_sessions
+
+    agent_kwargs["capabilities"] = [
+        *(agent_kwargs.get("capabilities") or []),
+        new_sessions(agent_id, str(getattr(agent_spec, "id", "") or agent_id)),
+    ]
+
     # Credentials are never shown to the model: last, so it
     # wraps every tool call innermost and reads every request last.
     # A content filter that leaves the model silent is answered with a
@@ -1664,6 +1675,15 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 logger.info("Paused %d session(s) as the runtime stops", len(paused))
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
+
+        # The key its agent signed in to the team tools with is forgotten by
+        # ai-agents as it goes: one bounded call, on a runtime that registered one.
+        try:
+            from .mcp.auth.agent_key import unregister_key
+
+            await unregister_key()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("The runtime's key was not forgotten: %s", exc)
 
         # A managed runtime's receipts sent to the gateway before it goes, a
         # bounded wait: what is still unsent stays in the log, sent by the

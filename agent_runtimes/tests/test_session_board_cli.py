@@ -102,12 +102,12 @@ def test_help_names_the_five_verbs() -> None:
 def test_ls_is_one_session_and_one_call_when_no_item_names_a_member(
     server: Server,
 ) -> None:
-    server.answers["board_list"] = {"items": [FREE], "cursor": 2, "more": False}
+    server.answers["team_board_list"] = {"items": [FREE], "cursor": 2, "more": False}
     result = runner.invoke(sessions.app, ["board", ADDRESS])
     assert result.exit_code == 0, result.output
     assert len(server.opened) == 1
     assert server.opened[0] == {"toolsets": ["teams"], "only": True, "token": "a-token"}
-    assert [tool for tool, _ in server.calls] == ["board_list"]
+    assert [tool for tool, _ in server.calls] == ["team_board_list"]
     assert server.calls[0][1] == {
         "session": ADDRESS,
         "state": "",
@@ -122,7 +122,11 @@ def test_ls_is_one_session_and_one_call_when_no_item_names_a_member(
 def test_ls_names_members_with_one_more_call_and_says_the_next_page(
     server: Server,
 ) -> None:
-    server.answers["board_list"] = {"items": [ITEM, FREE], "cursor": 50, "more": True}
+    server.answers["team_board_list"] = {
+        "items": [ITEM, FREE],
+        "cursor": 50,
+        "more": True,
+    }
     server.answers["team_members"] = MEMBERS
     result = runner.invoke(
         sessions.app,
@@ -140,7 +144,7 @@ def test_ls_names_members_with_one_more_call_and_says_the_next_page(
     )
     assert result.exit_code == 0, result.output
     assert len(server.opened) == 1
-    assert [tool for tool, _ in server.calls] == ["board_list", "team_members"]
+    assert [tool for tool, _ in server.calls] == ["team_board_list", "team_members"]
     assert server.calls[0][1]["state"] == "in_progress"
     assert server.calls[0][1]["label"] == "q3"
     assert server.calls[0][1]["after"] == 7
@@ -152,11 +156,11 @@ def test_ls_names_members_with_one_more_call_and_says_the_next_page(
 
 def test_ls_json_is_the_servers_answer_in_one_call(server: Server) -> None:
     page = {"items": [ITEM], "cursor": 1, "more": False}
-    server.answers["board_list"] = page
+    server.answers["team_board_list"] = page
     result = runner.invoke(sessions.app, ["board", "ls", ADDRESS, "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output) == page
-    assert [tool for tool, _ in server.calls] == ["board_list"]
+    assert [tool for tool, _ in server.calls] == ["team_board_list"]
 
 
 def test_ls_refuses_a_state_that_is_none_before_any_call(server: Server) -> None:
@@ -166,7 +170,7 @@ def test_ls_refuses_a_state_that_is_none_before_any_call(server: Server) -> None
 
 
 def test_add_is_one_call_with_what_was_said(server: Server) -> None:
-    server.answers["board_add"] = {**FREE, "assignee": RESEARCHER}
+    server.answers["team_board_add"] = {**FREE, "assignee": RESEARCHER}
     result = runner.invoke(
         sessions.app,
         [
@@ -179,7 +183,7 @@ def test_add_is_one_call_with_what_was_said(server: Server) -> None:
     assert len(server.opened) == 1
     assert server.calls == [
         (
-            "board_add",
+            "team_board_add",
             {
                 "session": ADDRESS,
                 "title": "Write the summary",
@@ -197,7 +201,7 @@ def test_add_is_one_call_with_what_was_said(server: Server) -> None:
 
 
 def test_a_mention_the_server_says_with_its_at_is_said_once(server: Server) -> None:
-    server.answers["board_list"] = {"items": [ITEM], "more": False, "cursor": 0}
+    server.answers["team_board_list"] = {"items": [ITEM], "more": False, "cursor": 0}
     server.answers["team_members"] = {
         "members": [
             {"agent_uid": RESEARCHER, "name": "Researcher", "mention": "@researcher"}
@@ -210,8 +214,8 @@ def test_a_mention_the_server_says_with_its_at_is_said_once(server: Server) -> N
 
 def test_add_and_assign_say_the_name_the_answer_carries(server: Server) -> None:
     carried = {**FREE, "assignee": RESEARCHER, "assignee_name": "@researcher-2"}
-    server.answers["board_add"] = carried
-    server.answers["board_update"] = carried
+    server.answers["team_board_add"] = carried
+    server.answers["team_board_update"] = carried
     added = runner.invoke(
         sessions.app, ["board", "add", ADDRESS, "Write", "--assign", RESEARCHER]
     )
@@ -223,11 +227,11 @@ def test_add_and_assign_say_the_name_the_answer_carries(server: Server) -> None:
         assert "for @researcher-2" in result.output
         assert RESEARCHER not in result.output
     # One call each: no name is read for them.
-    assert [tool for tool, _ in server.calls] == ["board_add", "board_update"]
+    assert [tool for tool, _ in server.calls] == ["team_board_add", "team_board_update"]
 
 
 def test_an_id_typed_with_no_name_carried_stays_an_id(server: Server) -> None:
-    server.answers["board_add"] = {**FREE, "assignee": RESEARCHER}
+    server.answers["team_board_add"] = {**FREE, "assignee": RESEARCHER}
     result = runner.invoke(
         sessions.app,
         ["board", "add", ADDRESS, "Write", "--assign", RESEARCHER.lower()],
@@ -245,8 +249,8 @@ def test_an_item_that_ended_says_no_note_of_who_gave_it_back() -> None:
 
 
 def test_assign_release_and_cancel_are_one_call_each(server: Server) -> None:
-    server.answers["board_update"] = {**FREE, "assignee": RESEARCHER}
-    server.answers["board_finish"] = lambda said: {
+    server.answers["team_board_update"] = {**FREE, "assignee": RESEARCHER}
+    server.answers["team_board_finish"] = lambda said: {
         **FREE,
         "state": "ready" if said["outcome"] == "released" else "done",
         "outcome": "" if said["outcome"] == "released" else said["outcome"],
@@ -267,12 +271,15 @@ def test_assign_release_and_cancel_are_one_call_each(server: Server) -> None:
     assert len(server.opened) == 4
     assert server.calls == [
         (
-            "board_update",
+            "team_board_update",
             {"session": ADDRESS, "item_id": "item-2", "assignee": "researcher"},
         ),
-        ("board_update", {"session": ADDRESS, "item_id": "item-2", "assignee": ""}),
         (
-            "board_finish",
+            "team_board_update",
+            {"session": ADDRESS, "item_id": "item-2", "assignee": ""},
+        ),
+        (
+            "team_board_finish",
             {
                 "session": ADDRESS,
                 "item_id": "item-2",
@@ -281,7 +288,7 @@ def test_assign_release_and_cancel_are_one_call_each(server: Server) -> None:
             },
         ),
         (
-            "board_finish",
+            "team_board_finish",
             {
                 "session": ADDRESS,
                 "item_id": "item-2",
@@ -309,11 +316,11 @@ def test_assign_takes_a_member_or_nobody_not_both_nor_neither(server: Server) ->
 
 def test_a_refusal_is_the_servers_sentence_and_exits_1(server: Server) -> None:
     sentence = "This item is held by another member: only its holder ends it."
-    server.answers["board_finish"] = MCPToolError("board_finish", sentence)
+    server.answers["team_board_finish"] = MCPToolError("team_board_finish", sentence)
     result = runner.invoke(sessions.app, ["board", "release", ADDRESS, "item-1"])
     assert result.exit_code == 1
     assert sentence in result.output
-    assert "board_finish:" not in result.output
+    assert "team_board_finish:" not in result.output
 
 
 def test_an_unreached_server_is_one_line_and_exits_1(server: Server) -> None:
@@ -335,7 +342,7 @@ def test_an_unreached_server_is_one_line_and_exits_1(server: Server) -> None:
 def test_a_request_not_answered_is_one_sentence_and_exits_1(
     server: Server, lost: Exception
 ) -> None:
-    server.answers["board_list"] = lost
+    server.answers["team_board_list"] = lost
     result = runner.invoke(sessions.app, ["board", ADDRESS])
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)

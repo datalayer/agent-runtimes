@@ -120,7 +120,9 @@ __all__ = [
     "gateway_toolsets_of_the_run",
     "give_pod_secret",
     "give_principal_token",
+    "give_agent_proof",
     "give_runtime_proof",
+    "holds_a_runtime_proof",
     "runtime_proof_header",
     "runtime_proof_for_sessions",
     "holds_principal_token",
@@ -339,8 +341,9 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
     ValueError
         When it names no deployment, it comes with no secret, it names
         another Agent than the one this runtime was launched for
-        (``DATALAYER_AGENT_UID``), or this process cannot be kept from its
-        user. Nothing is kept of a proof that is refused.
+        (``DATALAYER_AGENT_UID``), this runtime holds the proof of an Agent
+        run with no deployment (`give_agent_proof`), or this process cannot
+        be kept from its user. Nothing is kept of a proof that is refused.
     """
     from datalayer_core.utils.urls import DatalayerURLs
 
@@ -368,6 +371,13 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
             f"This proof names the agent {agent}, and this runtime was launched "
             f"for the agent {told}: the proof is not kept."
         )
+    if _PROOF.get("token") and not _PROOF.get("deployment_uid"):
+        # Its owner's runtime never becomes a deployment's: its kernel and
+        # its secrets would answer whoever the deployment is opened to.
+        raise ValueError(
+            "This runtime runs an agent with no deployment: it takes no "
+            "deployment's proof."
+        )
     give_pod_secret(secret)
     _PROOF.update(
         token=token,
@@ -394,6 +404,106 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
 
     read_team_events()
     return deployment
+
+
+def give_agent_proof(proof: str, pod_secret: str) -> str:
+    """
+    Keep the proof that this runtime runs an Agent its owner launched with no
+    deployment, and the secret its companion is told by from now on.
+
+    The runtime serves no deployment by it: `launched_for` stays empty, its
+    routes, its secrets and its kernel stay its owner's. The proof is sent
+    to ai-agents alone (`runtime_proof_header`): to register the key its
+    Agent signs in to the MCP server's team tools with, and for the events
+    of its sessions.
+
+    Parameters
+    ----------
+    proof : str
+        What the Operator minted for this runtime and its Agent, given by
+        its companion. Its signature is ai-agents' to verify: here it is
+        read for the Agent it names.
+    pod_secret : str
+        What the companion holds, and from now on sends on every call.
+
+    Returns
+    -------
+    str
+        The Agent it names (its ULID, upper case).
+
+    Raises
+    ------
+    ValueError
+        When it names no Agent, it names a deployment (a deployment's proof
+        is given as one, `give_runtime_proof`), it comes with no secret,
+        this runtime holds a deployment's proof already or a proof of
+        another Agent, it names another Agent than the one this runtime was
+        launched for (``DATALAYER_AGENT_UID``), or this process cannot be
+        kept from its user. Nothing is kept of a proof that is refused.
+    """
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    from agent_runtimes.agents.callers import _unverified_claims  # noqa: PLC0415
+    from agent_runtimes.guardrails.managed_policies import (  # noqa: PLC0415
+        AGENT_UID_VARIABLE,
+        runtime_policies,
+    )
+
+    token = (proof or "").strip()
+    claims = _unverified_claims(token)
+    agent = str(claims.get("agent_uid") or "").strip().upper()
+    if not agent:
+        raise ValueError("This proof names no agent.")
+    if str(claims.get("deployment_uid") or "").strip():
+        raise ValueError(
+            "This proof names a deployment: it is given as a deployment's proof."
+        )
+    secret = (pod_secret or "").strip()
+    if not secret:
+        raise ValueError("A proof comes with the pod's secret.")
+    if _PROOF.get("deployment_uid"):
+        # Never in a deployment's place: its routes would answer as its owner's.
+        raise ValueError(
+            "This runtime was launched for a deployment: it takes no proof for none."
+        )
+    held = _PROOF.get("agent_uid", "")
+    if held and held != agent:
+        raise ValueError(
+            f"This runtime holds the proof of the agent {held}: it takes no other's."
+        )
+    told = (os.environ.get(AGENT_UID_VARIABLE) or "").strip().upper()
+    if told and agent != told:
+        raise ValueError(
+            f"This proof names the agent {agent}, and this runtime was launched "
+            f"for the agent {told}: the proof is not kept."
+        )
+    give_pod_secret(secret)
+    urls = DatalayerURLs.from_environment()
+    _PROOF.update(
+        token=token,
+        agent_uid=agent,
+        ai_agents_url=(urls.ai_agents_url or "").rstrip("/"),
+        runtimes_url=(urls.runtimes_url or "").rstrip("/"),
+    )
+    # As a deployment's runtime does with its proof: its agent's key made,
+    # registered and signed in now, its policies read for the Agent, and
+    # what happens in its teams read with the same key. All off this call.
+    from agent_runtimes.mcp.auth.agent_key import warm_up  # noqa: PLC0415
+    from agent_runtimes.sessions.team_events import (  # noqa: PLC0415
+        start as read_team_events,
+    )
+
+    warm_up()
+    runtime_policies().read_for_agent()
+    read_team_events()
+    return agent
+
+
+def holds_a_runtime_proof() -> bool:
+    """Whether this runtime holds a proof of its launch: a deployment's, or
+    the one of the Agent its owner runs on it with no deployment.
+    """
+    return bool(_PROOF.get("token"))
 
 
 def forget_runtime_proof() -> None:
@@ -505,9 +615,11 @@ NO_SANDBOX_IN_THIS_PROCESS = (
 
 def runtime_proof_header(url: str) -> dict[str, str]:
     """The header proving this runtime to ai-agents at that address, on a call
-    of the runtime's own (a session's event, `sessions.events`): nothing when
-    no proof is held — a machine's runtime, one launched for no deployment —
-    or the address is another's.
+    of the runtime's own (a session's event, `sessions.events`; its agent's
+    key, `mcp.auth.agent_key`): a deployment's proof, or the one of the Agent
+    its owner runs on it with no deployment (`give_agent_proof`). Nothing when
+    no proof is held — a machine's runtime, one launched for no deployment
+    and no Agent — or the address is another's.
     """
     if not _PROOF.get("token") or _PROOF.get("ai_agents_url") != url.rstrip("/"):
         return {}

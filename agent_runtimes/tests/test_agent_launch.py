@@ -923,6 +923,60 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
     assert not launch.set_up_by_datalayer(None)
 
 
+def test_the_agent_a_runtime_starts_with_keeps_sessions() -> None:
+    """`agent --local --prompt` talks to the agent the runtime made at its
+    start: made without its sessions, every session was refused (409, "keeps
+    no sessions: it was made without them")."""
+    import asyncio
+
+    from fastapi import FastAPI
+
+    from agent_runtimes.agents.callers import Caller
+    from agent_runtimes.agents.sessions import new_session, session_app
+    from agent_runtimes.app import _create_and_register_cli_agent
+    from agent_runtimes.context.session import unregister_agent as forget_context
+    from agent_runtimes.routes.acp import unregister_agent
+    from agent_runtimes.routes.agents import _agentspecs
+    from agent_runtimes.sessions import forget_sessions, sessions_of
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    name = "chat-started-with-the-runtime"
+
+    async def started() -> tuple[str, str]:
+        info = await _create_and_register_cli_agent(
+            app=FastAPI(),
+            agent_id=name,
+            agent_spec=get_agent_spec("blank"),
+            enable_codemode=False,
+            skills=[],
+            all_mcp_servers=[],
+            api_prefix="/api/v1",
+            protocol="ag-ui",
+        )
+        app, instance = session_app(name)
+        live = await new_session(
+            agent_id=name,
+            app=app,
+            instance=instance,
+            opened_by=Caller(kind="person", uid="u-1", name="Ann", handle="ann"),
+            acts_as={},
+        )
+        return str(info["agent"]["agent_uid"]), str(live.uid)
+
+    try:
+        agent_uid, session = asyncio.run(started())
+        kept = sessions_of(name)
+        assert kept is not None and kept.agent_spec_id == "blank"
+        # What its sessions are addressed under is said at its start.
+        assert agent_uid == kept.agent_uid and len(agent_uid) == 26
+        assert len(session) == 26
+    finally:
+        forget_sessions(name)
+        unregister_agent(name)
+        forget_context(name)
+        _agentspecs.pop(name, None)
+
+
 def test_nothing_is_configured_before_datalayer_set_the_runtime_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

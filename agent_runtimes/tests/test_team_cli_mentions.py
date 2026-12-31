@@ -143,3 +143,29 @@ def test_a_mention_is_its_at_and_name() -> None:
     assert mention_of(RESEARCHER) == "@researcher"
     assert mention_of(REVIEWER) == "@reviewer"
     assert mention_of({"name": "Writer"}) == "@Writer"
+
+
+def test_the_own_agent_is_no_unlisted_name_and_an_invited_one_is_refused_here() -> None:
+    """What the same read says beside who may be named: the session's own
+    agent, named, is nobody the runtime is asked about; a native agent
+    invited that has not joined is refused before anything is posted."""
+    from agent_runtimes.commands.sessions import invited_names, unlisted_names
+
+    why = "Its sponsor has not approved its key yet."
+    body = {
+        "agents": [RESEARCHER],
+        "own": ["@Drill-Cloud"],
+        "invited": [{"mention": "@claude", "name": "Claude", "why": why}],
+    }
+    agents = read_mentionable("http://rt/x", {}, client=_client(200, body, []))
+    assert agents == [RESEARCHER]
+    assert agents.own == {"drill-cloud"} and agents.invited == {"claude": why}
+    text = "@drill-cloud ask @researcher, then @claude and @nobody"
+    assert unlisted_names(text, agents) == ["claude", "nobody"]
+    assert invited_names(text, agents) == [
+        f"@claude was invited and has not joined: {why} Nothing was posted."
+    ]
+    assert invited_names("@researcher hello", agents) == []
+    # A plain list says neither.
+    assert unlisted_names("@drill-cloud hi", [RESEARCHER]) == ["drill-cloud"]
+    assert invited_names(text, [RESEARCHER]) == []

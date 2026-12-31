@@ -192,14 +192,46 @@ def through_runtimes(caller: Any, bearer: str, deployment_uid: str = "") -> bool
     return bool(credentials_of(caller, bearer, deployment_uid))
 
 
+def is_team_turn(live: Any) -> bool:
+    """Whether a session was started by a turn of an agent team: it runs a
+    member's turns in the team's session (``runs_on.kind`` is
+    `agent_teams.mentions.contract.RELAYED`). Its poster is a person whose
+    mention ai-agents signed: no sign-in of theirs ever reaches this runtime.
+    """
+    from agent_teams.mentions.contract import RELAYED
+
+    runs_on = getattr(live, "runs_on", None) or {}
+    return isinstance(runs_on, Mapping) and runs_on.get("kind") == RELAYED
+
+
+def off_the_platform(live: Any) -> bool:
+    """Whether a session a team's turn started is kept on this runtime alone:
+    the runtime holds no proof of the deployment the session is of (an
+    agent its owner runs with no deployment, a runtime not given its proof
+    yet), so the Operator has no object for it and ai-agents would refuse
+    its events (404). Nothing of it is sent to the platform; its owner
+    reads it from the runtime, as any session held there.
+    """
+    return is_team_turn(live) and on_platform() and not credentials_of_session(live, "")
+
+
 def credentials_of_session(live: Any, bearer: str) -> Dict[str, str]:
     """What a call on a session this runtime holds goes through Runtimes
     with, by who opened it: the proof for one that came through the
     deployment, whoever of its callers acts on it now (a host's linked
-    person, signed in on the web, as the host); else the bearer given, the
+    person, signed in on the web, as the host); the proof too for one a
+    team's turn started (`is_team_turn`: its poster's sign-in is not here,
+    and it runs as its deployment's principal); else the bearer given, the
     person's who opened it.
     """
-    return credentials_of(live.opened_by, bearer, str(live.deployment_uid or ""))
+    deployment_uid = str(live.deployment_uid or "")
+    if is_team_turn(live):
+        if not on_platform():
+            return {}
+        from agent_runtimes.agents.principal import runtime_proof_for_sessions
+
+        return runtime_proof_for_sessions(deployment_uid, runtimes_url())
+    return credentials_of(live.opened_by, bearer, deployment_uid)
 
 
 def opening_of(live: Any) -> Dict[str, Any]:
@@ -219,8 +251,17 @@ def opening_of(live: Any) -> Dict[str, Any]:
         runs["harness"] = harness
     opened_by = getattr(live.opened_by, "uid", "") or ""
     kind = getattr(live.opened_by, "kind", "")
-    through = kind in THROUGH_THE_DEPLOYMENT
-    if through:
+    acts_as: Mapping[str, Any] = getattr(live, "acts_as", None) or {}
+    team_turn = is_team_turn(live)
+    through = kind in THROUGH_THE_DEPLOYMENT or team_turn
+    if team_turn:
+        # A team's turn runs as its deployment's principal, whoever wrote the
+        # message it answers: the session is the deployment's owner's, never
+        # the poster's own.
+        opened_by = "principal:" + (
+            str(acts_as.get("uid") or "") if acts_as.get("kind") == "principal" else ""
+        )
+    elif through:
         # Who opened it, said with how: no person's uid alone, which reads as a person's own.
         opened_by = f"{kind}:{opened_by}"
     body: Dict[str, Any] = {
@@ -235,7 +276,6 @@ def opening_of(live: Any) -> Dict[str, Any]:
     if through:
         # Whose it is, is the Operator's to say, from the proof's deployment:
         # here, the principal it runs as.
-        acts_as: Mapping[str, Any] = getattr(live, "acts_as", None) or {}
         principal = (
             str(acts_as.get("uid") or "") if acts_as.get("kind") == "principal" else ""
         )
@@ -342,6 +382,9 @@ async def open_on_platform(live: Any, bearer: str) -> bool:
     """
     headers = credentials_of_session(live, bearer)
     if not headers:
+        if off_the_platform(live):
+            # Kept here alone, and said nowhere: nothing of it is reported.
+            return False
         if (
             on_platform()
             and getattr(live.opened_by, "kind", "") in THROUGH_THE_DEPLOYMENT
@@ -552,6 +595,8 @@ __all__ = [
     "credentials_of",
     "credentials_of_call",
     "credentials_of_session",
+    "is_team_turn",
+    "off_the_platform",
     "end_on_platform",
     "fork_opening",
     "on_platform",

@@ -19,11 +19,13 @@ from pydantic_ai.tools import ToolDefinition
 
 from agent_runtimes.agents.enforcement import (
     NO_SHELL,
+    TEAM_TOOL,
     AgentRuleBlockedError,
     AgentRulesCapability,
     Enforced,
 )
 from agent_runtimes.agents.rules import Decision, classes_of, gives
+from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.specs.actions import SERVER_ACTIONS
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 from agent_runtimes.types import AgentSpec
@@ -69,12 +71,14 @@ class Harness:
             **options,
         )
 
-    async def call(self, tool: str, args: dict | None = None) -> dict:
+    async def call(
+        self, tool: str, args: dict | None = None, *, toolset: str = ""
+    ) -> dict:
         arguments = dict(args or {})
         return await self.capability.before_tool_execute(
             None,
             call=ToolCallPart(tool, arguments),
-            tool_def=None,
+            tool_def=ToolDefinition(name=tool, toolset_id=toolset) if toolset else None,
             args=arguments,
         )
 
@@ -372,3 +376,173 @@ async def test_a_model_is_never_shown_a_tool_its_connection_does_not_give() -> N
 
     await agent.run("hello")
     assert seen == ["tavily__tavily_search"]
+
+
+TEAM_SAID = {
+    "session": "01J0000000000000000000000S",
+    "request_id": "01J0000000000000000000000R",
+    "text": "Done.",
+}
+
+
+@pytest.mark.asyncio
+async def test_a_team_tool_is_classed_and_done_in_the_agents_own_team() -> None:
+    """The team tools of the gateway, held by the runtime as `datalayer-teams`:
+    nobody had classed them, so every call of one failed its turn (run1)."""
+    harness = Harness(TRIAGE)
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    decided = harness.recorded[-1].decision
+    assert decided.tool == "datalayer-teams.team_reply"
+    assert (decided.classes, decided.behaviour) == (("write",), "do_it")
+    assert decided.because == TEAM_TOOL
+    await harness.call(
+        "team_ask", {"to": "@critic", "text": "?"}, toolset=TEAMS_SERVER_ID
+    )
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+    await harness.call("team_read", {}, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.classes == ("read",)
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+    # Nobody is asked: what it says stays in its team.
+    assert harness.asked == []
+
+
+def test_every_team_tool_of_the_gateway_has_a_class() -> None:
+    """As agent-teams declares them: a tool that needs `teams:message` writes,
+    one that needs `teams:read` reads, and none sends."""
+    from agent_teams.mentions.contract import SCOPE_MESSAGE, TEAM_TOOLS
+
+    classed = SERVER_ACTIONS[TEAMS_SERVER_ID].tools
+    for tool in TEAM_TOOLS:
+        wanted = ["write" if tool.scope == SCOPE_MESSAGE else "read"]
+        assert classed[tool.name] == wanted, tool.name
+    assert classed["team_reply"] == ["write"] and classed["team_read"] == ["read"]
+    # The board of a team, by the names the gateway serves it under.
+    assert {name: does for name, does in classed.items() if "board" in name} == {
+        "team_board_list": ["read"],
+        "team_board_add": ["write"],
+        "team_board_take": ["write"],
+        "team_board_update": ["write"],
+        "team_board_finish": ["write"],
+    }
+    assert all(name.startswith("team_") for name in classed)
+    assert SERVER_ACTIONS[TEAMS_SERVER_ID].default == []
+
+
+@pytest.mark.asyncio
+async def test_a_team_tool_is_done_under_an_agents_own_rules_on_a_class() -> None:
+    """A rule on what it writes or sends speaks of the world outside its team."""
+    ruled = app(
+        rules=[
+            {"action": "Write", "applies_to": ["write"], "behaviour": "leave_to_me"},
+            {"action": "Send", "applies_to": ["send"], "behaviour": "ask_first"},
+        ]
+    )
+    harness = Harness(ruled)
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.because == TEAM_TOOL
+    assert harness.asked == []
+
+
+@pytest.mark.asyncio
+async def test_a_rule_that_names_a_team_tool_decides_it() -> None:
+    ruled = app(
+        rules=[
+            {
+                "action": "Never message the team",
+                "applies_to": ["datalayer-teams.team_send"],
+                "behaviour": "leave_to_me",
+            }
+        ]
+    )
+    harness = Harness(ruled)
+    with pytest.raises(AgentRuleBlockedError, match="Never message the team"):
+        await harness.call(
+            "team_send", {"to": "@critic", "text": "Hi"}, toolset=TEAMS_SERVER_ID
+        )
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+
+
+@pytest.mark.asyncio
+async def test_a_team_tool_under_its_bare_name_is_decided_the_same() -> None:
+    """Its toolset unsaid (run1's log named a bare `team_reply`): the same
+    classes and the same decision, after every tool of the agent's own."""
+    harness = Harness(TRIAGE)
+    await harness.call("team_reply", TEAM_SAID)
+    decided = harness.recorded[-1].decision
+    assert decided.tool == "datalayer-teams.team_reply"
+    assert (decided.classes, decided.behaviour) == (("write",), "do_it")
+    assert decided.because == TEAM_TOOL
+    await harness.call("team_board_list", {})
+    assert harness.recorded[-1].decision.classes == ("read",)
+    with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):
+        await harness.call("team_added_tomorrow", {})
+
+
+@pytest.mark.asyncio
+async def test_a_rule_a_person_adds_to_the_session_wins_over_a_team_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """*Ask before every write*, added to a running session: a team tool that
+    writes asks first, as any write does; one that reads is still done."""
+    from agent_runtimes.agents import record
+    from agent_runtimes.agents.enforcement import SESSION_RULE
+    from agent_runtimes.guardrails import session_rules
+
+    monkeypatch.setattr(record, "current_session", lambda: "S-1")
+    monkeypatch.setattr(
+        session_rules,
+        "tightened",
+        lambda session, classes, behaviour: (
+            ("ask_first", "Ask before every write")
+            if session == "S-1" and "write" in classes
+            else (behaviour, None)
+        ),
+    )
+    harness = Harness(TRIAGE)
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    decided = harness.recorded[-1].decision
+    assert (decided.behaviour, decided.because) == ("ask_first", SESSION_RULE)
+    assert decided.rule == "Ask before every write"
+    assert [tool for tool, _ in harness.asked] == ["team_reply"]
+    await harness.call("team_read", {}, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+    assert harness.recorded[-1].decision.because == TEAM_TOOL
+
+
+@pytest.mark.asyncio
+async def test_a_team_tool_nobody_classed_is_left_to_the_person() -> None:
+    harness = Harness(TRIAGE)
+    with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):
+        await harness.call("team_added_tomorrow", {}, toolset=TEAMS_SERVER_ID)
+    # Nor is another server's tool a team tool for being named like one.
+    with pytest.raises(AgentRuleBlockedError, match="not connected"):
+        await harness.call("team_reply", TEAM_SAID, toolset="slack")
+
+
+@pytest.mark.asyncio
+async def test_a_team_tool_is_done_with_nobody_present() -> None:
+    """A turn of an agent team nobody watches answers all the same."""
+    harness = Harness(TRIAGE, unattended=lambda: True)
+    await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)
+    assert harness.recorded[-1].decision.because == TEAM_TOOL
+
+
+@pytest.mark.asyncio
+async def test_the_model_is_shown_the_team_tools_whatever_the_agent_connects() -> None:
+    capability = AgentRulesCapability(app=app(), known_mcp_tools=lambda: set())
+    offered = [
+        ToolDefinition(name="team_reply", toolset_id=TEAMS_SERVER_ID),
+        ToolDefinition(name="team_read", toolset_id=TEAMS_SERVER_ID),
+        ToolDefinition(name="slack_post_message", toolset_id="slack"),
+    ]
+    given = await capability.prepare_tools(None, offered)
+    assert [tool.name for tool in given] == ["team_reply", "team_read"]
+
+
+def test_the_team_tools_are_never_reached_as_a_server_of_the_gateway() -> None:
+    """In the catalogue for its classes; held by the runtime with the agent's key."""
+    from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+    assert gateway_query(TEAMS_SERVER_ID) is None
+    assert gateway_query("odoo-accounting") == "only=odoo-accounting"

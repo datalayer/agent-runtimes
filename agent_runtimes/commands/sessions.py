@@ -1214,6 +1214,7 @@ def follow_said(
     session_uid: str,
     seen: Optional[Dict[str, Any]] = None,
     roster: Optional[Any] = None,
+    agent_uid: str = "",
 ) -> threading.Thread:
     """Print what the others in a session say, as they say it, until the
     command ends: a thread of its own reading the session's ui socket
@@ -1236,6 +1237,10 @@ def follow_said(
         Who is in the session, people and agents (`chat.welcome`): printed
         once, as the socket first says who is connected; an agent at work
         on a mention is said in a quiet line.
+    agent_uid : str, optional
+        The session's own agent: with it, what the members of its agent
+        team post in a session of the platform's is printed as it is posted
+        (`sessions.said.posts_of`).
 
     Returns
     -------
@@ -1248,6 +1253,7 @@ def follow_said(
     from agent_runtimes.sessions.said import (
         SaidRefused,
         listen,
+        posts_of,
         said_line,
         uid_of_token,
         working_line,
@@ -1258,7 +1264,13 @@ def follow_said(
 
     async def follow() -> None:
         headed = roster is None
-        async for body in listen(base, token, session_uid, channel="cli"):
+        async for body in listen(
+            base,
+            token,
+            session_uid,
+            channel="cli",
+            posts=posts_of(base, token, agent_uid, session_uid),
+        ):
             if roster is not None:
                 roster.heard(body)
             if WORKING_OP in body:
@@ -1301,10 +1313,14 @@ def follow_said(
 MENTION_QUIET_S = 20.0
 
 
-def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.Event]:
+def hear_said(
+    base: str, token: str, session_uid: str, agent_uid: str = ""
+) -> Tuple[Any, threading.Event]:
     """Read a session's ui socket in a thread of its own (`sessions.said.listen`),
     each body put on a queue as it comes; a refusal of the socket is put on
-    it too (`SaidRefused`), and ends the reading.
+    it too (`SaidRefused`), and ends the reading. With the session's own
+    agent (``agent_uid``), what the members of its agent team post in a
+    session of the platform's comes on the same queue (`sessions.said.posts_of`).
 
     Returns
     -------
@@ -1314,7 +1330,7 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
     """
     import queue
 
-    from agent_runtimes.sessions.said import SaidRefused, listen
+    from agent_runtimes.sessions.said import SaidRefused, listen, posts_of
 
     heard: Any = queue.Queue()
     ready = threading.Event()
@@ -1324,7 +1340,12 @@ def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.E
 
     async def follow() -> None:
         async for body in listen(
-            base, token, session_uid, channel="cli", opened=opened
+            base,
+            token,
+            session_uid,
+            channel="cli",
+            opened=opened,
+            posts=posts_of(base, token, agent_uid, session_uid),
         ):
             ready.set()
             heard.put(body)
@@ -1466,12 +1487,37 @@ NAMES_NO_OTHER = (
 def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
     """The names a text says with an ``@`` that are on no list of who may be
     mentioned: an attached agent that is away is one, and its poster is told
-    at once, on the session's socket, that it was not run.
+    at once, on the session's socket, that it was not run. The session's
+    own agent is none: named, it answers the message as it does any
+    (``agents.own``, `chat.mentions.Mentionables`).
     """
     from agent_teams.mentions.names import mention_key, named_in
 
     listed = {mention_key(str(agent.get("mention") or "")) for agent in agents}
+    listed |= set(getattr(agents, "own", ()))
     return [name for name in named_in(text) if name not in listed]
+
+
+#: Said of a ``--say`` that names a native agent invited that has not
+#: joined: nothing is posted, and why no message reaches it is the server's.
+INVITED_NOT_SENT = "@{name} was invited and has not joined: {why} Nothing was posted."
+INVITED_NO_REASON = "no message reaches it yet."
+
+
+def invited_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
+    """Why a text is not posted: one sentence per name it says with an ``@``
+    that is a native agent invited and not joined (``agents.invited``,
+    `chat.mentions.Mentionables`), with the server's reason. Empty when it
+    names none: read from what was already read, nothing asked.
+    """
+    from agent_teams.mentions.names import named_in
+
+    invited: Mapping[str, str] = getattr(agents, "invited", None) or {}
+    return [
+        INVITED_NOT_SENT.format(name=name, why=invited[name] or INVITED_NO_REASON)
+        for name in named_in(text)
+        if name in invited
+    ]
 
 
 def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> int:
@@ -3076,11 +3122,16 @@ def join(
         read = _mentionable_read(mentionable)
         listed = read is not None
         agents = read or []
+        # A native agent invited that has not joined: refused here, with the
+        # server's reason, before anything is posted.
+        not_joined = [line for text in say for line in invited_names(text, agents)]
+        if not_joined:
+            _exit(SessionsRefused("\n".join(not_joined)))
         named = [mentions_of(text, agents, own=own) for text in say]
         unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
     if any(named) or any(unlisted):
-        heard, ready = hear_said(place.base, token, session_uid)
+        heard, ready = hear_said(place.base, token, session_uid, own)
         ready.wait(5)
 
     def post(text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()) -> int:
@@ -3150,7 +3201,14 @@ def join(
             roster.mentionable = agents
             ask = mention_prompt(MentionCompleter(agents))
             # What the others say, printed as they say it.
-            follow_said(place.base, token, address.rpartition(":")[2], seen, roster)
+            follow_said(
+                place.base,
+                token,
+                address.rpartition(":")[2],
+                seen,
+                roster,
+                address.partition(":")[0],
+            )
         while ask is not None:
             text = ask("you: ")
             if not text.strip():
@@ -3203,7 +3261,8 @@ def _mentionable_read(future: Any) -> Optional[List["Mentionable"]]:
     if future is None:
         return None
     try:
-        return list(future.result())
+        read: List["Mentionable"] = future.result()
+        return read
     except MentionsRefused as refused:
         errors.print(str(refused), markup=False, highlight=False)
         return None

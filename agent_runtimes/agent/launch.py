@@ -1501,6 +1501,7 @@ def resume_running(
             timeout=timeout,
             say=lambda sentence: None,
             said="resuming",
+            accepted=True,
         )
     except RuntimesRefused as refused:
         raise CloudRefused(str(refused)) from None
