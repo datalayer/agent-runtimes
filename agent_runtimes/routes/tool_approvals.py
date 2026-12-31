@@ -800,6 +800,14 @@ async def forward_approval_to_ai_agents(
         from agent_runtimes.agents.record import current_session
 
         session_uid = current_session()
+        # The agent that asks, by its uid: its session's agent, else the
+        # Agent this runtime serves. `agent_id` is the runtime's own name
+        # for it; a page keeps one agent's approvals by the uid.
+        from agent_runtimes.agents.sessions import session_of
+        from agent_runtimes.guardrails.managed_policies import agent_of_runtime
+
+        live = session_of(session_uid) if session_uid else None
+        agent_uid = (live.agent_uid if live is not None else "") or agent_of_runtime()
         async with httpx.AsyncClient(
             timeout=10.0,
             headers={"Authorization": f"Bearer {user_jwt_token}"},
@@ -813,6 +821,7 @@ async def forward_approval_to_ai_agents(
                     "tool_args": record.tool_args or {},
                     "tool_call_id": record.tool_call_id,
                     **({"session_uid": session_uid} if session_uid else {}),
+                    **({"agent_uid": agent_uid} if agent_uid else {}),
                     **(
                         {
                             "kind": kind,

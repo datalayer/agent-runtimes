@@ -75,12 +75,34 @@ def page_of(uid: str) -> str:
     return f"{base}/agents/my/{uid}/run"
 
 
-def approvals_page() -> str:
-    """The page of the site where a person decides the approvals that wait on them."""
+def approvals_page(session: str = "", agent: str = "") -> str:
+    """
+    The page of the site where a person decides the approvals that wait on them.
+
+    The twin of the site's own ``approvalsPathOf`` (the landing's
+    ``views/products/server/govern/approvalsModel.ts``): the same address,
+    the same parameters, ids only.
+
+    Parameters
+    ----------
+    session : str
+        A session's address, ``<agent ULID>:<session ULID>``: the page keeps
+        the approvals asked in it (``?session=``).
+    agent : str
+        An agent's ULID, when no session is said: the page keeps the
+        approvals that agent asked (``?agent=``).
+
+    Returns
+    -------
+    str
+        The page's address.
+    """
     import os
+    from urllib.parse import urlencode
 
     base = (os.environ.get("DATALAYER_UI_URL") or SITE_URL).rstrip("/")
-    return f"{base}/agent-server/approvals"
+    kept = {"session": session} if session else {"agent": agent} if agent else {}
+    return f"{base}/agent-server/approvals" + (f"?{urlencode(kept)}" if kept else "")
 
 
 #: What the Operator says a caller who is not its owner may do with an agent shared with them.

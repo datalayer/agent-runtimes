@@ -33,6 +33,26 @@ describe('normalizeApproval', () => {
     expect(approval?.resolvedAt).toBe('2026-10-07T10:00:00Z');
   });
 
+  it('keeps the session and the agent it was asked in, by uid', () => {
+    expect(
+      normalizeApproval({
+        uid: 'a1',
+        session_uid: '01SESSION',
+        agent_uid: '01AGENT',
+      }),
+    ).toMatchObject({
+      session_uid: '01SESSION',
+      sessionUid: '01SESSION',
+      agent_uid: '01AGENT',
+      agentUid: '01AGENT',
+    });
+    // A record that says neither says so, never undefined.
+    expect(normalizeApproval({ uid: 'a2' })).toMatchObject({
+      sessionUid: '',
+      agentUid: '',
+    });
+  });
+
   it('is null without a uid', () => {
     expect(normalizeApproval({ tool_name: 'x' })).toBeNull();
     expect(normalizeApproval(null)).toBeNull();

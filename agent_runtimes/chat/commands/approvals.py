@@ -12,8 +12,9 @@ calls of this conversation that wait on an approval, read at ai-agents
 (`CliTux.approvals_now`), decided with ``/approve`` and ``/reject``.
 
 ``/approvals web`` opens the page of Datalayer where approvals are decided
-(`commands.agent_list.approvals_page`) in the person's browser, and prints
-its address; it reads nothing.
+(`commands.agent_list.approvals_page`) in the person's browser, kept to the
+session this chat is connected to (else to its agent), and prints its
+address; it reads nothing.
 
 **What it costs.** Nothing for the messages: the chat follows its session's
 socket anyway, which tells each message's task as it changes and replays
@@ -86,9 +87,13 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     if where:
         from agent_runtimes.commands.agent_list import approvals_page
 
-        url = approvals_page()
+        # The session this chat is connected to; before its first message, its agent.
+        session = str(getattr(tux.session, "address", "") or "")
+        agent = "" if session else str(getattr(tux.session, "agent_uid", "") or "")
+        url = approvals_page(session=session, agent=agent)
+        of = " of this session" if session else " of this agent" if agent else ""
         say()
-        say(f"  Approvals in Datalayer: {url}", markup=False, highlight=False)
+        say(f"  Approvals{of} in Datalayer: {url}", markup=False, highlight=False)
         say()
         webbrowser.open(url)
         return None

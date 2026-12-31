@@ -130,11 +130,14 @@ async def test_a_deferred_call_is_filed_at_ai_agents_and_settled_by_the_decision
     ai_agents: List[Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DATALAYER_USER_TOKEN", PERSON)
+    # The Agent this runtime serves: filed by its uid, beside the runtime's name for it.
+    monkeypatch.setenv("DATALAYER_AGENT_UID", "01MAGENT00000000000000000A")
     receipts: List[Dict[str, Any]] = []
     waiting = asyncio.create_task(_call(_desk(60, receipts)))
     remote_id = await asyncio.wait_for(_filed(), 5)
 
     [filed] = ai_agents
+    assert filed["agent_uid"] == "01MAGENT00000000000000000A"
     assert filed["path"] == "/api/ai-agents/v1/tool-approvals"
     assert filed["kind"] == "deferral"
     assert filed["reason"]

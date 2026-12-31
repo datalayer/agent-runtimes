@@ -374,7 +374,7 @@ While you are at the prompt and no turn of yours runs, the same is printed above
 | Command | What it does |
 | --- | --- |
 | `/approvals` | Lists what waits in this conversation: the messages to agents of its agent team that wait for a person, each with who has to answer and for how long it has waited, then each call, with what is said of it and who settles it. |
-| `/approvals web` | Opens the page of Datalayer where approvals are decided (`https://datalayer.ai/agent-server/approvals`) in your browser, and prints its address, for a terminal with no browser. |
+| `/approvals web` | Opens the page of Datalayer where approvals are decided in your browser, kept to the approvals asked in this session (`https://datalayer.ai/agent-server/approvals?session=<agent>:<session>`; before the session's first message, to this agent's, `?agent=<agent>`), and prints its address, for a terminal with no browser. On the page, the filter is a token you can remove to see every approval. |
 | `/approve [id] [note]` | Approves a call that waits on you. The id, or its start, is needed only when several wait, and before a note. |
 | `/reject [id] [note]` | Rejects it. The note is told to whoever asked. |
 

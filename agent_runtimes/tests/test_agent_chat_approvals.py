@@ -1343,21 +1343,33 @@ def test_approvals_web_opens_the_page_where_approvals_are_decided_and_prints_it(
     monkeypatch.setattr(approvals_slash.webbrowser, "open", opened.append)
     monkeypatch.delenv("DATALAYER_UI_URL", raising=False)
 
+    AGENT = "01M6Y5AGENTOFTHISCHAT00001"
+    # Before the chat knows its agent: the whole page.
+    tux.session.session_uid = ""
     asyncio.run(approvals_slash.execute(tux, "web"))
     assert opened == ["https://datalayer.ai/agent-server/approvals"]
     assert "Approvals in Datalayer: https://datalayer.ai/agent-server/approvals" in (
         _said(tux)
     )
-    # The site the terminal is told of, when it is another.
+    # Before its first message: the agent's approvals.
+    tux.session.agent_uid = AGENT
+    asyncio.run(approvals_slash.execute(tux, "web"))
+    assert opened[1:] == [f"https://datalayer.ai/agent-server/approvals?agent={AGENT}"]
+    assert "Approvals of this agent in Datalayer: " in _said(tux)
+    # In a session: its own, by its address, on the site the terminal is told of.
+    tux.session.session_uid = SESSION
     monkeypatch.setenv("DATALAYER_UI_URL", "https://site.test/")
     asyncio.run(approvals_slash.execute(tux, " Web "))
-    assert opened[1:] == ["https://site.test/agent-server/approvals"]
+    assert opened[2:] == [
+        f"https://site.test/agent-server/approvals?session={AGENT}%3A{SESSION}"
+    ]
+    assert "Approvals of this session in Datalayer: " in _said(tux)
     # It reads nothing: no list, no request.
     assert "● Approvals" not in _said(tux) and platform.asked_of == []
 
     # Anything else is said in a sentence, and opens nothing.
     asyncio.run(approvals_slash.execute(tux, "elsewhere"))
-    assert len(opened) == 2
+    assert len(opened) == 3
     assert (
         "Unknown argument 'elsewhere': /approvals lists what waits, "
         "/approvals web opens the page where approvals are decided." in _said(tux)
