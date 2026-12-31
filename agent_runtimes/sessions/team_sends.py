@@ -530,16 +530,17 @@ async def members_of(live: Any, caller: Any) -> List[Dict[str, Any]]:
     list of dict
         The members (``agent_uid``, ``name``, ``mention``, ``reach``,
         ``present``, ``status``, ``may_message``, ``session``, ``client``,
-        ``run_as``).
+        ``run_as``, ``emoji``, ``same_account``).
 
     Raises
     ------
     TeamNotRead
-        With no sign-in, when the server refused, or was not reached.
+        With no sign-in, when the server refused, was not reached, or
+        answered a member with no ``emoji`` or ``same_account``.
     """
     hook = _HOOKS.get("members")
     if hook is not None:
-        return [dict(member) for member in await hook(live, caller)]
+        return _whole([dict(member) for member in await hook(live, caller)])
     address = str(live.address).upper()
     key = (_person_of(caller), address)
     held = _MEMBERS.get(key)
@@ -557,9 +558,24 @@ async def members_of(live: Any, caller: Any) -> List[Dict[str, Any]]:
         for member in answered.get("members") or []
         if isinstance(member, Mapping)
     ]
+    _whole(members)
     _MEMBERS[key] = (time.monotonic(), members)
     while len(_MEMBERS) > 4 * PEOPLE_HELD:
         _MEMBERS.pop(next(iter(_MEMBERS)))
+    return members
+
+
+def _whole(members: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The members, each saying what ``team_members`` says since agent-teams 1.1.24."""
+    for member in members:
+        if not isinstance(member.get("emoji"), str) or not isinstance(
+            member.get("same_account"), bool
+        ):
+            raise TeamNotRead(
+                502,
+                "The Datalayer MCP server answered a member with no emoji or "
+                "same_account: it needs agent-teams 1.1.24 or later.",
+            )
     return members
 
 
@@ -569,17 +585,16 @@ def _is_own(live: Any, member: Mapping[str, Any]) -> bool:
     )
 
 
-def _row(member: Mapping[str, Any], own_account: str) -> Mentionable:
+def _row(member: Mapping[str, Any]) -> Mentionable:
     """A member, as the ``@`` menu and a terminal read an agent that may be named."""
     run_as = str(member.get("run_as") or "")
     row: Dict[str, Any] = {
         "agent_uid": str(member.get("agent_uid") or "").upper(),
         "name": str(member.get("name") or ""),
         "mention": "@" + str(member.get("mention") or "").lstrip("@"),
-        # The members' list says no emoji: none is drawn.
-        "emoji": "",
+        "emoji": member["emoji"],
         "runs_as": {"kind": "user", "handle": run_as},
-        "same_account": bool(run_as) and run_as == own_account,
+        "same_account": member["same_account"],
         "reach": str(member.get("reach") or "runtime"),
         "present": bool(member.get("present")),
         "session": str(member.get("session") or ""),
@@ -592,14 +607,9 @@ def _row(member: Mapping[str, Any], own_account: str) -> Mentionable:
 
 
 def _rows(live: Any, members: Iterable[Mapping[str, Any]]) -> List[Mentionable]:
-    listed = list(members)
-    own_account = next(
-        (str(member.get("run_as") or "") for member in listed if _is_own(live, member)),
-        "",
-    )
     return [
-        _row(member, own_account)
-        for member in listed
+        _row(member)
+        for member in members
         if not _is_own(live, member) and member.get("may_message")
     ]
 
@@ -882,7 +892,7 @@ async def _one(
     working = {
         "uid": uid,
         "name": str(member.get("name") or typed),
-        "emoji": "",
+        "emoji": member["emoji"],
         "session": str(member.get("session") or live.address),
         "since": _now(),
     }

@@ -57,6 +57,8 @@ def _member(
         "session": f"{agent_uid}:01JOWNSESSION0000000000000",
         "client": None,
         "run_as": run_as,
+        "emoji": "",
+        "same_account": run_as == "ada",
         **said,
     }
 
@@ -70,7 +72,13 @@ class Tools:
         self.members = [
             _member(OWN, "Notes", "ada"),
             _member("01JCR1T1C00000000000000000", "Critic", "bob"),
-            _member("01JRESEARCHER0000000000000", "Researcher", "ada", status="reads"),
+            _member(
+                "01JRESEARCHER0000000000000",
+                "Researcher",
+                "ada",
+                status="reads",
+                emoji="🔬",
+            ),
             _member("01JKEEPER00000000000000000", "Keeper", "zoe", may=False),
             _member(
                 "01JC0DEX000000000000000000",
@@ -136,6 +144,8 @@ def test_the_members_are_read_once_with_the_posters_own_sign_in(tools: Tools) ->
     # Run as the account S's own agent is run as: the same account.
     assert by["@researcher"]["same_account"] is True
     assert by["@critic"]["same_account"] is False
+    # Its emoji, as the team tools say it; none for a member that has none.
+    assert (by["@researcher"]["emoji"], by["@critic"]["emoji"]) == ("🔬", "")
     assert by["@critic"]["runs_as"] == {"kind": "user", "handle": "bob"}
     # Whether it is present, what it said it is doing, and what it is.
     assert (by["@researcher"]["present"], by["@researcher"]["status"]) == (
@@ -178,6 +188,20 @@ def test_members_not_read_answer_no_list_rather_than_a_wrong_one(
     # Nothing is remembered of a read that failed.
     tools.fails = None
     assert len(_for("carol")) == 3
+
+
+@pytest.mark.parametrize("unsaid", ["emoji", "same_account"])
+def test_a_member_with_no_emoji_or_same_account_is_refused(
+    tools: Tools, unsaid: str
+) -> None:
+    # A server older than agent-teams 1.1.24: nothing is made up in its place.
+    del tools.members[1][unsaid]
+    with pytest.raises(TeamNotRead) as refused:
+        _for("bob")
+    assert refused.value.status == 502
+    assert "agent-teams 1.1.24" in refused.value.reason
+    # Nothing is remembered of it.
+    assert team_sends._MEMBERS == {}
 
 
 def test_nobody_signed_in_is_told_to_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:

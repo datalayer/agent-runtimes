@@ -75,6 +75,8 @@ def _row(agent_uid: str, name: str, handle: str, present: bool = True) -> Member
         "session": f"{agent_uid}:01MOWNSESSION0000000000000",
         "client": None,
         "run_as": handle,
+        "emoji": "",
+        "same_account": handle == "ada",
     }
 
 

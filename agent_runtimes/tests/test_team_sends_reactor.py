@@ -56,6 +56,8 @@ def _member(agent_uid: str, name: str, may: bool = True) -> Dict[str, Any]:
         "session": f"{agent_uid}:01MOWNSESSION0000000000000",
         "client": None,
         "run_as": "ada",
+        "emoji": "",
+        "same_account": True,
     }
 
 
