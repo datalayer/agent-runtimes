@@ -593,9 +593,10 @@ describe('writing an Agentspec', () => {
     expect(said({ ui: [{ plugin: 'chat', renderer: 'a2ui' }] })).toEqual([
       "The UI plugin Chat ('chat') is not exposed through A2UI: through no renderer.",
     ]);
+    // MCP Apps is an enabled renderer: named by an agent that is offered.
     expect(
-      said({ ui: [{ plugin: 'app-page', renderer: 'mcp-apps' }] })[0],
-    ).toMatch(/is not enabled/);
+      said({ ui: [{ plugin: 'app-page', renderer: 'mcp-apps' }] }),
+    ).toEqual([]);
     expect(said({ ui: [{ plugin: 'chat', tab: 'Conversation' }] })).toEqual([
       "The UI plugin Chat ('chat') names a `tab`, but it goes in the chat's message, not its left or right panel.",
     ]);

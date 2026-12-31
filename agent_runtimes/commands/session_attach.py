@@ -1164,10 +1164,20 @@ def invite(
         print(json.dumps(made, indent=1))
         return
     kept = made["invite"]
+    reads = INVITED_READS.get(str(kept.get("mode")))
+    if reads is None:
+        # Never read as team mode: what the agent reads of the session is said, or nothing is.
+        _refused(
+            ValueError(
+                f"The invite {kept.get('uid')} says no mode ({kept.get('mode')!r}): every "
+                "session is in team or session mode, said when it is created."
+            )
+        )
+        return
     sponsor = kept.get("sponsor") or {}
     console.print(
         f"Invited {client} of {sponsor.get('name') or sponsor.get('uid') or 'you'} into session "
-        f"{address.upper()}, until {kept.get('expires')}. {INVITED_READS[kept['mode']]}",
+        f"{address.upper()}, until {kept.get('expires')}. {reads}",
         markup=False,
         highlight=False,
     )

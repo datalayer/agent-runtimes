@@ -42,6 +42,7 @@ def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Dict[str, Any]:
                 "uid": "01JINVITE00000000000000000",
                 "sponsor": {"uid": "ann", "name": "Ann"},
                 "expires": "2027-01-02T18:00:00+00:00",
+                "mode": "session",
             },
         }
 
@@ -71,6 +72,22 @@ def cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Dict[str, Any]:
         "made": made,
         "approved": approved,
     }
+
+
+def test_an_invite_that_says_no_mode_is_refused_in_a_sentence(
+    cli: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the invited agent reads is said by the session's mode: none is not read as team."""
+    from agent_teams.mentions import invites
+
+    async def unsaid(token: str, address: str, **said: Any) -> Dict[str, Any]:
+        return {"invite": {"uid": "01JINVITE00000000000000000"}}
+
+    monkeypatch.setattr(invites, "invite", unsaid)
+    result = CliRunner().invoke(cli["app"], ["invite", ADDRESS, "-c", "codex"])
+    assert result.exit_code == 1
+    assert "says no mode (None)" in " ".join(result.stderr.split())
+    assert not (cli["home"] / ".codex").exists()
 
 
 def test_invite_setup_writes_codex_config_and_prints_no_block(
