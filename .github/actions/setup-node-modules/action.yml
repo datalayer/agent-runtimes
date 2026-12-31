@@ -1,0 +1,65 @@
+name: Set up Node.js and node_modules
+description: >-
+  Node.js and the installed packages of the root and its workspaces. What was
+  installed is kept for the day under the package.json files and the patches it
+  was made from: a job that finds it installs nothing. Kept for a day and no
+  longer, so the newest release of each dependency is what the day's runs test.
+
+inputs:
+  node-version:
+    description: The Node.js version
+    required: false
+    default: '22.x'
+  save:
+    description: Whether this job keeps what it installed for the others (one job a workflow)
+    required: false
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: Whether the installed packages were found
+    value: ${{ steps.modules.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js ${{ inputs.node-version }}
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Say the day
+      id: day
+      shell: bash
+      run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+    - name: Find the installed packages
+      id: modules
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          node_modules
+          examples/*/node_modules
+        key: node-modules-${{ runner.os }}-${{ inputs.node-version }}-${{ hashFiles('package.json', 'examples/*/package.json', 'patches/**', 'scripts/apply-patches.sh') }}-${{ steps.day.outputs.day }}
+
+    - name: Find the npm downloads
+      if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ inputs.node-version }}-${{ hashFiles('package.json', 'examples/*/package.json') }}
+        restore-keys: npm-${{ runner.os }}-${{ inputs.node-version }}-
+
+    - name: Install the packages
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm install --workspaces --include-workspace-root --no-audit --no-fund
+
+    - name: Keep the installed packages
+      if: steps.modules.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          node_modules
+          examples/*/node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}

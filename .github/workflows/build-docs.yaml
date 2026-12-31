@@ -44,26 +44,37 @@ jobs:
           python-version: "3.13"
           activate-environment: true
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.x'
+      # The root's packages (typedoc reads the sources with them), installed
+      # once a day and found by the jobs after.
+      - name: Set up Node.js and node_modules
+        uses: ./.github/actions/setup-node-modules
 
-      - name: Cache npm downloads
+      # The site's own packages, kept the same way.
+      - name: Say the day
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Find the site's installed packages
+        id: site-modules
+        uses: actions/cache@v4
+        with:
+          path: docs/node_modules
+          key: docs-node-modules-${{ runner.os }}-${{ hashFiles('docs/package.json') }}-${{ steps.day.outputs.day }}
+
+      - name: Find the npm downloads
+        if: steps.site-modules.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: npm-docs-${{ runner.os }}-${{ hashFiles('**/package.json') }}
+          key: npm-docs-${{ runner.os }}-${{ hashFiles('docs/package.json') }}
           restore-keys: npm-docs-${{ runner.os }}-
 
-      # The package and the doc generators — not its test or examples extras
-      # (torch, scikit-learn, streamlit), which no page is generated from.
-      - name: Install dependencies
-        run: |
-          # Editable: a build of the package needs the frontend built first.
-          uv pip install -e . pydoc-markdown
-          npm install --no-audit --no-fund
-          cd docs && npm install --no-audit --no-fund
+      - name: Install the site's packages
+        if: steps.site-modules.outputs.cache-hit != 'true'
+        run: cd docs && npm install --no-audit --no-fund
+
+      - name: Install the Python package
+        run: uv pip install -e . pydoc-markdown
 
       - name: Generate API docs
         run: |

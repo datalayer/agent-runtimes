@@ -124,8 +124,9 @@ npm run test:pictures:accept
 - **In CI.** `.github/workflows/pictures.yaml` runs the same comparison on
   `ubuntu-latest` with the runner's Chrome, on a pull request that changes what
   is pictured (and by hand: `gh workflow run pictures.yaml`, `-f accept=true`
-  to upload new baselines as the `pictures-baselines` artifact). A failed
-  comparison uploads `pictures-differences`: each picture's expected, actual
+  to upload new baselines as the `pictures-baselines` artifact). The comparison
+  runs in three jobs, each a third of the pictures; a failed one uploads
+  `pictures-differences-0`, `-1` or `-2`: each picture's expected, actual
   and diff. **The baselines are CI's** (15 Oct 2026, with
   `@datalayer/primer-addons` 1.0.40): a picture changed on purpose is
   accepted by committing its `-actual.png` from that artifact under its

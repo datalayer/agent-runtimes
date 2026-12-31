@@ -36,10 +36,14 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     strategy:
+      # A Python that fails says so by itself: the others run to their end.
+      fail-fast: false
       # In parallel; on a pull request the oldest and the newest Python, on
-      # main all four.
+      # main all three. Each in two parts, every other test module in each
+      # (.github/scripts/pytest-shard.sh): a part is a job of its own.
       matrix:
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.13"]') || fromJSON('["3.11", "3.12", "3.13"]') }}
+        part: [1, 2]
     steps:
 
       # The repository first: the system packages are installed by its script,
@@ -75,13 +79,53 @@ jobs:
           TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
           DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
         # On every logical core of the runner (`-n auto` counts the physical ones,
-        # half of them), a module's tests kept together on one
-        # worker and in their order; the 40 slowest are listed to be looked at.
+        # half of them), a module's tests kept together on one worker and in
+        # their order; the 40 slowest are listed to be looked at. What the part
+        # covered is kept, and read with the other part's by the job after.
         run: |
-          pytest agent_runtimes/tests/ -n logical --dist loadfile --durations=40 --cov=agent_runtimes --cov-report term-missing
+          COVERAGE_FILE=.coverage.part${{ matrix.part }} pytest $(.github/scripts/pytest-shard.sh ${{ matrix.part }} 2) -n logical --dist loadfile --durations=40 --cov=agent_runtimes --cov-report=
+
+      - name: Keep what this part covered
+        if: matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: py-coverage-${{ matrix.part }}
+          path: .coverage.part${{ matrix.part }}
+          include-hidden-files: true
+          retention-days: 1
 
       - name: Validate Personal Agent Protocol examples
+        if: matrix.part == 1
         run: python scripts/validate_poppy_examples.py
+
+  # The coverage of the whole suite, as one run of it printed it.
+  coverage:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          python-version: "3.13"
+          activate-environment: true
+
+      - name: Install coverage
+        run: uv pip install coverage
+
+      - name: Fetch what the parts covered
+        uses: actions/download-artifact@v4
+        with:
+          pattern: py-coverage-*
+          path: coverage-parts
+          merge-multiple: true
+
+      - name: Report the coverage of the whole
+        run: |
+          coverage combine coverage-parts
+          coverage report --show-missing
 
   # The external adapters, against the real framework, in the real sandbox: what
   # the job above skips, since it holds no framework and its kernel no namespaces.

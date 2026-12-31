@@ -44,7 +44,6 @@ jobs:
     uses: ./.github/workflows/reusable-typescript.yaml
     with:
       node-version: '22.x'
-      install-command: 'npm install'
       build-command: ''  # Skip build for code style checks
       run-format-check: true
       run-lint: true
