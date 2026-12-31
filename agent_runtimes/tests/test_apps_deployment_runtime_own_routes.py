@@ -71,6 +71,9 @@ OWN = {
     ("DELETE", "/api/v1/agents/a2a"),
     ("POST", "/api/v1/agents/principal"),
     ("PUT", "/api/v1/agents/runtime-proof"),
+    # The proof of an Agent run with no deployment, which only the pod gives:
+    # refused by itself on a runtime that serves a deployment.
+    ("PUT", "/api/v1/agents/agent-proof"),
     # The pod's secret, which only the pod gives (refused to anybody else, by itself).
     ("PUT", "/api/v1/agents/pod-secret"),
     ("GET", "/api/v1/agents/agents/{agent}/deployment"),
