@@ -27,11 +27,11 @@ narrows what its entity says, is read and written on IAM's layer route
 verification are ``agent conformance aarm receipts|verify --cloud``. Each
 refusal is said in its own sentence.
 
-``policy <agent>`` draws everything that governs one agent, as ``/policy``
-does in a chat (:mod:`agent_runtimes.commands.policy_view`): who it runs
-for, the layers that decide, its skills, guards, own rules and limits, and
-the gateway's tools decided for it, a table a server; ``tools --agent <uid>``
-is its tools alone. ``skill`` withholds or allows a skill at a level and
+``policy <agent>`` says what governs one agent, as the Studio's Policy page
+and ``/policy`` in a chat do (:mod:`agent_runtimes.commands.policy_view`),
+and changes what its owner may change of it
+(:mod:`agent_runtimes.commands.policy_changes`); ``tools --agent <uid>`` is
+its tools alone. ``skill`` withholds or allows a skill at a level and
 ``guard`` requires, disables or leaves a guard, each written on IAM's layer
 route by whoever may change that level: the agent's owner for
 ``--level agent``. The other rules of a layer (the only tools offered, the
@@ -47,7 +47,7 @@ lists, adds and withdraws what you approved in advance for an agent
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, List, Optional, Sequence
 
 import typer
 
@@ -481,29 +481,17 @@ def _agent_level_tools(agent: str, as_json: bool) -> None:
 
 
 def _set_agent_level(agent: str, tool: str, decision: str) -> None:
-    """Change one tool's word on the agent's own layer, on IAM's layer route, replacing the version read."""
-    from agent_shield.policy.tools import edited_rules
-    from agent_shield.saas.layers import AGENT, LayerRefused, LayersUnavailable, Subject
+    """Change one tool's word on the agent's own level, as ``/policy tool`` does."""
+    from agent_runtimes.commands.policy_changes import planned
+    from agent_runtimes.commands.policy_view import PolicyRefused
 
-    layers = _agent_layers()
-    layer = _agent_layer(layers, agent)
     try:
-        version = layers.write(
-            Subject(AGENT, agent),
-            edited_rules(layer.rules, tool, decision),
-            replaces=layer.version,
-        )
-    except LayerRefused as refused:
-        typer.echo(f"The agent's layer is not sent: {refused}.", err=True)
-        raise typer.Exit(2) from None
-    except LayersUnavailable as refused:
-        typer.echo(f"IAM refused: {refused}.", err=True)
+        change = planned(agent, ("tool", tool, decision))
+        typer.echo(change.says)
+        typer.echo(change.save())
+    except PolicyRefused as refused:
+        typer.echo(str(refused), err=True)
         raise typer.Exit(1) from None
-    typer.echo(
-        f"{tool}: {decision} at the agent level {agent}"
-        + (f" (version {version})" if version else "")
-        + "; it narrows what the agent's organization, team or person says, never widens it."
-    )
 
 
 def _your_uid() -> str:
@@ -604,12 +592,12 @@ def approve(
 # --- everything that governs one agent ------------------------------------------------
 
 
-def _policy_view(agent: str, session: str = "") -> dict[str, Any]:
+def _policy_view(agent: str, session: str = "", part: str = "") -> dict[str, Any]:
     """The policy in force for an agent, or its refusal said and the command ended."""
     from agent_runtimes.commands.policy_view import PolicyRefused, policy_of
 
     try:
-        return policy_of(agent.strip().upper(), session=session)
+        return policy_of(agent.strip().upper(), session=session, part=part)
     except PolicyRefused as refused:
         typer.echo(str(refused), err=True)
         raise typer.Exit(1) from None
@@ -627,16 +615,12 @@ def _out() -> Any:
 def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -> None:
     """The gateway's tools as decided for one agent, a table a server, the allowed first.
 
-    The denied are counted, and listed with ``denied`` (``--all``); as JSON every tool is said.
+    Those not offered are counted, and listed with ``denied`` (``--all``); as
+    JSON every tool is said.
     """
-    from agent_runtimes.commands.policy_view import (
-        MORE_ON_THE_COMMAND_LINE,
-        counts_of,
-        draw_tools,
-        narrowed,
-    )
+    from agent_runtimes.commands.policy_view import counts_of, draw_tools, narrowed
 
-    view = _policy_view(agent)
+    view = _policy_view(agent, part="tools")
     if as_json:
         kept = narrowed(view["tools"], server)
         typer.echo(
@@ -647,6 +631,7 @@ def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -
                     "tools": kept,
                     "counts": counts_of(kept),
                     "decided": view["decided"],
+                    "notes": view["notes"],
                 },
                 indent=2,
             )
@@ -654,69 +639,99 @@ def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -
         return
     out = _out()
     out.print(
-        f"The agent {view['agent']['name'] or view['agent']['uid']} runs as "
-        f"{view['runsAs']['says']}.",
+        f"The agent {view['agent']['name']} runs as {view['runsAs']['says']}.",
         markup=False,
         highlight=False,
     )
-    draw_tools(out, view["tools"], server, denied=denied, more=MORE_ON_THE_COMMAND_LINE)
+    draw_tools(out, view["tools"], server, denied=denied, more="--all")
+    for note in view["notes"]:
+        out.print(f"  {note}", markup=False, highlight=False)
 
 
-@app.command("policy")
+@app.command(
+    "policy",
+    # The options of a change (`--name`, `--until`) are read with its words.
+    context_settings={"ignore_unknown_options": True},
+)
 def policy(
     agent: str = typer.Argument(..., help="The agent's uid."),
-    only: str = typer.Option(
-        "",
-        "--only",
-        help="One part: layers, skills, guards, rules, limits or tools.",
-    ),
-    server: str = typer.Option(
-        "",
-        "--server",
-        help="Only this server's tools, or those whose name holds the word.",
+    words: Optional[List[str]] = typer.Argument(
+        None,
+        help="Nothing for the whole at a glance; permissions, levels, rules, tools "
+        "[server], skills, guards or all; or a change, as `help` lists them.",
     ),
     session: str = typer.Option(
         "", "--session", help="The session's address it is read in, said with it."
     ),
-    everything: bool = typer.Option(
-        False,
-        "--all",
-        help="List the denied tools too: without it they are counted, not listed.",
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Make the change without being asked."
     ),
     as_json: bool = typer.Option(
-        False, "--json", help="The policy as JSON, every tool in it."
+        False, "--json", help="What was read as JSON, every tool in it."
     ),
 ) -> None:
-    """Show what governs an agent: who it runs as, its layers, skills, guards, rules, tools."""
+    """Show what governs an agent, as the Studio's Policy page does, or change it as its owner."""
+    from agent_runtimes.commands.policy_changes import asked_words, draw_help
     from agent_runtimes.commands.policy_view import (
-        MORE_ON_THE_COMMAND_LINE,
-        SECTIONS,
+        PolicyRefused,
         counts_of,
         draw_policy,
         narrowed,
         without_rules,
     )
 
-    if only and only not in SECTIONS:
-        typer.echo(
-            f"A policy's parts are {', '.join(SECTIONS)}, not {only!r}.", err=True
-        )
-        raise typer.Exit(2)
-    view = _policy_view(agent, session)
+    uid = agent.strip().upper()
+    ask = f"agent permissions policy {uid}"
+    try:
+        asked = asked_words(words or [])
+    except PolicyRefused as refused:
+        typer.echo(str(refused), err=True)
+        raise typer.Exit(2) from None
+    if asked.help:
+        draw_help(_out(), ask, uid)
+        return
+    if asked.change:
+        _change_policy(uid, asked.change, yes)
+        return
+    view = _policy_view(uid, session, asked.part or ("all" if asked.whole else ""))
     if as_json:
         found = without_rules(view)
-        found["tools"] = narrowed(view["tools"], server)
-        found["counts"] = counts_of(found["tools"])
-        typer.echo(json.dumps(found[only] if only else found, indent=2))
+        if "tools" in view:
+            found["tools"] = narrowed(view["tools"], asked.only)
+            found["counts"] = counts_of(found["tools"])
+        typer.echo(json.dumps(found, indent=2))
         return
     draw_policy(
-        _out(),
-        view,
-        section=only,
-        only=server,
-        denied=everything,
-        more=MORE_ON_THE_COMMAND_LINE,
+        _out(), view, part=asked.part, only=asked.only, whole=asked.whole, ask=ask
     )
+
+
+def _change_policy(agent: str, words: Sequence[str], yes: bool) -> None:
+    """Say what a change does, ask unless it is answered already, and save it."""
+    from agent_runtimes.agent.launch import interactive
+    from agent_runtimes.commands.policy_changes import NOTHING_CHANGED, planned
+    from agent_runtimes.commands.policy_view import PolicyRefused
+
+    try:
+        change = planned(agent, words)
+        typer.echo(change.says)
+        typer.echo(change.kept)
+        if not yes:
+            if not interactive():
+                typer.echo(
+                    "It asks first, and nobody is there to answer: --yes says it.",
+                    err=True,
+                )
+                raise typer.Exit(1)
+            if not typer.confirm(
+                f"Change the policy of {change.agent}?", default=False
+            ):
+                typer.echo(NOTHING_CHANGED)
+                return
+        typer.echo(change.save())
+    except PolicyRefused as refused:
+        typer.echo(str(refused), err=True)
+        raise typer.Exit(1) from None
 
 
 # --- skills and guards, at a level ---------------------------------------------------
@@ -816,7 +831,8 @@ def _write_rule(
             rules[rule] = said
         else:
             rules.pop(rule, None)
-        version = layers.write(whose, rules, replaces=layer.version)
+        # A first version is held to there being none: no version is -1.
+        version = layers.write(whose, rules, replaces=layer.version or -1)
     except LayerRefused as refused:
         typer.echo(f"The {level} layer is not sent: {refused}.", err=True)
         raise typer.Exit(2) from None

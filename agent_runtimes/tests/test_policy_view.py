@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+from dataclasses import replace
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import pytest
@@ -20,7 +21,7 @@ from typer.testing import CliRunner
 
 from agent_runtimes.agents.hosted import People
 from agent_runtimes.commands import permissions as command
-from agent_runtimes.commands import policy_view
+from agent_runtimes.commands import policy_model, policy_view
 from agent_runtimes.commands.policy_view import (
     ASKS,
     OWN,
@@ -34,7 +35,6 @@ from agent_runtimes.commands.policy_view import (
     draw_policy,
     narrowed,
     policy_of,
-    policy_words,
     session_command,
 )
 
@@ -112,6 +112,12 @@ LAYERS: Dict[Tuple[str, str], Tuple[Optional[Dict[str, Any]], int, str]] = {
     ("agent", AGENT): ({"approvalPolicy": {"send_gmail": "ask"}}, 3, ""),
 }
 
+#: What waits on the person: one call of this agent, one of another.
+WAITING = [
+    {"status": "pending", "agent_id": "x", "tool_args": {"_agentspec_uid": AGENT}},
+    {"status": "pending", "agent_id": "01OTHER", "tool_args": {}},
+]
+
 SPEC = {
     "rules": [
         {"action": "Send a message", "applies_to": ["send"], "behaviour": "ask_first"}
@@ -123,20 +129,31 @@ def stubs(
     agent: Mapping[str, Any] = ORG_AGENT,
     layers: Optional[Mapping[Tuple[str, str], Any]] = None,
     spec: Any = SPEC,
+    asked: Optional[List[str]] = None,
 ) -> Readers:
     kept = dict(LAYERS if layers is None else layers)
 
-    def read_spec(uid: str) -> Mapping[str, Any]:
-        if isinstance(spec, Exception):
-            raise spec
-        return dict(spec)
+    def noted(what: str, answer: Any) -> Any:
+        if asked is not None:
+            asked.append(what)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     return Readers(
-        agent=lambda uid: dict(agent),
-        spec=read_spec,
-        people=lambda: PEOPLE,
-        layer=lambda scope, uid: kept.get((scope, uid), ({}, 0, "")),
-        inventory=lambda: INVENTORY,
+        agent=lambda uid: noted("agent", dict(agent)),
+        definition=lambda uid: noted(
+            "definition",
+            spec if isinstance(spec, Exception) else {"spec": dict(spec), "state": {}},
+        ),
+        people=lambda: noted("people", PEOPLE),
+        layer=lambda scope, uid: noted(
+            f"{scope}/{uid}", kept.get((scope, uid), ({}, 0, ""))
+        ),
+        inventory=lambda: noted("inventory", INVENTORY),
+        spaces=lambda: noted("spaces", {}),
+        approvals=lambda uid: noted("approvals", []),
+        waiting=lambda: noted("waiting", WAITING),
     )
 
 
@@ -202,20 +219,20 @@ def test_a_persons_agent_follows_their_own_layer_once() -> None:
 # --- the policy ----------------------------------------------------------------------
 
 
-def test_each_tool_is_decided_by_the_layers_the_allowed_first() -> None:
-    view = policy_of(AGENT, session=SESSION, read=stubs())
+def test_each_tool_is_decided_by_the_levels_the_allowed_first() -> None:
+    view = policy_of(AGENT, session=SESSION, part="tools", read=stubs())
     tools = {row["tool"]: row for row in view["tools"]}
     assert tools["search_gmail"]["decision"] == "allow"
     assert tools["search_gmail"]["level"] == "platform"
     assert (tools["send_gmail"]["decision"], tools["send_gmail"]["level"]) == (
         "ask",
-        "the agent",
+        "its own policy",
     )
     assert (tools["delete_gmail"]["decision"], tools["delete_gmail"]["rule"]) == (
         "ask",
         "approvalPolicy.destructiveHint",
     )
-    assert tools["delete_gmail"]["level"] == "organization @acme"
+    assert tools["delete_gmail"]["level"] == "acme (organization)"
     assert (
         tools["odoo_delete_records"]["decision"],
         tools["odoo_delete_records"]["rule"],
@@ -233,27 +250,66 @@ def test_each_tool_is_decided_by_the_layers_the_allowed_first() -> None:
     ]
     assert view["counts"] == {"allow": 1, "ask": 3, "deny": 1}
     assert view["session"] == SESSION
-    assert view["runsAs"]["says"] == "@acme (organization)"
+    assert view["runsAs"]["says"] == "acme (organization)"
 
 
-def test_skills_guards_rules_and_limits_are_said_with_their_level() -> None:
-    view = policy_of(AGENT, read=stubs())
+def test_a_part_reads_only_what_it_needs_and_each_level_once() -> None:
+    def read(part: str) -> List[str]:
+        asked: List[str] = []
+        policy_of(AGENT, part=part, read=stubs(asked=asked))
+        return sorted(asked)
+
+    levels = [f"agent/{AGENT}", f"organization/{ORG}"]
+    # At a glance: neither the gateway's tools nor what was approved in advance.
+    assert read("") == sorted(["agent", "definition", *levels])
+    assert read("permissions") == ["agent", "definition"]
+    assert read("rules") == ["agent", "approvals", "definition", "waiting"]
+    assert read("levels") == read("skills") == read("guards") == ["agent", *levels]
+    # Whoever asks narrows the tools: their levels too, each once.
+    assert read("tools") == sorted(
+        ["agent", "people", "inventory", *levels, f"personal/{ME}", f"team/{TEAM}"]
+    )
+
+
+def test_what_is_read_at_once_waits_for_nothing() -> None:
+    import threading
+
+    # Three readings that each wait for the two others: one after the other, they never end.
+    together = threading.Barrier(3, timeout=5)
+    read = stubs()
+
+    def at_once(reader: Any) -> Any:
+        def reading(*args: Any) -> Any:
+            together.wait()
+            return reader(*args)
+
+        return reading
+
+    def layer(scope: str, uid: str) -> Any:
+        return at_once(read.layer)(scope, uid) if scope == "agent" else ({}, 0, "")
+
+    view = policy_of(
+        AGENT,
+        read=replace(
+            read,
+            agent=at_once(read.agent),
+            definition=at_once(read.definition),
+            layer=layer,
+        ),
+    )
+    assert view["agent"]["name"] == "Accountant"
+
+
+def test_skills_and_guards_are_said_with_their_level() -> None:
+    view = policy_of(AGENT, part="all", read=stubs())
     assert view["skills"]["denied"] == {"github": [f"the organization {ORG}"]}
     assert view["guards"]["required"] == {
         "sensitive-data-guard": [f"the organization {ORG}"]
     }
-    assert view["rules"] == [
-        {"action": "Send a message", "appliesTo": ["send"], "behaviour": "ask_first"}
-    ]
-    assert view["limits"][0]["rule"] == "maxCallsPerMinute"
-    # The lowest cap holds, with the layer that says it.
-    assert (view["limits"][0]["value"], view["limits"][0]["level"]) == (
-        30,
-        "organization @acme",
-    )
-    says = {one["scope"]: one["says"] for one in view["layers"]}
-    assert says["organization"] == "1 tool, 1 skill, 1 guard, 1 limit"
-    assert says["team"] == "nothing of tools, skills, guards or limits"
+    said = plain(draw_policy, view, part="skills")
+    assert f"  github: denied by the organization {ORG}" in said
+    said = plain(draw_policy, view, part="guards")
+    assert f"  sensitive-data-guard: required by the organization {ORG}" in said
 
 
 def test_whoever_asks_narrows_tools_but_not_skills_or_guards() -> None:
@@ -263,131 +319,184 @@ def test_whoever_asks_narrows_tools_but_not_skills_or_guards() -> None:
         4,
         "",
     )
-    view = policy_of(AGENT, read=stubs(layers=layers))
+    view = policy_of(AGENT, part="all", read=stubs(layers=layers))
     tools = {row["tool"]: row for row in view["tools"]}
     assert (tools["search_gmail"]["decision"], tools["search_gmail"]["level"]) == (
         "deny",
-        "you",
+        "You",
     )
     assert "pdf" not in view["skills"]["denied"]
+    # The levels shown are the agent's, as the Studio shows them: not those of whoever asks.
+    assert [level["scope"] for level in view["levels"]] == ["organization", "agent"]
 
 
-def test_a_layer_not_yours_to_read_and_rules_not_yours_to_read_are_said() -> None:
+def test_a_level_and_rules_not_yours_to_read_are_said_as_the_studio_says_them() -> None:
     layers = dict(LAYERS)
     layers[("organization", ORG)] = (None, 0, "only its members read it")
     view = policy_of(
         AGENT, read=stubs(layers=layers, spec=PolicyRefused("Only its owner reads it."))
     )
-    assert view["layers"][0]["readable"] is False
-    assert view["rules"] is None
-    assert any("only its members read it" in note for note in view["notes"])
-    assert any("Only its owner reads it." in note for note in view["notes"])
+    assert view["levels"][0]["state"] == "hidden" and "rules" not in view
     said = plain(draw_policy, view)
-    assert "not yours to read" in said
-    assert "Its own rules: not yours to read" in said
+    assert (
+        "Not shown" in said and "It applies too, and only its owner reads it." in said
+    )
+    assert "A level you cannot read applies too: it may only tighten this." in said
+    assert "Rules could not be read. Only its owner reads it." in said
+    assert "Its rules could not be read, so this is not the whole picture." in said
+    assert "Decided by a level you cannot read and its own policy." in said
+    # A part that cannot be read is refused in the same sentence.
+    with pytest.raises(PolicyRefused, match="Only its owner reads it."):
+        policy_of(
+            AGENT,
+            part="rules",
+            read=stubs(spec=PolicyRefused("Only its owner reads it.")),
+        )
 
 
-def test_a_policy_is_drawn_plain_when_piped() -> None:
+def test_a_policy_is_drawn_at_a_glance_in_the_order_of_the_studio() -> None:
     said = plain(draw_policy, policy_of(AGENT, session=SESSION, read=stubs()))
-    lines = said.splitlines()
-    assert lines[0] == f"Policy of Accountant ({AGENT})"
-    assert "Run as: @acme (organization)" in lines
-    assert "You: its owner" in lines
-    assert f"Session: {SESSION}" in lines
-    assert "Layers (4), outermost first; each only narrows" in lines
-    assert "  github: denied by the organization 01ORG" in lines
-    assert "  sensitive-data-guard: required by the organization 01ORG" in lines
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in lines
-    assert "google-workspace: 3 tools (1 allow, 2 ask, 0 deny)" in lines
-    assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in lines
-    row = next(line for line in lines if line.startswith("| odoo_search_records"))
-    assert "platform (definitionChanged)" in row and "changed since approved" in row
-    assert "agent permissions approve <tool>" in said
-    assert "whoever it is shared with adds no layer" in said
-    # Piped: markdown tables, no escape code.
-    assert "\x1b[" not in said and "| ---" in said
+    lines = [line.rstrip() for line in said.splitlines()]
+    assert lines[:3] == [
+        f"Policy of Accountant  {AGENT}",
+        "Runs as acme (organization)",
+        f"Session {SESSION}",
+    ]
+    assert lines[4].startswith("Accountant asks you first to send a message")
+    order = [
+        lines.index(heading)
+        for heading in (
+            "What it does",
+            "  Asks you first  It waits for your yes to:",
+            "  Never does it  It leaves these to you, and will never:",
+            "Permissions  What it reaches",
+            "Policy in force  Who decided",
+            "  Each level only tightens the one before.",
+            "Rules  Action by action",
+        )
+    ]
+    assert order == sorted(order)
+    assert "    · Send a message" in lines
+    assert "    · Use 1 tool that is switched off (set by acme (organization))" in lines
+    assert "  Every rule, as it is written (1): /policy rules" in lines
+    assert "Change it: /policy help, or in the Studio:" in lines
+    assert f"https://datalayer.ai/studio/agents/{AGENT}?tab=govern&part=policy" in lines
+    assert lines[-1] == "/policy all to show more details"
+    assert "\x1b[" not in said
 
 
-def test_a_policy_is_drawn_as_tables_in_a_terminal() -> None:
+def test_somebody_who_does_not_own_it_sees_what_applies_and_changes_nothing() -> None:
+    agent = {**ORG_AGENT, "access": "execute"}
+    said = plain(draw_policy, policy_of(AGENT, read=stubs(agent)))
+    assert (
+        "Only the owner of Accountant changes its policy. You see what applies." in said
+    )
+    assert "Change it:" not in said and "Shield:" not in said
+    permissions = plain(
+        draw_policy,
+        policy_of(AGENT, part="permissions", read=stubs(agent)),
+        part="permissions",
+    )
+    assert "Take one away" not in permissions
+
+
+def test_a_persons_agent_is_run_as_its_owner_to_whoever_it_is_shared_with() -> None:
+    agent = {
+        "uid": AGENT,
+        "name": "Mail",
+        "access": "execute",
+        "launch": {"billing_entity": {"type": "user", "uid": "01ANN"}},
+    }
+    level = policy_of(AGENT, part="levels", read=stubs(agent))["levels"][0]
+    assert (level["label"], level["name"]) == ("Person", "Its owner")
+    own = policy_of(AGENT, part="levels", read=stubs({**agent, "access": "owner"}))
+    assert (own["levels"][0]["label"], own["levels"][0]["name"]) == ("You", "You")
+
+
+def test_no_policy_at_any_level_is_said_once() -> None:
+    said = plain(draw_policy, policy_of(AGENT, read=stubs(layers={}, spec={})))
+    assert "No policy is defined: nothing is narrowed at any level." in said
+    assert "No rule of its own. With no rule on an action: reading is done" in said
+    assert "What always stays with you: /policy rules" in said
+
+
+def test_a_policy_is_drawn_whole_and_as_tables_in_a_terminal() -> None:
     out = Console(file=io.StringIO(), force_terminal=True, width=160)
-    draw_policy(out, policy_of(AGENT, read=stubs()), denied=True)
+    draw_policy(out, policy_of(AGENT, part="all", read=stubs()), whole=True)
     said = out.file.getvalue()
     assert "| ---" not in said and "\x1b[" in said
     assert "odoo_delete_records" in said and "Policy of Accountant" in said
+    assert "to show more details" not in said
 
 
-def test_the_denied_tools_are_counted_and_listed_only_when_asked_for() -> None:
-    view = policy_of(AGENT, read=stubs())
-    said = plain(draw_policy, view)
+@pytest.mark.parametrize("width", [80, 120])
+def test_nothing_drawn_is_wider_than_the_terminal_but_a_link(width: int) -> None:
+    out = Console(
+        file=io.StringIO(), force_terminal=True, width=width, color_system=None
+    )
+    draw_policy(out, policy_of(AGENT, part="all", read=stubs()), whole=True)
+    draw_policy(out, policy_of(AGENT, read=stubs()))
+    wide = [
+        line
+        for line in out.file.getvalue().splitlines()
+        if len(line.rstrip()) > width and not line.startswith("https://")
+    ]
+    assert wide == []
+
+
+def test_the_tools_not_offered_are_counted_and_listed_only_when_asked_for() -> None:
+    view = policy_of(AGENT, part="tools", read=stubs())
+    said = plain(draw_policy, view, part="tools")
     lines = said.splitlines()
     # Counted, whole, in every heading.
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in lines
-    assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in lines
+    assert "Tools: 5 (1 allowed, 3 asked first, 1 not offered)" in lines
+    assert "odoo: 2 tools (0 allowed, 1 asked first, 1 not offered)" in lines
     # Not listed: the allowed and the asked about are.
     assert "odoo_delete_records" not in said
-    assert "odoo_search_records" in said and "search_gmail" in said
-    assert "  1 denied tool not shown: /policy all lists it." in lines
-    # On the command line, its option is named.
-    assert "  1 denied tool not shown: --all lists it." in plain(
-        draw_policy, view, more=policy_view.MORE_ON_THE_COMMAND_LINE
-    )
+    row = next(line for line in lines if line.startswith("| odoo_search_records"))
+    assert "platform (definitionChanged)" in row and "changed since approved" in row
+    assert "agent permissions approve <tool>" in said
+    assert "  1 tool not offered: /policy all tools lists it." in lines
+    assert "Decided here from the levels; the gateway decides at call time." in said
     # Asked for: every tool, and no line about what is not shown.
-    everything = plain(draw_policy, view, denied=True)
+    everything = plain(draw_policy, view, part="tools", whole=True)
     row = next(
         line
         for line in everything.splitlines()
         if line.startswith("| odoo_delete_records")
     )
-    assert "| deny" in row and "organization @acme (toolDenylist)" in row
-    assert "not shown" not in everything
+    assert "| Not offered" in row and "acme (organization) (toolDenylist)" in row
+    assert "lists it" not in everything
 
 
-def test_a_server_all_denied_keeps_its_heading_and_nothing_denied_adds_no_line() -> (
-    None
-):
-    view = policy_of(AGENT, read=stubs())
+def test_a_server_with_no_tool_offered_keeps_its_heading() -> None:
+    view = policy_of(AGENT, part="tools", read=stubs())
     tools = [dict(row) for row in view["tools"]]
     allowed = [row for row in tools if row["decision"] != "deny"]
-    assert "not shown" not in plain(policy_view.draw_tools, allowed)
+    assert "lists" not in plain(policy_view.draw_tools, allowed)
     for row in tools:
         if row["server"] == "odoo":
             row["decision"] = "deny"
     lines = plain(policy_view.draw_tools, tools).splitlines()
-    heading = lines.index("odoo: 2 tools (0 allow, 0 ask, 2 deny)")
-    # Its heading alone: no table under it, the line about the denied next.
-    assert lines[heading + 1] == "  2 denied tools not shown: /policy all lists them."
+    heading = lines.index("odoo: 2 tools (0 allowed, 0 asked first, 2 not offered)")
+    # Its heading alone: no table under it, the line about the others next.
+    assert lines[heading + 1] == "  2 tools not offered: /policy all tools lists them."
     assert not any(line.startswith("| odoo_") for line in lines)
-    listed = plain(policy_view.draw_tools, tools, denied=True)
-    assert "| odoo_search_records" in listed and "| odoo_delete_records" in listed
 
 
-def test_one_part_and_one_server() -> None:
-    view = policy_of(AGENT, read=stubs())
-    tools = plain(draw_policy, view, section="tools", only="odoo")
-    assert "Gateway tools matching “odoo”: 2 (0 allow, 1 ask, 1 deny)" in tools
-    assert "google-workspace" not in tools and "Layers (" not in tools
+def test_one_server_or_a_part_of_a_name() -> None:
+    view = policy_of(AGENT, part="tools", read=stubs())
+    tools = plain(draw_policy, view, part="tools", only="odoo")
+    assert "Tools matching “odoo”: 2 (0 allowed, 1 asked first, 1 not offered)" in tools
+    assert "google-workspace" not in tools
     assert [row["tool"] for row in narrowed(view["tools"], "gmail")] == [
         "search_gmail",
         "delete_gmail",
         "send_gmail",
     ]
-    assert "Gateway tools matching “nothing”: none" in plain(
-        draw_policy, view, section="tools", only="nothing"
+    assert "Tools matching “nothing”: none" in plain(
+        draw_policy, view, part="tools", only="nothing"
     )
-    assert policy_words("") == ("", "")
-    assert policy_words("tools odoo") == ("tools", "odoo")
-    assert policy_words("guards") == ("guards", "")
-    with pytest.raises(PolicyRefused, match="one of layers, skills"):
-        policy_words("everything")
-    with pytest.raises(PolicyRefused, match="takes nothing else"):
-        policy_words("skills github")
-    # `all` first lists the denied tools too, with the same parts and narrowing.
-    assert policy_view.policy_asked("") == (False, "", "")
-    assert policy_view.policy_asked("all") == (True, "", "")
-    assert policy_view.policy_asked("all tools odoo") == (True, "tools", "odoo")
-    assert policy_view.policy_asked("tools odoo") == (False, "tools", "odoo")
-    with pytest.raises(PolicyRefused, match="`/policy all tools <server>` narrows"):
-        policy_view.policy_asked("all everything")
 
 
 # --- the verbs -----------------------------------------------------------------------
@@ -399,33 +508,30 @@ def datalayer(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_permissions_policy_draws_it_and_says_it_as_json(datalayer: None) -> None:
-    drawn = CliRunner().invoke(command.app, ["policy", AGENT.lower()])
-    assert drawn.exit_code == 0, drawn.output
-    assert f"Policy of Accountant ({AGENT})" in drawn.output
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in drawn.output
-    # The denied are counted, and listed with --all.
-    assert "odoo_delete_records" not in drawn.output
-    assert "1 denied tool not shown: --all lists it." in drawn.output
-    everything = CliRunner().invoke(command.app, ["policy", AGENT, "--all"])
-    assert everything.exit_code == 0, everything.output
-    assert "odoo_delete_records" in everything.output
-    assert "not shown" not in everything.output
-    found = json.loads(
-        CliRunner().invoke(command.app, ["policy", AGENT, "--json"]).output
-    )
+    def ran(*words: str) -> str:
+        result = CliRunner().invoke(command.app, ["policy", AGENT.lower(), *words])
+        assert result.exit_code == 0, result.output
+        return result.output
+
+    drawn = ran()
+    assert f"Policy of Accountant  {AGENT}" in drawn
+    # What is typed for the rest is the command's own.
+    assert f"agent permissions policy {AGENT} all to show more details" in drawn
+    assert "Tools:" not in drawn
+    assert "odoo_delete_records" not in ran("tools")
+    assert "odoo_delete_records" in ran("all", "tools")
+    found = json.loads(ran("all", "--json"))
     assert found["agent"] == {"uid": AGENT, "name": "Accountant", "access": "owner"}
     assert found["counts"] == {"allow": 1, "ask": 3, "deny": 1}
-    # As JSON every tool is said, the denied too.
+    # As JSON every tool is said, those not offered too.
     assert "odoo_delete_records" in [row["tool"] for row in found["tools"]]
-    assert all("rules" not in layer for layer in found["layers"])
-    one = CliRunner().invoke(
-        command.app, ["policy", AGENT, "--only", "tools", "--server", "odoo", "--json"]
-    )
-    assert [row["tool"] for row in json.loads(one.output)] == [
+    assert all("rules" not in level for level in found["levels"])
+    one = json.loads(ran("tools", "odoo", "--json"))
+    assert [row["tool"] for row in one["tools"]] == [
         "odoo_search_records",
         "odoo_delete_records",
     ]
-    wrong = CliRunner().invoke(command.app, ["policy", AGENT, "--only", "all"])
+    wrong = CliRunner().invoke(command.app, ["policy", AGENT, "everything"])
     assert wrong.exit_code == 2 and "A policy's parts are" in wrong.output
 
 
@@ -434,15 +540,14 @@ def test_permissions_tools_for_an_agent_are_its_tools_alone(datalayer: None) -> 
         command.app, ["tools", "--agent", AGENT, "--server", "odoo"]
     )
     assert drawn.exit_code == 0, drawn.output
-    assert "The agent Accountant runs as @acme (organization)." in drawn.output
-    assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in drawn.output
-    assert "Layers (" not in drawn.output and "search_gmail" not in drawn.output
+    assert "The agent Accountant runs as acme (organization)." in drawn.output
+    assert "odoo: 2 tools (0 allowed, 1 asked first, 1 not offered)" in drawn.output
+    assert "search_gmail" not in drawn.output
     assert "odoo_search_records" in drawn.output
     assert "odoo_delete_records" not in drawn.output
-    assert "1 denied tool not shown: --all lists it." in drawn.output
+    assert "1 tool not offered: --all lists it." in drawn.output
     everything = CliRunner().invoke(command.app, ["tools", "--agent", AGENT, "--all"])
     assert "odoo_delete_records" in everything.output
-    assert "not shown" not in everything.output
     without = CliRunner().invoke(command.app, ["tools", "--all"])
     assert without.exit_code == 2 and "--agent <uid>" in without.output
     found = json.loads(
@@ -807,9 +912,9 @@ def test_a_line_of_a_session_is_answered_and_never_posted(
     assert "Connected now: not read (its live messages are not followed here)." in said
     assert "Connected now: nobody." in said
     assert "is part of no channel" in said
-    assert f"Session: {SESSION}" in said
-    assert "Gateway tools matching “odoo”: 2" in said
-    assert "one part is one of layers" in said
+    assert f"Session {SESSION}" in said
+    assert "Tools matching “odoo”: 2" in said
+    assert "A policy's parts are permissions, levels, rules" in said
     assert "Unknown command: /nothing" in said and "/policy:" in said
 
 
@@ -837,29 +942,102 @@ def test_policy_rules_at_a_joined_session_adds_the_sessions_rules(
 
     monkeypatch.setattr(policy_view, "_session_rules", refused)
     out = Console(file=io.StringIO(), force_terminal=False, width=200)
-    assert session_command(out, "/policy", SESSION, "token") is True
+    assert session_command(out, "/policy rules", SESSION, "token") is True
     assert "This session's rules: not read (This session is not running.)" in (
         out.file.getvalue()
     )
-    # The denied tools: counted by /policy, listed by /policy all; /policy ends by saying so.
-    assert out.file.getvalue().rstrip().endswith("/policy all to show more details")
-    assert "odoo_delete_records" not in out.file.getvalue()
-    assert "1 denied tool not shown: /policy all lists it." in out.file.getvalue()
+    # At a glance the session's rules are named, not read.
+    glance = Console(file=io.StringIO(), force_terminal=False, width=200)
+    assert session_command(glance, "/policy", SESSION, "token") is True
+    said_at_a_glance = glance.file.getvalue()
+    assert "This session's rules" not in said_at_a_glance
+    assert "The rules of this session too: /policy rules" in said_at_a_glance
+    assert said_at_a_glance.rstrip().endswith("/policy all to show more details")
     everything = Console(file=io.StringIO(), force_terminal=False, width=200)
     assert session_command(everything, "/policy all", SESSION, "token") is True
     assert "odoo_delete_records" in everything.file.getvalue()
-    assert "not shown" not in everything.file.getvalue()
     assert "to show more details" not in everything.file.getvalue()
-    assert "/policy-all" not in policy_view.SESSION_LINES
 
 
-def test_the_tools_say_where_they_were_decided_and_a_rule_on_one_class_reads() -> None:
+def test_a_rule_on_one_class_reads() -> None:
     spec = {
         "rules": [{"action": "Send", "applies_to": "send", "behaviour": "if_asked"}]
     }
-    view = policy_of(AGENT, read=stubs(spec=spec))
-    assert view["rules"] == [
-        {"action": "Send", "appliesTo": ["send"], "behaviour": "if_asked"}
+    view = policy_of(AGENT, part="rules", read=stubs(spec=spec))
+    assert view["rules"][0]["appliesTo"] == ["send"]
+    assert view["rules"][0]["says"] == "Do it if I asked"
+
+
+def test_under_the_rules_what_is_approved_in_advance_and_what_waits_now() -> None:
+    view = policy_of(AGENT, part="rules", read=stubs())
+    assert view["waiting"] == 1
+    said = plain(draw_policy, view, part="rules")
+    assert "The strictest word wins" in said and "Always with you" in said
+    assert "None of its rules says Do it if I asked" in said
+    assert "1 action waits for a yes now." in said
+    unread = replace(
+        stubs(), waiting=lambda: (_ for _ in ()).throw(PolicyRefused("Not now."))
+    )
+    said = plain(draw_policy, policy_of(AGENT, part="rules", read=unread), part="rules")
+    assert "What waits now could not be read. Not now." in said
+    assert "Every rule, as it is written (1)" in said
+
+
+def test_the_recorded_changes_of_its_permissions_stand_under_them() -> None:
+    changes = [
+        {
+            "at": f"2026-01-0{day}T10:00:00Z",
+            "by": "ann",
+            "removed": [f"Line {day}"],
+            "added": [],
+        }
+        for day in range(1, 8)
     ]
-    drawn = plain(policy_view.draw_tools, view["tools"])
-    assert "Decided here from the layers; the gateway decides at call time." in drawn
+    read = replace(
+        stubs(),
+        definition=lambda uid: {"spec": SPEC, "state": {"permissionChanges": changes}},
+    )
+    said = plain(
+        draw_policy, policy_of(AGENT, part="permissions", read=read), part="permissions"
+    )
+    assert "2026-01-07 10:00, ann: removed “Line 7”." in said
+    # The five newest, as the Studio shows them.
+    assert "Line 3" in said and "Line 2" not in said
+    assert "Nobody has changed what it may reach yet" in plain(
+        draw_policy,
+        policy_of(AGENT, part="permissions", read=stubs()),
+        part="permissions",
+    )
+
+
+def test_every_part_of_a_level_that_narrows_is_said_of_it() -> None:
+    from agent_shield.policy.tools import DESTRUCTIVE_SENTINEL
+    from agent_shield.saas.layers import NUMBER_CAPS, RULE_SAYS, WHOLE_CAPS
+
+    assert policy_model.DESTROYING == DESTRUCTIVE_SENTINEL
+    assert {*policy_model.CAP_WORDS, "maxCreditsPerDay"} == {*WHOLE_CAPS, *NUMBER_CAPS}
+    said = {
+        *policy_model.CAP_WORDS,
+        *policy_model.ALSO_IN_RULES,
+        "maxCreditsPerDay",
+        "toolDenylist",
+        "toolAllowlist",
+        "approvalPolicy",
+        "shield",
+        "connectionSettings",
+    }
+    # Signing in without the consent page narrows nothing.
+    assert set(RULE_SAYS) - said == {"ssoAdmitsWithoutConsent"}
+    for rules, facts in (
+        ({"approvalPolicy": {"a": "ask", "b": "allow"}}, ["1 tool asked first"]),
+        (
+            {"toolDenylist": ["a"], "approvalPolicy": {"a": "ask"}},
+            ["1 tool denied"],
+        ),
+        ({"maxCallsPerMinute": 60}, ["60 tool calls a minute"]),
+        ({"shield": {"mcp": {"allow": ["odoo"]}}}, ["only 1 MCP server"]),
+        ({"shield": {"harnesses": {"admit": ["codex"]}}}, ["1 native agent admitted"]),
+        ({"skills": {"deny": [], "allow": []}}, ["also sets skills"]),
+        ({"guards": {"required": []}, "shield": {"rules": []}}, []),
+    ):
+        assert policy_model.level_facts(rules) == facts

@@ -1,0 +1,1362 @@
+{
+  "cases": [
+    {
+      "name": "An organization's accountant, its rules and its own policy",
+      "agent": {
+        "uid": "agent-1",
+        "name": "Accountant",
+        "isOwner": true,
+        "runsAs": {
+          "type": "organization",
+          "uid": "org-1",
+          "handle": "acme"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Accountant",
+        "kind": "chat",
+        "version": "0.0.1",
+        "mcp_servers": [
+          {
+            "server": "google-workspace:0.0.1",
+            "access": "write"
+          },
+          {
+            "server": "odoo:0.0.1",
+            "access": "write",
+            "only": [
+              "odoo_search*"
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "action": "Send the reminder.",
+            "applies_to": [
+              "send"
+            ],
+            "behaviour": "ask_first"
+          },
+          {
+            "action": "Post a draft entry",
+            "applies_to": [
+              "write"
+            ],
+            "behaviour": "do_it"
+          },
+          {
+            "action": "Buy anything",
+            "applies_to": "buy",
+            "behaviour": "leave_to_me"
+          }
+        ],
+        "permissions": {
+          "spaces": [
+            {
+              "space": "space-1",
+              "access": "write"
+            },
+            {
+              "space": "space-2",
+              "access": "read"
+            }
+          ],
+          "computer": {
+            "browse": true,
+            "shell": true
+          }
+        }
+      },
+      "spaces": {
+        "space-1": "Invoices",
+        "space-2": "Contracts"
+      },
+      "levels": [
+        {
+          "scope": "organization",
+          "uid": "org-1",
+          "rules": {
+            "toolDenylist": [
+              "odoo_delete_records",
+              "odoo_pay"
+            ],
+            "maxCreditsPerDay": 1500000,
+            "connectionSettings": {
+              "odoo": {
+                "company": "Acme SRL"
+              }
+            }
+          }
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-1",
+          "rules": {
+            "toolAllowlist": [
+              "search_gmail"
+            ],
+            "shield": {
+              "scope": "session",
+              "rules": [
+                {
+                  "name": "Pay a supplier.",
+                  "decision": "deny",
+                  "classes": [
+                    "buy"
+                  ],
+                  "where": "outside",
+                  "reason": "Payments are made by hand."
+                },
+                {
+                  "name": "Send the reminder",
+                  "decision": "ask",
+                  "classes": [
+                    "send"
+                  ]
+                },
+                {
+                  "name": "Read the ledger",
+                  "decision": "allow",
+                  "classes": [
+                    "read"
+                  ]
+                }
+              ],
+              "limits": {
+                "tool_calls": {
+                  "soft": 50,
+                  "hard": 100
+                }
+              },
+              "network": {
+                "fetch": [
+                  "docs.datalayer.ai"
+                ]
+              },
+              "mcp": {
+                "allow": [
+                  "odoo"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "view": {
+        "runsAs": "acme (organization)",
+        "summary": [
+          "Accountant may post a draft entry alone, asks you first to send the reminder, and will never buy anything.",
+          "It reaches 2 connections and 2 Spaces, and has a computer of its own.",
+          "Decided by acme (organization), its own policy and its own rules."
+        ],
+        "behaviours": {
+          "alone": [
+            {
+              "says": "Post a draft entry",
+              "note": "",
+              "from": ""
+            }
+          ],
+          "asks": [
+            {
+              "says": "Send the reminder",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Delete or share or publish anything else",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Buy anything",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Use 2 tools that are switched off",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Pay a supplier",
+              "note": "",
+              "from": "its own policy"
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Reads and writes in your Google Workspace",
+              "Reads and writes in your Odoo"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [
+              "Reads and writes in the Space Invoices",
+              "Reads the Space Contracts"
+            ],
+            "none": ""
+          },
+          "computer": {
+            "lines": [
+              "Browses the web",
+              "Runs commands on its computer"
+            ],
+            "none": ""
+          },
+          "company": "Works in the Odoo company Acme SRL, set by acme (organization)"
+        },
+        "permissions": [
+          {
+            "says": "Reads and writes in your Google Workspace",
+            "detail": "Can read, create or change things, send, delete and share.",
+            "removes": "It will only read Google Workspace."
+          },
+          {
+            "says": "Reads and writes in your Odoo",
+            "detail": "Can read.",
+            "removes": "It will only read Odoo."
+          },
+          {
+            "says": "Deletes only when you approve",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.batch_update_doc, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.batch_update_form, google-workspace.batch_update_presentation, google-workspace.manage_script_content, google-workspace.run_script_function, google-workspace.manage_gmail_label, google-workspace.modify_gmail_message_labels, google-workspace.batch_modify_gmail_message_labels, google-workspace.update_drive_file, google-workspace.manage_doc_tab, google-workspace.manage_conditional_formatting, google-workspace.manage_sheet_tab, google-workspace.manage_named_range, google-workspace.manage_task_list, google-workspace.manage_task, google-workspace.manage_contact, google-workspace.manage_contacts_batch, google-workspace.manage_contact_group, google-workspace.manage_script_project, google-workspace.manage_script_trigger",
+            "removes": "It will never delete: it leaves it to you."
+          },
+          {
+            "says": "Shares only when you approve",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.set_drive_file_permissions, google-workspace.set_publish_settings, google-workspace.run_script_function, google-workspace.manage_deployment",
+            "removes": "It will never share: it leaves it to you."
+          },
+          {
+            "says": "Reads and writes in the Space Invoices",
+            "detail": "Shared with the agent itself while it is deployed, and with nobody else: in it, it acts as itself, not as you.",
+            "removes": "It will only read Invoices."
+          },
+          {
+            "says": "Reads the Space Contracts",
+            "detail": "Shared with the agent itself while it is deployed, and with nobody else: in it, it acts as itself, not as you.",
+            "removes": "It stops reaching Contracts."
+          },
+          {
+            "says": "Browses the web",
+            "detail": "",
+            "removes": "It stops browsing the web."
+          },
+          {
+            "says": "Runs commands on its computer",
+            "detail": "",
+            "removes": "It stops running commands on its computer."
+          }
+        ],
+        "levels": [
+          {
+            "label": "Organization",
+            "name": "acme",
+            "state": "Policy",
+            "says": "2 tools denied · 1500000 credits a day · Odoo company: Acme SRL"
+          },
+          {
+            "label": "Agent",
+            "name": "Accountant",
+            "state": "Policy",
+            "says": "only 1 tool allowed · 1 rule asks first · 1 rule refuses · fetches only from 1 place · only 1 MCP server · 1 limit in a session"
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [
+              "odoo_delete_records",
+              "odoo_pay"
+            ],
+            "asked": [],
+            "only": null,
+            "says": [
+              "At most 1500000 credits a day.",
+              "Works in the Odoo company Acme SRL."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          },
+          {
+            "rules": [
+              {
+                "name": "Pay a supplier",
+                "decides": "Never does it",
+                "covers": "Buy · outside the workspace",
+                "reason": "Payments are made by hand."
+              },
+              {
+                "name": "Send the reminder",
+                "decides": "Asks you first",
+                "covers": "Send",
+                "reason": ""
+              },
+              {
+                "name": "Read the ledger",
+                "decides": "Does it alone",
+                "covers": "Read",
+                "reason": ""
+              }
+            ],
+            "denied": [],
+            "asked": [],
+            "only": [
+              "search_gmail"
+            ],
+            "says": [],
+            "limits": [
+              "Calls in a session: warns at 50, stops at 100 calls"
+            ],
+            "fetch": [
+              "docs.datalayer.ai"
+            ],
+            "servers": [
+              "odoo"
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "action": "Send the reminder.",
+            "covers": [
+              "Send"
+            ],
+            "says": "Ask me first",
+            "means": "It waits for your yes."
+          },
+          {
+            "action": "Post a draft entry",
+            "covers": [
+              "Create or change"
+            ],
+            "says": "Do it",
+            "means": "It does it without asking."
+          },
+          {
+            "action": "Buy anything",
+            "covers": [
+              "Buy"
+            ],
+            "says": "Leave it to me",
+            "means": "It never does it, and hands it to you."
+          }
+        ]
+      }
+    },
+    {
+      "name": "A person's agent, read by somebody it is shared with",
+      "agent": {
+        "uid": "agent-2",
+        "name": "Mail",
+        "isOwner": false,
+        "runsAs": {
+          "type": "user",
+          "uid": "user-1",
+          "handle": "ann"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Mail",
+        "kind": "chat",
+        "version": "0.0.1",
+        "mcp_servers": [
+          "google-workspace:0.0.1"
+        ]
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "personal",
+          "uid": "user-1",
+          "hidden": true
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-2",
+          "rules": null
+        }
+      ],
+      "view": {
+        "runsAs": "Its owner",
+        "summary": [
+          "Mail asks you first to pay more than its limit and will never create or change, send, delete or share or publish anything.",
+          "It reaches 1 connection and no Space, and has no computer.",
+          "Decided by a level you cannot read."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Create or change, send, delete or share or publish anything",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Reads your Google Workspace"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reads your Google Workspace",
+            "detail": "Can read. 64 things that change things are held back at this level.",
+            "removes": "It stops reaching Google Workspace."
+          },
+          {
+            "says": "Never creates or changes anything: leaves it to you",
+            "detail": "Through google-workspace.start_google_auth, google-workspace.get_gmail_attachment_content, google-workspace.draft_gmail_message, google-workspace.manage_gmail_label, google-workspace.manage_gmail_filter, google-workspace.modify_gmail_message_labels, google-workspace.batch_modify_gmail_message_labels, google-workspace.create_drive_folder, google-workspace.create_drive_file, google-workspace.import_to_google_doc, google-workspace.import_to_google_slides, google-workspace.import_to_google_sheets, google-workspace.update_drive_file, google-workspace.copy_drive_file, google-workspace.set_drive_file_permissions, google-workspace.manage_event, google-workspace.manage_out_of_office, google-workspace.manage_focus_time, google-workspace.create_calendar, google-workspace.create_doc, google-workspace.modify_doc_text, google-workspace.find_and_replace_doc, google-workspace.insert_doc_elements, google-workspace.insert_doc_image, google-workspace.update_doc_headers_footers, google-workspace.batch_update_doc, google-workspace.create_table_with_data, google-workspace.export_doc_to_pdf, google-workspace.update_paragraph_style, google-workspace.manage_doc_tab, google-workspace.manage_document_comment, google-workspace.modify_sheet_values, google-workspace.format_sheet_range, google-workspace.manage_conditional_formatting, google-workspace.create_spreadsheet, google-workspace.create_sheet, google-workspace.append_table_rows, google-workspace.manage_sheet_tab, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.manage_named_range, google-workspace.manage_spreadsheet_comment, google-workspace.send_message, google-workspace.download_chat_attachment, google-workspace.create_form, google-workspace.batch_update_form, google-workspace.create_presentation, google-workspace.batch_update_presentation, google-workspace.manage_presentation_comment, google-workspace.manage_task_list, google-workspace.manage_task, google-workspace.manage_contact, google-workspace.manage_contacts_batch, google-workspace.manage_contact_group, google-workspace.manage_script_content, google-workspace.run_script_function, google-workspace.manage_script_project, google-workspace.manage_script_version, google-workspace.manage_script_trigger",
+            "removes": ""
+          },
+          {
+            "says": "Never sends: leaves it to you",
+            "detail": "Through google-workspace.send_gmail_message, google-workspace.manage_gmail_filter, google-workspace.manage_drive_access, google-workspace.manage_event, google-workspace.manage_out_of_office, google-workspace.manage_focus_time, google-workspace.manage_document_comment, google-workspace.manage_spreadsheet_comment, google-workspace.send_message, google-workspace.create_reaction, google-workspace.manage_presentation_comment, google-workspace.run_script_function",
+            "removes": ""
+          },
+          {
+            "says": "Never deletes: leaves it to you",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.batch_update_doc, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.batch_update_form, google-workspace.batch_update_presentation, google-workspace.manage_script_content, google-workspace.run_script_function",
+            "removes": ""
+          },
+          {
+            "says": "Never shares: leaves it to you",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.set_drive_file_permissions, google-workspace.set_publish_settings, google-workspace.run_script_function, google-workspace.manage_deployment",
+            "removes": ""
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "Person",
+            "name": "Its owner",
+            "state": "Not shown",
+            "says": "It applies too, and only its owner reads it."
+          },
+          {
+            "label": "Agent",
+            "name": "Mail",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          }
+        ],
+        "details": [],
+        "rules": []
+      }
+    },
+    {
+      "name": "A team's agent, with what is approved in advance",
+      "agent": {
+        "uid": "agent-3",
+        "name": "SDR",
+        "isOwner": true,
+        "runsAs": {
+          "type": "team",
+          "uid": "team-1",
+          "handle": "sales",
+          "source_organization_uid": "org-1",
+          "source_organization_handle": "acme"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "SDR",
+        "kind": "chat",
+        "version": "0.0.1",
+        "mcp_servers": [
+          {
+            "server": "google-workspace:0.0.1",
+            "access": "write",
+            "as": "user"
+          },
+          {
+            "server": "github:0.0.1",
+            "access": "write"
+          }
+        ],
+        "rules": [
+          {
+            "action": "Mail a prospect",
+            "applies_to": [
+              "send"
+            ],
+            "behaviour": "if_asked"
+          },
+          {
+            "action": "Share a deck",
+            "applies_to": [
+              "publish",
+              "google-workspace.manage_drive_access"
+            ],
+            "behaviour": "ask_first"
+          }
+        ]
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "organization",
+          "uid": "org-1",
+          "rules": null
+        },
+        {
+          "scope": "team",
+          "uid": "team-1",
+          "rules": {
+            "connectionSettings": {
+              "odoo": {
+                "company": 3
+              }
+            },
+            "toolDenylist": [
+              "send_gmail"
+            ]
+          }
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-3",
+          "rules": {}
+        }
+      ],
+      "view": {
+        "runsAs": "sales (team)",
+        "summary": [
+          "SDR may mail a prospect alone, asks you first to share a deck, and will never use 1 tool that is switched off.",
+          "It reaches 2 connections and no Space, and has no computer.",
+          "Decided by sales (team), its own policy and its own rules."
+        ],
+        "behaviours": {
+          "alone": [
+            {
+              "says": "Mail a prospect",
+              "note": "only what you approved in advance",
+              "from": ""
+            }
+          ],
+          "asks": [
+            {
+              "says": "Share a deck",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Create or change or delete anything else",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "sales (team)"
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Reads and writes in each person’s own Google Workspace",
+              "Reads and writes in your GitHub"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": "Works in the Odoo company id 3, set by sales (team)"
+        },
+        "permissions": [
+          {
+            "says": "Reads and writes in each person’s own Google Workspace",
+            "detail": "Can read, create or change things, send, delete and share.",
+            "removes": "It will only read Google Workspace."
+          },
+          {
+            "says": "Reads and writes in your GitHub",
+            "detail": "Nobody has said yet what GitHub does: whatever it would do is left to you.",
+            "removes": "It will only read GitHub."
+          },
+          {
+            "says": "Creates and changes things only when you approve",
+            "detail": "Through google-workspace.start_google_auth, google-workspace.get_gmail_attachment_content, google-workspace.draft_gmail_message, google-workspace.manage_gmail_label, google-workspace.manage_gmail_filter, google-workspace.modify_gmail_message_labels, google-workspace.batch_modify_gmail_message_labels, google-workspace.create_drive_folder, google-workspace.create_drive_file, google-workspace.import_to_google_doc, google-workspace.import_to_google_slides, google-workspace.import_to_google_sheets, google-workspace.update_drive_file, google-workspace.copy_drive_file, google-workspace.set_drive_file_permissions, google-workspace.manage_event, google-workspace.manage_out_of_office, google-workspace.manage_focus_time, google-workspace.create_calendar, google-workspace.create_doc, google-workspace.modify_doc_text, google-workspace.find_and_replace_doc, google-workspace.insert_doc_elements, google-workspace.insert_doc_image, google-workspace.update_doc_headers_footers, google-workspace.batch_update_doc, google-workspace.create_table_with_data, google-workspace.export_doc_to_pdf, google-workspace.update_paragraph_style, google-workspace.manage_doc_tab, google-workspace.manage_document_comment, google-workspace.modify_sheet_values, google-workspace.format_sheet_range, google-workspace.manage_conditional_formatting, google-workspace.create_spreadsheet, google-workspace.create_sheet, google-workspace.append_table_rows, google-workspace.manage_sheet_tab, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.manage_named_range, google-workspace.manage_spreadsheet_comment, google-workspace.send_message, google-workspace.download_chat_attachment, google-workspace.create_form, google-workspace.batch_update_form, google-workspace.create_presentation, google-workspace.batch_update_presentation, google-workspace.manage_presentation_comment, google-workspace.manage_task_list, google-workspace.manage_task, google-workspace.manage_contact, google-workspace.manage_contacts_batch, google-workspace.manage_contact_group, google-workspace.manage_script_content, google-workspace.run_script_function, google-workspace.manage_script_project, google-workspace.manage_script_version, google-workspace.manage_script_trigger",
+            "removes": "It will never create or change anything: it leaves it to you."
+          },
+          {
+            "says": "Deletes only when you approve",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.batch_update_doc, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.batch_update_form, google-workspace.batch_update_presentation, google-workspace.manage_script_content, google-workspace.run_script_function, by the rule “Share a deck”",
+            "removes": "It will never delete: it leaves it to you."
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "Organization",
+            "name": "acme",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          },
+          {
+            "label": "Team",
+            "name": "sales",
+            "state": "Policy",
+            "says": "1 tool denied · Odoo company: id 3"
+          },
+          {
+            "label": "Agent",
+            "name": "SDR",
+            "state": "Policy",
+            "says": "Nothing narrowed yet."
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [
+              "send_gmail"
+            ],
+            "asked": [],
+            "only": null,
+            "says": [
+              "Works in the Odoo company id 3."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          },
+          {
+            "rules": [],
+            "denied": [],
+            "asked": [],
+            "only": null,
+            "says": [],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          }
+        ],
+        "rules": [
+          {
+            "action": "Mail a prospect",
+            "covers": [
+              "Send"
+            ],
+            "says": "Do it if I asked",
+            "means": "Only what you approved in advance."
+          },
+          {
+            "action": "Share a deck",
+            "covers": [
+              "Share or publish",
+              "manage_drive_access (google-workspace)"
+            ],
+            "says": "Ask me first",
+            "means": "It waits for your yes."
+          }
+        ]
+      }
+    },
+    {
+      "name": "A person's own agent with nothing written",
+      "agent": {
+        "uid": "agent-4",
+        "name": "Notes",
+        "isOwner": true,
+        "runsAs": {
+          "type": "user",
+          "uid": "user-2",
+          "handle": "bob"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Notes",
+        "kind": "chat",
+        "version": "0.0.1"
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "personal",
+          "uid": "user-2",
+          "rules": null
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-4",
+          "rules": null
+        }
+      ],
+      "view": {
+        "runsAs": "You",
+        "summary": [
+          "Notes asks you first to pay more than its limit and will never change a password, a key or a sign-in.",
+          "It reaches no connection and no Space, and has no computer.",
+          "No policy narrows it at any level."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [],
+            "none": "Reaches nothing: no connection"
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reaches nothing: no connection",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "",
+            "name": "You",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          },
+          {
+            "label": "Agent",
+            "name": "Notes",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          }
+        ],
+        "details": [],
+        "rules": []
+      }
+    },
+    {
+      "name": "An agent that deals with companies",
+      "agent": {
+        "uid": "agent-5",
+        "name": "Shopper",
+        "isOwner": true,
+        "runsAs": {
+          "type": "user",
+          "uid": "user-2",
+          "handle": "bob"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "shopper",
+        "name": "Shopper",
+        "kind": "chat",
+        "version": "0.0.1",
+        "pap": {
+          "profile": "draft-01",
+          "connections": [
+            {
+              "id": "shop",
+              "company": "shop.example.com",
+              "scopes": [
+                "orders:read"
+              ]
+            },
+            {
+              "id": "bank",
+              "company": "bank.example.com",
+              "as": "owner",
+              "access": "write",
+              "sign_in": [
+                "mediated"
+              ]
+            }
+          ]
+        },
+        "pact": {
+          "connections": [
+            {
+              "id": "stay",
+              "brand": "stay.example.com",
+              "scopes": [
+                "book"
+              ],
+              "access": "write"
+            }
+          ]
+        },
+        "commerce": {
+          "merchants": [
+            {
+              "id": "mart",
+              "merchant": "https://mart.example.com"
+            },
+            {
+              "id": "toys",
+              "merchant": "https://toys.example.com",
+              "protocol": "acp",
+              "access": "write",
+              "limit": {
+                "amount": "50.00",
+                "currency": "EUR"
+              }
+            }
+          ]
+        },
+        "signed_fetch": {
+          "sites": [
+            {
+              "id": "news",
+              "site": "https://news.example.com"
+            }
+          ]
+        }
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "personal",
+          "uid": "user-2",
+          "rules": null
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-5",
+          "rules": null
+        }
+      ],
+      "view": {
+        "runsAs": "You",
+        "summary": [
+          "Shopper asks you first to pay more than its limit and will never change a password, a key or a sign-in.",
+          "It reaches 6 connections and no Space, and has no computer.",
+          "No policy narrows it at any level."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Reads at shop.example.com for each signed-in person",
+              "Reads and changes things at bank.example.com in your account",
+              "Reads and changes things at stay.example.com for each signed-in person",
+              "Searches and reads its checkouts at https://mart.example.com over UCP; buys nothing",
+              "Buys at https://toys.example.com over ACP, up to EUR 50.00 a purchase, asking each person first",
+              "Reads pages at https://news.example.com with GET only, every request signed with this agent’s key; sends nothing else there"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reads at shop.example.com for each signed-in person",
+            "detail": "Asking for orders:read; signing in in a window, then with a code",
+            "removes": "It stops working with shop.example.com."
+          },
+          {
+            "says": "Reads and changes things at bank.example.com in your account",
+            "detail": "Asking for nothing beyond what anybody may ask; signing in in a protected form",
+            "removes": "It will only read at bank.example.com."
+          },
+          {
+            "says": "Reads and changes things at stay.example.com for each signed-in person",
+            "detail": "Asking each person for book; they sign in at stay.example.com",
+            "removes": "It stops working with stay.example.com."
+          },
+          {
+            "says": "Searches and reads its checkouts at https://mart.example.com over UCP; buys nothing",
+            "detail": "A test merchant",
+            "removes": "It stops shopping at https://mart.example.com."
+          },
+          {
+            "says": "Buys at https://toys.example.com over ACP, up to EUR 50.00 a purchase, asking each person first",
+            "detail": "A test merchant: nothing real is bought; each purchase is asked of the person, exactly, then made once",
+            "removes": "It will only search and read at https://toys.example.com."
+          },
+          {
+            "says": "Reads pages at https://news.example.com with GET only, every request signed with this agent’s key; sends nothing else there",
+            "detail": "Each request signed is recorded: the site, the key and what it answered",
+            "removes": "It stops reading pages at https://news.example.com."
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "",
+            "name": "You",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          },
+          {
+            "label": "Agent",
+            "name": "Shopper",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          }
+        ],
+        "details": [],
+        "rules": []
+      }
+    },
+    {
+      "name": "An agent whose levels ask, cap and admit",
+      "agent": {
+        "uid": "agent-6",
+        "name": "Notes",
+        "isOwner": true,
+        "runsAs": {
+          "type": "team",
+          "uid": "team-1",
+          "handle": "sales",
+          "source_organization_uid": "org-1",
+          "source_organization_handle": "acme"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Notes",
+        "kind": "chat",
+        "version": "0.0.1"
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "organization",
+          "uid": "org-1",
+          "rules": {
+            "approvalPolicy": {
+              "send_gmail": "ask",
+              "create_event": "ask",
+              "search_gmail": "allow",
+              "destructiveHint": "ask"
+            },
+            "toolDenylist": [
+              "odoo_pay"
+            ],
+            "maxCallsPerMinute": 60,
+            "gpuHoursPerMonth": 2.5,
+            "storageBytes": 1000000,
+            "sessionMaxHours": 8,
+            "maxConcurrentSandboxes": 2,
+            "skills": {
+              "deny": [
+                "web-search"
+              ]
+            },
+            "guards": {
+              "disabled": []
+            },
+            "allowedProviders": [
+              "bedrock"
+            ],
+            "shield": {
+              "scope": "organization",
+              "harnesses": {
+                "admit": [
+                  "claude-code",
+                  "codex"
+                ],
+                "credentials": "either"
+              },
+              "rate_limits": {
+                "requests": {
+                  "rate": 60,
+                  "per": "minute"
+                }
+              }
+            }
+          }
+        },
+        {
+          "scope": "team",
+          "uid": "team-1",
+          "rules": {
+            "toolDenylist": [
+              "send_gmail"
+            ],
+            "approvalPolicy": {
+              "send_gmail": "ask",
+              "read_drive": "ask",
+              "write_drive": "ask"
+            },
+            "shield": {
+              "scope": "team",
+              "network": {
+                "fetch": [
+                  "docs.datalayer.ai",
+                  "*.example.com"
+                ]
+              },
+              "mcp": {
+                "allow": [
+                  "odoo"
+                ]
+              },
+              "limits": {
+                "spend": {
+                  "soft": 300,
+                  "hard": 500
+                },
+                "tool_calls": {
+                  "soft": 50,
+                  "hard": 100
+                }
+              }
+            }
+          }
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-6",
+          "rules": {
+            "toolAllowlist": [],
+            "shield": {
+              "scope": "session",
+              "rules": [
+                {
+                  "name": "Push the code",
+                  "decision": "ask",
+                  "classes": [
+                    "publish"
+                  ],
+                  "paths": [
+                    "docs/",
+                    "src/"
+                  ],
+                  "commands": [
+                    "git push",
+                    "gh release"
+                  ]
+                }
+              ],
+              "dogwood": {
+                "mode": "enforce",
+                "policies": "forbid(principal, action, resource);"
+              }
+            }
+          }
+        }
+      ],
+      "view": {
+        "runsAs": "sales (team)",
+        "summary": [
+          "Notes asks you first to use 2 of its tools and will never use 1 tool that is switched off.",
+          "It reaches no connection and no Space, and has no computer.",
+          "Decided by acme (organization), sales (team) and its own policy."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Use 2 of its tools",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use any tool that destroys",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use 2 of its tools",
+              "note": "",
+              "from": "sales (team)"
+            },
+            {
+              "says": "Push the code",
+              "note": "",
+              "from": "its own policy"
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "sales (team)"
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [],
+            "none": "Reaches nothing: no connection"
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reaches nothing: no connection",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "Organization",
+            "name": "acme",
+            "state": "Policy",
+            "says": "1 tool denied · 2 tools asked first · tools that destroy asked first · 60 tool calls a minute · 2 sandboxes at once · 1000000 bytes of storage · 2.5 GPU hours a month · 8 hours a sign-in lasts · 2 native agents admitted · credentials of native agents · also sets model providers, skills, rate limits"
+          },
+          {
+            "label": "Team",
+            "name": "sales",
+            "state": "Policy",
+            "says": "1 tool denied · 2 tools asked first · fetches only from 2 places · only 1 MCP server · 2 limits in a session"
+          },
+          {
+            "label": "Agent",
+            "name": "Notes",
+            "state": "Policy",
+            "says": "1 rule asks first · rules in time"
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [
+              "odoo_pay"
+            ],
+            "asked": [
+              "create_event",
+              "send_gmail"
+            ],
+            "only": null,
+            "says": [
+              "At most 60 tool calls a minute.",
+              "At most 2 sandboxes at once.",
+              "At most 1000000 bytes of storage.",
+              "At most 2.5 GPU hours a month.",
+              "At most 8 hours a sign-in lasts.",
+              "Asks first before every tool that destroys.",
+              "Native agents admitted: claude-code, codex.",
+              "Their credentials: Either.",
+              "It also sets model providers, skills, rate limits."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          },
+          {
+            "rules": [],
+            "denied": [
+              "send_gmail"
+            ],
+            "asked": [
+              "read_drive",
+              "send_gmail",
+              "write_drive"
+            ],
+            "only": null,
+            "says": [],
+            "limits": [
+              "Credits spent in a session: warns at 300, stops at 500 credits (100 a USD)",
+              "Calls in a session: warns at 50, stops at 100 calls"
+            ],
+            "fetch": [
+              "docs.datalayer.ai",
+              "*.example.com"
+            ],
+            "servers": [
+              "odoo"
+            ]
+          },
+          {
+            "rules": [
+              {
+                "name": "Push the code",
+                "decides": "Asks you first",
+                "covers": "Share or publish · docs/, src/ · “git push”, “gh release”",
+                "reason": ""
+              }
+            ],
+            "denied": [],
+            "asked": [],
+            "only": [],
+            "says": [
+              "It has rules in time: read them in the Studio."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          }
+        ],
+        "rules": []
+      }
+    }
+  ]
+}

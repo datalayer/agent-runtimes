@@ -80,6 +80,12 @@ from agent_runtimes.agents.plugins import (
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
 from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
+from agent_runtimes.sessions.asked import (
+    ANOTHER_DEPLOYMENT,
+    ASKER,
+    NOT_A_QUESTION,
+    let_in,
+)
 from agent_runtimes.sessions.shared import SHARED_TO_READ
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
@@ -312,6 +318,15 @@ async def _authorize(
             status_code=403,
             detail="Only a person configures the agent a runtime runs.",
         )
+    if caller.kind == ASKER:
+        # A person's question through a client of theirs: that person, on the
+        # three routes a question uses (`sessions.asked`).
+        asked_for = let_in(
+            caller, str(getattr(request, "method", "") or ""), request.url.path
+        )
+        if asked_for is None:
+            raise HTTPException(status_code=403, detail=NOT_A_QUESTION)
+        caller = asked_for
     if caller.kind == "channel":
         # A channel's token posts messages in the session that declared its
         # place, and reaches no other route (`sessions.channels`).
@@ -1720,6 +1735,9 @@ async def _acts_as(
                 status_code=403,
                 detail="This host token runs a session of the deployment it was issued for, and no other.",
             )
+    if caller.through and deployment != caller.deployment_uid:
+        # A question through a client: the one deployment it was let in for.
+        raise HTTPException(status_code=403, detail=ANOTHER_DEPLOYMENT)
     if caller.kind == "embed":
         # An embed token runs a session of its agent's embedded
         # deployment, as that deployment's principal, and nothing beyond:

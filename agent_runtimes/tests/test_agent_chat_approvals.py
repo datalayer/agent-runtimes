@@ -883,6 +883,10 @@ def test_the_askers_chat_goes_on_by_itself_once_an_owner_approves(
 ) -> None:
     platform, line = Platform(), Line()
     platform.holds = [_held_for_owners()]
+    # The line opens while the list is first read: a member's own may ask for the
+    # organization's channel before the read says they are no owner, and is refused.
+    channel = approvals_feed.organization_channel(ORG)
+    line.refuses = {channel: (403, "Only an owner reads these.")}
     leo = _tux(monkeypatch, platform, LEO, line=line, reread=30.0)
     leo.goes_on = True
     told = _above(leo, monkeypatch)
@@ -909,12 +913,14 @@ def test_the_askers_chat_goes_on_by_itself_once_an_owner_approves(
         typed.text = ""
         line.tell("tool_approval_approved")
         await _until(lambda: bool(exits))
+        assert leo._approvals_feed.asked == []
         await leo._stop_following_approvals()
         await leo._go_on_now()
 
     asyncio.run(play())
 
-    assert line.subscribed() == []
+    assert set(line.subscribed()) <= {channel}
+    assert not any("Only an owner" in text for text in told)
     assert exits == [GO_ON_LINE]
     said = "\n".join(told)
     assert "✓ odoo__post_invoice approved by an owner of the organization" in said

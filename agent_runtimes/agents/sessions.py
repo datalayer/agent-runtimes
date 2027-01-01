@@ -807,8 +807,12 @@ def request_came_from() -> Tuple[str, str]:
         The person's uid (``""`` for a caller that is no person) and the
         channel (`set_request_channel`, ``""`` for none said).
     """
+    from agent_runtimes.sessions.asked import CLIENT_CHANNEL
+
     poster = _REQUEST_POSTER.get()
     person = poster.uid if poster is not None and poster.kind == "person" else ""
+    if poster is not None and poster.through:
+        return person, CLIENT_CHANNEL
     return person, _REQUEST_CHANNEL.get()
 
 
@@ -1663,7 +1667,22 @@ class LiveSession:
         return caller.uid in self._joiners or self.turn_posted_by(caller)
 
     def _answered_by_whom_may(self) -> None:
-        """Refuse an answer from somebody who may not give it (`may_answer`)."""
+        """Refuse an answer from somebody who may not give it (`may_answer`),
+        and any that came through a client: what a turn waits on, an approval
+        among them, is its person's to answer in Datalayer (`sessions.asked`).
+        """
+        poster = _REQUEST_POSTER.get()
+        if poster is not None and poster.through:
+            from agent_runtimes.sessions.asked import ANSWERED_IN_DATALAYER
+
+            raise SessionRefused(
+                409,
+                ANSWERED_IN_DATALAYER.format(
+                    waits=self._waiting_for()
+                    if self._question is not None
+                    else "This session waits for its person."
+                ),
+            )
         if not self.may_answer(_REQUEST_POSTER.get()):
             raise SessionRefused(403, NOT_YOURS_TO_ANSWER)
 
@@ -1683,6 +1702,9 @@ class LiveSession:
         bearer : str
             The request's token, ``""`` for none.
         """
+        if caller.through:
+            # A question through a client holds no sign-in of the person's.
+            return
         if bearer and caller.kind == "person" and self.answers_to(caller):
             self._opener_token = bearer
 
@@ -1714,6 +1736,9 @@ class LiveSession:
         if poster is None:
             # A request that names no poster: the session's own (its opener's).
             return bearer
+        if poster.through:
+            # Its own token remembers nothing: the opener's, when one is held.
+            return self._opener_token
         if self.answers_to(poster):
             self.keep_opener_token(poster, bearer)
             return bearer
@@ -3873,6 +3898,7 @@ class LiveSession:
         reading the agent's documents (`record.own_token_for`).
         """
         from agent_runtimes.agents.record import persons_own_token
+        from agent_runtimes.sessions.asked import told
         from agent_runtimes.transports.agui import run_conversation, run_instructions
 
         app = agui_app_of(self.agent_id)
@@ -3988,7 +4014,13 @@ class LiveSession:
         # has, `history` is stale until the turn ends and loads it again.
         self._forwarded = True
         with (
-            run_instructions(instructions),
+            run_instructions(
+                "\n\n".join(
+                    part
+                    for part in (instructions, told(request_poster(self).through))
+                    if part
+                )
+            ),
             run_conversation(self.sessions.store, self.scope),
             saving_elsewhere(),
             persons_own_token(persons if bearer != persons else None),

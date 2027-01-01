@@ -1306,8 +1306,10 @@ def author_said(author: Any) -> str:
     name = str(author.get("name") or author.get("handle") or "")
     uid = str(author["uid"])
     who = f"{name} ({uid})" if name and name != uid else uid
+    from agent_runtimes.sessions.said import through_said
+
     emoji = str(author.get("emoji") or "").strip()
-    return f"{emoji} {who}" if emoji else who
+    return f"{emoji} {who}{through_said(author)}".strip()
 
 
 def follow_said(

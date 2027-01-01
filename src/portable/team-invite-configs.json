@@ -4,7 +4,7 @@
     "claude-code": [
       [
         "Claude Code",
-        "claude mcp add --scope user --transport http datalayer-teams https://mcp.datalayer.run/mcp?only=teams"
+        "claude mcp add --scope user --transport http datalayer-teams 'https://mcp.datalayer.run/mcp?only=teams'"
       ]
     ],
     "codex": [

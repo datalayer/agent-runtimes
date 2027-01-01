@@ -181,7 +181,7 @@ class RuntimePlace(Place):
     base: str
     """The runtime's address (``https://…`` or ``http://127.0.0.1:…``)."""
     agent_uid: str
-    headers: Dict[str, str] = field(default_factory=dict)
+    headers: Dict[str, str] = field(default_factory=dict, repr=False)
     where: str = "cloud"
     client: Any = None
     """An ``httpx`` client standing in for the network (a test)."""
@@ -404,12 +404,15 @@ class RuntimePlace(Place):
         *,
         session_uid: str = "",
         name: str = "",
+        new_uid: str = "",
         timeout: float = 600.0,
     ) -> Dict[str, Any]:
         """One turn of the agent: ``text`` as the next message of the session
         ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
         no session named, as the opener of a new one (``POST …/sessions``, a
-        session of the deployment its agent serves when it serves one). A
+        session of the deployment its agent serves when it serves one), under
+        the ULID ``new_uid`` when the caller chose one: it knows the address
+        before the turn ends. A
         named session the runtime does not hold but its store keeps — one a
         resumed runtime could not open again by itself, one paused, one
         transferred — is resumed first (``POST …/sessions/{session_uid}/resume``).
@@ -456,6 +459,7 @@ class RuntimePlace(Place):
                     "opener": text,
                     "goes_on": True,
                     **({"name": name} if name else {}),
+                    **({"session_uid": new_uid} if new_uid else {}),
                     **await self.serves(),
                 },
                 timeout,

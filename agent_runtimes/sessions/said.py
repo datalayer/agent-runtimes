@@ -176,10 +176,29 @@ def lead_of(author: Any) -> str:
     handle = str(author.get("handle") or "").strip()
     name = str(author.get("name") or "").strip()
     if emoji:
-        return f"{emoji} {handle or name or author.get('uid') or ''}".rstrip()
-    if handle:
-        return f"@{handle}"
-    return name or str(author.get("uid") or "someone")
+        lead = f"{emoji} {handle or name or author.get('uid') or ''}".rstrip()
+    elif handle:
+        lead = f"@{handle}"
+    else:
+        lead = name or str(author.get("uid") or "someone")
+    return f"{lead}{through_said(author)}"
+
+
+def through_said(author: Mapping[str, Any]) -> str:
+    """The client a person's question came through, as it follows their name.
+
+    Parameters
+    ----------
+    author : Mapping
+        The message's author.
+
+    Returns
+    -------
+    str
+        ``, through Claude Code``; ``""`` for a message of their own.
+    """
+    through = str(author.get("through") or "").strip()
+    return f", through {through}" if through else ""
 
 
 def agent_lead(author: Mapping[str, Any]) -> str:

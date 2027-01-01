@@ -892,7 +892,7 @@ def direct_configs(client: str) -> Dict[str, str]:
     configs = {
         "claude-code": (
             "Claude Code",
-            f"claude mcp add --scope user --transport http {name} {url}",
+            f"claude mcp add --scope user --transport http {name} '{url}'",
         ),
         "codex": (
             "Codex (~/.codex/config.toml)",

@@ -276,6 +276,12 @@ def goes_without_instruction(servers: Iterable[str], channel: str = "") -> str:
         how = "press Let it act in my name, shown with your answer"
     elif channel == "cli":
         how = "allow it with `agent sessions join <address> --in-my-name`"
+    elif channel == "client":
+        # Asked through a client (`sessions.asked`): it never acts in their name.
+        how = (
+            "ask it on your page or with `agent ask <address> --in-my-name` instead: "
+            "a question asked through a client never acts in their name"
+        )
     else:
         how = (
             "allow it on your page (Let it act in my name) or with "

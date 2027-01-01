@@ -629,41 +629,36 @@ class TestTheCommandsAgentLevel:
         unnamed = CliRunner().invoke(command.app, ["tools", "--level", "agent"])
         assert unnamed.exit_code == 2 and "--agent" in unnamed.output
 
-    def test_set_at_the_agent_level_writes_the_agents_layer_replacing_its_version(
-        self, signed_in: Iam
+    def test_set_at_the_agent_level_is_the_change_of_policy_tool(
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        signed_in.answers[AGENT_LAYER] = (
-            200,
-            {"version": 4, "toolDenylist": ["send_gmail"], "policy": {"version": 5}},
-        )
+        from agent_runtimes.commands import policy_changes
+        from agent_runtimes.commands.policy_view import PolicyRefused
+
+        asked: List[Any] = []
+
+        def planned(agent: str, words: Any) -> Any:
+            asked.append((agent, words))
+            if words[2] == "deny":
+                raise PolicyRefused("Only the owner of Desk changes its policy.")
+            return policy_changes.Change(
+                "Desk", "read_drive: Allow → Ask first", "", lambda: "Saved."
+            )
+
+        monkeypatch.setattr(policy_changes, "planned", planned)
         result = CliRunner().invoke(
             command.app,
             ["set", "read_drive", "ask", "--level", "agent", "--agent", AGENT],
         )
         assert result.exit_code == 0, result.output
-        method, path, sent = signed_in.asked[-1]
-        assert method == "PUT"
-        assert path == f"{AGENT_LAYER}{AGENT}?expected_version=4"
-        assert sent == {
-            "toolDenylist": ["send_gmail"],
-            "approvalPolicy": {"read_drive": "ask"},
-        }
-        assert (
-            f"read_drive: ask at the agent level {AGENT} (version 5)" in result.output
-        )
-        assert "never widens it" in result.output
-
-    def test_set_at_the_agent_level_says_iams_refusal(self, signed_in: Iam) -> None:
-        signed_in.answers[AGENT_LAYER] = (
-            403,
-            {"detail": "Only the agent's owner writes its layer."},
-        )
+        assert asked == [(AGENT, ("tool", "read_drive", "ask"))]
+        assert result.output == "read_drive: Allow → Ask first\nSaved.\n"
         result = CliRunner().invoke(
             command.app,
             ["set", "read_drive", "deny", "--level", "agent", "--agent", AGENT],
         )
         assert result.exit_code == 1
-        assert "IAM refused: Only the agent's owner writes its layer." in result.output
+        assert "Only the owner of Desk changes its policy." in result.output
         unnamed = CliRunner().invoke(
             command.app, ["set", "read_drive", "deny", "--level", "agent"]
         )

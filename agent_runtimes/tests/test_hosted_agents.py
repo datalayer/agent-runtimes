@@ -170,6 +170,12 @@ class Hosted(FakePlatform):
             {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m", "delta": f"To {said}"},
             {"type": "RUN_FINISHED", "threadId": SESSION, "runId": "r"},
         ]
+        if not self.acting:
+            # As a runtime says it of a person who has not let the agent act in their name.
+            value = {"deployment_uid": deployment["uid"], "servers": ["odoo:0.0.1"]}
+            events.insert(
+                1, {"type": "CUSTOM", "name": "acting.grant_required", "value": value}
+            )
         return httpx.Response(
             200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events)
         )
@@ -785,9 +791,13 @@ def test_its_owner_is_told_what_it_goes_without_too(
     platform: Hosted, tmp_path: Path
 ) -> None:
     _deployed(tmp_path)
+    platform.asked.clear()
     asked = _cli("ask", "books", "which bills?")
     assert asked.exit_code == 0, asked.output
     assert "goes without odoo:0.0.1" in asked.output
+    # One read, where the agent is, then the question: what the turn goes without is the
+    # turn's own word.
+    assert [request.method for request in platform.asked] == ["GET", "POST"]
 
 
 def test_who_may_not_talk_to_it_is_told_why_and_it_is_not_asked(

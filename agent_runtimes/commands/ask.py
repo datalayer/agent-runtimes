@@ -201,10 +201,6 @@ def ask(
         held = session_uid_of(session, place) if session else ""
         if in_my_name:
             let_act(http, client.urls.iam_url, agent)
-        else:
-            missing = _needs_their_name(client, http, agent)
-            if missing:
-                _say(_without(agent.name, missing))
         said = _turn(place, question, held, name, timeout)
     except SessionsRefused as refused:
         _refuse(refused.reason)
@@ -212,6 +208,9 @@ def ask(
     except (HostedRefused, httpx.HTTPError, ValueError) as refused:
         _refuse(refused)
         return
+    if said.get("goes_without"):
+        # The turn's stream said it: nothing is read for it before the question is sent.
+        _say(_without(agent.name, list(said["goes_without"])))
     said = {
         "agent_uid": agent.agent_uid,
         "deployment_uid": agent.deployment_uid,
