@@ -110,6 +110,7 @@ from typing import (
 )
 
 from agent_shield.aarm import DEFER, STEP_UP, ExecutionRefused, Mediator, Outcome
+from agent_shield.aarm.deferral import wait_for
 from agent_shield.policy import Action, Context
 from agent_shield.policy.cedar import call_from_request
 from agent_shield.policy.decide import request_for, told_of_limits
@@ -1643,7 +1644,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             opens=_address_of(tool_name, args),
         )
         policies = [
-            *(self.documents() if self.documents is not None else managed_documents()),
+            *self._documents(),
             agent_document(
                 verdict,
                 classes,
@@ -1669,6 +1670,31 @@ class AgentRulesCapability(AbstractCapability[Any]):
             classes=classes,
         )
         return mediator, context, policies, outcome
+
+    def _documents(self) -> List[Any]:
+        """The documents in force now, beside the agent's own decision of a call."""
+        return list(
+            self.documents() if self.documents is not None else managed_documents()
+        )
+
+    def _at_the_answer(
+        self, decision: RuleDecision, context: Context, policies: List[Any]
+    ) -> Tuple[Context, List[Any]]:
+        """What a yes is read with once it comes: the time, the documents and
+        the session's rules as they are then, not as they were when the call
+        was put. What they refuse by then, no yes lifts.
+        """
+        from agent_runtimes.agents.record import current_session
+        from agent_runtimes.guardrails.session_rules import session_rules
+
+        own = policies[-1]
+        behaviour, by = tightened(
+            session_rules().of(current_session()), decision.classes, ASK_FIRST
+        )
+        if behaviour == LEAVE_TO_ME:
+            own = agent_document("deny", own.rules[0].classes, by or SESSION_RULE)
+        now = datetime.now(timezone.utc)
+        return replace(context, now=now), [*self._documents(), own]
 
     def _receipted(self, outcome: Outcome) -> None:
         if self.receipted is not None and outcome.receipt is not None:
@@ -1757,7 +1783,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
             if outcome.waits and verdict != "ask":
                 # A document asks, and nobody is there to be asked: refused
                 # now, as what the agent's own rules ask about is.
-                self._nobody_to_ask(mediator, outcome, decision, context, policies)
+                self._nobody_to_ask(
+                    mediator, outcome, decision, context, policies, call.tool_call_id
+                )
             if outcome.decision == STEP_UP:
                 asking = decision
                 sentence = sentence_of(decision)
@@ -1776,6 +1804,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     sentence,
                     context,
                     policies,
+                    call.tool_call_id,
                 )
                 if outcome.goes_on:
                     # Asked about once the person said yes: a call refused, or
@@ -1783,14 +1812,21 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     use.limits.said_yes(waiting.soft_limits)
             elif outcome.decision == DEFER:
                 outcome = await self._deferred(
-                    mediator, outcome, tool_name, call.tool_call_id, context, policies
+                    mediator,
+                    outcome,
+                    tool_name,
+                    call.tool_call_id,
+                    decision,
+                    context,
+                    policies,
                 )
             if not outcome.goes_on:
                 raise AgentRuleBlockedError(
                     replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD),
                     outcome.sentence,
                 )
-            # The mediator read the hard limits again once the wait was over.
+            # The mediator read the hard limits, and the documents, again once
+            # the wait was over.
             # Nothing is awaited from there to the count: of two calls
             # approved together, the second reads what the first took.
             mediator.check_execution(outcome, outcome.action)
@@ -1820,6 +1856,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         decision: RuleDecision,
         context: Context,
         policies: List[Any],
+        key: str,
     ) -> None:
         """Refuse what a document asks about in the turn of a visitor or of a
         session's channel: no approval is addressed to anybody for them.
@@ -1833,7 +1870,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if outcome.decision == STEP_UP:
             self._receipted(
                 mediator.step_up_resolved(
-                    outcome, None, by=AGENT_RUNTIMES, context=context, policies=policies
+                    outcome,
+                    None,
+                    by=AGENT_RUNTIMES,
+                    context=context,
+                    policies=policies,
+                    key=key,
                 )
             )
         raise AgentRuleBlockedError(
@@ -1855,8 +1897,13 @@ class AgentRulesCapability(AbstractCapability[Any]):
         sentence: str,
         context: Context,
         policies: List[Any],
+        key: str,
     ) -> Outcome:
-        """The person asked; no answer within the step-up's time is a refusal."""
+        """The person asked; no answer within the step-up's time is a refusal.
+
+        A yes is read with the documents in force when it comes
+        (`_at_the_answer`): one that refuses the call by then wins over it.
+        """
         from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
 
         told: List[str] = []
@@ -1866,13 +1913,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
             if self.answered is not None:
                 self.answered(tool, under, said, note)
 
-        def resolved(approved: Optional[bool]) -> Outcome:
+        def resolved(
+            approved: Optional[bool],
+            by: Optional[str] = None,
+            context: Context = context,
+            policies: List[Any] = policies,
+        ) -> Outcome:
             found = mediator.step_up_resolved(
-                outcome,
-                approved,
-                by="person" if approved is not None else None,
-                context=context,
-                policies=policies,
+                outcome, approved, by=by, context=context, policies=policies, key=key
             )
             self._receipted(found)
             return found
@@ -1904,9 +1952,15 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 f"{outcome.timeout_seconds} seconds."
             ) from error
         except BaseException:
-            resolved(False)
+            resolved(False, "person")
             raise
-        return resolved(True)
+        try:
+            context, policies = self._at_the_answer(decision, context, policies)
+        except Exception:
+            # What is in force cannot be read: the yes is not taken.
+            resolved(False, AGENT_RUNTIMES)
+            raise
+        return resolved(True, "person", context, policies)
 
     async def _shown(self, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         """What the person is shown of a call they are asked about: its
@@ -1921,7 +1975,8 @@ class AgentRulesCapability(AbstractCapability[Any]):
         mediator: Mediator,
         outcome: Outcome,
         tool_name: str,
-        tool_call_id: Optional[str],
+        tool_call_id: str,
+        decision: RuleDecision,
         context: Context,
         policies: List[Any],
     ) -> Outcome:
@@ -1931,23 +1986,29 @@ class AgentRulesCapability(AbstractCapability[Any]):
         filed at ai-agents as an approval of kind ``deferral``, and the
         decision heard there is written to that store (`file_deferral`).
         Without one, on a local machine, it is resolved there alone
-        (``agent conformance aarm resolve``).
+        (``agent conformance aarm resolve``). As a person's yes, an allow is
+        read with the documents in force when it comes.
         """
-        if self.notify is not None and outcome.deferral is not None:
+        if outcome.deferral is None:
+            raise ValueError("the outcome is not a deferral")
+        if self.notify is not None:
             await self.notify(
                 tool_name,
                 f"{outcome.sentence} — waiting for a resolver (deferral {outcome.deferral['id']}).",
             )
         filed = await self._filed(mediator, outcome, tool_name, tool_call_id)
         try:
-            found = await mediator.await_deferral(
-                outcome, context=context, policies=policies
-            )
+            resolved = await wait_for(mediator.deferrals, str(outcome.deferral["id"]))
         finally:
             if filed:
                 from agent_runtimes.routes.tool_approvals import forget_deferral
 
                 forget_deferral(filed)
+        if resolved["resolution"]["outcome"] == "allow":
+            context, policies = self._at_the_answer(decision, context, policies)
+        found = mediator.deferral_resolved(
+            outcome, resolved, context=context, policies=policies, key=tool_call_id
+        )
         self._receipted(found)
         return found
 

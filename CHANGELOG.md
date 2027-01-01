@@ -14,6 +14,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **The git commands that look (`git log`, `git status`, `git show`, `git blame`, `git ls-files`) are no longer taken as only reading**: git runs what the repository's configuration names. They are asked about, or refused under a rule that leaves writing to you.
 - **The warnings one call, or one model request, crosses are asked about in one question** that names each of them. The limits are read again after each yes.
 - **A call that does more than one thing is held to what each policy says of each of them.**
+- **A yes lifts nothing the policy refuses by the time it comes.** A call that waits, for a person or for a resolver, is held to the documents and the session's rules as they are when the answer comes: one written meanwhile that refuses the call wins, its receipt says `policy`, and a yes is not taken when the documents cannot be read.
+- **The Mail assistant** (`mail-assistant`): a conversation and a mail sender that delivers nothing, each mail approved first. `ask_agent` and `list_agents`, and the tools that show a board, a deck, a document or a spreadsheet, are classed on the `datalayer` server. It needs agentspecs 0.5.59.
 
 ## 1.14.44
 
