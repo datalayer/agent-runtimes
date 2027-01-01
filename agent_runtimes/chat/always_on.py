@@ -75,15 +75,31 @@ async def open_session(place: Any, name: str) -> Opened:
     )
 
 
-async def leave(place: Any, opened: Opened, now: str = "") -> str:
+async def _delete(place: Any, opened: Opened, token: str) -> None:
+    """Delete the session for good: on Datalayer with the person's token, as
+    `agent sessions rm` does (the runtime's own delete ends it, and the platform
+    keeps an ended one); on its runtime for one reached with no token, a
+    visitor's, which the platform never held.
+    """
+    from agent_runtimes.agent.cloud_sessions import delete_session
+
+    if token:
+        await delete_session(token, opened.address)
+    else:
+        await place.delete(opened.session_uid)
+
+
+async def leave(place: Any, opened: Opened, now: str = "", *, token: str = "") -> str:
     """What becomes of the session as the prompt ends: one nobody wrote in is
     deleted (it was opened by this prompt, and holds nothing); any other is
     left as it is. The sentence that says so, ``""`` for one that is no longer
     open (paused or ended from the prompt, which said it).
 
     ``now`` is the session the prompt is on as it ends, when it went to another
-    (`/sessions`): that one is left as it is and said.
+    (`/sessions`): that one is left as it is and said. ``token`` is the
+    person's, which deletes their session on Datalayer.
     """
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused
     from agent_runtimes.sessions.refused import SessionsRefused
 
     switched = bool(now) and now != opened.session_uid
@@ -91,11 +107,13 @@ async def leave(place: Any, opened: Opened, now: str = "") -> str:
         session = await place.get(opened.session_uid)
         held = session.get("state") == "open"
         if held and session.get("turns") == 0:
-            await place.delete(opened.session_uid)
+            await _delete(place, opened, token)
             if not switched:
                 return "Nothing was said: the session is not kept."
         if not held and not switched:
             return ""
+    except CloudSessionsRefused as refused:
+        return f"Session {opened.address} was not deleted: {refused}"
     except SessionsRefused as refused:
         if refused.status == 404 and not switched:
             return ""
@@ -171,7 +189,7 @@ def chat(
         return 0
     finally:
         now, gone = session_left(told["cloud_runtime"])
-        said = asyncio.run(leave(place, opened, now))
+        said = asyncio.run(leave(place, opened, now, token=token))
         relay.stop()
         # One the prompt paused or ended: it said so itself.
         if said and not gone:

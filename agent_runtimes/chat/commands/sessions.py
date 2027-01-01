@@ -108,11 +108,15 @@ async def _new(tux: "CliTux", said: str = "") -> None:
     from agent_runtimes.sessions.refused import SessionsRefused
 
     from ..session_commands import SessionCommandRefused, ask_name, checked_name
+    from .sessions_shared import sessions_base
     from .transfer import _source
 
     if not said and sys.stdin.isatty() and not getattr(tux, "scripted", False):
         said = await ask_name(tux)
     try:
+        # The prompt's session gets its token and its agent's id here: before
+        # the first message it has neither, and the runtime answers nobody.
+        sessions_base(tux)
         opened = await _source(tux).open(name=checked_name(said))
     except (SessionsRefused, SessionCommandRefused, RuntimeError, OSError) as refused:
         why = getattr(refused, "reason", "") or str(refused)

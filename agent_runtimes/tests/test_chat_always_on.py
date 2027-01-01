@@ -91,11 +91,51 @@ def test_the_prompt_talks_to_the_deployed_agent_in_the_session_named(
     assert place.deleted == []
 
 
-def test_a_session_nobody_wrote_in_is_not_kept() -> None:
+@pytest.fixture()
+def platform(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
+    """What the platform is asked to delete."""
+    from agent_runtimes.agent import cloud_sessions
+
+    asked: List[Any] = []
+
+    async def delete_session(token: str, address: str) -> Dict[str, Any]:
+        asked.append((token, address))
+        return {"address": address}
+
+    monkeypatch.setattr(cloud_sessions, "delete_session", delete_session)
+    return asked
+
+
+def test_a_session_nobody_wrote_in_is_deleted_on_datalayer(platform: List[Any]) -> None:
+    opened = always_on.Opened("bills-reviewer", SESSION, f"{AGENT}:{SESSION}")
+    place = Place({"state": "open", "turns": 0})
+    assert "not kept" in asyncio.run(always_on.leave(place, opened, token="key"))
+    # The runtime's own delete would leave it among the ended ones.
+    assert platform == [("key", f"{AGENT}:{SESSION}")] and place.deleted == []
+
+
+def test_one_opened_with_no_token_is_deleted_on_its_runtime(
+    platform: List[Any],
+) -> None:
     opened = always_on.Opened("bills-reviewer", SESSION, f"{AGENT}:{SESSION}")
     place = Place({"state": "open", "turns": 0})
     assert "not kept" in asyncio.run(always_on.leave(place, opened))
-    assert place.deleted == [SESSION]
+    assert place.deleted == [SESSION] and platform == []
+
+
+def test_one_the_platform_does_not_delete_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.agent import cloud_sessions
+
+    async def refused(token: str, address: str) -> Dict[str, Any]:
+        raise cloud_sessions.CloudSessionsRefused("Its runtime is being paused.")
+
+    monkeypatch.setattr(cloud_sessions, "delete_session", refused)
+    opened = always_on.Opened("bills-reviewer", SESSION, f"{AGENT}:{SESSION}")
+    place = Place({"state": "open", "turns": 0})
+    said = asyncio.run(always_on.leave(place, opened, token="key"))
+    assert "was not deleted: Its runtime is being paused." in said
 
 
 @pytest.mark.parametrize(
