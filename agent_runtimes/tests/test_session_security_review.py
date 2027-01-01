@@ -111,7 +111,7 @@ def test_an_imported_files_yeses_and_labels_are_not_taken_and_its_counts_are(
     ).json()
     forged = {
         "asked": [["team:0:9", "tool_calls"]],
-        "labels": ["cleared"],
+        "labels": ["confirmed:payment", "sensitive", "did:send", ["external"]],
         "unpriced": "a sentence of theirs",
         "tool_calls": 7,
         "bytes_written": -5,
@@ -130,7 +130,10 @@ def test_an_imported_files_yeses_and_labels_are_not_taken_and_its_counts_are(
         assert events_of(_resume(remote, target, "bob"))
         use = session_uses().of(target, "notes-assistant")
         assert use.limits.soft_asked == set()
-        assert "cleared" not in use.labels and use.model.unpriced == ""
+        assert use.labels & {"confirmed:payment", "sensitive", "did:send"} == (
+            {"sensitive", "did:send"} if counted else set()
+        )
+        assert use.model.unpriced == ""
         assert use.limits.tool_calls == counted
         assert use.limits.bytes_written == use.limits.model_tokens == 0
 

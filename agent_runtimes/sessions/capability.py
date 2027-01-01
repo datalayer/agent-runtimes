@@ -735,7 +735,6 @@ class SessionsCapability(AbstractCapability[Any]):
         scope: Optional[str] = None,
         locality: Optional[str] = None,
         replace: bool = False,
-        by_platform: bool = False,
     ) -> SessionInfo:
         """A session from its export, under its own uid, as a session of this
         agent: the Operator resuming a runtime, a transfer landing.
@@ -743,9 +742,9 @@ class SessionsCapability(AbstractCapability[Any]):
         ``scope`` names whose it is here when the export's is not kept;
         ``locality`` what it is here (a transferred cloud session stays
         ``cloud`` on a local agent unless said). One kept already is refused
-        (409) unless ``replace`` says to write over it. ``by_platform`` says
-        the export is the platform's own: what the session used of its limits
-        is taken whole, where a person's export gives its counters alone.
+        (409) unless ``replace`` says to write over it. Of
+        what the session used of its limits, only what holds it to more is
+        taken: never a person's yes.
 
         Raises
         ------
@@ -777,11 +776,10 @@ class SessionsCapability(AbstractCapability[Any]):
         # it there is nobody here.
         details.pop("rules", None)
         details.pop("held_by", None)
-        if not by_platform:
-            from agent_runtimes.guardrails.session_use import counted_by
+        from agent_runtimes.guardrails.session_use import counted_by
 
-            if used := counted_by(details.pop("used", None)):
-                details["used"] = used
+        if used := counted_by(details.pop("used", None)):
+            details["used"] = used
         kept_mode(details.get("mode"), self.address_of(uid))
         if await self.store.read_record(uid) is not None:
             if not replace:
@@ -824,10 +822,10 @@ class SessionsCapability(AbstractCapability[Any]):
     async def import_all(
         self, exported: Mapping[str, Any], *, replace: bool = False
     ) -> List[SessionInfo]:
-        """Every session of the platform's export, imported: what a resume gives back."""
+        """Every session of an export, imported: what a resume gives back."""
         imported = []
         for one in exported.get("conversations") or []:
-            imported.append(await self.import_(one, replace=replace, by_platform=True))
+            imported.append(await self.import_(one, replace=replace))
         return imported
 
 

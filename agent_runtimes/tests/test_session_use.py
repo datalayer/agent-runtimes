@@ -34,7 +34,7 @@ from .test_app_sessions import (  # noqa: F401 - the fixtures
     sessions,
     uid,
 )
-from .test_every_level_tightens import ECHO, SEARCH, Desk, level, native
+from .test_every_level_tightens import ECHO, READS, SEARCH, Desk, level, native
 
 _ACTION = 'Datalayer::Action::"google-workspace___search_gmail_messages"'
 ONCE_AN_HOUR = Dogwood(
@@ -341,3 +341,24 @@ async def test_a_native_agent_s_warnings_and_sessions_too() -> None:
     agent._lent_authority, agent._since, agent._queues = {}, {}, {}
     await agent.forget_session("01SESSION")
     assert (agent.sessions, agent._acp_of, released) == ({}, {}, [True])
+
+
+def test_a_native_agent_is_decided_on_the_events_still_held() -> None:
+    agent, session = native(level("organization", "allow"))
+    agent.unavailable = agent.harness_permissions = None
+    agent.lent_files = SimpleNamespace(protects=lambda _: False)
+    read: List[Any] = []
+    evaluate = session.mediator.evaluate
+
+    def spied(action: Any, context: Any, *args: Any, **options: Any) -> Any:
+        read.append(context.history)
+        return evaluate(action, context, *args, **options)
+
+    session.mediator.evaluate = spied
+    agent.decide(session, READS, key="1")
+    use = session_uses().of("01SESSION", agent.agent_id)
+    use.let_events_go()
+    assert use.history.lost is not None
+    # The very next call reads the log that says what was lost, not the old one.
+    agent.decide(session, READS, key="2")
+    assert read[1] is use.history and read[1] is not read[0]
