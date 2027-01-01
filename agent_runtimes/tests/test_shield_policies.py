@@ -383,7 +383,9 @@ class TestManagedFromIam:
             )
             # The next pull fails with every copy expired: nothing is decided, in the sentence.
             managed.answer = PolicyUnavailable("IAM at https://iam.test answered 503")
-            runtime_policies().managed().kept = served(ORGANIZATION, minutes=-1)
+            source = runtime_policies().managed()
+            assert source is not None
+            source.kept = served(ORGANIZATION, minutes=-1)
             await asyncio.sleep(0.3)
             refused = agent.decide(state, act("read", path="a.py", inside=True))
             assert (
