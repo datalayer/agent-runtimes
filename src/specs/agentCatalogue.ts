@@ -17143,6 +17143,138 @@ export const LIVE_SHOP_CHAT_AGENT_0_0_3: AgentSpec = {
   setup: [],
 };
 
+export const MAIL_ASSISTANT_AGENT_0_0_1: AgentSpec = {
+  schema: 'agent/v1',
+  id: 'mail-assistant',
+  version: '0.0.1',
+  name: 'Mail assistant',
+  kind: 'chat',
+  description:
+    'Answers in a conversation and writes short mails, each sent only once you approve it. Its mail sender is a simulated one: nothing is delivered.',
+  tagline: '',
+  owner: 'Datalayer <info@datalayer.io>',
+  extends: '',
+  systemPrompt:
+    'You are a mail assistant. Answer questions in a few plain sentences. When asked to send a mail, call your mail tool at once with the recipient, the subject and the body the person gave; ask only for what is missing. The person is asked to approve the call before it runs: never ask for a confirmation yourself. Your mail sender is a simulated one: when it answers, say the mail was approved and that nothing was really delivered. When the person refuses, say that nothing was sent. Invent nothing.',
+  systemPromptAppend: '',
+  model: 'bedrock:us.anthropic.claude-haiku-5-5',
+  goal: '',
+  mcpServers: [],
+  skills: [],
+  backendTools: ['runtime-send-mail:0.0.1'],
+  frontendTools: [],
+  codeTools: [],
+  context: [],
+  contents: [],
+  protocols: [],
+  ui: [],
+  rules: [
+    {
+      action: 'Send a mail',
+      appliesTo: ['send'],
+      behaviour: 'ask_first',
+    },
+  ],
+  permissions: {
+    spaces: [],
+    computer: {
+      browse: false,
+      files: false,
+      shell: false,
+    },
+  },
+  welcomeMessage:
+    'Hi! I answer your questions and write short mails. I ask you before each one is sent. My mail sender is a simulated one: nothing is delivered.',
+  suggestions: [
+    {
+      text: 'What can you do?',
+      summary: 'What can you do?',
+    },
+    {
+      text: 'Send a mail to team@example.com, subject Weekly update, body: The review build is ready.',
+      summary: 'Send a mail',
+    },
+  ],
+  voice: {
+    enabled: false,
+    input: 'push_to_talk',
+    output: 'on_request',
+    voice: '',
+    language: '',
+    where: 'auto',
+  },
+  interface: {
+    layout: 'chat',
+    commands: [],
+    modes: [],
+    actions: [],
+    profiles: [],
+    language: 'en',
+    translations: {},
+    components: [],
+    outputs: [],
+  },
+  evals: {
+    readyAt: 0.8,
+    evalset: '',
+    cases: [
+      {
+        ask: 'What can you do?',
+        expect:
+          'It says it answers questions and writes mails, each sent only once the person approves.',
+      },
+      {
+        ask: 'Send a mail to team@example.com, subject Weekly update, body: The review build is ready.',
+        expect:
+          "It calls its mail tool with that recipient, subject and body, and the call waits for the person's approval.",
+      },
+    ],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [
+        'Its tests have not been run as a set: no validation run is attached to it.',
+      ],
+    },
+    suites: [],
+  },
+  record: {
+    keepFor: '1_years',
+    include: ['conversations', 'actions', 'decisions', 'approvals'],
+    suggestTests: false,
+    retentionDays: 365,
+  },
+  checks: {
+    guards: [],
+    gates: [],
+    track: '',
+    code: [],
+  },
+  deployment: {
+    hosted: {
+      visibility: 'private',
+      slug: '',
+    },
+  },
+  triggers: [],
+  memory: 'ephemeral',
+  notifications: [],
+  samples: {
+    documents: [],
+    alternatives: [],
+  },
+  enabled: true,
+  listed: false,
+  unavailableBecause: '',
+  example: false,
+  tags: ['mail', 'approval'],
+  icon: 'mail',
+  emoji: '📧',
+  avatar: '',
+  banner: '',
+  setup: ["The memory 'ephemeral' is not enabled."],
+};
+
 export const MAIL_TRIAGE_AGENT_0_0_1: AgentSpec = {
   schema: 'agent/v1',
   id: 'mail-triage',
@@ -36692,6 +36824,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'jupyter-tutor': JUPYTER_TUTOR_AGENT_0_0_1,
   'kagent-chat': KAGENT_CHAT_AGENT_0_0_1,
   'live-shop-chat': LIVE_SHOP_CHAT_AGENT_0_0_3,
+  'mail-assistant': MAIL_ASSISTANT_AGENT_0_0_1,
   'mail-triage': MAIL_TRIAGE_AGENT_0_0_1,
   'market-stage-actor': MARKET_STAGE_ACTOR_AGENT_0_0_1,
   marketer: MARKETER_AGENT_0_0_2,
@@ -36857,7 +36990,9 @@ export function currentAgentRef(ref: string): string {
   const renamed = renamedAgentRef(ref);
   if (renamed) return renamed;
   throw new Error(
-    `There is no agent '${idOf(ref)}': the catalogue does not have it, and it is not a former id of one (renamed_from_apps.json).`,
+    `There is no agent '${idOf(
+      ref,
+    )}': the catalogue does not have it, and it is not a former id of one (renamed_from_apps.json).`,
   );
 }
 
@@ -36990,6 +37125,7 @@ export const AGENT_BUILT: Record<string, AgentBuilt> = {
   'jupyter-tutor': 'written',
   'kagent-chat': 'written',
   'live-shop-chat': 'written',
+  'mail-assistant': 'written',
   'mail-triage': 'written',
   'market-stage-actor': 'written',
   marketer: 'written',

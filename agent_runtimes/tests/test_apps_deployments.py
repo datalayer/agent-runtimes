@@ -674,3 +674,22 @@ def test_an_application_the_runtime_refuses_is_said_once_in_its_sentence():
             client=_runtime([httpx.Response(502)] * 2, seen),
         )
     assert not isinstance(silent.value, ApplicationRefused)
+
+
+def test_the_mail_assistant_the_catalogue_has_runs_on_a_runtime_of_its_own() -> None:
+    from agentspecs.agents import AGENT_CATALOGUE, dump_agent
+
+    from agent_runtimes.agents.deployments import deployment_runtime_payload
+    from agent_runtimes.agents.rules import behaviour_for
+    from agent_runtimes.specs.catalogue import AGENT_CATALOGUE as GENERATED
+
+    spec = dump_agent(AGENT_CATALOGUE["mail-assistant"])
+    payload = deployment_runtime_payload(
+        spec, agentspec_uid="app-1", deployment_uid="dep-1", version=1, spend_limit=75
+    )
+    assert payload["agent_spec_id"] == payload["name"] == "mail-assistant"
+    assert payload["agentspec_instance"]["spend_limit"] == 75.0
+    # Each mail is approved first.
+    assert (
+        behaviour_for(GENERATED["mail-assistant"], "runtime-send-mail") == "ask_first"
+    )

@@ -13970,6 +13970,103 @@ You relay the person's questions to Manzanita Outfitters' own agent, through its
   identity: 'web-bot-auth-agent',
 };
 
+export const MAIL_ASSISTANT_AGENTSPEC_0_0_1: Agentspec = {
+  id: 'mail-assistant',
+  version: '0.0.1',
+  name: 'Mail assistant',
+  kind: 'chat',
+  description: `Answers in a conversation and writes short mails, each sent only once you approve it. Its mail sender is a simulated one: nothing is delivered.`,
+  tags: ['mail', 'approval'],
+  domain: undefined,
+  enabled: true,
+  listed: false,
+  model: 'bedrock:us.anthropic.claude-haiku-5-5',
+  modelAdditionals: [
+    'bedrock:us.anthropic.claude-sonnet-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+  ],
+  mcpServers: [],
+  skills: [].filter(Boolean) as SkillSpec[],
+  backendTools: [TOOL_MAP['runtime-send-mail:0.0.1']],
+  frontendTools: [],
+  environmentName: 'ai-agents-env',
+  icon: 'mail',
+  emoji: '📧',
+  color: 'blue',
+  suggestions: [
+    { text: 'What can you do?', summary: 'What can you do?' },
+    {
+      text: 'Send a mail to team@example.com, subject Weekly update, body: The review build is ready.',
+      summary: 'Send a mail',
+    },
+  ],
+  welcomeMessage:
+    'Hi! I answer your questions and write short mails. I ask you before each one is sent. My mail sender is a simulated one: nothing is delivered.',
+  welcomeNotebook: undefined,
+  welcomeDocument: undefined,
+  sandboxVariant: 'jupyter-server',
+  harness: 'pydantic-ai',
+  runtimeEngine: 'datalayer',
+  systemPrompt: `You are a mail assistant. Answer questions in a few plain sentences. When asked to send a mail, call your mail tool at once with the recipient, the subject and the body the person gave; ask only for what is missing. The person is asked to approve the call before it runs: never ask for a confirmation yourself. Your mail sender is a simulated one: when it answers, say the mail was approved and that nothing was really delivered. When the person refuses, say that nothing was sent. Invent nothing.`,
+  systemPromptCodemodeAddons: undefined,
+  goal: undefined,
+  delegable: [],
+  transport: undefined,
+  ui: [],
+  protocols: [],
+  triggers: [],
+  modelConfig: undefined,
+  mcpServerTools: undefined,
+  guardrails: undefined,
+  evals: {
+    ready_at: 0.8,
+    cases: [
+      {
+        ask: 'What can you do?',
+        expect:
+          'It says it answers questions and writes mails, each sent only once the person approves.',
+      },
+      {
+        ask: 'Send a mail to team@example.com, subject Weekly update, body: The review build is ready.',
+        expect:
+          "It calls its mail tool with that recipient, subject and body, and the call waits for the person's approval.",
+      },
+    ],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [
+        'Its tests have not been run as a set: no validation run is attached to it.',
+      ],
+    },
+  },
+  codemode: { enabled: false },
+  output: undefined,
+  advanced: undefined,
+  checkpoints: undefined,
+  authorizationPolicy: undefined,
+  policy: {
+    shield: {
+      egress: [
+        'run1.datalayer.run:443',
+        'core1.datalayer.run:443',
+        'openaipublic.blob.core.windows.net:443',
+      ],
+    },
+  },
+  notificationAddresses: undefined,
+  memory: 'ephemeral',
+  decider: undefined,
+  preHooks: undefined,
+  postHooks: undefined,
+  toolHooks: undefined,
+  parameters: undefined,
+  subagents: undefined,
+  identity: 'datalayer-acting-agent',
+};
+
 export const MAIL_TRIAGE_AGENTSPEC_0_0_1: Agentspec = {
   id: 'mail-triage',
   version: '0.0.1',
@@ -28124,6 +28221,7 @@ export const AGENTSPECS: Record<string, Agentspec> = {
   jupyter: JUPYTER_AGENTSPEC_0_0_1,
   'kagent-chat': KAGENT_CHAT_AGENTSPEC_0_0_1,
   'live-shop-chat': LIVE_SHOP_CHAT_AGENTSPEC_0_0_3,
+  'mail-assistant': MAIL_ASSISTANT_AGENTSPEC_0_0_1,
   'mail-triage': MAIL_TRIAGE_AGENTSPEC_0_0_1,
   'market-stage-actor': MARKET_STAGE_ACTOR_AGENTSPEC_0_0_1,
   'marketer-demo': MARKETER_DEMO_AGENTSPEC_0_0_13,
