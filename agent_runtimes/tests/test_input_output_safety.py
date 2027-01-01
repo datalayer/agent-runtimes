@@ -72,6 +72,29 @@ async def test_a_credential_in_the_output_stops_the_run_and_is_not_repeated() ->
         SecretRedactionCapability(detect=["passport"])
 
 
+async def test_one_of_two_kinds_of_a_name_is_looked_for_alone() -> None:
+    of_openai = SimpleNamespace(output="sk-proj-" + "a1B2" * 6)
+    of_anthropic = SimpleNamespace(output="sk-ant-" + "a1B2" * 6)
+    for detect, shown, other in (
+        ("anthropic_key", of_anthropic, of_openai),
+        ("openai_key", of_openai, of_anthropic),
+    ):
+        narrowed = SecretRedactionCapability(detect=[detect])
+        assert await narrowed.after_run(ctx(), result=other) is other
+        with pytest.raises(GuardrailBlockedError, match="an API key"):
+            await narrowed.after_run(ctx(), result=shown)
+
+
+async def test_a_kind_of_its_own_may_be_named() -> None:
+    own = SecretRedactionCapability(
+        detect=["internal_token"], custom_patterns={"internal_token": r"int-\d{6}"}
+    )
+    with pytest.raises(GuardrailBlockedError, match="internal_token"):
+        await own.after_run(ctx(), result=SimpleNamespace(output="int-123456"))
+    other = SimpleNamespace(output=GH)
+    assert await own.after_run(ctx(), result=other) is other
+
+
 async def test_a_credential_inside_a_word_of_the_output_stops_the_run() -> None:
     for output in ("idAKIAIOSFODNN7EXAMPLE", "run-" + GH, "xsk-" + "a1B2" * 6):
         with pytest.raises(GuardrailBlockedError, match="Secret detected in output"):

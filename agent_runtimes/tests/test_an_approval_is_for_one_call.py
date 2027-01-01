@@ -6,11 +6,14 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Iterator, List
+import json
+from datetime import datetime, timedelta, timezone
+from typing import Any, AsyncIterator, Iterator, List
 
 import pytest
 from agent_shield.approvals import STANDING_SECONDS
 
+from agent_runtimes.agents.switches import ConversationSwitches, conversation_switches
 from agent_runtimes.guardrails import tool_approvals as guard
 from agent_runtimes.guardrails.approved_calls import SHOWN_CHARACTERS, digest_of, shown
 from agent_runtimes.guardrails.tool_approvals import (
@@ -20,6 +23,8 @@ from agent_runtimes.guardrails.tool_approvals import (
     has_tool_grant_for_scope,
 )
 from agent_runtimes.routes import tool_approvals as store
+from agent_runtimes.transports._agui_approvals import wrap_agui_stream_with_approvals
+from agent_runtimes.transports.vercel_ai import _wrap_streaming_body_with_approvals
 
 LONG = "x" * SHOWN_CHARACTERS
 
@@ -101,15 +106,123 @@ def test_the_digest_is_never_sent() -> None:
     assert "arguments_digest" not in record.model_dump()
 
 
-def test_a_grant_is_for_who_asked_and_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_grant_is_for_who_asked_in_their_conversation_and_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     digest = digest_of({"text": "hello"})
     now = [1000.0]
+    ada, bob, elsewhere = ("ada", "one"), ("bob", "one"), ("ada", "two")
     monkeypatch.setattr(guard.time, "monotonic", lambda: now[0])
     guard._APPROVED_TOOL_GRANTS_BY_SCOPE["chat"] = {
-        _grant_key("echo", digest, "ada"): now[0]
+        _grant_key("echo", digest, ada): now[0]
     }
-    assert has_tool_grant_for_scope("chat", "echo", digest, "ada")
-    assert not has_tool_grant_for_scope("chat", "echo", digest, "bob")
-    assert not has_tool_grant_for_scope("other", "echo", digest, "ada")
+    assert has_tool_grant_for_scope("chat", "echo", digest, ada)
+    assert not has_tool_grant_for_scope("chat", "echo", digest, bob)
+    assert not has_tool_grant_for_scope("chat", "echo", digest, elsewhere)
+    assert not has_tool_grant_for_scope("other", "echo", digest, ada)
     now[0] += STANDING_SECONDS
-    assert not has_tool_grant_for_scope("chat", "echo", digest, "ada")
+    assert not has_tool_grant_for_scope("chat", "echo", digest, ada)
+
+
+# --- the approvals a transport files as it streams ---------------------------------
+
+ARGS = {"text": "hello"}
+
+
+async def _vercel(call: str, token: str) -> str:
+    events = [
+        {"type": kind, "toolCallId": call, "toolName": "echo", "input": ARGS}
+        for kind in ("tool-input-available", "tool-approval-request")
+    ]
+
+    async def body() -> AsyncIterator[str]:
+        for event in events:
+            yield f"data: {json.dumps(event)}\n\n"
+
+    wrapped = _wrap_streaming_body_with_approvals(
+        body(), approval_tool_ids=["echo"], agent_id="a", user_jwt_token=token
+    )
+    return "".join([chunk async for chunk in wrapped])
+
+
+async def _agui(call: str, token: str) -> str:
+    events = [
+        {"type": "TOOL_CALL_START", "toolCallId": call, "toolCallName": "echo"},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": call, "delta": json.dumps(ARGS)},
+        {"type": "TOOL_CALL_END", "toolCallId": call},
+    ]
+
+    async def body() -> AsyncIterator[bytes]:
+        for event in events:
+            yield f"data: {json.dumps(event)}\n\n".encode()
+
+    wrapped = wrap_agui_stream_with_approvals(
+        body(), approval_tool_ids=["echo"], agent_id="a", user_jwt_token=token
+    )
+    return "".join(
+        [
+            chunk.decode() if isinstance(chunk, bytes) else chunk
+            async for chunk in wrapped
+        ]
+    )
+
+
+@pytest.fixture
+def unfiled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing is filed with the platform: an address nothing answers at."""
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("DATALAYER_RUN_URL", "http://127.0.0.1:9")
+
+
+@pytest.mark.parametrize("streamed", (_vercel, _agui))
+@pytest.mark.asyncio
+async def test_a_streamed_approval_is_reused_for_who_asked_in_their_conversation(
+    streamed: Any, unfiled: None
+) -> None:
+    one, two = ConversationSwitches(key="one"), ConversationSwitches(key="two")
+    with conversation_switches("a", one):
+        await streamed("call-1", "ada")
+    (first,) = store._APPROVALS
+    await store._update_approval(first, "approved", None)
+
+    with conversation_switches("a", one):
+        await streamed("call-2", "ada")
+    assert len(store._APPROVALS) == 1, "the same call, moments later"
+    with conversation_switches("a", one):
+        await streamed("call-3", "bob")
+    assert len(store._APPROVALS) == 2, "another person's"
+    with conversation_switches("a", two):
+        await streamed("call-4", "ada")
+    assert len(store._APPROVALS) == 3, "another conversation's"
+
+
+@pytest.mark.asyncio
+async def test_a_used_approval_past_its_time_is_asked_again(unfiled: None) -> None:
+    await _vercel("call-1", "ada")
+    (first,) = store._APPROVALS
+    used = store._APPROVALS[first].model_copy(
+        update={"status": "consumed", "updated_at": _ago(STANDING_SECONDS - 60)}
+    )
+    store._APPROVALS[first] = used
+    await _vercel("call-2", "ada")
+    assert len(store._APPROVALS) == 1
+    store._APPROVALS[first] = used.model_copy(
+        update={"updated_at": _ago(STANDING_SECONDS + 60)}
+    )
+    await _vercel("call-3", "ada")
+    assert len(store._APPROVALS) == 2
+
+
+def _ago(seconds: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat()
+
+
+@pytest.mark.asyncio
+async def test_an_approval_nobody_is_known_to_have_asked_lets_nothing_through() -> None:
+    record = await store._create_approval(
+        store.ToolApprovalCreateRequest(agent_id="a", tool_name="echo", tool_args=ARGS)
+    )
+    await store._update_approval(record.uid, "approved", None)
+    asked: List[str] = []
+    await _answered(_manager().request_and_wait("echo", ARGS), asked)
+    assert len(asked) == 1 and asked != [record.uid]

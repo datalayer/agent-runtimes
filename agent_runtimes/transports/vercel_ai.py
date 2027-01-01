@@ -491,10 +491,15 @@ async def _wrap_streaming_body_with_approvals(
     """
     import json as json_mod
 
-    from ..guardrails.approved_calls import digest_of, is_for
+    from agent_shield.approvals import STANDING_SECONDS
+
+    from ..guardrails.approved_calls import digest_of
     from ..guardrails.tool_approvals import (
         _agent_scope_key,
+        asker_of_stream,
         has_tool_grant_for_scope,
+        remember_asker,
+        stands_for,
     )
     from ..routes.tool_approvals import (
         _APPROVALS,
@@ -580,8 +585,8 @@ async def _wrap_streaming_body_with_approvals(
             return None
 
     try:
-        from datetime import datetime, timezone
-
+        # Read once: the person and the conversation this answer is for.
+        asker = asker_of_stream(agent_id, user_jwt_token)
         async for chunk in body_iterator:
             # Approval-request SSE lines to strip from this chunk when the tool
             # was already approved earlier in the chat (prevents a phantom
@@ -648,7 +653,7 @@ async def _wrap_streaming_body_with_approvals(
                             _agent_scope_key(agent_id),
                             tool_name,
                             digest,
-                            user_jwt_token,
+                            asker,
                         )
                         if not already_approved_in_chat:
                             async with _APPROVALS_LOCK:
@@ -659,11 +664,13 @@ async def _wrap_streaming_body_with_approvals(
                                         "consumed",
                                     ):
                                         continue
-                                    if is_for(
+                                    if stands_for(
                                         candidate,
                                         digest,
                                         agent_id=agent_id,
                                         tool_name=tool_name,
+                                        asker=asker,
+                                        seconds=STANDING_SECONDS,
                                     ):
                                         already_approved_in_chat = True
                                         break
@@ -692,31 +699,16 @@ async def _wrap_streaming_body_with_approvals(
                         # events and leave orphan pending records in websocket
                         # history (banner shows pending while execution runs
                         # directly with no inline approval UI).
-                        recent_window_seconds = 120.0
-                        now = datetime.now(timezone.utc)
                         recently_approved = None
                         async with _APPROVALS_LOCK:
                             for candidate in _APPROVALS.values():
-                                if candidate.status != "approved":
-                                    continue
-                                if not is_for(
+                                if candidate.status == "approved" and stands_for(
                                     candidate,
                                     digest,
                                     agent_id=agent_id,
                                     tool_name=tool_name,
-                                ):
-                                    continue
-                                age: float | None = None
-                                try:
-                                    ts = datetime.fromisoformat(
-                                        candidate.updated_at.replace("Z", "+00:00")
-                                    )
-                                    age = (now - ts).total_seconds()
-                                except Exception:
-                                    age = None
-                                if (
-                                    age is not None
-                                    and 0 <= age <= recent_window_seconds
+                                    asker=asker,
+                                    seconds=120.0,
                                 ):
                                     recently_approved = candidate
                                     break
@@ -801,6 +793,7 @@ async def _wrap_streaming_body_with_approvals(
                                 tool_call_id=tool_call_id or None,
                             )
                             record = await _create_approval(req)
+                        remember_asker(record.uid, asker)
 
                         # Keep JWT + mapping registrations aligned across all
                         # approval creation paths so runtime decisions can

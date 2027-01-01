@@ -23,7 +23,6 @@ from __future__ import annotations
 import json as json_mod
 import logging
 import traceback
-from datetime import datetime, timezone
 from typing import Any, AsyncIterator
 
 try:  # pragma: no cover - httpx is always present in runtime
@@ -67,7 +66,12 @@ async def wrap_agui_stream_with_approvals(
     ai-agents backend when a JWT is available).  All non-matching chunks pass
     through unchanged.
     """
-    from ..guardrails.approved_calls import digest_of, is_for
+    from ..guardrails.approved_calls import digest_of
+    from ..guardrails.tool_approvals import (
+        asker_of_stream,
+        remember_asker,
+        stands_for,
+    )
     from ..routes.tool_approvals import (
         _APPROVALS,
         _APPROVALS_LOCK,
@@ -170,32 +174,21 @@ async def wrap_agui_stream_with_approvals(
                 parsed_args = {}
         normalized_tool_args = parsed_args if isinstance(parsed_args, dict) else {}
         digest = digest_of(normalized_tool_args)
+        asker = asker_of_stream(agent_id, user_jwt_token)
 
         # Root-cause guard: skip creating a duplicate pending record when this
         # tool/args envelope was already approved very recently.
-        recent_window_seconds = 120.0
-        now = datetime.now(timezone.utc)
         recently_approved = None
         async with _APPROVALS_LOCK:
             for candidate in _APPROVALS.values():
-                if candidate.status != "approved":
-                    continue
-                if not is_for(
+                if candidate.status == "approved" and stands_for(
                     candidate,
                     digest,
                     agent_id=agent_id,
                     tool_name=tool_name,
+                    asker=asker,
+                    seconds=120.0,
                 ):
-                    continue
-                age: float | None = None
-                try:
-                    ts = datetime.fromisoformat(
-                        candidate.updated_at.replace("Z", "+00:00")
-                    )
-                    age = (now - ts).total_seconds()
-                except Exception:
-                    age = None
-                if age is not None and 0 <= age <= recent_window_seconds:
                     recently_approved = candidate
                     break
         if recently_approved is not None:
@@ -266,6 +259,7 @@ async def wrap_agui_stream_with_approvals(
                 tool_call_id=tool_call_id or None,
             )
             record = await _create_approval(req)
+        remember_asker(record.uid, asker)
 
         if user_jwt_token:
             register_approval_credentials(record.uid, user_jwt_token)

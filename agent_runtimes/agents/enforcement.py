@@ -913,7 +913,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         decision = enforced.decision
         behaviour, by = tightened(
             session_rules().of(current_session()),
-            decision.classes,
+            _ruled_classes(enforced.tool_name, decision.classes),
             decision.behaviour,
         )
         if by is None:
@@ -1688,11 +1688,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
         from agent_runtimes.guardrails.session_rules import session_rules
 
         own = policies[-1]
+        put_as = own.rules[0].classes
         behaviour, by = tightened(
-            session_rules().of(current_session()), decision.classes, ASK_FIRST
+            session_rules().of(current_session()),
+            tuple(dict.fromkeys((*decision.classes, *put_as))),
+            ASK_FIRST,
         )
         if behaviour == LEAVE_TO_ME:
-            own = agent_document("deny", own.rules[0].classes, by or SESSION_RULE)
+            own = agent_document("deny", put_as, by or SESSION_RULE)
         now = datetime.now(timezone.utc)
         return replace(context, now=now), [*self._documents(), own]
 
@@ -2137,6 +2140,14 @@ def _session_of(ctx: Optional[RunContext[Any]]) -> str:
         return session
     found = getattr(ctx, "conversation_id", None) or getattr(ctx, "run_id", None)
     return str(found or "")
+
+
+def _ruled_classes(tool_name: str, classes: Sequence[str]) -> Tuple[str, ...]:
+    """The classes a session's rules are read for: a call's own, and for code
+    the running of code, which is what the documents decide it as.
+    """
+    runs = call_classes((), runs_code=True)[:1] if tool_name in CODE_TOOLS else ()
+    return tuple(dict.fromkeys((*classes, *runs)))
 
 
 def _text_of_prompt(prompt: Any) -> str:

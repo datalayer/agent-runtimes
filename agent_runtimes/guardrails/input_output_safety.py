@@ -96,7 +96,10 @@ class PiiDetectorCapability(AbstractCapability[Any]):
 #: The kinds a spec may name under ``secret_redaction.detect``: the Shield's
 #: kind each one is, and its shape wherever it is written, inside a word too.
 SECRET_KINDS = {
-    "openai_key": ("an API key", r"sk-[a-zA-Z0-9]{20,}"),
+    "openai_key": (
+        "an API key",
+        r"(?:(?<![A-Za-z0-9_-])sk-(?!ant-)[A-Za-z0-9_-]{16,}|sk-[a-zA-Z0-9]{20,})",
+    ),
     "anthropic_key": ("an API key", r"sk-ant-[a-zA-Z0-9-]{20,}"),
     "aws_access_key": ("an AWS access key", r"(?:AKIA|ASIA)[0-9A-Z]{16}"),
     "github_token": ("a GitHub token", r"gh[pousr]_[A-Za-z0-9_]{36,}"),
@@ -113,39 +116,43 @@ class SecretRedactionCapability(AbstractCapability[Any]):
     """A credential in the model's output stops the run.
 
     A secret the runtime holds is always looked for. ``detect`` narrows the
-    shapes to the kinds it names (:data:`SECRET_KINDS`); unsaid, every shape
-    the Shield knows is looked for.
+    shapes to the kinds it names (:data:`SECRET_KINDS`, or one of
+    ``custom_patterns``); unsaid, every shape the Shield knows is looked for.
+    ``custom_patterns`` are looked for either way.
     """
 
     detect: list[str] | None = None
     custom_patterns: dict[str, str] | None = None
     _check: CredentialsShown = field(init=False, repr=False)
     _kinds: frozenset[str] | None = field(init=False, repr=False, default=None)
+    _named: tuple[tuple[str, re.Pattern[str]], ...] = field(
+        init=False, repr=False, default=()
+    )
 
     def __post_init__(self) -> None:
-        unknown = [name for name in self.detect or [] if name not in SECRET_KINDS]
+        custom = dict(self.custom_patterns or {})
+        unknown = [
+            name
+            for name in self.detect or []
+            if name not in SECRET_KINDS and name not in custom
+        ]
         if unknown:
             raise ValueError(
                 f"{unknown[0]!r} is not a kind of secret: one of {', '.join(SECRET_KINDS)}"
             )
-        # Two kinds may be one of the Shield's: its patterns are read as one.
-        shapes: dict[str, list[str]] = {}
-        for kind, pattern in SECRET_KINDS.values():
-            shapes.setdefault(kind, []).append(pattern)
-        self._check = CredentialsShown(
-            custom_patterns={
-                **{kind: "|".join(patterns) for kind, patterns in shapes.items()},
-                **(self.custom_patterns or {}),
-            }
+        self._check = CredentialsShown(custom_patterns=custom)
+        named = [name for name in self.detect or SECRET_KINDS if name in SECRET_KINDS]
+        self._named = tuple(
+            (SECRET_KINDS[name][0], re.compile(SECRET_KINDS[name][1])) for name in named
         )
         if self.detect:
-            self._kinds = frozenset(
-                {
-                    HELD,
-                    *(SECRET_KINDS[name][0] for name in self.detect),
-                    *(self.custom_patterns or {}),
-                }
-            )
+            # Two kinds may be one of the Shield's. Where only one of them was
+            # named, its own shape finds it: the Shield's would find the other too.
+            unnamed = {
+                kind for name, (kind, _) in SECRET_KINDS.items() if name not in named
+            }
+            kinds = {kind for kind, _ in self._named} - unnamed
+            self._kinds = frozenset({HELD, *kinds, *custom})
 
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:
         output = str(result.output) if hasattr(result, "output") else str(result)
@@ -155,7 +162,9 @@ class SecretRedactionCapability(AbstractCapability[Any]):
             if found is not None
             else []
         )
+        kinds += [kind for kind, shape in self._named if shape.search(output)]
         if kinds:
+            kinds = list(dict.fromkeys(kinds))
             raise GuardrailBlockedError(
                 f"Secret detected in output: {', '.join(kinds)}"
             )

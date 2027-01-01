@@ -51,7 +51,8 @@ _APPROVED_TOOL_GRANTS_BY_SCOPE: dict[str, dict[str, float]] = {}
 #: and the conversation's key (``""`` for none, `switches.conversation_in_force`).
 #: An approval is reused only for the person who asked it, in the conversation
 #: they asked it in: another's same call on the same agent, and the same
-#: person's in another conversation, are asked again.
+#: person's in another conversation, are asked again. So is the call of an
+#: approval nobody is known to have asked.
 _ASKED_BY: dict[str, tuple[str, str]] = {}
 _ASKED_BY_REMEMBERED = 1024
 
@@ -94,15 +95,72 @@ def _request_token(config_token: str | None) -> str | None:
         return config_token
 
 
-def _grant_key(tool_name: str, digest: str, token: str | None) -> str:
-    """What a grant is for: who asked, the tool, and the digest of the whole arguments."""
-    return f"{_asker_of(token)}|{tool_name.strip().lower().replace('-', '_')}|{digest}"
+def _grant_key(tool_name: str, digest: str, asker: tuple[str, str]) -> str:
+    """What a grant is for: who asked and in which conversation, the tool, and the digest of the whole arguments."""
+    person, conversation = asker
+    tool = tool_name.strip().lower().replace("-", "_")
+    return f"{person}|{conversation}|{tool}|{digest}"
+
+
+def remember_asker(approval_id: str, asker: tuple[str, str]) -> None:
+    """Keep who asked an approval, and in which conversation (`_ASKED_BY`).
+
+    The first one said stays: an approval found again is the one they asked.
+    """
+    _ASKED_BY.setdefault(approval_id, asker)
+    while len(_ASKED_BY) > _ASKED_BY_REMEMBERED:
+        _ASKED_BY.pop(next(iter(_ASKED_BY)))
+
+
+def stands_for(
+    approval: Any,
+    digest: str,
+    *,
+    agent_id: str,
+    tool_name: str,
+    asker: tuple[str, str],
+    seconds: float,
+) -> bool:
+    """
+    Whether an approval lets a call through without asking again.
+
+    Parameters
+    ----------
+    approval : Any
+        The approval's record.
+    digest : str
+        The digest of the call's whole arguments.
+    agent_id : str
+        The agent that calls.
+    tool_name : str
+        The tool it calls.
+    asker : tuple of str
+        Who asks now, and in which conversation (`asker_now`).
+    seconds : float
+        How long after it was answered an approval is reused.
+
+    Returns
+    -------
+    bool
+        True when it is for this very call, asked by them in this
+        conversation, and answered within that time.
+    """
+    if _ASKED_BY.get(approval.uid) != asker:
+        return False
+    if not is_for(approval, digest, agent_id=agent_id, tool_name=tool_name):
+        return False
+    try:
+        answered = datetime.fromisoformat(approval.updated_at.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    age = (datetime.now(timezone.utc) - answered).total_seconds()
+    return 0 <= age <= seconds
 
 
 def has_tool_grant_for_scope(
-    scope_key: str, tool_name: str, digest: str, token: str | None
+    scope_key: str, tool_name: str, digest: str, asker: tuple[str, str]
 ) -> bool:
-    """Whether this very call was already approved in ``scope_key``, for who asks now.
+    """Whether this very call was already approved in ``scope_key``, for who asks now, in their conversation.
 
     Shared with the streaming approval wrapper so it can suppress duplicate
     approval banners / remote (ai-agents) records for already-granted calls.
@@ -110,7 +168,7 @@ def has_tool_grant_for_scope(
     granted = _APPROVED_TOOL_GRANTS_BY_SCOPE.get(scope_key)
     if not granted:
         return False
-    since = granted.get(_grant_key(tool_name, digest, token))
+    since = granted.get(_grant_key(tool_name, digest, asker))
     return since is not None and time.monotonic() - since < STANDING_SECONDS
 
 
@@ -457,6 +515,29 @@ def asker_now(config: ToolApprovalConfig) -> tuple[str, str]:
     )
 
 
+def asker_of_stream(agent_id: str, token: str | None) -> tuple[str, str]:
+    """
+    Who asks the approvals a transport files as its answer streams.
+
+    Parameters
+    ----------
+    agent_id : str
+        The agent that answers.
+    token : str or None
+        The token of the request it answers.
+
+    Returns
+    -------
+    tuple of str
+        The same as the guardrail finds for that turn (`asker_now`): an
+        approval filed here is one the guardrail reuses for them alone.
+    """
+    config = ToolApprovalConfig.from_env()
+    config.agent_id = agent_id
+    config.user_jwt_token = token or config.user_jwt_token
+    return asker_now(config)
+
+
 # ============================================================================
 # Approval Manager
 # ============================================================================
@@ -552,7 +633,7 @@ class ToolApprovalManager:
                 # another conversation is that conversation's: on an agent
                 # two people talk to, or one person in two conversations,
                 # the same call is asked again.
-                if _ASKED_BY.get(approval.uid, ("", "")) != asker:
+                if _ASKED_BY.get(approval.uid) != asker:
                     continue
                 if not is_for(
                     approval,
@@ -616,9 +697,7 @@ class ToolApprovalManager:
         )
         record = await _create_approval(req)
         approval_id = record.uid
-        _ASKED_BY.setdefault(approval_id, asker)
-        while len(_ASKED_BY) > _ASKED_BY_REMEMBERED:
-            _ASKED_BY.pop(next(iter(_ASKED_BY)))
+        remember_asker(approval_id, asker)
 
         # Fast-path: if the record was already decided (e.g. continuation turn
         # returned an existing approved/rejected record), skip the wait.
@@ -730,15 +809,13 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
     def _has_tool_grant(self, *, scope_key: str, tool_name: str, digest: str) -> bool:
         """Tell whether the scope already holds a grant for this call."""
-        return has_tool_grant_for_scope(
-            scope_key, tool_name, digest, _request_token(self.config.user_jwt_token)
-        )
+        return has_tool_grant_for_scope(scope_key, tool_name, digest, self._asker())
 
     def _remember_tool_grant(
         self, *, scope_key: str, tool_name: str, digest: str
     ) -> None:
         """Remember a grant for this call in the scope."""
-        key = _grant_key(tool_name, digest, _request_token(self.config.user_jwt_token))
+        key = _grant_key(tool_name, digest, self._asker())
         _APPROVED_TOOL_GRANTS_BY_SCOPE.setdefault(scope_key, {})[key] = time.monotonic()
 
     def __post_init__(self) -> None:
@@ -1229,7 +1306,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 for approval in records:
                     if approval.status not in {"approved", "rejected"}:
                         continue
-                    if _ASKED_BY.get(approval.uid, asker) != asker:
+                    if _ASKED_BY.get(approval.uid) != asker:
                         # Asked by another person, or in another conversation.
                         continue
                     if not is_for(
@@ -1455,7 +1532,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
                 if approval.status != "approved":
                     continue
-                if _ASKED_BY.get(approval.uid, asker) != asker:
+                if _ASKED_BY.get(approval.uid) != asker:
                     # Asked by another person, or in another conversation.
                     continue
 

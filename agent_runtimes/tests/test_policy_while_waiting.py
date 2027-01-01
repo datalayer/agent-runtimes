@@ -119,6 +119,28 @@ async def test_a_session_rule_added_while_the_person_is_asked_wins_too() -> None
     assert resolutions(desk) == [("deny", "shield", "policy", "person")]
 
 
+NO_CODE = Rule(name="no code", decision="deny", classes=["execute"])
+
+
+@pytest.mark.asyncio
+async def test_a_session_rule_on_running_code_is_read_for_code() -> None:
+    desk = Desk("allow")
+    session_rules().add("s", NO_CODE, agent=None, above=[])
+    with within("s"):
+        assert await desk.verdict("execute_code", code="print(1)") == "deny"
+        assert await desk.verdict() == "allow"
+
+
+@pytest.mark.asyncio
+async def test_a_session_rule_on_running_code_added_while_asked_wins_too() -> None:
+    asks = Rule(name="ask to run code", decision="ask", classes=["execute"])
+    desk = Desk("allow", Policy(scope="organization", rules=[asks]))
+    asked_while(desk, lambda: session_rules().add("s", NO_CODE, agent=None, above=[]))
+    with within("s"), pytest.raises(AgentRuleBlockedError):
+        await desk.call("execute_code", code="print(1)")
+    assert desk.asked == ["execute_code"]
+
+
 @pytest.mark.asyncio
 async def test_a_yes_is_not_taken_when_the_documents_cannot_be_read() -> None:
     desk = Desk("ask")

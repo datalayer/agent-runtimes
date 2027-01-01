@@ -672,13 +672,15 @@ def test_approvals_are_polled_over_http_on_kagent_and_agent_substrate(
 async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
     runtime: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Unticked: a recent approval of another call (or another conversation, which
-    records do not tell apart) is not reused; the very same call's is."""
+    """Unticked: a recent approval of another call is not reused; the very same
+    call's is."""
     from datetime import datetime, timezone
 
     from agent_runtimes.guardrails.tool_approvals import (
         ToolApprovalConfig,
         ToolApprovalManager,
+        asker_now,
+        remember_asker,
     )
     from agent_runtimes.routes import tool_approvals as routes
 
@@ -694,6 +696,7 @@ async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
         updated_at=now,
     )
     monkeypatch.setattr(routes, "_APPROVALS", {"earlier": earlier})
+    remember_asker("earlier", asker_now(ToolApprovalConfig(agent_id=AGENT)))
 
     class _Asked(Exception):
         pass
