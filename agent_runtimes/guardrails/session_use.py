@@ -24,12 +24,14 @@ Finding a session's costs the same however many are kept, and asks nothing.
 
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Mapping, Optional, Set, Tuple
 
 from agent_shield.aarm.context import BUILT_IN_LABELS
+from agent_shield.aarm.mediator import _STRICTNESS, Mediator
 from agent_shield.policy.decide import LimitState
 from agent_shield.policy.temporal import EventLog
 
@@ -39,6 +41,7 @@ __all__ = [
     "SessionUse",
     "SessionUses",
     "counted_by",
+    "decided_on_claims",
     "session_uses",
 ]
 
@@ -80,6 +83,10 @@ class SessionUse:
 
     history: EventLog = field(default_factory=EventLog)
     labels: Set[str] = field(default_factory=set)
+    claimed: Set[str] = field(default_factory=set)
+    """The labels an imported file says it has: they make a decision stricter,
+    never looser (:func:`decided_on_claims`)."""
+
     model: BudgetState = field(init=False)
     mediator: Optional[Tuple[Any, Any]] = None
     """The session's mediator, and who made it (``aarm.SessionMediators``)."""
@@ -106,6 +113,7 @@ class SessionUse:
             **{name: getattr(self.limits, name) for name in _COUNTERS},
             "asked": sorted(list(each) for each in self.limits.soft_asked),
             "labels": sorted(self.labels),
+            "claimed": sorted(self.claimed - self.labels),
             "last_tokens": self.model.last_tokens,
             "last_credits": self.model.last_credits,
             "usd_pending": self.model.usd_pending,
@@ -123,6 +131,7 @@ class SessionUse:
             (str(document), str(name)) for document, name in value.get("asked") or ()
         )
         self.labels.update(str(label) for label in value.get("labels") or ())
+        self.claimed.update(str(label) for label in value.get("claimed") or ())
         model = self.model
         model.last_tokens = max(model.last_tokens, int(value.get("last_tokens") or 0))
         model.last_credits = max(
@@ -196,16 +205,19 @@ def _counted(value: Any) -> Dict[str, Any]:
         for name in (*_COUNTERS, "last_tokens", "last_credits")
         if type(value.get(name)) is int and value[name] > 0
     }
-    labels = value.get("labels")
-    if isinstance(labels, (list, tuple)):
-        did = {
-            label
-            for label in labels
-            if isinstance(label, str)
-            and (label in BUILT_IN_LABELS or label.startswith(_DID))
-        }
-        if did:
-            found["labels"] = sorted(did)
+    pending = value.get("usd_pending")
+    if type(pending) in (int, float) and math.isfinite(pending) and pending > 0:
+        found["usd_pending"] = pending
+    did = {
+        label
+        for name in ("labels", "claimed")
+        if isinstance(value.get(name), (list, tuple))
+        for label in value[name]
+        if isinstance(label, str)
+        and (label in BUILT_IN_LABELS or label.startswith(_DID))
+    }
+    if did:
+        found["claimed"] = sorted(did)
     try:
         until = datetime.fromisoformat(str(value.get("until") or ""))
     except ValueError:
@@ -219,15 +231,48 @@ def counted_by(carried: Any) -> Dict[str, Any]:
     """What a session carried, of an export: its counts and what it did, never a yes.
 
     An export is a file its person can write, and the token a whole runtime's
-    are imported with is one the agent's own code can read. The counters, the
-    moment of the latest event and the labels of what the session did are
-    taken. A yes to a soft limit, and a label that stands for one
+    are imported with is one the agent's own code can read. The counters and the
+    moment of the latest event are taken. The labels of what the session did
+    are taken as said, not as done (``SessionUse.claimed``). A yes to a soft limit, and a label that stands for one
     (``confirmed:<what>``), are not: the person is asked again.
     """
     if not isinstance(carried, Mapping):
         return {}
     found = {str(agent): _counted(value) for agent, value in carried.items()}
     return {agent: value for agent, value in found.items() if value}
+
+
+def decided_on_claims(mediator: Mediator, use: SessionUse) -> None:
+    """Have a mediator decide on a session's claimed labels too, where they are stricter.
+
+    A context rule may allow something after a label (``did:test`` before a
+    deploy). What an imported file claims is no proof of it: the documents
+    answer once on what the session did here, once with the claims beside it,
+    and the stricter answer stands. Asked again of a mediator, it reads the
+    ``use`` given last.
+    """
+    held = mediator.__dict__.setdefault("_claims_of", {})
+    wrapped = bool(held)
+    held["use"] = use
+    if wrapped:
+        return
+    answered = mediator._answered
+
+    def stricter(*asked: Any) -> Any:
+        proven = answered(*asked)
+        claimed = held["use"].claimed - held["use"].labels
+        if not claimed:
+            return proven
+        context = mediator.context
+        labels = context.labels
+        context.labels = labels | claimed
+        try:
+            said = answered(*asked)
+        finally:
+            context.labels = labels
+        return said if _STRICTNESS[said.answer] > _STRICTNESS[proven.answer] else proven
+
+    mediator._answered = stricter  # type: ignore[method-assign]
 
 
 _USES = SessionUses()

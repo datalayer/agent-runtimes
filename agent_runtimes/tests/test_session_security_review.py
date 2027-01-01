@@ -114,6 +114,7 @@ def test_an_imported_files_yeses_and_labels_are_not_taken_and_its_counts_are(
         "labels": ["confirmed:payment", "sensitive", "did:send", ["external"]],
         "unpriced": "a sentence of theirs",
         "tool_calls": 7,
+        "usd_pending": 0.006,
         "bytes_written": -5,
         "model_tokens": "many",
         "until": "no moment",
@@ -130,9 +131,11 @@ def test_an_imported_files_yeses_and_labels_are_not_taken_and_its_counts_are(
         assert events_of(_resume(remote, target, "bob"))
         use = session_uses().of(target, "notes-assistant")
         assert use.limits.soft_asked == set()
-        assert use.labels & {"confirmed:payment", "sensitive", "did:send"} == (
-            {"sensitive", "did:send"} if counted else set()
-        )
+        # Said, not done: they make a decision stricter, never looser.
+        assert not use.labels & {"confirmed:payment", "sensitive", "did:send"}
+        assert use.claimed == ({"sensitive", "did:send"} if counted else set())
+        # Less than a credit is still spent: two such halves make one.
+        assert use.model.usd_pending == (0.006 if counted else 0.0)
         assert use.model.unpriced == ""
         assert use.limits.tool_calls == counted
         assert use.limits.bytes_written == use.limits.model_tokens == 0
