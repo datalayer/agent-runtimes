@@ -62,7 +62,7 @@ def test_piped_the_table_is_plain_text(monkeypatch) -> None:
     assert "…" not in printed
 
 
-def test_the_reason_is_under_its_name(monkeypatch) -> None:
+def test_the_reason_is_under_the_table(monkeypatch) -> None:
     why = "Its runtime ended (expired) without a pause: its conversation could not be kept."
     out = io.StringIO()
     monkeypatch.setattr(agent_list, "console", Console(file=out, width=80))
@@ -75,8 +75,8 @@ def test_the_reason_is_under_its_name(monkeypatch) -> None:
     lines = out.getvalue().splitlines()
     first = next(at for at, line in enumerate(lines) if UID in line)
     assert "Assistant" in lines[first]
-    assert why in lines[first + 1]
-    assert "U2" in lines[first + 2]
+    assert "U2" in lines[first + 1]
+    assert [line for line in lines if why in line] == [lines[-1]]
 
 
 def test_a_row_carries_the_operators_reason() -> None:
