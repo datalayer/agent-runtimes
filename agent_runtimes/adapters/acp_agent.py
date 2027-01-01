@@ -109,7 +109,11 @@ from agent_runtimes.guardrails.levels import (
 )
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import session_rules
-from agent_runtimes.guardrails.session_use import SessionUse, session_uses
+from agent_runtimes.guardrails.session_use import (
+    SessionUse,
+    decided_on_claims,
+    session_uses,
+)
 from agent_runtimes.guardrails.shield_authorizer import companies_of
 from agent_runtimes.guardrails.shield_policy import (
     harness_refusal,
@@ -1160,6 +1164,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         session.state, session.history = use.limits, use.history
         if session.mediator is not None:
             session.mediator.context.labels = use.labels
+            decided_on_claims(session.mediator, use)
 
         def in_force() -> list[Policy]:
             rules = session.all_session_rules()

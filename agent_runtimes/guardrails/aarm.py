@@ -76,6 +76,7 @@ from agent_shield.policy.authorize import Authorization, AuthorizeHook
 from agent_runtimes.guardrails.session_use import (
     SessionUse,
     SessionUses,
+    decided_on_claims,
     session_uses,
 )
 
@@ -425,6 +426,7 @@ class SessionMediators:
             telemetry_labels=self._labels,
         )
         mediator.context.labels = use.labels
+        decided_on_claims(mediator, use)
         mediator.carry(RUNTIME_LABEL)
         use.mediator = (self, mediator)
         return mediator
