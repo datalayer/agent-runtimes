@@ -55,6 +55,7 @@ __all__ = [
     "PlatformDefault",
     "held_to",
     "host_refusal",
+    "hard_limit_reached",
     "is_platform_default",
     "lending_the_fewest",
     "levels_of",
@@ -162,6 +163,23 @@ def _of_limits(action: Action, context: Context, policy: Policy) -> Optional[Any
         [Policy(scope=policy.scope, rules=[SAYS_NOTHING], limits=policy.limits)],
     )
     return said if said.decided_by == "limit" else None
+
+
+def hard_limit_reached(
+    action: Action, state: LimitState, documents: Sequence[Policy]
+) -> Optional[str]:
+    """Why a call may not run now, by a hard limit of a document, or ``None``.
+
+    Read again after a wait: other calls of the session ran meanwhile, and a
+    person's yes lifts no hard limit. With nothing awaited between this and
+    ``LimitState.count``, two calls never take the same place.
+    """
+    context = Context(workspace="", state=state)
+    for policy in documents:
+        limit = _of_limits(action, context, policy)
+        if limit is not None and limit.verdict == "deny":
+            return str(limit.sentence)
+    return None
 
 
 def host_refusal(title: str, url: Optional[str], policy: Policy) -> Optional[str]:

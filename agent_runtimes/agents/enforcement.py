@@ -198,6 +198,7 @@ from agent_runtimes.guardrails.aarm import (
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.guardrails.levels import (
     Floor,
+    hard_limit_reached,
     held_to,
     said_by_the_floor,
     told_of_limits,
@@ -1776,6 +1777,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             raise _undecided(decision, tool_name, error) from error
         if self.record is not None:
             self.record(self._as_decided(enforced, verdict, outcome))
+        waited = outcome.waits
         try:
             if outcome.waits and verdict != "ask":
                 # A document asks, and nobody is there to be asked: refused
@@ -1813,6 +1815,25 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 raise AgentRuleBlockedError(
                     replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD),
                     outcome.sentence,
+                )
+            # Nothing is awaited from here to the count: of two calls approved
+            # together, the second reads what the first took.
+            reached = (
+                hard_limit_reached(outcome.action, use.limits, policies)
+                if waited
+                else None
+            )
+            if reached is not None:
+                self._receipted(
+                    mediator.evaluate(
+                        outcome.action,
+                        warnings_apart(replace(context, state=use.limits)),
+                        policies,
+                        annotations=annotations,
+                    )
+                )
+                raise AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD), reached
                 )
             mediator.check_execution(outcome, outcome.action)
             use.limits.count(outcome.action, _GOES_ON)
