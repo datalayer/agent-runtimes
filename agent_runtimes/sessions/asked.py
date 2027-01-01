@@ -22,6 +22,21 @@ Its messages are the person's, and say the client they came through
 agent reaches as each person are left out of its turns, nothing is remembered
 with it, and a message of its runs no other agent it mentions. What a turn
 waits on, a question or an approval, is never answered with it.
+
+**It reaches its person's own sessions, and no other.** An agent's owner goes
+on with anybody's session of it signed in, and so does somebody a session is
+shared with; neither does through a client: another person's session, held or
+kept, is answered as one that does not exist, before the platform is asked
+anything (`routes.agentspecs._standing`, `_opener_of_kept`).
+
+**On the platform its session is the person's**, as one they open signed in
+(`sessions.platform`). Nothing there takes an ask token for a sign-in: beside
+this runtime's proof of the same deployment it opens that person's session, or
+says it resumed, and alone it does nothing. Both happen in the request that
+carried the token. What comes later needs none of it: the session's events go
+as the deployment's principal with the proof (`sessions.events`), its counts
+with the proof, and its person pauses, renames and ends it signed in, as any
+session of theirs.
 """
 
 from __future__ import annotations
@@ -80,6 +95,27 @@ def asker_of(said: Mapping[str, Any]) -> dict[str, str]:
     return {**one_line, "through": one_line["through"][:80] or "another client"}
 
 
+def is_ask_token(token: str) -> bool:
+    """
+    Whether a token says it is an ask token: what a call to the platform is
+    sent with depends on it. Vouches for nothing: the platform verifies.
+
+    Parameters
+    ----------
+    token : str
+        A request's token, ``""`` for none.
+
+    Returns
+    -------
+    bool
+        ``True`` for a host token that carries a question's claim.
+    """
+    from agent_runtimes.agents.callers import _unverified_claims, is_host_token
+
+    claims = _unverified_claims(token) if token else {}
+    return is_host_token(claims) and isinstance(claims.get("ask"), dict)
+
+
 def let_in(caller: Any, method: str, path: str) -> Any:
     """
     The person an ask token asks for, on a route a question uses.
@@ -135,6 +171,7 @@ __all__ = [
     "CLIENT_CHANNEL",
     "NOT_A_QUESTION",
     "asker_of",
+    "is_ask_token",
     "let_in",
     "told",
 ]

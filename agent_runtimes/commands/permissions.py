@@ -670,7 +670,7 @@ def policy(
         False, "--json", help="What was read as JSON, every tool in it."
     ),
 ) -> None:
-    """Show what governs an agent, as the Studio's Policy page does, or change it as its owner."""
+    """Show what governs an agent, as the Studio's Policy page does, or change it."""
     from agent_runtimes.commands.policy_changes import asked_words, draw_help
     from agent_runtimes.commands.policy_view import (
         PolicyRefused,

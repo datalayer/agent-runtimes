@@ -31,7 +31,14 @@ from agent_runtimes.commands.policy_changes import (
 from agent_runtimes.commands.policy_view import PolicyRefused, Readers
 from agent_runtimes.tests.test_policy_rules import AGENT as DESK
 from agent_runtimes.tests.test_policy_rules import SOURCE, Platform, ready, store_of
-from agent_runtimes.tests.test_policy_view import AGENT, LAYERS, ORG, ORG_AGENT, stubs
+from agent_runtimes.tests.test_policy_view import (
+    AGENT,
+    INVENTORY,
+    LAYERS,
+    ORG,
+    ORG_AGENT,
+    stubs,
+)
 
 Level = Optional[Dict[str, Any]]
 
@@ -211,6 +218,55 @@ def test_only_these_tools_lists_what_is_offered_now(written: List[Any]) -> None:
     assert refused(
         "tool search_gmail deny", reading({"toolAllowlist": ["search_gmail"]})
     ) == ("Only these tools is on and no tool is offered: allow one, or turn it off.")
+
+
+def test_an_empty_list_restricts_nothing_in_any_edit(written: List[Any]) -> None:
+    empty: Dict[str, Any] = {"toolAllowlist": [], "maxCallsPerMinute": 5}
+    assert policy_changes.tool_choice(empty, "send_gmail") == "allow"
+    assert with_tool_choice(empty, "send_gmail", "deny")["toolDenylist"] == [
+        "send_gmail"
+    ]
+    assert with_tool_choice(empty, "send_gmail", "ask") == {
+        **empty,
+        "approvalPolicy": {"send_gmail": "ask"},
+    }
+    assert change("tool send_gmail ask", reading(empty)).says == (
+        "send_gmail: Allow → Ask first"
+    )
+    assert refused("tool send_gmail allow", reading(empty)) == (
+        "Nothing to change: send_gmail: Allow already."
+    )
+    assert refused("only off", reading(empty)) == (
+        "Nothing to change: Only these tools: Off already."
+    )
+    made = change("only on", reading(empty))
+    assert "Off → On, with the 5 tools offered now" in made.says
+    made.save()
+    assert len(written[0][1]["toolAllowlist"]) == 5
+    # No tool offered: on would leave the list empty, and every tool offered.
+    nothing = {"toolDenylist": [item["name"] for item in INVENTORY["items"]]}
+    for own in ({}, empty):
+        assert refused("only on", reading(own, nothing)) == policy_changes.TOOLS_EMPTY
+
+
+def test_only_on_waits_for_every_tool_to_be_listed() -> None:
+    read = replace(
+        reading(), inventory=lambda: {**INVENTORY, "sourcesError": "odoo is down"}
+    )
+    assert "Not every tool could be listed (odoo is down)" in refused("only on", read)
+
+
+@pytest.mark.parametrize("words", ["tool send_gmail ask", "only on"])
+def test_an_edit_that_needs_the_tools_is_refused_when_they_are_not_read(
+    words: str, written: List[Any]
+) -> None:
+    def unread() -> Any:
+        raise PolicyRefused("Agent Server refused (503): later")
+
+    assert refused(words, replace(reading(), inventory=unread)) == (
+        "Agent Server refused (503): later"
+    )
+    assert written == []
 
 
 def test_its_company_is_the_one_above_or_none(written: List[Any]) -> None:
@@ -446,7 +502,7 @@ def test_a_rule_or_a_permission_of_somebody_elses_agent_is_refused(
         policy_rules,
         "_agent_store",
         lambda: SimpleNamespace(
-            item=lambda uid: replace(read(uid), owned=False), save=store.save
+            item=lambda uid: replace(read(uid), access="execute"), save=store.save
         ),
     )
     for words in ("rule send deny", "remove 1"):
@@ -455,6 +511,46 @@ def test_a_rule_or_a_permission_of_somebody_elses_agent_is_refused(
         ):
             desk(words)
     assert platform.saves == []
+
+
+def test_who_may_update_it_changes_its_rules_and_permissions_but_not_what_is_lent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lent = (
+        "mcp_servers:\n"
+        "  - {server: 'odoo:0.0.1', access: write, as: user, lent: true}\n"
+        "  - google-workspace:0.0.1\n"
+    )
+    kept = Platform(SOURCE + lent)
+    kept.objects[DESK]["access"] = "update"
+    monkeypatch.setattr(policy_rules, "_agent_store", lambda: store_of(kept))
+    monkeypatch.setattr(policy_rules, "problems_of", ready)
+    monkeypatch.setattr(policy_rules, "_your_handle", lambda: "ann")
+    desk("rule send deny").save()
+    desk("rule send unset").save()
+    # Read only is as lent as it was: the Operator takes it. Taken back, it is not.
+    desk("remove 1").save()
+    servers = kept.draft()["spec"]["mcp_servers"]
+    assert (servers[0]["access"], servers[0]["lent"]) == ("read", True)
+    with pytest.raises(PolicyRefused, match="its owner lends it this connection"):
+        desk("remove 1")
+    desk("remove 2").save()
+    assert len(kept.draft()["spec"]["mcp_servers"]) == 1
+    # Its owner takes it back.
+    kept.objects[DESK]["access"] = "owner"
+    desk("remove 1").save()
+    assert not kept.draft()["spec"].get("mcp_servers")
+
+
+@pytest.mark.parametrize("words", ["tool send_gmail ask", "only on", "company 3"])
+def test_who_may_update_it_leaves_its_own_policy_to_its_owner(
+    words: str, written: List[Any]
+) -> None:
+    assert refused(words, reading(access="update")) == (
+        "You may update Accountant: its rules and its permissions are yours to change "
+        "too. Its own policy, and what its owner lends it, are its owner's."
+    )
+    assert written == []
 
 
 # --- approved in advance ---------------------------------------------------------------

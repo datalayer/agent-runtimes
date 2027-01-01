@@ -24,10 +24,12 @@ says where, on this runtime, it finds what it needs:
   (:mod:`agent_runtimes.guardrails.aarm_gateway`);
 - **the deferrals**: a directory of files (``~/.agent-shield/deferrals``),
   which ``agent conformance aarm resolve`` resolves from outside the session;
-- **the documents**: the organization's and the teams' from IAM on a managed
-  runtime, the Shield's local policy file elsewhere (:func:`local_documents`,
-  the file ``agent-shield run`` reads), beside the agent's own decision on
-  the call as a ``session`` document (:func:`agent_document`).
+- **the documents**: the organization's, the teams' and the agent's own from
+  IAM on a managed runtime, the Shield's local policy file elsewhere
+  (:func:`local_documents`, the file ``agent-shield run`` reads), beside the
+  agent's own decision on the call as a ``session`` document
+  (:func:`agent_document`). Each only tightens, the agent's Rules and one
+  another (:mod:`agent_runtimes.guardrails.levels`).
 
 How the agent's decision becomes a document. Its Rules name tools
 (``server.tool``) and what a call asks of them, which a Shield Rule — on
@@ -51,7 +53,6 @@ from __future__ import annotations
 
 import logging
 import os
-from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -72,6 +73,14 @@ from agent_shield.policy import ACTION_CLASSES, Policy, Rule, Subject, strictest
 from agent_shield.policy.aarm import Aarm, ContextRule
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
 
+from agent_runtimes.guardrails.session_use import (
+    OUTSIDE_HELD,
+    SessionUse,
+    SessionUses,
+    decided_on_claims,
+    session_uses,
+)
+
 logger = logging.getLogger(__name__)
 
 #: IAM's URL (as ``DATALAYER_IAM_URL``), whose receipt routes sign a receipt's
@@ -87,9 +96,6 @@ RUNTIME_LABEL = "runtime:agent-runtimes"
 AGENT_RULES = "agent-rules"
 #: Who refuses what the runtime knows not to run (a visitor's, nobody present…).
 AGENT_RUNTIMES = "agent-runtimes"
-
-#: How many sessions' mediators a process holds; the oldest goes first.
-SESSIONS_HELD = 512
 
 _VERDICT_CONTEXT = {"ask": "step_up", "deny": "deny"}
 
@@ -376,7 +382,7 @@ def session_receipts(
 
 
 class SessionMediators:
-    """The mediator of each session of one agent, made at its first call."""
+    """The mediator of each session of one agent, made at its first call, and what the session did."""
 
     def __init__(
         self,
@@ -386,18 +392,30 @@ class SessionMediators:
         receipts: Callable[[], ReceiptLog] = receipt_log,
         deferrals: Callable[[], Any] = FileDeferrals,
         telemetry_labels: Optional[Mapping[str, Any]] = None,
+        agent_id: str = "",
     ) -> None:
         self.agent = agent
+        self._agent_id = agent_id
         self._signer = signer
         self._receipts = receipts
         self._deferrals = deferrals
         self._labels = dict(telemetry_labels or {"host": "agent-runtimes"})
-        self._held: "OrderedDict[str, Mediator]" = OrderedDict()
+        #: Of the runs outside a session, by conversation: this agent's own.
+        self._outside = SessionUses(held=OUTSIDE_HELD)
+
+    def use_of(self, session: str) -> SessionUse:
+        """What the session did so far with this agent, for as long as it lasts (`session_use`)."""
+        from agent_runtimes.agents.record import current_session
+
+        if session and (session == current_session() or session in session_uses()):
+            return session_uses().of(session, self._agent_id)
+        return self._outside.of(session)
 
     def of(self, session: str, requester: Optional[Subject] = None) -> Mediator:
-        held = self._held.get(session)
-        if held is not None:
-            self._held.move_to_end(session)
+        """The mediator of a session, whose context keeps the session's labels."""
+        use = self.use_of(session)
+        if use.mediator is not None and use.mediator[0] is self:
+            held: Mediator = use.mediator[1]
             return held
         mediator = Mediator(
             signer=self._signer(),
@@ -408,14 +426,11 @@ class SessionMediators:
             deferrals=self._deferrals(),
             telemetry_labels=self._labels,
         )
+        mediator.context.labels = use.labels
+        decided_on_claims(mediator, use)
         mediator.carry(RUNTIME_LABEL)
-        self._held[session] = mediator
-        while len(self._held) > SESSIONS_HELD:
-            self._held.popitem(last=False)
+        use.mediator = (self, mediator)
         return mediator
-
-    def forget(self, session: str) -> None:
-        self._held.pop(session, None)
 
 
 def shield_class(classes: Sequence[str], *, runs_code: bool = False) -> str:
@@ -507,8 +522,8 @@ def runtime_authorize(
 def managed_documents() -> List[Policy]:
     """The documents in force on this runtime, beside the agent's own decision on a call.
 
-    Managed (a Datalayer runtime): the organization's and the teams'
-    documents — the same read as a native agent's sessions
+    Managed (a Datalayer runtime): the organization's, the teams' and the
+    agent's own documents (the last of scope ``session``) — the same read as a native agent's sessions
     (``policies_in_force``): IAM's documents, pulled or kept until they
     expire, the poll keeping them fresh; ``PolicyUnavailable`` with none
     readable. Unmanaged (a laptop): the Shield's local policy file, as
@@ -522,7 +537,7 @@ def managed_documents() -> List[Policy]:
     if not policies.is_managed:
         return local_documents()
     policies.ensure_watching()
-    return [document for document in documents if document.scope != "session"]
+    return list(documents)
 
 
 _LOCAL: Dict[str, Any] = {}
@@ -603,6 +618,7 @@ __all__ = [
     "ReceiptSigningUnavailable",
     "RuntimeReceiptLog",
     "SessionMediators",
+    "SessionUse",
     "agent_document",
     "check_local_policy",
     "forget_processes_keys",

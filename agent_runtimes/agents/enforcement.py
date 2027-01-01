@@ -94,6 +94,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from typing import (
     Any,
     Awaitable,
@@ -109,10 +110,13 @@ from typing import (
 )
 
 from agent_shield.aarm import DEFER, STEP_UP, ExecutionRefused, Mediator, Outcome
-from agent_shield.policy import Action, Context
+from agent_shield.policy import ACTION_CLASSES, Action, Context
+from agent_shield.policy import Decision as ShieldDecision
+from agent_shield.policy.cedar import call_from_request
+from agent_shield.policy.decide import request_for
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.exceptions import SkipToolExecution
+from pydantic_ai.exceptions import SkipToolExecution, ToolRetryError
 from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 
@@ -155,6 +159,7 @@ from agent_runtimes.agents.rules import (
     DO_IT,
     IF_ASKED,
     LEAVE_TO_ME,
+    MARKED,
     RULE_ON_TOOL,
     SESSION_RULE,
     UNCLASSED,
@@ -167,6 +172,7 @@ from agent_runtimes.agents.rules import (
     matches,
     rule_on_tool,
     signs_of,
+    split_ref,
 )
 from agent_runtimes.agents.saving import (
     APPROVE_AND_SAVE,
@@ -190,6 +196,14 @@ from agent_runtimes.guardrails.aarm import (
     shield_class,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.levels import (
+    Floor,
+    hard_limit_reached,
+    held_to,
+    said_by_the_floor,
+    told_of_limits,
+    warnings_apart,
+)
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -253,6 +267,12 @@ UNATTENDED = "unattended"
 UNATTENDED_SENTENCE = (
     "Nobody is here: in work it does on its own it only reads, unless one of "
     "its rules says otherwise. `{tool}` can {does}, and no rule of its own covers it."
+)
+
+#: The same, of a tool the catalogue marks to ask first.
+MARKED_SENTENCE = (
+    "Nobody is here to ask: `{tool}` is marked to ask first, and no rule of its own "
+    "names it."
 )
 
 #: A test of the agent, which changes nothing outside its own computer.
@@ -765,8 +785,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
     of no agent spec IAM signs for (`guardrails.aarm.receipt_agent_id`)."""
 
     documents: Optional[Callable[[], List[Any]]] = None
-    """The organization's and the teams' documents in force; IAM's on a
-    managed runtime, none elsewhere, when unsaid (`managed_documents`)."""
+    """The documents in force, one a level: the organization's, the teams' and
+    the agent's own; IAM's on a managed runtime, the local policy file's
+    elsewhere, when unsaid (`managed_documents`). Each only tightens."""
 
     receipted: Optional[Callable[[Dict[str, Any]], None]] = None
     """Told of every receipt the mediator writes: the session's record."""
@@ -1182,12 +1203,15 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
         A request naming one is refused before its run (`ceiling.narrow_request`);
         one that reached the run another way stops it here, in the same
-        sentence, before the provider is asked: never dropped in silence.
+        sentence, before the provider is asked: never dropped in silence. The
+        policies in force are read again too: one that changed during the run
+        holds from its next request.
         """
         from agent_runtimes.agents.ceiling import (
             NATIVE_PERMISSIONS,
             ceiling_of_spec,
             native_refusal,
+            policy_refusal,
         )
 
         parameters = getattr(request_context, "model_request_parameters", None)
@@ -1201,7 +1225,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if reaching:
             ceiling = ceiling_of_spec(self.agent_id or self.app.id, self.app)
             for tool in reaching:
-                refused = native_refusal(ceiling, str(tool.kind))
+                kind = str(tool.kind)
+                refused = native_refusal(ceiling, kind) or await asyncio.to_thread(
+                    policy_refusal, kind
+                )
                 if refused:
                     raise AgentRuleBlockedError(
                         Decision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),
@@ -1513,9 +1540,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         # What it sends says who wrote it: signed before it is
         # asked, so that the person approves what goes out, as it goes out.
         args = self.signed(call.tool_name, args, decision)
-        if decision.behaviour == IF_ASKED and self.granted is not None:
+        if self.granted is not None and (
+            decision.behaviour == IF_ASKED or decision.because == MARKED
+        ):
             # *Do it if I asked* rests on what the person approved in advance,
-            # never on a reading of the conversation.
+            # never on a reading of the conversation. What the catalogue marks
+            # to ask first is not asked again either, once approved.
             approved = await self.granted(call.tool_name, args, decision)
             if approved is not None:
                 enforced = replace(enforced, approved=approved)
@@ -1559,6 +1589,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     privileges=tuple(sorted(classes_needed(self.app))),
                 ),
                 signer=lambda: receipt_signer(credential, agentspec_uid=agentspec_uid),
+                agent_id=self.agent_id or "",
             )
         return self.mediators
 
@@ -1573,9 +1604,17 @@ class AgentRulesCapability(AbstractCapability[Any]):
         *,
         refusal: Optional[str] = None,
         by: str = AGENT_RULES,
-    ) -> Tuple[Mediator, Action, Context, List[Any], Optional[Mapping[str, Any]]]:
+    ) -> Tuple[
+        Mediator,
+        Action,
+        Context,
+        List[Any],
+        Optional[Mapping[str, Any]],
+        Optional[Floor],
+    ]:
         """What the mediator is asked: the session's mediator, the call as an
-        action, its context, the documents in force, the tool's annotations.
+        action, its context, the documents in force, the tool's annotations,
+        and what the agent's rules and each document, alone, hold it to.
         """
         session = _session_of(ctx)
         subject = self.subject() if self.subject is not None else None
@@ -1588,13 +1627,22 @@ class AgentRulesCapability(AbstractCapability[Any]):
         is_mcp = self.server_of(tool_def) is not None or (
             tool_name not in CODE_TOOLS and self._is_mcp_tool(tool_name)
         )
+        # The server and the tool as the decision names them: a gateway's
+        # toolset lists its tools bare, and `call_tool` names the one it calls.
+        server, bare = (
+            split_ref(decision.tool)
+            if is_mcp or tool_name == "call_tool"
+            else (None, tool_name)
+        )
+        named = tool_name.replace("__", "___", 1) if is_mcp else tool_name
         action = Action(
             kind="mcp" if is_mcp else "tool",
             action_class=action_class,
             title=f"`{tool_name}`",
-            tool=tool_name.replace("__", "___", 1) if is_mcp else tool_name,
+            tool=f"{server}___{bare}" if server else named,
             input=dict(args),
             resource=_resource_of(tool_name),
+            bytes=_written_by(tool_name, args),
         )
         documents = list(
             self.documents() if self.documents is not None else managed_documents()
@@ -1608,13 +1656,39 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 final=refusal is not None,
             ),
         ]
+        use = self._mediators().use_of(session)
         context = Context(
             workspace=os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or "",
             session_id=session or None,
             subject=subject,
             authorize=runtime_authorize(refusal, by, self.authorize),
+            state=use.limits,
+            history=use.history,
+            now=datetime.now(timezone.utc),
         )
-        return mediator, action, context, policies, _annotations_of(tool_def)
+        floor = None
+        decided_in = warnings_apart(context)
+        if refusal is None:
+            # A refusal is final already: nothing holds it to more.
+            floor = held_to(
+                mediator,
+                action,
+                context,
+                documents,
+                classes=(
+                    None
+                    if tool_name in CODE_TOOLS
+                    else [item for item in decision.classes if item in ACTION_CLASSES]
+                ),
+                server=None if server == TEAMS_SERVER_ID else server,
+                url=_address_of(tool_name, args),
+                at_least=(
+                    Floor("step_up", sentence_of(decision))
+                    if verdict == "ask"
+                    else None
+                ),
+            )
+        return mediator, action, decided_in, policies, _annotations_of(tool_def), floor
 
     def _receipted(self, outcome: Outcome) -> None:
         if self.receipted is not None and outcome.receipt is not None:
@@ -1633,7 +1707,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         — no document lifts it — and receipted; the refusal to raise.
         """
         try:
-            mediator, action, context, policies, annotations = self._put(
+            mediator, action, context, policies, annotations, _ = self._put(
                 ctx,
                 call,
                 tool_def,
@@ -1685,19 +1759,38 @@ class AgentRulesCapability(AbstractCapability[Any]):
         decision = enforced.decision
         tool_name = call.tool_name
         try:
-            mediator, action, context, policies, annotations = self._put(
+            mediator, action, context, policies, annotations, floor = self._put(
                 ctx, call, tool_def, args, decision, verdict
             )
             outcome = mediator.evaluate(
-                action, context, policies, annotations=annotations
+                action,
+                context,
+                policies,
+                annotations=annotations,
+                floor=floor.answer if floor is not None else None,
             )
+            if floor is not None and said_by_the_floor(outcome, floor):
+                outcome = replace(outcome, sentence=floor.sentence)
             self._receipted(outcome)
+            use = self._mediators().use_of(_session_of(ctx))
+            use.history.decided(
+                call.tool_call_id,
+                call_from_request(request_for(outcome.action, context)),
+                allowed=outcome.verdict != "deny",
+                at=datetime.now(timezone.utc),
+            )
         except Exception as error:  # noqa: BLE001 - nothing runs undecided
             raise _undecided(decision, tool_name, error) from error
         if self.record is not None:
             self.record(self._as_decided(enforced, verdict, outcome))
+        waited = outcome.waits
         try:
+            if outcome.waits and verdict != "ask":
+                # A document asks, and nobody is there to be asked: refused
+                # now, as what the agent's own rules ask about is.
+                self._nobody_to_ask(mediator, outcome, decision, context, policies)
             if outcome.decision == STEP_UP:
+                crossed = set(floor.soft_limits) if floor is not None else set()
                 asking = decision
                 sentence = sentence_of(decision)
                 if verdict != "ask":
@@ -1705,6 +1798,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     # context asks the person first.
                     asking = replace(decision, behaviour=ASK_FIRST, because=SHIELD)
                     sentence = outcome.sentence
+                sentence = told_of_limits(sentence, floor)
                 outcome = await self._step_up(
                     mediator,
                     outcome,
@@ -1715,6 +1809,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     context,
                     policies,
                 )
+                if outcome.goes_on:
+                    # Asked about once the person said yes: a call refused, or
+                    # that nobody answered, crosses no soft limit for the next.
+                    use.limits.soft_asked.update(crossed)
             elif outcome.decision == DEFER:
                 outcome = await self._deferred(
                     mediator, outcome, tool_name, call.tool_call_id, context, policies
@@ -1724,10 +1822,32 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD),
                     outcome.sentence,
                 )
+            # Nothing is awaited from here to the count: of two calls approved
+            # together, the second reads what the first took.
+            reached = (
+                hard_limit_reached(outcome.action, use.limits, policies)
+                if waited
+                else None
+            )
+            if reached is not None:
+                self._receipted(
+                    mediator.evaluate(
+                        outcome.action,
+                        warnings_apart(replace(context, state=use.limits)),
+                        policies,
+                        annotations=annotations,
+                    )
+                )
+                raise AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD), reached
+                )
             mediator.check_execution(outcome, outcome.action)
+            use.limits.count(outcome.action, _GOES_ON)
         except (GuardrailBlockedError, SkipToolExecution, ModelRetry):
+            use.history.refused(call.tool_call_id, datetime.now(timezone.utc))
             raise
         except ExecutionRefused as error:
+            use.history.refused(call.tool_call_id, datetime.now(timezone.utc))
             raise AgentRuleBlockedError(
                 replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD), str(error)
             ) from error
@@ -1740,6 +1860,38 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if outcome.modifications and outcome.action.input is not None:
             return dict(outcome.action.input)
         return args
+
+    def _nobody_to_ask(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        decision: Decision,
+        context: Context,
+        policies: List[Any],
+    ) -> None:
+        """Refuse what a document asks about in the turn of a visitor or of a
+        session's channel: no approval is addressed to anybody for them.
+        """
+        from agent_runtimes.sessions.channels import FROM_A_CHANNEL, channel_refusal
+
+        visitor = visitor_refusal(decision.tool, decision.classes, ASK_FIRST)
+        said = visitor or channel_refusal(decision.tool, ASK_FIRST)
+        if not said:
+            return
+        if outcome.decision == STEP_UP:
+            self._receipted(
+                mediator.step_up_resolved(
+                    outcome, None, by=AGENT_RUNTIMES, context=context, policies=policies
+                )
+            )
+        raise AgentRuleBlockedError(
+            replace(
+                decision,
+                behaviour=LEAVE_TO_ME,
+                because=SIGNED_OUT if visitor else FROM_A_CHANNEL,
+            ),
+            said,
+        )
 
     async def _step_up(
         self,
@@ -1888,7 +2040,34 @@ class AgentRulesCapability(AbstractCapability[Any]):
         held = self._outcomes.pop(call.tool_call_id, None)
         if held is not None:
             held[0].completed(held[1], result)
+            self._ended(ctx, call, ok=True, output=result)
         return result
+
+    async def on_tool_execute_error(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        error: Exception,
+    ) -> Any:
+        """A call that failed ended in an error, for the rules in time."""
+        if self._outcomes.pop(call.tool_call_id, None) is not None:
+            self._ended(ctx, call, ok=False)
+        raise error
+
+    def _ended(
+        self,
+        ctx: Optional[RunContext[Any]],
+        call: ToolCallPart,
+        *,
+        ok: bool,
+        output: Any = None,
+    ) -> None:
+        self._mediators().use_of(_session_of(ctx)).history.ended(
+            call.tool_call_id, datetime.now(timezone.utc), ok=ok, output=output
+        )
 
     async def wrap_tool_execute(
         self,
@@ -1899,16 +2078,25 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: dict[str, Any],
         handler: Callable[[dict[str, Any]], Awaitable[Any]],
     ) -> Any:
-        """While code it was let run runs, its sandbox's calls are of this turn."""
-        if call.tool_name not in CODE_TOOLS:
-            return await handler(args)
-        passed = {
-            part.tool: part.classes
-            for part in self.decide(call.tool_name, args).parts
-            if part.behaviour in (ASK_FIRST, IF_ASKED)
-        }
-        async with code_run_entered(self.agent_id, ctx, self, passed):
-            return await handler(args)
+        """While code it was let run runs, its sandbox's calls are of this turn.
+
+        A call given back to the model to try again (``ToolRetryError``: an MCP
+        tool's error, a ``ModelRetry``) reaches no other hook: it ends here.
+        """
+        try:
+            if call.tool_name not in CODE_TOOLS:
+                return await handler(args)
+            passed = {
+                part.tool: part.classes
+                for part in self.decide(call.tool_name, args).parts
+                if part.behaviour in (ASK_FIRST, IF_ASKED)
+            }
+            async with code_run_entered(self.agent_id, ctx, self, passed):
+                return await handler(args)
+        except ToolRetryError:
+            if self._outcomes.pop(call.tool_call_id, None) is not None:
+                self._ended(ctx, call, ok=False)
+            raise
 
     async def _computer_free(self, tool_name: str) -> None:
         """A call to a tool of its computer waits while a person has it."""
@@ -1976,6 +2164,24 @@ def _resource_of(tool_name: str) -> Optional[str]:
     return found[1] if found is not None else None
 
 
+def _address_of(tool_name: str, args: Mapping[str, Any]) -> Optional[str]:
+    """The address a call of its browser opens, which the documents' hosts are read for."""
+    if tool_name != "open_page":
+        return None
+    return str(args.get("url") or "") or None
+
+
+def _written_by(tool_name: str, args: Mapping[str, Any]) -> Optional[int]:
+    """The bytes a call writes among the files of its computer, for the documents' limits."""
+    if tool_name != "write_computer_file":
+        return None
+    return len(str(args.get("content") or "").encode("utf-8"))
+
+
+#: What the limits count: a call that goes on.
+_GOES_ON = ShieldDecision(verdict="allow", decided_by="rule", counted=True, sentence="")
+
+
 def _approved_with_its_code(decision: Decision) -> bool:
     """Whether the person approved this tool, for no more than it does here, as
     they were shown the code that calls it.
@@ -1993,20 +2199,23 @@ def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
     """The first part of a call that acts and that no rule of its own covers,
     or None: what background work does not do. Its own computer —
     its shell, its files — is its own, so is what it says in its agent team
-    (`TEAM_TOOL`), and code is decided by the tools it names.
+    (`TEAM_TOOL`), and code is decided by the tools it names. A tool the
+    catalogue marks to ask first is not done either, whatever it does.
     """
     if on_its_computer(tool_name) and not enforced.parts:
         return None
     for decision in enforced.parts or (enforced.decision,):
         if decision.because == TEAM_TOOL:
             continue
-        if _acts(decision) and not decision.rule:
+        if decision.because == MARKED or (_acts(decision) and not decision.rule):
             return decision
     return None
 
 
 def unattended_sentence(decision: Decision) -> str:
     """Why background work did not do something, in a sentence."""
+    if decision.because == MARKED:
+        return MARKED_SENTENCE.format(tool=decision.tool)
     does = " and ".join(decision.classes) or "act"
     return UNATTENDED_SENTENCE.format(tool=decision.tool, does=does)
 

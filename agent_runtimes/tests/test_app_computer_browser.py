@@ -315,6 +315,48 @@ async def test_every_request_a_page_makes_is_checked() -> None:
     ]
 
 
+@pytest.mark.parametrize("private", [False, True])
+@pytest.mark.asyncio
+async def test_a_page_reached_by_a_redirect_is_held_to_the_policy_s_hosts(
+    private: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Where private addresses are allowed, the hosts a level lists are still the only ones opened."""
+    from agent_shield.policy import Policy
+    from agent_shield.policy.model import Network
+
+    from agent_runtimes.guardrails import aarm
+
+    listed = Policy(scope="session", network=Network(fetch=["a.example", "127.0.0.1"]))
+    monkeypatch.setattr(aarm, "managed_documents", lambda: [listed])
+    sent: List[tuple] = []
+
+    class Connection:
+        def on(self, method: str, handler: Any) -> None:
+            pass
+
+        async def send(self, method: str, params: Optional[Dict] = None) -> Dict:
+            if method.startswith("Fetch."):
+                sent.append((method, params or {}))
+            return {}
+
+    browser = browsing.ChromiumBrowser(None, "/nowhere", Connection(), private)  # type: ignore[arg-type]
+    browser._hosts.update({"a.example": "", "b.example": ""})
+    await browser._prepare()
+    # Everything a page asks for, or the pages alone: what it loads does not wait.
+    every = {"urlPattern": "*", **({"resourceType": "Document"} if private else {})}
+    assert sent == [("Fetch.enable", {"patterns": [every]})]
+    sent.clear()
+    for url in ("https://a.example/", "https://b.example/", "http://127.0.0.1:8000/"):
+        await browser._decide_request(
+            {"requestId": url, "request": {"url": url}, "resourceType": "Document"}
+        )
+    assert [method for method, _ in sent] == [
+        "Fetch.continueRequest",
+        "Fetch.failRequest",
+        "Fetch.continueRequest" if private else "Fetch.failRequest",
+    ]
+
+
 # --- the routes -------------------------------------------------------------------------
 
 

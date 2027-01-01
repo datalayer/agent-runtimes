@@ -422,6 +422,8 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
     first = _run(sessions.open(scope="ada", name="A"))
     second = _run(sessions.open(scope="bob", name="B"))
     _run(sessions.run(first.address, "One"))
+    used = {"": {"asked": [["team:5:9", "tool_calls"]], "tool_calls": 7}}
+    _run(sessions.set_details(first.address, used=used))
     everything = _run(sessions.export_all())
     assert everything["agent_uid"] == AGENT and everything["agent_spec_id"] == "notes"
     assert {one["session_uid"] for one in everything["conversations"]} == {
@@ -433,6 +435,9 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
     back = _run(resumed.import_all(everything))
     assert {one.address for one in back} == {first.address, second.address}
     assert _run(resumed.get(first.address, scope="ada")).turns == 1
+    # What it used of its limits comes back, and not the yes: the token this
+    # is done with is one the agent's own code can read.
+    assert _run(resumed.get(first.address)).metadata["used"] == {"": {"tool_calls": 7}}
     assert _run(resumed.get(second.address, scope="bob")).name == "B"
     assert _run(resumed.list(scope="ada")) == [_run(resumed.get(first.address))]
 

@@ -5,12 +5,12 @@
       "agent": {
         "uid": "agent-1",
         "name": "Accountant",
-        "isOwner": true,
         "runsAs": {
           "type": "organization",
           "uid": "org-1",
           "handle": "acme"
-        }
+        },
+        "access": "owner"
       },
       "spec": {
         "schema": "agent/v1",
@@ -367,12 +367,12 @@
       "agent": {
         "uid": "agent-2",
         "name": "Mail",
-        "isOwner": false,
         "runsAs": {
           "type": "user",
           "uid": "user-1",
           "handle": "ann"
-        }
+        },
+        "access": "execute"
       },
       "spec": {
         "schema": "agent/v1",
@@ -447,7 +447,7 @@
           {
             "says": "Reads your Google Workspace",
             "detail": "Can read. 64 things that change things are held back at this level.",
-            "removes": "It stops reaching Google Workspace."
+            "removes": ""
           },
           {
             "says": "Never creates or changes anything: leaves it to you",
@@ -503,14 +503,14 @@
       "agent": {
         "uid": "agent-3",
         "name": "SDR",
-        "isOwner": true,
         "runsAs": {
           "type": "team",
           "uid": "team-1",
           "handle": "sales",
           "source_organization_uid": "org-1",
           "source_organization_handle": "acme"
-        }
+        },
+        "access": "owner"
       },
       "spec": {
         "schema": "agent/v1",
@@ -741,12 +741,12 @@
       "agent": {
         "uid": "agent-4",
         "name": "Notes",
-        "isOwner": true,
         "runsAs": {
           "type": "user",
           "uid": "user-2",
           "handle": "bob"
-        }
+        },
+        "access": "owner"
       },
       "spec": {
         "schema": "agent/v1",
@@ -847,12 +847,12 @@
       "agent": {
         "uid": "agent-5",
         "name": "Shopper",
-        "isOwner": true,
         "runsAs": {
           "type": "user",
           "uid": "user-2",
           "handle": "bob"
-        }
+        },
+        "access": "owner"
       },
       "spec": {
         "schema": "agent/v1",
@@ -1044,14 +1044,14 @@
       "agent": {
         "uid": "agent-6",
         "name": "Notes",
-        "isOwner": true,
         "runsAs": {
           "type": "team",
           "uid": "team-1",
           "handle": "sales",
           "source_organization_uid": "org-1",
           "source_organization_handle": "acme"
-        }
+        },
+        "access": "owner"
       },
       "spec": {
         "schema": "agent/v1",
@@ -1346,7 +1346,7 @@
             ],
             "denied": [],
             "asked": [],
-            "only": [],
+            "only": null,
             "says": [
               "It has rules in time: read them in the Studio."
             ],
@@ -1356,6 +1356,399 @@
           }
         ],
         "rules": []
+      }
+    },
+    {
+      "name": "An agent with a tool the catalogue marks to ask first",
+      "agent": {
+        "uid": "agent-7",
+        "name": "Desk",
+        "runsAs": {
+          "type": "user",
+          "uid": "user-2",
+          "handle": "bob"
+        },
+        "access": "owner"
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Desk",
+        "kind": "chat",
+        "version": "0.0.1",
+        "backend_tools": [
+          "runtime-sensitive-echo:0.0.1",
+          "runtime-send-mail:0.0.1",
+          "runtime-echo:0.0.1"
+        ],
+        "rules": [
+          {
+            "action": "Read anything",
+            "applies_to": [
+              "read"
+            ],
+            "behaviour": "do_it"
+          },
+          {
+            "action": "Mail what I name",
+            "applies_to": [
+              "runtime-send-mail"
+            ],
+            "behaviour": "do_it"
+          }
+        ]
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "personal",
+          "uid": "user-2",
+          "rules": null
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-7",
+          "rules": {
+            "toolAllowlist": []
+          }
+        }
+      ],
+      "view": {
+        "runsAs": "You",
+        "summary": [
+          "Desk may read anything alone, asks you first to use Sensitive Echo, and will never change a password, a key or a sign-in.",
+          "It reaches 3 connections and no Space, and has no computer.",
+          "Decided by its own policy and its own rules."
+        ],
+        "behaviours": {
+          "alone": [
+            {
+              "says": "Read anything",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Mail what I name",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Send anything else",
+              "note": "",
+              "from": ""
+            }
+          ],
+          "asks": [
+            {
+              "says": "Use Sensitive Echo",
+              "note": "marked to ask first, and no rule names it",
+              "from": ""
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Uses Sensitive Echo",
+              "Uses Send Mail (Fake)",
+              "Uses Echo"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Uses Sensitive Echo",
+            "detail": "Can read.",
+            "removes": "It stops using Sensitive Echo."
+          },
+          {
+            "says": "Uses Send Mail (Fake)",
+            "detail": "Can send.",
+            "removes": "It stops using Send Mail (Fake)."
+          },
+          {
+            "says": "Uses Echo",
+            "detail": "Can read.",
+            "removes": "It stops using Echo."
+          },
+          {
+            "says": "Sends without asking",
+            "detail": "Through runtime-send-mail, by the rule “Mail what I name”",
+            "removes": "It will ask you first."
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "",
+            "name": "You",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          },
+          {
+            "label": "Agent",
+            "name": "Desk",
+            "state": "Policy",
+            "says": "Nothing narrowed yet."
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [],
+            "asked": [],
+            "only": null,
+            "says": [],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          }
+        ],
+        "rules": [
+          {
+            "action": "Read anything",
+            "covers": [
+              "Read"
+            ],
+            "says": "Do it",
+            "means": "It does it without asking."
+          },
+          {
+            "action": "Mail what I name",
+            "covers": [
+              "runtime-send-mail"
+            ],
+            "says": "Do it",
+            "means": "It does it without asking."
+          }
+        ]
+      }
+    },
+    {
+      "name": "An agent read by somebody its sharing lets update it",
+      "agent": {
+        "uid": "agent-8",
+        "name": "Books",
+        "access": "update",
+        "runsAs": {
+          "type": "organization",
+          "uid": "org-1",
+          "handle": "acme"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Books",
+        "kind": "chat",
+        "version": "0.0.1",
+        "mcp_servers": [
+          {
+            "server": "odoo:0.0.1",
+            "access": "read",
+            "as": "user",
+            "lent": true
+          },
+          {
+            "server": "google-workspace:0.0.1",
+            "access": "read"
+          }
+        ],
+        "rules": [
+          {
+            "action": "Send the reminder",
+            "applies_to": [
+              "send"
+            ],
+            "behaviour": "ask_first"
+          }
+        ]
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "organization",
+          "uid": "org-1",
+          "rules": null
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-8",
+          "rules": {
+            "toolDenylist": [
+              "odoo_pay"
+            ]
+          }
+        }
+      ],
+      "view": {
+        "runsAs": "acme (organization)",
+        "summary": [
+          "Books asks you first to send the reminder and will never create or change, send, delete or share or publish anything.",
+          "It reaches 2 connections and no Space, and has no computer.",
+          "Decided by its own policy and its own rules."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Send the reminder",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Create or change, send, delete or share or publish anything",
+              "note": "",
+              "from": ""
+            },
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "its own policy"
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [
+              "Reads each person’s own Odoo",
+              "Reads your Google Workspace"
+            ],
+            "none": ""
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reads each person’s own Odoo",
+            "detail": "Can read. 4 things that change things are held back at this level.",
+            "removes": ""
+          },
+          {
+            "says": "Reads your Google Workspace",
+            "detail": "Can read. 64 things that change things are held back at this level.",
+            "removes": "It stops reaching Google Workspace."
+          },
+          {
+            "says": "Never creates or changes anything: leaves it to you",
+            "detail": "Through odoo.odoo_set_company, odoo.odoo_create_record, odoo.odoo_update_records, google-workspace.start_google_auth, google-workspace.get_gmail_attachment_content, google-workspace.draft_gmail_message, google-workspace.manage_gmail_label, google-workspace.manage_gmail_filter, google-workspace.modify_gmail_message_labels, google-workspace.batch_modify_gmail_message_labels, google-workspace.create_drive_folder, google-workspace.create_drive_file, google-workspace.import_to_google_doc, google-workspace.import_to_google_slides, google-workspace.import_to_google_sheets, google-workspace.update_drive_file, google-workspace.copy_drive_file, google-workspace.set_drive_file_permissions, google-workspace.manage_event, google-workspace.manage_out_of_office, google-workspace.manage_focus_time, google-workspace.create_calendar, google-workspace.create_doc, google-workspace.modify_doc_text, google-workspace.find_and_replace_doc, google-workspace.insert_doc_elements, google-workspace.insert_doc_image, google-workspace.update_doc_headers_footers, google-workspace.batch_update_doc, google-workspace.create_table_with_data, google-workspace.export_doc_to_pdf, google-workspace.update_paragraph_style, google-workspace.manage_doc_tab, google-workspace.manage_document_comment, google-workspace.modify_sheet_values, google-workspace.format_sheet_range, google-workspace.manage_conditional_formatting, google-workspace.create_spreadsheet, google-workspace.create_sheet, google-workspace.append_table_rows, google-workspace.manage_sheet_tab, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.manage_named_range, google-workspace.manage_spreadsheet_comment, google-workspace.send_message, google-workspace.download_chat_attachment, google-workspace.create_form, google-workspace.batch_update_form, google-workspace.create_presentation, google-workspace.batch_update_presentation, google-workspace.manage_presentation_comment, google-workspace.manage_task_list, google-workspace.manage_task, google-workspace.manage_contact, google-workspace.manage_contacts_batch, google-workspace.manage_contact_group, google-workspace.manage_script_content, google-workspace.run_script_function, google-workspace.manage_script_project, google-workspace.manage_script_version, google-workspace.manage_script_trigger",
+            "removes": ""
+          },
+          {
+            "says": "Never sends: leaves it to you",
+            "detail": "Through google-workspace.send_gmail_message, google-workspace.manage_gmail_filter, google-workspace.manage_drive_access, google-workspace.manage_event, google-workspace.manage_out_of_office, google-workspace.manage_focus_time, google-workspace.manage_document_comment, google-workspace.manage_spreadsheet_comment, google-workspace.send_message, google-workspace.create_reaction, google-workspace.manage_presentation_comment, google-workspace.run_script_function",
+            "removes": ""
+          },
+          {
+            "says": "Never deletes: leaves it to you",
+            "detail": "Through odoo.odoo_delete_records, google-workspace.manage_drive_access, google-workspace.batch_update_doc, google-workspace.resize_sheet_dimensions, google-workspace.move_sheet_rows, google-workspace.batch_update_form, google-workspace.batch_update_presentation, google-workspace.manage_script_content, google-workspace.run_script_function",
+            "removes": ""
+          },
+          {
+            "says": "Never shares: leaves it to you",
+            "detail": "Through google-workspace.manage_drive_access, google-workspace.set_drive_file_permissions, google-workspace.set_publish_settings, google-workspace.run_script_function, google-workspace.manage_deployment",
+            "removes": ""
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "Organization",
+            "name": "acme",
+            "state": "No policy",
+            "says": "Nothing narrowed at this level."
+          },
+          {
+            "label": "Agent",
+            "name": "Books",
+            "state": "Policy",
+            "says": "1 tool denied"
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [
+              "odoo_pay"
+            ],
+            "asked": [],
+            "only": null,
+            "says": [],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          }
+        ],
+        "rules": [
+          {
+            "action": "Send the reminder",
+            "covers": [
+              "Send"
+            ],
+            "says": "Ask me first",
+            "means": "It waits for your yes."
+          }
+        ]
       }
     }
   ]

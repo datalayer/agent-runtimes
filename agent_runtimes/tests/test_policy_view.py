@@ -74,7 +74,7 @@ ORG_AGENT: Dict[str, Any] = {
     },
 }
 
-INVENTORY = {
+INVENTORY: Dict[str, Any] = {
     "items": [
         {"name": "search_gmail", "server": "google-workspace", "actionClass": "read"},
         {"name": "send_gmail", "server": "google-workspace", "actionClass": "send"},
@@ -300,6 +300,48 @@ def test_what_is_read_at_once_waits_for_nothing() -> None:
     assert view["agent"]["name"] == "Accountant"
 
 
+@pytest.mark.parametrize(
+    "source, parts, says",
+    [
+        ("inventory", ["tools"], "Tools could not be read. It is down."),
+        ("people", ["tools"], "Your teams could not be read, and their levels"),
+        ("layer", ["levels", "tools", "skills", "guards"], "Guards could not be read."),
+    ],
+)
+def test_a_part_not_read_is_said_and_the_others_are_shown(
+    source: str, parts: List[str], says: str
+) -> None:
+    def down(*_: Any) -> Any:
+        raise PolicyRefused("It is down.")
+
+    read = replace(stubs(), **{source: down})
+    view = policy_of(AGENT, part="all", read=read)
+    assert {name for name in policy_view.PARTS if name in view["unread"]} == set(parts)
+    assert ("memberships" in view["unread"]) == (source == "people")
+    assert not set(parts) & set(view)
+    said = plain(draw_policy, view, whole=True)
+    assert says in said and "It is down." in said
+    assert "Tools: none" not in said and "allowed, " not in said
+    assert "Send a message" in said
+    if source != "layer":
+        assert "github: denied by" in said
+    # One part alone that was not read is refused, with why.
+    for part in parts:
+        with pytest.raises(PolicyRefused, match="It is down"):
+            policy_of(AGENT, part=part, read=read)
+
+
+def test_a_space_whose_name_is_not_read_leaves_the_rest() -> None:
+    def down() -> Any:
+        raise PolicyRefused("Spaces refused: later")
+
+    spec = {**SPEC, "permissions": {"spaces": [{"space": "s-1", "access": "read"}]}}
+    view = policy_of(AGENT, part="all", read=replace(stubs(spec=spec), spaces=down))
+    said = plain(draw_policy, view, whole=True)
+    assert "The names of its Spaces could not be read. Spaces refused: later" in said
+    assert "s-1" in said
+
+
 def test_skills_and_guards_are_said_with_their_level() -> None:
     view = policy_of(AGENT, part="all", read=stubs())
     assert view["skills"]["denied"] == {"github": [f"the organization {ORG}"]}
@@ -398,6 +440,26 @@ def test_somebody_who_does_not_own_it_sees_what_applies_and_changes_nothing() ->
         part="permissions",
     )
     assert "Take one away" not in permissions
+
+
+def test_who_may_update_it_is_offered_what_the_servers_take_from_them() -> None:
+    spec = {
+        **SPEC,
+        "mcp_servers": [
+            {"server": "odoo:0.0.1", "access": "read", "as": "user", "lent": True},
+            "google-workspace:0.0.1",
+        ],
+    }
+    view = policy_of(
+        AGENT, part="all", read=stubs({**ORG_AGENT, "access": "update"}, spec=spec)
+    )
+    said = plain(draw_policy, view, whole=True)
+    assert "You may update Accountant: its rules and its permissions are yours" in said
+    assert "Take one away" in said and "Change one" in said and "Change it:" in said
+    # Numbered is what may be removed: not the connection its owner lends.
+    assert "  ·  Reads each person’s own Odoo" in said
+    assert "  2  Reads your Google Workspace" in said
+    assert "Only the owner of" not in said
 
 
 def test_a_persons_agent_is_run_as_its_owner_to_whoever_it_is_shared_with() -> None:

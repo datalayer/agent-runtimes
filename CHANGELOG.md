@@ -7,6 +7,24 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.44
+
+- **A session opened with `ask_agent` is kept on Datalayer as its person's own**, as one opened with `agent ask`: it is listed, read, renamed, paused, resumed and ended like any other, and its messages say *through Claude Code*. It was kept on the agent's runtime alone. Its events and its counts reach Datalayer however long the turn lasts.
+- **`ask_agent` reaches its person's own sessions, and no other**: the agent's owner, and somebody a session is shared with, go on with another person's session signed in, never through a client. It is answered as a session that does not exist.
+- **Every level of an agent's policy is enforced on every tool call, and each only tightens.** The agent's own policy was shown as in force and not read: a class it asks first now asks, whatever the organization allows. The same for a team's word under a looser organization's, and for the limits, the rules in time, the MCP servers and the hosts of each level. Where nobody can be asked, the call is refused. It needs agent-shield 0.2.43.
+- **A policy's rules in time are decided on every install**: they need `cedarpy`, which now comes with agent-runtimes. Without it every call of an agent held to such rules was refused.
+- **A soft limit is asked about until a person says yes.** A call refused, or that nobody answered, no longer counts as asked: the next call, or the next model request, asks again.
+- **What a session used of its limits is counted for as long as it lasts**: it started again from nothing once 512 other sessions had run, when its agent was made again, and when it was paused and resumed. A session carries it when it is paused, and goes on from it. Its rules in time refuse what they can no longer read back to, with why, until their window has passed. A session that ends leaves nothing.
+- **A session imported brings its counts, and never a yes**: the warnings its person said yes to, and a label that stands for one, are not taken from an export, a file's or a runtime's given back; the person is asked again. What the session did, which only holds it to more, is. A session resumed from Datalayer keeps its yeses.
+- **Two calls approved together do not both pass a hard limit**: what the session used is read again after the person's yes, right before the call runs, and a yes lifts no hard limit.
+- **A tool the model's provider runs (web search, web fetch) is not offered where a policy limits the calls of a session**: nothing here could count it. Agents whose policies set no such limit keep it.
+- **Each policy's warning is asked about for itself**: a yes to one team's warning silenced another team's. One whose threshold changes asks again.
+- **The hosts a policy lists hold its browser where private addresses are allowed too** (`AGENT_RUNTIMES_BROWSER_PRIVATE=allow`), for a redirect and a link as for the address asked for.
+- **A native agent is lent the MCP servers a level names by pattern** (`google-*`), whatever their case.
+- **Somebody an agent is shared with to update changes its rules and its permissions**, in `/policy` and with `agent permissions`, as on its Policy page. Its own policy, and a connection its owner lends it, stay its owner's; what is approved in advance is each person's own. Each refusal says so.
+- **A tool the catalogue marks to ask first asks first on every agent**: Sensitive Echo, and the ones that send, post, comment or like for you. A rule on reading or sending does not lift the mark; a rule that names the tool does (`agent permissions rules set <tool> allow <agent>`, which now takes a tool of the catalogue), and what you approved in advance is not asked again. Where nobody is there to ask, it is refused. `/policy` lists it under *Asks you first*, with why.
+- **An empty list of tools in a policy restricts nothing**, as the MCP gateway reads it, and a part `/policy all` could not read is said under its title, beside the others.
+
 ## 1.14.43
 
 - **`/policy` says what the agent's Policy page in the Studio says**, in the same words and the same order: a summary, what the agent does alone, asks you first and never does, what it reaches, each level of the policy in force, its rules. One part is `/policy permissions`, `levels`, `rules`, `tools`, `skills` or `guards`; `/policy all` leaves nothing out. Only what is asked for is read, at once.

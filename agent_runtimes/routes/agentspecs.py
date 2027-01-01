@@ -1879,6 +1879,9 @@ async def _woken_by(
     deployment = str(instance.get("deployment_uid") or "")
     if not body.woken_by or not deployment:
         return body.woken_by
+    if authorized.caller.through:
+        # A question through a client wakes nothing, its owner's included.
+        raise HTTPException(status_code=403, detail=NOT_WOKEN_BY_THEM)
     try:
         await its_owner(authorized, [deployment], bearer)
     except HTTPException as refused:
@@ -2126,7 +2129,9 @@ async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
         from agent_runtimes.sessions.attached import posts_in
 
         return ATTACHED_IN if posts_in(authorized.caller, live.address) else ""
-    if authorized.caller.kind != "person":
+    if authorized.caller.kind != "person" or authorized.caller.through:
+        # A question through a client reaches its person's own sessions alone
+        # (`sessions.asked`), the agent's owner's too: nobody is asked.
         return ""
     if await _owns_the_agent(authorized, live.instance, bearer):
         return OWNER
@@ -2200,7 +2205,10 @@ async def _may_drive(
         if not shared or live.state != "open":
             return False
         return follows or _shared_writes(live.address, authorized.caller)
-    live.left_by(authorized.caller)
+    if not authorized.caller.through:
+        # A question refused says nothing of its person, who may have joined
+        # the session signed in and still be in it.
+        live.left_by(authorized.caller)
     return False
 
 
@@ -2245,10 +2253,12 @@ def _reads_only(live: Any, caller: Caller) -> bool:
     -------
     bool
         True for somebody it is shared with at `sessions.shared.READ`,
-        while it is open.
+        while it is open; never for a question through a client, which is
+        told of no session but its person's own.
     """
     return (
         live.state == "open"
+        and not caller.through
         and live.shared_with(caller)
         and not _shared_writes(live.address, caller)
     )
@@ -2291,7 +2301,7 @@ async def _shared_with(authorized: Authorized, address: str, bearer: str) -> boo
     from agent_runtimes.sessions.shared import share_of
 
     caller = authorized.caller
-    if caller.kind != "person" or not caller.uid or not bearer:
+    if caller.kind != "person" or caller.through or not caller.uid or not bearer:
         return False
     return await share_of(address, caller.uid, bearer) is not None
 
@@ -2491,7 +2501,9 @@ async def _owns_the_agent(
     caller = authorized.caller
     if caller.kind == "local":
         return True
-    if caller.kind != "person" or not caller.uid:
+    if caller.kind != "person" or caller.through or not caller.uid:
+        # A question through a client gives nobody the owner's standing,
+        # its owner included (`sessions.asked`).
         return False
     deployment = deployment_of(instance)
     if not deployment:
@@ -2650,7 +2662,7 @@ async def _opener_of_kept(
     try:
         if await kept.find(uid, scope=scope_for(caller)) is not None:
             return caller
-        if caller.kind != "person":
+        if caller.kind != "person" or caller.through:
             return None
         other = await kept.find(uid)
     except SessionsRefused as refused:
@@ -3537,9 +3549,16 @@ async def delete_session(
             session_uid, credentials, _ended_by(authorized.caller)
         )
     try:
-        return await sessions.delete(session_uid, scope=scope_for(authorized.caller))
+        exported = await sessions.delete(
+            session_uid, scope=scope_for(authorized.caller)
+        )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
+    # Paused here, or let go of: what it used of its limits goes with it.
+    from agent_runtimes.guardrails.session_use import session_uses
+
+    session_uses().forget(session_uid)
+    return exported
 
 
 class ForkRequest(BaseModel):
@@ -5299,12 +5318,22 @@ async def resume_session(
         set_request_user_jwt(bearer or None)
         set_request_poster(authorized.caller)
         set_request_channel(_channel_said(request))
+        opener = None
+        if authorized.caller.through:
+            # A question through a client resumes its person's own: read of the
+            # store here before the platform is asked anything, and anybody
+            # else's answered as one that does not exist.
+            opener = await _opener_of_kept(
+                agent_id, session_uid, authorized, instance, bearer or ""
+            )
+            if opener is None:
+                raise _not_kept(agent_uid, session_uid)
         acts_as = await _acts_as(instance, authorized.caller, bearer, app)
         # Opened again: its user signed again, when its agent takes only that.
         user = _signed_user(app, instance, body.user_token)
         # The caller's own, or another person's the agent's owner joins:
         # held again as its opener's (404 from the store for anybody else's).
-        opener = await _opener_of_kept(
+        opener = opener or await _opener_of_kept(
             agent_id, session_uid, authorized, instance, bearer or ""
         )
         _prune()

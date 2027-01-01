@@ -742,7 +742,9 @@ class SessionsCapability(AbstractCapability[Any]):
         ``scope`` names whose it is here when the export's is not kept;
         ``locality`` what it is here (a transferred cloud session stays
         ``cloud`` on a local agent unless said). One kept already is refused
-        (409) unless ``replace`` says to write over it.
+        (409) unless ``replace`` says to write over it. Of
+        what the session used of its limits, only what holds it to more is
+        taken: never a person's yes.
 
         Raises
         ------
@@ -774,6 +776,10 @@ class SessionsCapability(AbstractCapability[Any]):
         # it there is nobody here.
         details.pop("rules", None)
         details.pop("held_by", None)
+        from agent_runtimes.guardrails.session_use import counted_by
+
+        if used := counted_by(details.pop("used", None)):
+            details["used"] = used
         kept_mode(details.get("mode"), self.address_of(uid))
         if await self.store.read_record(uid) is not None:
             if not replace:

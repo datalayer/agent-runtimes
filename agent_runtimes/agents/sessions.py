@@ -1303,6 +1303,7 @@ class LiveSession:
         """What the store keeps of it besides its messages: enough to hold it again after a pause."""
         from agent_runtimes.agent.paused import holder
         from agent_runtimes.guardrails.session_rules import session_rules
+        from agent_runtimes.guardrails.session_use import session_uses
 
         return {
             "state": self.state,
@@ -1326,6 +1327,8 @@ class LiveSession:
             "profile": self.profile,
             "files": [dict(item) for item in self.files],
             "rules": session_rules().as_values(self.uid),
+            # What it used of its limits: a resume goes on from it.
+            "used": session_uses().carried(self.uid, self.agent_id),
             "runs_on": dict(self.runs_on),
             "remembered_turns": self.remembered_turns,
             "python": self.written_in_python,
@@ -3436,9 +3439,19 @@ class LiveSession:
         UI_HUB.forget(self.uid)
         UI_FILES.discard(self.uid)
         _forget_rules(self.uid)
+        await self._forget_use()
         _forget_attached(self.uid)
         self.recorder.forget(self.uid)
         return exported
+
+    async def _forget_use(self) -> None:
+        """What it used of its limits goes with it, and the harness's session that did it."""
+        from agent_runtimes.guardrails.session_use import session_uses
+
+        shield = self._shield()
+        if shield is not None:
+            await shield.forget_session(self.uid)
+        session_uses().forget(self.uid)
 
     async def _close(self) -> None:
         """Cancel the turn and the question waited on, and end the stream.
@@ -4857,6 +4870,9 @@ def forget_sessions() -> None:
     from agent_runtimes.guardrails.session_rules import session_rules
 
     session_rules().clear()
+    from agent_runtimes.guardrails.session_use import session_uses
+
+    session_uses().clear()
     _SPENT.clear()
 
 
@@ -5176,6 +5192,9 @@ async def held_from_store(
     _with_code(live, agent_id, app, recorder)
     live.state = "paused"
     apply_rules(live, list(kept.get("rules") or []))
+    from agent_runtimes.guardrails.session_use import session_uses
+
+    session_uses().restore(uid, agent_id, dict(kept.get("used") or {}))
     if before_held is not None:
         await before_held(live)
         if uid in _SESSIONS:

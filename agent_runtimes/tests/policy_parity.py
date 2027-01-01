@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Mapping
 
-from agent_runtimes.commands.policy_view import Readers, policy_of
+from agent_runtimes.commands.policy_view import Readers, may_remove, policy_of
 
 PARITY = Path(__file__).with_name("policy_parity.json")
 
@@ -43,7 +43,7 @@ def readers_of(case: Mapping[str, Any]) -> Readers:
         agent=lambda uid: {
             "uid": uid,
             "name": agent["name"],
-            "access": "owner" if agent["isOwner"] else "execute",
+            "access": agent["access"],
             "launch": {"billing_entity": agent["runsAs"]},
         },
         definition=lambda uid: {"spec": case["spec"], "state": {}},
@@ -90,7 +90,12 @@ def view_of(case: Mapping[str, Any]) -> Dict[str, Any]:
             "company": view["reach"]["company"],
         },
         "permissions": [
-            {"says": line["says"], "detail": line["detail"], "removes": line["removes"]}
+            {
+                "says": line["says"],
+                "detail": line["detail"],
+                # What this person may take away.
+                "removes": line["removes"] if may_remove(view, line) else "",
+            }
             for line in view["permissions"]
             if not line["inRules"]
         ],

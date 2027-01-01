@@ -624,14 +624,15 @@ class TestPermissionsAreRules:
     async def test_always_becomes_a_session_rule(
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from agent_shield.policy import Policy, Rule, default_policy
+        from agent_shield.policy import Policy, Rule
 
-        # The session's own policy tightened to ask before edits (decision
-        # 7's scope): the person's "always" is a rule of that scope, first.
+        from agent_runtimes.guardrails.levels import PlatformDefault
+
+        # The platform's default, made to ask before edits: the person's
+        # "always" is a rule put first in it, and loosens no level's document.
         asks = Rule(name="ask before edits", decision="ask", classes=["write"])
-        tightened = default_policy().model_copy(
-            update={"rules": [asks, *default_policy().rules]}
-        )
+        default = PlatformDefault.made()
+        tightened = default.model_copy(update={"rules": [asks, *default.rules]})
         approvals = Approvals("approve")
         agent = an_agent(workspace, approvals=approvals, policies=[tightened])
 

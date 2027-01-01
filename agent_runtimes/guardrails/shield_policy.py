@@ -56,7 +56,6 @@ from agent_shield.policy import (
     class_of,
     credentials_rule,
     decide_budget,
-    default_policy,
 )
 from agent_shield.saas import PolicyUnavailable
 
@@ -67,6 +66,7 @@ from agent_runtimes.agents.rules import (
     IF_ASKED,
     LEAVE_TO_ME,
 )
+from agent_runtimes.guardrails.levels import PlatformDefault
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 
 #: An agent's behaviour, as the Shield's verdict.
@@ -346,7 +346,7 @@ def datalayer_default() -> Policy:
         datalayer_authorize,  # noqa: PLC0415
     )
 
-    document = default_policy()
+    document = PlatformDefault.made()
     document.authorize = list(datalayer_authorize())
     return document
 
@@ -387,7 +387,10 @@ def harness_refusal(policies: Sequence[Policy], harness_id: str) -> Optional[str
     """
     from agent_runtimes.adapters.harness_inference import on_datalayer
 
-    refused = admits(policies, harness_id)
+    # Every level that lists any: a looser one admits fewer, never more.
+    refused = next(
+        (said for policy in policies if (said := admits([policy], harness_id))), None
+    )
     if refused is not None:
         return f"The harness {harness_id!r} is refused: {refused}."
     rule = credentials_rule(policies)

@@ -1,11 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``/policy`` changes, as the Studio's Policy page lets its owner change it.
+"""What ``/policy`` changes, as the Studio's Policy page does.
 
 One grammar and one function a change, for ``/policy <change>`` in a chat, the
 same line typed in ``agent sessions join``, ``agent permissions policy <agent>
 <change>`` and ``agent permissions set --level agent``:
+
+Who changes what is what the servers accept: the draft (permissions and rules)
+from the agent's owner and whoever its sharing lets update it, but a connection
+its owner lends, taken back by them alone; the agent's own policy from its
+owner; an approval in advance from whoever it is asked of.
 
 - **Permissions**: take a line away, one level at a time;
 - **its own policy**, the agent's level, which only tightens those above it:
@@ -30,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from agent_runtimes.agents.store import UPDATERS
 from agent_runtimes.commands import policy_model as model
 from agent_runtimes.commands.policy_view import (
     DECISION_WORDS,
@@ -46,6 +52,7 @@ from agent_runtimes.commands.policy_view import (
     read_only_says,
     readers,
     studio_policy_url,
+    updater_says,
 )
 
 #: Each change, under the section of the page it is on: what is typed, and what it does.
@@ -267,7 +274,8 @@ def draw_help(out: Any, ask: str = IN_A_CHAT, agent_uid: str = "") -> None:
         out,
         [
             (
-                "Its owner alone changes it. Each change is shown, before and after, and "
+                "Its owner changes all of it; whoever they let update the agent changes its "
+                "rules and its permissions. What you approve in advance is yours. Each change is shown, before and after, and "
                 "asked first (--yes answers).",
                 "dim",
             )
@@ -336,6 +344,8 @@ class _Level:
     version: int
     above: Tuple[Mapping[str, Any], ...]
     tools: Tuple[Mapping[str, Any], ...]
+    #: Why some tools are not among them.
+    tools_unlisted: str = ""
 
 
 def _own_level(
@@ -350,7 +360,12 @@ def _own_level(
         agent["uid"] = str(agent.get("uid") or uid)
         name = str(agent.get("name") or uid)
         if agent.get("access") != "owner":
-            raise PolicyRefused(read_only_says(name))
+            # IAM takes an agent's own level from its owner alone.
+            raise PolicyRefused(
+                updater_says(name)
+                if agent.get("access") in UPDATERS
+                else read_only_says(name)
+            )
         over = (
             [
                 pool.submit(read_level, read.layer, level)
@@ -362,6 +377,7 @@ def _own_level(
         rules, version, refusal = own.result()
         if rules is None:
             raise PolicyRefused(f"IAM refused: {refusal}.")
+        inventory = listed.result() if listed else {}
         return _Level(
             uid,
             name,
@@ -370,9 +386,10 @@ def _own_level(
             tuple(level.result() for level in over),
             tuple(
                 item
-                for item in (listed.result().get("items") or [] if listed else [])
+                for item in inventory.get("items") or []
                 if isinstance(item, Mapping)
             ),
+            str(inventory.get("sourcesError") or ""),
         )
 
 
@@ -426,8 +443,11 @@ def write_level(uid: str, rules: Mapping[str, Any], version: int) -> int:
 
 
 def _level_change(level: _Level, rules: Mapping[str, Any], says: str) -> Change:
-    after = {key: value for key, value in rules.items() if value not in (None, {}, [])}
-    if after == level.rules:
+    after, held = (
+        {key: value for key, value in of.items() if value not in (None, {}, [])}
+        for of in (rules, level.rules)
+    )
+    if after == held:
         raise PolicyRefused(f"Nothing to change: {says.rpartition(' → ')[0]} already.")
 
     def save() -> str:
@@ -440,14 +460,6 @@ def _level_change(level: _Level, rules: Mapping[str, Any], says: str) -> Change:
 # --- its own policy: the tools and the company ------------------------------------------
 
 
-def _names(value: Any) -> List[str]:
-    return (
-        [str(one) for one in value if str(one).strip()]
-        if isinstance(value, list)
-        else []
-    )
-
-
 def tool_choice(
     rules: Optional[Mapping[str, Any]], tool: str, destructive: bool = False
 ) -> str:
@@ -455,8 +467,8 @@ def tool_choice(
     from agent_shield.policy.tools import layer_says
 
     held = rules or {}
-    listed = held.get("toolAllowlist")
-    if isinstance(listed, list) and tool not in _names(listed):
+    listed = model.only_these(held)
+    if listed is not None and tool not in listed:
         return "deny"
     said = layer_says(tool, held, layer="level", destructive=destructive)
     return said.decision if said else "allow"
@@ -497,19 +509,19 @@ def with_tool_choice(
     """
     from agent_shield.policy.tools import edited_rules
 
-    listed = rules.get("toolAllowlist")
-    others = [name for name in _names(listed) if name != tool]
+    listed = model.only_these(rules)
+    others = [name for name in listed or () if name != tool]
     # Its own words cleared first: what it says next is said once.
     cleared = edited_rules(rules, tool, "inherit")
     if choice == "inherit":
         return cleared
     if choice == "deny":
-        if isinstance(listed, list):
+        if listed is not None:
             return {**cleared, "toolAllowlist": others}
         return edited_rules(cleared, tool, "deny")
     offered = (
         {**cleared, "toolAllowlist": sorted([*others, tool])}
-        if isinstance(listed, list)
+        if listed is not None
         else cleared
     )
     # *Allow* is the absence of a word, unless the level asks before every tool that destroys.
@@ -518,10 +530,9 @@ def with_tool_choice(
     return edited_rules(offered, tool, choice)
 
 
-def _checked_list(rules: Mapping[str, Any]) -> None:
-    """An empty list narrows nothing at the gateway: it would offer every tool."""
-    listed = rules.get("toolAllowlist")
-    if isinstance(listed, list) and not _names(listed):
+def _still_restricted(rules: Mapping[str, Any]) -> None:
+    """Refuse an edit that leaves no tool in the list: the gateway would offer every one."""
+    if model.only_these(rules) is None:
         raise PolicyRefused(TOOLS_EMPTY)
 
 
@@ -545,7 +556,8 @@ def _tool(uid: str, words: Sequence[str], read: Readers) -> Change:
         said = "Asked first" if over == "ask" else "Not offered"
         raise PolicyRefused(f"{tool}: {said} by {by}. {NEVER_LOOSENED}")
     after = with_tool_choice(level.rules, tool, choice, destructive)
-    _checked_list(after)
+    if model.only_these(level.rules) is not None:
+        _still_restricted(after)
     now = tool_choice(after, tool, destructive)
     return _level_change(
         level, after, f"{tool}: {DECISION_WORDS[before]} → {DECISION_WORDS[now]}"
@@ -558,7 +570,7 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
         raise _usage("only")
     on = words[0] == "on"
     level = _own_level(uid, read, above=on, tools=on)
-    was = isinstance(level.rules.get("toolAllowlist"), list)
+    was = model.only_these(level.rules) is not None
     rest = {key: said for key, said in level.rules.items() if key != "toolAllowlist"}
     before = "On" if was else "Off"
     if on == was:
@@ -569,6 +581,11 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
             rest,
             "Only these tools: On → Off: a tool added later is offered.",
         )
+    if level.tools_unlisted:
+        raise PolicyRefused(
+            f"Not every tool could be listed ({level.tools_unlisted}), and a tool left "
+            "out would no longer be offered: try again."
+        )
     offered = sorted(
         {
             str(item["name"])
@@ -578,7 +595,7 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
         }
     )
     after = {**rest, "toolAllowlist": offered}
-    _checked_list(after)
+    _still_restricted(after)
     return _level_change(
         level,
         after,
@@ -874,20 +891,20 @@ def _spec_change(
     edit: Callable[[Dict[str, Any], Any], Dict[str, Any]],
     says: Callable[[Any], str],
 ) -> Change:
-    """A change of the agent's draft, by its owner alone, said once it is worked out."""
+    """A change of the agent's draft, by its owner or an updater, said once it is worked out."""
     from agent_runtimes.commands.policy_rules import (
         RulesRefused,
         saved_words,
         spec_change,
     )
 
-    def owned(spec: Dict[str, Any], item: Any) -> Dict[str, Any]:
-        if not item.owned:
+    def updated(spec: Dict[str, Any], item: Any) -> Dict[str, Any]:
+        if not item.updates:
             raise PolicyRefused(read_only_says(item.name))
         return edit(spec, item)
 
     try:
-        planned_change = spec_change(_store(), uid, owned)
+        planned_change = spec_change(_store(), uid, updated)
     except RulesRefused as refused:
         raise PolicyRefused(str(refused)) from None
     if planned_change.after == planned_change.before:
@@ -927,6 +944,10 @@ def _remove(uid: str, words: Sequence[str], read: Readers) -> Change:
                 f"It has no permission {number}: `{IN_A_CHAT} permissions` numbers them."
             )
         found.append(lines[number - 1])
+        if found[0].lent and not item.owned:
+            raise PolicyRefused(
+                f"“{found[0].says}”: its owner lends it this connection, and takes it back alone."
+            )
         try:
             return model.without_line(spec, found[0], with_rule_at, with_new_rule)
         except (model.NothingToRemove, RulesRefused) as refused:
@@ -958,7 +979,7 @@ def _rule(uid: str, words: Sequence[str], read: Readers) -> Change:
     if not numbered and target not in RULE_ACTIONS:
         raise PolicyRefused(
             f"A rule is one of its own by its number, or on {', '.join(RULE_ACTIONS)}, "
-            f"not {plain[0]!r}. One on a tool: `agent permissions rules set <server.tool>`."
+            f"not {plain[0]!r}. One on a tool: `agent permissions rules set <tool>`."
         )
 
     def at_number(rules: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1136,7 +1157,7 @@ def planned(
     Raises
     ------
     PolicyRefused
-        It is not its owner's to change, it loosens a level above, it changes
+        It is not theirs to change, it loosens a level above, it changes
         nothing, or it is not said whole.
     """
     return _PLANS[words[0]](agent_uid, words[1:], read or readers())

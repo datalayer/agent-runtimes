@@ -341,6 +341,50 @@ async def test_a_result_holding_a_credential_labels_the_session() -> None:
     assert desk.asked == []
 
 
+@pytest.mark.parametrize(
+    "decision,claim", [("allow", "did:test"), ("deny", "sensitive")]
+)
+@pytest.mark.asyncio
+async def test_what_an_import_claims_makes_a_decision_stricter_never_looser(
+    decision: str, claim: str
+) -> None:
+    """A claimed `did:test` opens nothing; a claimed `sensitive` still closes."""
+    from agent_runtimes.agents.record import _SESSION
+    from agent_runtimes.guardrails.session_use import counted_by, session_uses
+
+    rule = ContextRule(
+        name="after it", decision=decision, after=[claim], classes=["send"]
+    )
+    unproven = [{"send": "deny"}] if decision == "allow" else []
+    desk = Desk(
+        organization(
+            rules=[Rule(name="no send", decision="deny", classes=["send"])]
+            if unproven
+            else [],
+            aarm=Aarm(context=[rule]),
+        )
+    )
+    session_uses().clear()
+    before = _SESSION.set("imported")
+    try:
+        await desk.call(SEARCH, {"query": "x"})
+        mediators = desk.capability.mediators
+        assert mediators is not None
+        use = mediators.use_of("imported")
+        use.take(counted_by({"": {"labels": [claim]}})[""])
+        mediator = desk.mediator("imported")
+        assert claim not in mediator.context.labels
+        with pytest.raises(AgentRuleBlockedError):
+            await desk.call(SEND, {"to": "marta@example.com"})
+        if decision == "allow":
+            # Done here, it is proven.
+            use.labels.add(claim)
+            await desk.call(SEND, {"to": "marta@example.com"})
+    finally:
+        _SESSION.reset(before)
+        session_uses().clear()
+
+
 @pytest.mark.asyncio
 async def test_an_mcp_tool_s_annotations_label_what_it_touched() -> None:
     destructive = ToolDefinition(

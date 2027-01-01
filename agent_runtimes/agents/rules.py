@@ -21,7 +21,10 @@ The decision, in order:
 4. a tool nobody classed is left to the person;
 5. otherwise each of its classes is decided by the rule on that class — or,
    with no rule, reading is done and anything that acts waits for a person —
-   and the most restricted wins.
+   and the most restricted wins;
+6. a tool of the catalogue marked to ask first (``approval: manual``) that no
+   rule names is asked about first where step 5 says *do it*: a rule on its
+   class does not lift the mark, a rule that names it does.
 
 Before any call, the first two steps decide what the agent is *given*
 (`gives`): a connection's level maps to its tools by their
@@ -38,7 +41,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from email.utils import getaddresses
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from functools import lru_cache
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
 from agent_runtimes.types import ActionConditionSpec, AgentConnectionSpec, AgentSpec
@@ -355,6 +359,8 @@ RULE_ON_TOOL = "rule_on_tool"
 UNCLASSED = "unclassed"
 RULE_ON_CLASS = "rule_on_class"
 BY_DEFAULT = "default"
+#: The catalogue marks the tool to ask first, and no rule names it.
+MARKED = "marked"
 #: A rule a person added to the running session tightened it.
 SESSION_RULE = "session_rule"
 
@@ -390,6 +396,8 @@ class Decision:
             return f"`{self.tool}` can {does}, and the connection only reads."
         if self.because == UNCLASSED:
             return f"Nobody has said what `{self.tool}` does, so it is left to you."
+        if self.because == MARKED:
+            return f"`{self.tool}` is marked to ask first, and no rule names it: ask you first."
         said = _SAYS[self.behaviour]
         if self.because == SESSION_RULE and self.rule:
             return f"Your rule for this session “{self.rule}”: {said}."
@@ -413,6 +421,23 @@ _SAYS = {
     ASK_FIRST: "ask you first",
     LEAVE_TO_ME: "leave it to you",
 }
+
+
+@lru_cache(maxsize=1)
+def _marked_tools() -> FrozenSet[str]:
+    from agent_runtimes.specs.backend_tools import BACKEND_TOOL_CATALOG
+
+    return frozenset(
+        _id_of(name)
+        for name, spec in BACKEND_TOOL_CATALOG.items()
+        if spec.approval == "manual"
+    )
+
+
+def is_marked(tool: str) -> bool:
+    """Whether the catalogue marks one of its tools to ask first (``approval: manual``)."""
+    server, name = split_ref(tool)
+    return server is None and name in _marked_tools()
 
 
 def decision_for(
@@ -492,7 +517,10 @@ def decision_for(
             return Decision(rule.behaviour, wanted, doing, RULE_ON_TOOL, rule.action)
     if not doing:
         return Decision(LEAVE_TO_ME, wanted, (), UNCLASSED)
-    return strictest_of(decided(doing), RULE_ON_CLASS)
+    found = strictest_of(decided(doing), RULE_ON_CLASS)
+    if classes is None and found.behaviour == DO_IT and is_marked(tool):
+        return Decision(ASK_FIRST, wanted, doing, MARKED)
+    return found
 
 
 def rule_on_tool(app: AgentSpec, tool: str) -> Optional[Tuple[str, str]]:

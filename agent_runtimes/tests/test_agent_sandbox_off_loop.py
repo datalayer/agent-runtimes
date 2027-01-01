@@ -7,7 +7,8 @@ Starting a Jupyter server sandbox takes seconds. Started inside an async
 route, it held the event loop for that long: the runtime answered nothing,
 not even its readiness probe. These tests use the real
 :class:`CodeSandboxManager` and a real ``code_sandboxes`` sandbox whose start
-is slowed down, and watch the loop with a ticker while the start happens.
+is held, and ask the loop to answer before the start may end: no clock is
+compared, so a busy machine changes nothing.
 """
 
 from __future__ import annotations
@@ -31,9 +32,11 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401
     creation_spy,
 )
 
-START_SECONDS = 0.6
-# The loop must keep turning: no gap between two ticks may come near the start.
-MAX_TICK_GAP = START_SECONDS / 3
+# How long a start waits for the loop to answer. It answers at once when it is
+# free, and never while the start holds it: this is only when to give up.
+LOOP_ANSWERS_WITHIN = 10.0
+# A start with no loop to ask, for the tests of two threads.
+START_SECONDS = 0.1
 
 
 #: The manager's own, before any fixture stubs it.
@@ -41,9 +44,11 @@ REAL_ENSURE = CodeSandboxManager.ensure_agent_sandbox
 
 
 class _SlowSandbox(EvalSandbox):
-    """A real sandbox whose start takes as long as a Jupyter server's (scaled)."""
+    """A real sandbox whose start ends once the event loop answered during it."""
 
     starts = 0
+    loop: asyncio.AbstractEventLoop | None = None
+    loop_answered: list[bool] = []
     starts_lock = threading.Lock()
 
     def start(self) -> None:
@@ -51,7 +56,12 @@ class _SlowSandbox(EvalSandbox):
             return
         with _SlowSandbox.starts_lock:
             _SlowSandbox.starts += 1
-        time.sleep(START_SECONDS)
+        if _SlowSandbox.loop is None:
+            time.sleep(START_SECONDS)
+        else:
+            answered = threading.Event()
+            _SlowSandbox.loop.call_soon_threadsafe(answered.set)
+            _SlowSandbox.loop_answered.append(answered.wait(LOOP_ANSWERS_WITHIN))
         super().start()
 
 
@@ -68,6 +78,8 @@ def manager(monkeypatch: pytest.MonkeyPatch) -> Iterator[CodeSandboxManager]:
     # A started sandbox writes its variant into the environment: give it back.
     monkeypatch.setenv("DATALAYER_CODE_SANDBOX_VARIANT", "eval")
     _SlowSandbox.starts = 0
+    _SlowSandbox.loop = None
+    _SlowSandbox.loop_answered = []
     made = CodeSandboxManager()
     monkeypatch.setattr(made, "_create_sandbox", lambda variant=None: _SlowSandbox())
     monkeypatch.setattr(manager_module, "get_code_sandbox_manager", lambda: made)
@@ -75,26 +87,11 @@ def manager(monkeypatch: pytest.MonkeyPatch) -> Iterator[CodeSandboxManager]:
     made.stop_all_agent_sandboxes()
 
 
-async def _ticking(work: Any) -> float:
-    """Run *work* while a ticker runs on the same loop; answer the widest gap."""
-    gaps: list[float] = []
-    done = asyncio.Event()
-
-    async def ticker() -> None:
-        last = time.monotonic()
-        while not done.is_set():
-            await asyncio.sleep(0.01)
-            now = time.monotonic()
-            gaps.append(now - last)
-            last = now
-
-    task = asyncio.create_task(ticker())
-    try:
-        await work
-    finally:
-        done.set()
-        await task
-    return max(gaps) if gaps else float("inf")
+async def _with_the_loop_asked(work: Any) -> bool:
+    """Run *work*; answer whether the loop answered during each sandbox start."""
+    _SlowSandbox.loop = asyncio.get_running_loop()
+    await work
+    return bool(_SlowSandbox.loop_answered) and all(_SlowSandbox.loop_answered)
 
 
 @pytest.mark.asyncio
@@ -121,11 +118,9 @@ async def test_creating_a_jupyter_agent_keeps_the_loop_answering(
         enable_codemode=False,
     )
 
-    widest = await _ticking(create_agent(request, _DummyRequest()))
+    answered = await _with_the_loop_asked(create_agent(request, _DummyRequest()))
 
-    assert widest < MAX_TICK_GAP, (
-        f"the event loop stood still {widest:.2f}s while the sandbox started"
-    )
+    assert answered, "the event loop stood still while the sandbox started"
     # One sandbox for the agent, started once, and the toolset holds the
     # agent's proxy rather than the raw sandbox.
     assert _SlowSandbox.starts == 1
@@ -146,11 +141,9 @@ async def test_first_async_runs_start_the_sandbox_once_off_the_loop(
             proxy.run_code_async("y = 2"),
         )
 
-    widest = await _ticking(two_first_runs())
+    answered = await _with_the_loop_asked(two_first_runs())
 
-    assert widest < MAX_TICK_GAP, (
-        f"the event loop stood still {widest:.2f}s while the sandbox started"
-    )
+    assert answered, "the event loop stood still while the sandbox started"
     assert _SlowSandbox.starts == 1
     assert manager.get_agent_sandbox("a1") is not None
 
@@ -159,9 +152,7 @@ async def test_first_async_runs_start_the_sandbox_once_off_the_loop(
 async def test_start_async_starts_off_the_loop(manager: CodeSandboxManager) -> None:
     proxy = manager.get_agent_managed_sandbox("a2", variant="jupyter-server")
 
-    widest = await _ticking(proxy.start_async())
-
-    assert widest < MAX_TICK_GAP
+    assert await _with_the_loop_asked(proxy.start_async())
     assert _SlowSandbox.starts == 1
 
 

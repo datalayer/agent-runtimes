@@ -17,8 +17,8 @@ Two places hold rules, and the verbs name which one they act on:
   …/rules/{name}``): in force at once, kept with the session, and they may
   only tighten what the organization's policy says.
 
-Who may is decided where the rules are kept: an agent's draft is its owner's,
-a session's rules are whoever the runtime lets act on it. Every refusal is the
+Who may is decided where the rules are kept: an agent's draft is its owner's
+and whoever its sharing lets update it, a session's rules are whoever the runtime lets act on it. Every refusal is the
 service's sentence, and the command exits 1 on it.
 """
 
@@ -129,7 +129,8 @@ def checked_target(action: str) -> str:
     Parameters
     ----------
     action : str
-        An action (send, buy, delete, publish, write, read) or a tool, ``server.tool``.
+        An action (send, buy, delete, publish, write, read), a tool of a
+        connection, ``server.tool``, or a tool of the catalogue, by its name.
 
     Returns
     -------
@@ -139,16 +140,20 @@ def checked_target(action: str) -> str:
     Raises
     ------
     RulesRefused
-        It is neither.
+        It is none of them.
     """
+    from agent_runtimes.specs.backend_tools import BACKEND_TOOL_CATALOG
+
     given = action.strip()
     if given.lower() in RULE_ACTIONS:
         return given.lower()
     if split_ref(given)[0] is not None:
         return given
+    if given in {tool.split(":", 1)[0] for tool in BACKEND_TOOL_CATALOG}:
+        return given
     raise RulesRefused(
         f"A rule is on an action ({', '.join(RULE_ACTIONS)}) or on a tool "
-        f"(server.tool), not {action!r}."
+        f"(server.tool, or one of the catalogue), not {action!r}."
     )
 
 
@@ -239,7 +244,7 @@ def rules_with(
         made = {
             "action": words
             or DEFAULT_RULE_WORDS.get(action)
-            or f"Use {name} ({server})",
+            or (f"Use {name} ({server})" if server else f"Use {name}"),
             # One class is written alone, as the Studio writes it.
             "applies_to": action if action in RULE_ACTIONS else [action],
             "behaviour": behaviour,
@@ -1110,7 +1115,8 @@ def rules_ls(
 def rules_set(
     action: str = typer.Argument(
         ...,
-        help="An action (send, buy, delete, publish, write, read) or a server.tool.",
+        help="An action (send, buy, delete, publish, write, read), a server.tool "
+        "or a tool of the catalogue.",
     ),
     decision: str = typer.Argument(
         ..., help="allow, ask or deny; for an agent's own rule, if-asked as well."

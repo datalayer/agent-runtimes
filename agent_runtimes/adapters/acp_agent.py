@@ -44,7 +44,7 @@ import shutil
 import sys
 import time
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -64,6 +64,8 @@ from acp.schema import (
     ToolCallUpdate,
 )
 from agent_shield.__version__ import __version__ as shield_version
+from agent_shield.aarm import Outcome
+from agent_shield.aarm.context import action_digest
 from agent_shield.acp import SHIELD_CLIENT_CAPABILITIES, normalize
 from agent_shield.acp.credential import fingerprint
 from agent_shield.acp.events import (
@@ -81,13 +83,35 @@ from agent_shield.acp.events import (
 from agent_shield.acp.proxy import REFUSED, SessionState, ShieldProxy
 from agent_shield.audit import diff_summary, redacted_row
 from agent_shield.config import harness_bin, harness_prefix
-from agent_shield.policy import Action, Decision, LoadedPolicy, Policy, Rule
+from agent_shield.policy import (
+    Action,
+    Context,
+    Decision,
+    LoadedPolicy,
+    Policy,
+    Rule,
+)
 from agent_shield.register import EXECUTABLES
 from agent_shield.tracing import observe, trace_headers, turn_span
 
 from agent_runtimes._version import __version__
+from agent_runtimes.guardrails.levels import (
+    held_to,
+    is_platform_default,
+    lending_the_fewest,
+    levels_of,
+    said_by_the_floor,
+    soft_limits_crossed,
+    told_of_limits,
+    warnings_apart,
+)
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import session_rules
+from agent_runtimes.guardrails.session_use import (
+    SessionUse,
+    decided_on_claims,
+    session_uses,
+)
 from agent_runtimes.guardrails.shield_authorizer import companies_of
 from agent_runtimes.guardrails.shield_policy import (
     VERDICT_BEHAVIOUR,
@@ -1125,6 +1149,127 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """The rules a person added to the runtime's session, read at every decision."""
         return lambda: session_rules().of(runtime_session)
 
+    def _governed(self, session: SessionState, runtime_session: str) -> None:
+        """The session decided by every level: a person's rules for it, and the documents each kept whole.
+
+        The Shield merges a person's rules into the first document of scope
+        ``session``, in place of every other one of it: the agent's own
+        policy from IAM is of that scope too, beside the platform's default,
+        so it stays a document of its own here, before the default.
+        """
+        session.rules_from = self._rules_from(runtime_session)
+        # What the runtime's session did, whichever session of the harness it
+        # did it in: one opened in place of another goes on from it.
+        use = self._use_of(runtime_session)
+        session.state, session.history = use.limits, use.history
+        if session.mediator is not None:
+            session.mediator.context.labels = use.labels
+            decided_on_claims(session.mediator, use)
+
+        def in_force() -> list[Policy]:
+            rules = session.all_session_rules()
+            return [
+                policy.model_copy(update={"rules": [*rules, *policy.rules]})
+                if rules and is_platform_default(policy)
+                else policy
+                for policy in session.policies
+            ]
+
+        session.policies_in_force = in_force
+
+    def _use_of(self, runtime_session: str) -> SessionUse:
+        """What this agent did in a session of the runtime."""
+        return session_uses().of(runtime_session, self.agent_id)
+
+    async def forget_session(self, runtime_session: str) -> None:
+        """Let go of the harness's session for a session of the runtime that ended."""
+        acp_session = self._acp_of.pop(runtime_session, None)
+        if acp_session is None:
+            return
+        for held in (
+            self._runtime_of,
+            self._lent_authority,
+            self._since,
+            self._queues,
+        ):
+            held.pop(acp_session, None)
+        session = self.sessions.pop(acp_session, None)
+        if session is not None and session.terminals is not None:
+            await session.terminals.release_all()
+
+    def _outcome(
+        self, session: SessionState, action: Action, context: Context, key: str | None
+    ) -> Outcome:
+        """Return AARM's decision, held to the strictest of what each level says alone (`guardrails.levels`).
+
+        As the Shield's own, one receipt a call: the strictest scope that
+        matches decides there, so a looser level's *ask me first* is a floor.
+        """
+        cached = session.outcomes.get(key) if key is not None else None
+        if cached is not None and action_digest(cached.original) == action_digest(
+            action
+        ):
+            return cached
+        if session.mediator is None:
+            return super()._outcome(session, action, context, key)
+        runtime_session = self._runtime_of.get(session.session_id)
+        if runtime_session:
+            # The one still held, and among the latest used: a log let go is
+            # not read again, and the rules in time see what was lost.
+            session.history = self._use_of(runtime_session).history
+            context = replace(context, history=session.history)
+        floor = held_to(
+            session.mediator,
+            action,
+            context,
+            levels_of(session.policies, session.all_session_rules()),
+            url=action.url,
+        )
+        outcome = session.mediator.evaluate(
+            action,
+            warnings_apart(context),
+            session.policies_in_force(),
+            can_modify=False,
+            floor=floor.answer if floor is not None else None,
+        )
+        if floor is not None and said_by_the_floor(outcome, floor):
+            outcome = replace(outcome, sentence=floor.sentence)
+        if outcome.waits:
+            outcome = replace(outcome, sentence=told_of_limits(outcome.sentence, floor))
+        if key is not None:
+            session.outcomes[key] = outcome
+        return outcome
+
+    async def ask_person(
+        self,
+        session: SessionState,
+        action: Action,
+        decision: Decision,
+        tool_call: ToolCallUpdate,
+        options: Sequence[PermissionOption],
+        *,
+        key: str,
+        **meta: Any,
+    ) -> RequestPermissionResponse:
+        """Ask the person; the soft limits the call crosses are asked about once they said yes.
+
+        A call refused, or that nobody answered, leaves them to be asked
+        about at the next one.
+        """
+        crossed = soft_limits_crossed(
+            action, session.context, session.policies_in_force()
+        )
+        answer = await super().ask_person(
+            session, action, decision, tool_call, options, key=key, **meta
+        )
+        chosen = getattr(answer.outcome, "option_id", None)
+        if any(
+            option.option_id == chosen and option.kind.startswith("allow")
+            for option in options
+        ):
+            session.state.soft_asked.update(crossed)
+        return answer
+
     def rules_in_force_of(self, runtime_session: str) -> dict[str, Any] | None:
         """What decides the runtime's session, or ``None`` when the harness holds no session for it."""
         acp_session = self._acp_of.get(runtime_session)
@@ -1884,7 +2029,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self._acp_of[runtime_session] = kept
             self._lent_authority[kept] = authority
             self._replayed.pop(kept, None)
-            self.sessions[kept].rules_from = self._rules_from(runtime_session)
+            self._governed(self.sessions[kept], runtime_session)
             # What the agent replayed is for the comparison, never the new
             # turn's answer: counted, then let go.
             replayed = 0
@@ -1943,7 +2088,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self._lent_authority[acp_session] = authority
         self._acp_of[runtime_session] = acp_session
         self._runtime_of[acp_session] = runtime_session
-        self.sessions[acp_session].rules_from = self._rules_from(runtime_session)
+        self._governed(self.sessions[acp_session], runtime_session)
         native = native_session_id_of(self.harness, getattr(answer, "field_meta", None))
         await self._keep_session(runtime_session, acp_session, native)
         # The folder's own instructions file kept: said first, and the
@@ -2662,7 +2807,13 @@ def _message_of(exc: RequestError) -> str:
 
 def _origin_of(policy: Policy) -> str:
     """Where a policy came from, for the audit."""
-    return "the agent's Rules" if policy.scope == "team" else "the platform's default"
+    if policy.scope == "team":
+        return "the agent's Rules"
+    return (
+        "the platform's default"
+        if is_platform_default(policy)
+        else "the agent's own policy"
+    )
 
 
 def _role_of(message: Any) -> str:
@@ -2980,7 +3131,9 @@ def acp_harness_agent(
     )
 
     try:
-        policies = policies_in_force(app, lent_names, token=credential or None)
+        policies = lending_the_fewest(
+            policies_in_force(app, lent_names, token=credential or None), lent_names
+        )
         # The skills and guards rules of its organization, teams and person:
         # fail closed on a managed runtime, before anything is lent.
         permissions = agent_permissions()
@@ -3049,7 +3202,9 @@ def acp_harness_agent(
             workspace=root,
             policies=policies,
             policy_maker=lambda managed: agent.with_permissions(
-                policies_of(app, lent_names, managed=managed)
+                lending_the_fewest(
+                    policies_of(app, lent_names, managed=managed), lent_names
+                )
             ),
             environment=harness_environment(harness, environment),
             lent=lent,

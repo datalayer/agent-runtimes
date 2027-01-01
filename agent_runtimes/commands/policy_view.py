@@ -43,6 +43,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from agent_runtimes.agents.store import UPDATERS
 from agent_runtimes.commands import policy_model as model
 
 #: Why a level is in an agent's chain.
@@ -205,7 +206,10 @@ def readers() -> Readers:
         return dict(answer.json() or {})
 
     def spaces() -> Mapping[str, str]:
-        return {str(space.uid): str(space.name) for space in client.list_spaces()}
+        try:
+            return {str(space.uid): str(space.name) for space in client.list_spaces()}
+        except (AgentRefusedError, RuntimeError, httpx.HTTPError) as refused:
+            raise PolicyRefused(f"Spaces refused: {refused}") from None
 
     def approvals(uid: str) -> Sequence[Mapping[str, Any]]:
         from agent_runtimes.commands.policy_grants import Approvals, GrantsRefused
@@ -448,6 +452,12 @@ _NEEDS: Dict[str, Tuple[str, ...]] = {
 }
 
 
+#: The parts decided from the levels: unread when a level is.
+_OF_LEVELS: Tuple[str, ...] = ("tools", "skills", "guards")
+
+#: Why no tool is decided when what the person is a member of was not read.
+NO_MEMBERSHIPS = "Your teams could not be read, and their levels narrow the tools too."
+
 #: Reads one level by scope and subject: its rules, its version, IAM's sentence.
 ReadsLevel = Callable[[str, str], Tuple[Optional[Mapping[str, Any]], int, str]]
 
@@ -503,8 +513,8 @@ def policy_of(
     Returns
     -------
     dict
-        ``agent``, ``runsAs``, ``session`` and ``unread`` (why a source was
-        not read, by part), then what the part was read for: ``summary``,
+        ``agent``, ``runsAs``, ``session`` and ``unread`` (why a part was not
+        read, by its name; ``memberships`` and ``spaces`` beside them), then what the part was read for: ``summary``,
         ``behaviours``, ``reach``, ``permissions``, ``rules``, ``approvals``,
         ``levels``, ``skills``, ``guards``, ``tools``, ``counts``, ``decided``
         and ``notes``.
@@ -516,6 +526,7 @@ def policy_of(
     """
     read = read or readers()
     needs = _NEEDS[part]
+    reads = set(PARTS) if part == "all" else {part}
     unread: Dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=8) as pool:
         asked: Dict[str, "Future[Any]"] = {"agent": pool.submit(read.agent, agent_uid)}
@@ -548,7 +559,10 @@ def policy_of(
                 unread["permissions"] = unread["rules"] = str(refused)
         spec = (definition or {}).get("spec") or {}
         if part != "rules" and (spec.get("permissions") or {}).get("spaces"):
-            spaces = read.spaces()
+            try:
+                spaces = read.spaces()
+            except PolicyRefused as refused:
+                unread["spaces"] = str(refused)
         levels: Optional[List[Dict[str, Any]]] = None
         if "levels" in needs:
             try:
@@ -558,7 +572,25 @@ def policy_of(
                 ]
             except PolicyRefused as refused:
                 unread["levels"] = str(refused)
-        tools = _tools_read(read, pool, asked, agent, chain, levels)
+                # Each is decided from the levels.
+                unread.update(
+                    {name: str(refused) for name in _OF_LEVELS if name in reads}
+                )
+        people = None
+        if "people" in asked:
+            try:
+                people = asked["people"].result()
+            except PolicyRefused as refused:
+                unread["memberships"] = str(refused)
+        tools: Dict[str, Any] = {}
+        if "tools" in reads and "tools" not in unread:
+            try:
+                if people is None:
+                    # Decided without them, a tool would be shown looser than it is.
+                    raise PolicyRefused(f"{NO_MEMBERSHIPS} {unread['memberships']}")
+                tools = _tools_read(read, pool, asked, chain_of(agent, people), levels)
+            except PolicyRefused as refused:
+                unread["tools"] = str(refused)
         under_rules: Dict[str, List[Mapping[str, Any]]] = {}
         for name in ("approvals", "waiting"):
             if name in asked:
@@ -566,12 +598,14 @@ def policy_of(
                     under_rules[name] = [dict(one) for one in asked[name].result()]
                 except PolicyRefused as refused:
                     unread[name] = str(refused)
-    if part not in ("", "all"):
-        missing = unread.get(
-            "levels" if part in ("tools", "skills", "guards") else part
-        )
-        if missing:
-            raise PolicyRefused(missing)
+    narrowing: Dict[str, Any] = {}
+    if levels is not None and reads & {"skills", "guards"}:
+        try:
+            narrowing = _permissions_of(levels)
+        except PolicyRefused as refused:
+            unread.update({name: str(refused) for name in ("skills", "guards")})
+    if part in unread:
+        raise PolicyRefused(unread[part])
     outer = chain[-2]
     view: Dict[str, Any] = {
         "agent": {
@@ -599,8 +633,7 @@ def policy_of(
                 under_rules["waiting"], str(spec.get("id") or ""), agent["uid"]
             )
         )
-    if levels is not None:
-        view.update(_permissions_of(levels))
+    view.update(narrowing)
     view.update(tools)
     return view
 
@@ -685,15 +718,11 @@ def _tools_read(
     read: Readers,
     pool: ThreadPoolExecutor,
     asked: Mapping[str, "Future[Any]"],
-    agent: Mapping[str, Any],
-    chain: Sequence[Mapping[str, Any]],
+    full: Sequence[Mapping[str, Any]],
     levels: Optional[Sequence[Mapping[str, Any]]],
 ) -> Dict[str, Any]:
     """The gateway's tools decided with the agent's levels and those of whoever asks."""
-    if "inventory" not in asked or levels is None:
-        return {}
-    known = {(level["scope"], level["subject"]): level for level in levels}
-    full = chain_of(agent, asked["people"].result())
+    known = {(level["scope"], level["subject"]): level for level in levels or ()}
     asking = {
         (level["scope"], level["subject"]): pool.submit(read_level, read.layer, level)
         for level in full
@@ -866,6 +895,14 @@ def studio_policy_url(agent_uid: str) -> str:
 def read_only_says(name: str) -> str:
     """What somebody who does not own an agent is told of its policy."""
     return f"Only the owner of {name} changes its policy. You see what applies."
+
+
+def updater_says(name: str) -> str:
+    """What somebody its sharing lets update an agent is told of its policy."""
+    return (
+        f"You may update {name}: its rules and its permissions are yours to change too. "
+        "Its own policy, and what its owner lends it, are its owner's."
+    )
 
 
 def _link(out: Any, url: str) -> None:
@@ -1050,7 +1087,7 @@ def _draw_permissions(out: Any, view: Mapping[str, Any], ask: str, whole: bool) 
         out, model.PERMISSIONS_TITLE, f"Every permission, line by line ({len(lines)})"
     )
     for line in lines:
-        number = f"{line['number']:>3}" if line["removes"] else "  ·"
+        number = f"{line['number']:>3}" if may_remove(view, line) else "  ·"
         _text(out, [(f"{number}  ", "dim"), (line["says"], "bold")], 0, 5)
         detail = str(line["detail"])
         tools = list(line["through"])
@@ -1074,7 +1111,9 @@ def _draw_permissions(out: Any, view: Mapping[str, Any], ask: str, whole: bool) 
             ],
             2,
         )
-    if _owns(view):
+    if "spaces" in view["unread"]:
+        _not_read(out, "The names of its Spaces", view["unread"]["spaces"])
+    if _updates(view):
         _say(out, f"  Take one away: {ask} remove <number>", "dim")
     _text(
         out,
@@ -1204,7 +1243,7 @@ def _draw_rules(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> Non
     from agent_runtimes.commands.policy_grants import actions_to_approve, draw_approvals
 
     draw_rules(out, view["rules"])
-    if _owns(view):
+    if _updates(view):
         _say(out, f"  Change one: {ask} rule <number or action> <what it does>", "dim")
     _text(out, [(model.STRICTEST, "dim")], 2)
     _say(out)
@@ -1384,6 +1423,31 @@ def _owns(view: Mapping[str, Any]) -> bool:
     return bool(view["agent"]["access"] == "owner")
 
 
+def _updates(view: Mapping[str, Any]) -> bool:
+    """Whether the person changes its rules and its permissions: its owner, or an updater."""
+    return view["agent"]["access"] in UPDATERS
+
+
+def may_remove(view: Mapping[str, Any], line: Mapping[str, Any]) -> bool:
+    """Whether the person may take a permission away: an updater, but for what its owner lends.
+
+    Parameters
+    ----------
+    view : Mapping
+        What :func:`policy_of` read.
+    line : Mapping
+        One of its ``permissions``.
+
+    Returns
+    -------
+    bool
+        As the Operator answers the save.
+    """
+    return bool(
+        line["removes"] and _updates(view) and (_owns(view) or not line["lent"])
+    )
+
+
 def draw_policy(
     out: Any,
     view: Mapping[str, Any],
@@ -1421,9 +1485,7 @@ def draw_policy(
         draw_glance(out, view, ask)
     else:
         for name in PARTS if not part else (part,):
-            why = view["unread"].get(
-                "levels" if name in ("tools", "skills", "guards") else name
-            )
+            why = view["unread"].get(name)
             if why:
                 _say(out)
                 _not_read(out, _TITLES[name], why)
@@ -1444,9 +1506,11 @@ def _draw_foot(out: Any, view: Mapping[str, Any], ask: str, glance: bool) -> Non
     from agent_runtimes.agent.paused import SITE
 
     _say(out)
-    if not _owns(view):
+    if not _updates(view):
         _text(out, [(read_only_says(view["agent"]["name"]), "")])
     else:
+        if not _owns(view):
+            _text(out, [(updater_says(view["agent"]["name"]), "")])
         _say(out, f"Change it: {ask} help, or in the Studio:")
         _link(out, studio_policy_url(view["agent"]["uid"]))
         if glance:
@@ -1833,7 +1897,7 @@ SESSION_LINES: Dict[str, str] = {
     "/policy": (
         "the policy in force: what the agent does alone, asks first and never does, what "
         "it reaches, who decided (`/policy <part>` and `/policy all` say more; "
-        "`/policy help` says how its owner changes it)"
+        "`/policy help` says how it is changed)"
     ),
 }
 
@@ -1975,6 +2039,8 @@ __all__ = [
     "read_collaborators",
     "read_level",
     "read_only_says",
+    "updater_says",
+    "may_remove",
     "readers",
     "session_command",
     "studio_policy_url",
