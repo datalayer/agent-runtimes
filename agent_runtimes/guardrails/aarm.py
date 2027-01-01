@@ -74,6 +74,7 @@ from agent_shield.policy.aarm import Aarm, ContextRule
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
 
 from agent_runtimes.guardrails.session_use import (
+    OUTSIDE_HELD,
     SessionUse,
     SessionUses,
     decided_on_claims,
@@ -400,7 +401,7 @@ class SessionMediators:
         self._deferrals = deferrals
         self._labels = dict(telemetry_labels or {"host": "agent-runtimes"})
         #: Of the runs outside a session, by conversation: this agent's own.
-        self._outside = SessionUses()
+        self._outside = SessionUses(held=OUTSIDE_HELD)
 
     def use_of(self, session: str) -> SessionUse:
         """What the session did so far with this agent, for as long as it lasts (`session_use`)."""
