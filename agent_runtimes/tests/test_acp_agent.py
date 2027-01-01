@@ -651,10 +651,10 @@ class TestPermissionsAreRules:
                 "Write hello.txt",
             ]
             state = agent.sessions[agent._acp_of["t"]]
-            # The request names no path (its notification did), so the rule
-            # names the kind: every edit of this session is allowed.
+            # The request names no path, its notification did: the rule is for
+            # that file, not for every edit of the session.
             assert [(r.name, r.kinds, r.paths) for r in state.session_rules] == [
-                ("always: Edit hello.txt", ["edit"], [])
+                ("always: Edit hello.txt", ["edit"], ["hello.txt"])
             ]
             assert (workspace / "hello.txt").exists()
             # The same session: the rule decides the agent's permission,
