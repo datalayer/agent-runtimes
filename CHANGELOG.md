@@ -7,12 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
-## 1.14.41
+## 1.14.42
 
 - **A new session on an always-on agent opens the same chat as any other.** *New session* in the `agent` picker, `agent --connect <agent-ulid>` and `agent connect https://<slug>.agent.datalayer.ai` showed a bare `You:` line, with no colors and no slash commands, and `agent --connect <agent-ulid>` could reach the assistant every runtime starts with instead of the agent named. All three now open the full chat with that agent. A session nobody wrote in is not kept when you leave.
 - **A new session asks its name**: from the picker, with `agent --connect`, `agent connect` and `/sessions new` (`/sessions new <name>` gives it). Enter leaves it unnamed.
 - **`/end` ends the session** on Datalayer for good, as `agent sessions end` does, and leaves the chat; its conversation is kept read only.
 - **`/pause` and `/end` always ask first**, and Enter answers no. With `agent --prompt`, where nobody can answer, say `/pause --yes` or `/end --yes`.
+- **The tree `agent` opens with stays on the screen once you pick a line**, the line marked, where it was replaced by one line of text.
 - The Sessions page is at `https://datalayer.ai/agents/sessions`.
 
 ## 1.14.40

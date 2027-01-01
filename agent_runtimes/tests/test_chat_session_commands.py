@@ -300,9 +300,12 @@ def test_end_ends_the_session_and_the_prompt_and_its_runtime_runs_on(
     from agent_runtimes.commands import sessions as command
 
     ended: List[str] = []
-    monkeypatch.setattr(
-        command, "end_session", lambda address, token: ended.append(address) or "Ended."
-    )
+
+    def end_session(address: str, token: str) -> str:
+        ended.append(address)
+        return "Ended."
+
+    monkeypatch.setattr(command, "end_session", end_session)
     monkeypatch.setattr(command, "_token", lambda: "ada")
     tux = _prompt(cloud_runtime="runtime-1")
     assert _run(end, tux) == [end.NOTHING_TO_END]
@@ -664,3 +667,34 @@ def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
     assert other.console.lines[-1].startswith(
         "The session is paused where it was: `/resume "
     )
+
+
+def test_a_new_session_before_any_message_is_opened_with_the_persons_token(
+    wired: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A prompt just started has no token on its session yet: the runtime is
+    asked which agent it is as the person, never as nobody."""
+    from agent_runtimes.chat.commands import sessions
+    from agent_runtimes.sessions import remote
+
+    monkeypatch.setenv("DATALAYER_API_KEY", "ada")
+    asked: List[Any] = []
+
+    def agent_uid_at(url: str, agent_id: str, headers: Any = None) -> str:
+        asked.append((agent_id, (headers or {}).get("Authorization")))
+        return str(agent_uid_of(AGENT))
+
+    async def open_(self: Any, **kwargs: Any) -> Dict[str, Any]:
+        return {"address": ""}
+
+    async def switch(tux: Any, named: str) -> None:
+        return None
+
+    monkeypatch.setattr(remote, "agent_uid_at", agent_uid_at)
+    monkeypatch.setattr("agent_runtimes.sessions.places.RuntimePlace.open", open_)
+    monkeypatch.setattr(sessions, "_switch", switch)
+    tux = _prompt("runtime-1")
+    tux.session = AgentSession(server_url="http://runtime", agent_id="")
+    _run(sessions, tux, "new Books")
+    assert tux.last_error == ""
+    assert asked == [(AGENT, "Bearer ada")]

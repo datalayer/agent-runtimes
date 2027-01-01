@@ -812,30 +812,40 @@ def test_its_owner_is_told_its_addresses_are_off(
     assert refused.exit_code == 1 and "--addresses" in refused.output
 
 
-def test_connect_holds_a_conversation_at_an_address(
-    platform: Hosted, tmp_path: Path
+@pytest.fixture()
+def chatted(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """What the chat is opened with, which is not run (`test_chat_always_on`)."""
+    opened: list[dict[str, Any]] = []
+
+    def chat(place: Any, **said: Any) -> int:
+        opened.append({"base": place.base, "agent": place.agent_uid, **said})
+        return 0
+
+    monkeypatch.setattr("agent_runtimes.chat.always_on.chat", chat)
+    return opened
+
+
+def test_connect_opens_the_chat_with_the_agent_at_an_address(
+    platform: Hosted, tmp_path: Path, chatted: list[dict[str, Any]]
 ) -> None:
     _deployed(tmp_path)
     platform.visitor = True
-    # Let it act in their name: yes; then two turns of one session.
-    result = _cli(
-        "connect",
-        "https://books.agent.datalayer.ai",
-        input="y\nwhich bills?\nand then?\nquit\n",
-    )
+    # Let it act in their name: yes.
+    result = _cli("connect", "https://books.agent.datalayer.ai", input="y\n")
     assert result.exit_code == 0, result.output
-    assert "To which bills?" in result.output and "To and then?" in result.output
     assert len(platform.acting) == 1
-    paths = [r.url.path for r in platform.asked if r.url.host.endswith("datalayer.ai")]
-    assert paths[0].endswith("/sessions")
-    assert paths[1].endswith(f"/sessions/{SESSION}/messages")
+    [opened] = chatted
+    assert opened["base"] == "https://books.agent.datalayer.ai"
+    # Its name is asked by the chat, as the person is at a terminal.
+    assert opened["name"] is None and opened["agent"]
 
 
 def test_connect_lets_nothing_act_without_a_yes(
-    platform: Hosted, tmp_path: Path
+    platform: Hosted, tmp_path: Path, chatted: list[dict[str, Any]]
 ) -> None:
     _deployed(tmp_path)
     platform.visitor = True
-    result = _cli("connect", "https://books.agent.datalayer.ai", input="\nquit\n")
+    result = _cli("connect", "https://books.agent.datalayer.ai", input="\n")
     assert result.exit_code == 0, result.output
     assert platform.acting == [] and "goes without odoo:0.0.1" in result.output
+    assert len(chatted) == 1
