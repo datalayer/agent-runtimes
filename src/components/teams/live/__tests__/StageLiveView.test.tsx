@@ -121,7 +121,10 @@ const playUntil = async (selector: string) => {
 
 const playEpisode = async () => {
   await settle();
-  expect(document.querySelector('[data-stage-status="live"]')).toBeTruthy();
+  const status = document.querySelector('[data-stage-status="live"]');
+  // Written in advance and played in the page: never said to be live.
+  expect(status?.textContent).toContain('Replay');
+  expect(status?.textContent).not.toContain('Live');
   // One episode whole: until its last memory item, before the next one starts.
   await playUntil('[data-stage-memory-item="briefing"]');
 };
@@ -475,6 +478,7 @@ describe('StageLiveView', () => {
     const spent: StageLiveSource = {
       ...source,
       key: 'spent',
+      replay: false,
       events: (after, { onEvent }) => {
         const timer = setTimeout(() =>
           onEvent({

@@ -6,8 +6,8 @@
 /**
  * Where a live stage is read from: its runtime over HTTP
  * ({@link httpStageSource}: the snapshot, the events after a `seq` as
- * Server-Sent Events, a memory item by its id), or a recorded stream played
- * in the page ({@link fixtureStageSource}), for tests and design work. A page
+ * Server-Sent Events, a memory item by its id), or a stream written
+ * in advance and played in the page ({@link fixtureStageSource}), for tests and design work. A page
  * names which one it reads: nothing falls back from one to the other.
  *
  * @module components/teams/live/stageLiveSource
@@ -30,6 +30,8 @@ export interface StageEventHandlers {
 export interface StageLiveSource {
   /** What the source is, said once: its address, or `fixture:<name>`. */
   key: string;
+  /** Its episodes were written in advance and play in the page: the stage says "Replay", never "Live". */
+  replay: boolean;
   snapshot: (signal: AbortSignal) => Promise<StageSnapshot>;
   /** The events after `after`, until the returned function closes them. */
   events: (after: number, handlers: StageEventHandlers) => () => void;
@@ -73,6 +75,7 @@ export function httpStageSource(stageUrl: string): StageLiveSource {
   const base = trimmed(stageUrl);
   return {
     key: base,
+    replay: false,
     snapshot: signal => readJson<StageSnapshot>(`${base}/snapshot`, signal),
     memory: (id, signal) =>
       readJson<StageMemoryContent>(
@@ -187,6 +190,7 @@ export function fixtureStageSource(
 ): StageLiveSource {
   return {
     key: `fixture:${fixture.name}`,
+    replay: true,
     snapshot: async () => fixture.snapshot,
     memory: async id => {
       const content = fixture.memory[id];

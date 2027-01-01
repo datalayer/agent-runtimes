@@ -253,12 +253,25 @@ PHASE_STYLES = {
 }
 
 
-def print_rows(rows: list[Dict[str, Any]]) -> None:
-    """The agents as a table; each UID opens the agent's page, where a terminal draws links.
+#: The longest address a terminal's table shows: the whole one is its link.
+ADDRESS_SHOWN = 24
 
-    An agent the Operator gives a reason for (paused with no runtime, or
-    failed) has it under its name. Piped, the table keeps its full width
-    and no colour, so a script reads whole cells.
+
+def address_said(address: str) -> str:
+    """An address as a terminal's table shows it: without its scheme, cut to :data:`ADDRESS_SHOWN`."""
+    shown = address.removeprefix("https://").removeprefix("http://")
+    return (
+        shown if len(shown) <= ADDRESS_SHOWN else shown[: ADDRESS_SHOWN - 1] + "\u2026"
+    )
+
+
+def print_rows(rows: list[Dict[str, Any]]) -> None:
+    """The agents as a table; in a terminal each UID opens the agent's page, and its address, cut short, opens it.
+
+    An agent the Operator gives a reason for (waiting, paused with no runtime,
+    or failed) has it under the table, on a line of its own. Piped, the table
+    keeps its full width, its whole addresses and no colour, so a script reads
+    whole cells.
     """
     from rich import box
     from rich.table import Table
@@ -275,28 +288,41 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
     table.add_column("Shared with")
     for row in rows:
         uid = str(row["uid"])
-        name = Text(str(row["name"]))
-        if row.get("reason"):
-            name.append("\n" + str(row["reason"]), style="dim")
         phase = str(row["phase"])
+        address = str(row["address"])
         table.add_row(
             Text(uid, style=f"link {page_of(uid)}"),
-            name,
+            Text(str(row["name"])),
             Text(phase, style=PHASE_STYLES.get(phase, "dim")),
             Text(access_says(row)),
             Text(str(row["engine"])),
             Text(str(row["billed_to"])),
-            Text(str(row["address"])),
+            Text(address_said(address), style=f"underline link {address}")
+            if address and console.is_terminal
+            else Text(address),
             Text(str(row["shared_with"])),
         )
+    reasons = [
+        Text.assemble(
+            (str(row["name"]) or str(row["uid"]), "bold"),
+            f" is {row['phase']}: {row['reason']}",
+        )
+        for row in rows
+        if row.get("reason")
+    ]
     if console.is_terminal:
         console.print(table)
+        for reason in reasons:
+            console.print(reason)
         return
     # Piped: as wide as its widest cells, whatever the console's width.
     from rich.console import Console
 
     whole = console.measure(table, options=console.options.update_width(10_000))
-    Console(file=console.file, width=whole.maximum).print(table)
+    wide = Console(file=console.file, width=whole.maximum)
+    wide.print(table)
+    for reason in reasons:
+        wide.print(reason, soft_wrap=True)
 
 
 def list_agents_command(
@@ -318,8 +344,8 @@ def list_agents_command(
     billed for it, and its policies apply. The phase is the
     Operator's: draft (never launched), starting, running, pausing, paused,
     resuming or failed. Every stop is a pause: a paused agent resumes its
-    runtime, or is launched again when it has none. Under an agent paused
-    with no runtime, or failed, the Operator's reason. With --phase, one
+    runtime, or is launched again when it has none. Under the table, why an
+    agent waits, is paused with no runtime, or failed. With --phase, one
     phase only: draft, running, paused or failed.
     """
     said = str(phase or "").strip().lower()
@@ -593,7 +619,9 @@ def _where_and_who(
             if one.get("target") == "hosted":
                 deployed.setdefault(str(one.get("agent_uid") or ""), one)
     except (DeployRefused, httpx.HTTPError) as refused:
-        _say(f"Their addresses are left out. {refused}")
+        _say(
+            f"Their addresses are left out, and an agent that waits is said starting. {refused}"
+        )
     if any(principals_of(agent.get("sharing") or {}) for agent in agents):
         try:
             people = read_people(hosted.http, client.urls.iam_url)

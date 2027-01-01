@@ -9,7 +9,7 @@
  * spreadsheet, deck and notebook. A line of the messages clicked is shown on
  * the stage and opened whole over the page; closing it lets the line go.
  * Above the stage, the episode and its beat, and
- * whether the stage is live. Starting (it was idle, or warms up for its next
+ * whether the stage is live, or a replay. Starting (it was idle, or warms up for its next
  * episode), it says so in that line, the last episode shown. Waiting (its
  * day's budget used, or out of reach), it says so below the stage, the last
  * episode still shown underneath.
@@ -66,6 +66,9 @@ const STATUS_WORDS: Record<StageLiveStatus, string> = {
   waiting: 'Waiting',
 };
 
+/** Said in place of "Live" when no agent runs: the episodes were written in advance. */
+const REPLAY_WORD = 'Replay';
+
 /** What the stage says of itself, above it. */
 function StatusLine({
   live,
@@ -74,7 +77,7 @@ function StatusLine({
   live: StageLive;
   accent: string;
 }): JSX.Element {
-  const { state } = live;
+  const { state, source } = live;
   const playing = state.status === 'live';
   return (
     <Box
@@ -108,7 +111,7 @@ function StatusLine({
           letterSpacing: '0.12em',
         }}
       >
-        {STATUS_WORDS[state.status]}
+        {playing && source.replay ? REPLAY_WORD : STATUS_WORDS[state.status]}
       </Box>
       {state.episode ? <Box as="span">Episode {state.episode}</Box> : null}
       {state.status === 'starting' && state.waiting ? (
