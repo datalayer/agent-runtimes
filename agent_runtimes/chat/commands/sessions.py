@@ -37,7 +37,7 @@ NAME = "sessions"
 ALIASES: list[str] = []
 DESCRIPTION = (
     "This agent's sessions, numbered, local and cloud told apart, the current one marked; "
-    "`/sessions <n or address>` switches; `new`, `fork`, `rename <name>`, `rm`, `export [file]` act"
+    "`/sessions <n or address>` switches; `new [name]`, `fork`, `rename <name>`, `rm`, `export [file]` act"
 )
 SHORTCUT = None
 GROUP = "Sessions"
@@ -99,30 +99,25 @@ async def _list(tux: "CliTux") -> None:
         _said(tux, f"{mark}{number:>2}  {session_line(session)}")
 
 
-async def _new(tux: "CliTux") -> None:
+async def _new(tux: "CliTux", said: str = "") -> None:
+    """Open a session under the name said, or asked (none leaves it unnamed),
+    and go on with it: the deployment's when the agent is a deployed one.
+    """
+    import sys
+
+    from agent_runtimes.sessions.refused import SessionsRefused
+
+    from ..session_commands import SessionCommandRefused, ask_name, checked_name
+    from .transfer import _source
+
+    if not said and sys.stdin.isatty() and not getattr(tux, "scripted", False):
+        said = await ask_name(tux)
     try:
-        response = ask(tux, "POST", "", json={})
-    except (RuntimeError, OSError) as refused:
-        tux.console.print(f"[red]{refused}[/red]")
-        return
-    opened: Optional[Dict[str, Any]] = None
-    for block in response.text.split("\n\n"):
-        data = "".join(
-            line[len("data:") :].strip()
-            for line in block.splitlines()
-            if line.startswith("data:")
-        )
-        if not data:
-            continue
-        try:
-            event = json.loads(data)
-        except ValueError:
-            continue
-        if event.get("type") == "CUSTOM" and event.get("name") == "agent.session":
-            opened = dict(event.get("value") or {})
-            break
-    if opened is None:
-        _said(tux, "The runtime opened a session but did not say it.")
+        opened = await _source(tux).open(name=checked_name(said))
+    except (SessionsRefused, SessionCommandRefused, RuntimeError, OSError) as refused:
+        why = getattr(refused, "reason", "") or str(refused)
+        tux.console.print(f"[red]{why}[/red]")
+        tux.last_error = why
         return
     await _switch(tux, str(opened.get("address") or opened.get("uid") or ""))
 
@@ -193,7 +188,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         await _switch(tux, argv.strip())
         return None
     if verb == "new":
-        await _new(tux)
+        await _new(tux, rest)
         return None
     uid = current_uid(tux)
     if not uid:

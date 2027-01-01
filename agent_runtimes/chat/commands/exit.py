@@ -60,7 +60,7 @@ async def keep_or_delete_local(tux: "CliTux", uid: str, kept_said: str) -> None:
         tux.console.print(kept_said, markup=False)
         return
     if _confirm(KEEP_QUESTION, True) is not False:
-        await pause.execute(tux)
+        await pause.execute(tux, "--yes")
         return
     try:
         ask(tux, "DELETE", f"/{uid}")

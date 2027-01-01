@@ -314,6 +314,18 @@ def deployed_not_running(token: str, agent_uid: str) -> str:
     return ""
 
 
+def deployed_slug(token: str, agent_uid: str) -> str:
+    """The slug of a deployed agent of yours that a runtime runs now, which its
+    address names; ``""`` for an agent that is not deployed, or not running
+    (`deployed_not_running` says why). One read.
+    """
+    for deployment in _deployments_of(token, agent_uid):
+        record = deployment.get("always_on_record") or {}
+        if deployment.get("state") == "live" and record.get("state") == "running":
+            return str(deployment.get("slug") or "")
+    return ""
+
+
 def _runtime_base_of(token: str, runtime_uid: str) -> str:
     """Where a runtime on Datalayer serves its own routes, read from Runtimes
     (``GET /api/runtimes/v1/runtimes/{uid}``, its ingress) with the person's token.
@@ -2753,7 +2765,7 @@ def _cloud_runtime_of(agent: str) -> str:
     if deployed:
         raise SessionsRefused(deployed)
     # Not yours: one shared with you is reached where its owner runs it.
-    shared = shared_agent_base(token, uid)
+    shared, _ = shared_agent_base(token, uid)
     if shared:
         return shared
     raise SessionsRefused(
@@ -2768,12 +2780,12 @@ def _cloud_runtime_of(agent: str) -> str:
 _SHARED_DEPLOYMENTS: Dict[str, str] = {}
 
 
-def shared_agent_base(token: str, agent_uid: str) -> str:
+def shared_agent_base(token: str, agent_uid: str) -> Tuple[str, str]:
     """Where an agent shared with you is reached for a session of yours: the
     runtime its owner runs it on, as ai-agents names it to whoever may talk
     to it now (the *Shared with you* list for its address, then ``GET
-    …/deployments/at/{slug}``, what the agent's page asks); ``""`` when no
-    agent of that ULID is shared with you. Two reads, made only once the
+    …/deployments/at/{slug}``, what the agent's page asks), and its slug;
+    both ``""`` when no agent of that ULID is shared with you. Two reads, made only once the
     agent was found neither on this machine nor among your runtimes.
 
     Raises
@@ -2815,7 +2827,7 @@ def shared_agent_base(token: str, agent_uid: str) -> str:
                 None,
             )
             if found is None:
-                return ""
+                return "", ""
             answered = http.get(f"{at}/at/{found['slug']}")
     except (CloudSessionsRefused, httpx.HTTPError) as unread:
         raise SessionsRefused(
@@ -2835,7 +2847,7 @@ def shared_agent_base(token: str, agent_uid: str) -> str:
             or f"{name} is shared with you and is not running now: its owner starts it."
         )
     _SHARED_DEPLOYMENTS[url] = str(found.get("uid") or "")
-    return url
+    return url, str(found["slug"])
 
 
 @app.command(name="rename")

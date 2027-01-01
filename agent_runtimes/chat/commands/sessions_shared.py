@@ -66,6 +66,42 @@ def sessions_base(tux: "CliTux") -> str:
         raise RuntimeError(str(refused)) from None
 
 
+async def confirmed(
+    tux: "CliTux", command: str, argv: str, question: str, declined: str
+) -> bool:
+    """Whether the person confirms what ``/<command>`` is about to do.
+
+    Always asked, with *no* as the answer Enter gives. ``--yes`` (``-y``) is the
+    answer given with the command; where nobody can be asked (``agent
+    --prompt``, no terminal), nothing is done without it.
+    """
+    from agent_runtimes.agent.launch import interactive
+
+    words = (argv or "").split()
+    if "--yes" in words or "-y" in words:
+        return True
+    if getattr(tux, "scripted", False) or not interactive():
+        said = f"/{command} asks first, and nobody is there to answer: `/{command} --yes` says it."
+        tux.console.print(said, markup=False)
+        tux.last_error = said
+        return False
+    import questionary
+
+    if await questionary.confirm(question, default=False).ask_async():
+        return True
+    tux.console.print(declined, markup=False)
+    return False
+
+
+async def leave_prompt(tux: "CliTux") -> None:
+    """End the prompt: its connection is closed and no line is asked any more."""
+    client = getattr(tux, "_agui_client", None)
+    if client is not None:
+        await client.disconnect()
+        tux._agui_client = None
+    tux.running = False
+
+
 def current_address(tux: "CliTux") -> str:
     """The address of the session this conversation is, or ``""``."""
     session = session_of(tux)
