@@ -181,7 +181,7 @@ class RuntimePlace(Place):
     base: str
     """The runtime's address (``https://…`` or ``http://127.0.0.1:…``)."""
     agent_uid: str
-    headers: Dict[str, str] = field(default_factory=dict)
+    headers: Dict[str, str] = field(default_factory=dict, repr=False)
     where: str = "cloud"
     client: Any = None
     """An ``httpx`` client standing in for the network (a test)."""
