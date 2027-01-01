@@ -439,7 +439,11 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
     # is done with is one the agent's own code can read.
     kept = _run(resumed.get(first.address)).metadata["used"]
     # Its counts, never its yes; and what it did is not known up to the import.
-    assert set(kept) == {""} and set(kept[""]) == {"tool_calls", "until"}
+    assert set(kept) == {""} and set(kept[""]) == {
+        "tool_calls",
+        "until",
+        "incomplete",
+    }
     assert kept[""]["tool_calls"] == 7
     assert _run(resumed.get(second.address, scope="bob")).name == "B"
     assert _run(resumed.list(scope="ada")) == [_run(resumed.get(first.address))]
