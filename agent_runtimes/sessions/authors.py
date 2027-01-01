@@ -12,7 +12,8 @@ posted it, as ``metadata["author"]`` on the `ModelRequest` that carries it::
 
 ``emoji`` is the one the person chose for their profile (IAM's ``emoji``,
 as their token says it), ``""`` when they chose none: the chat and the CLI
-lead each of their messages with it.
+lead each of their messages with it. ``through`` is the client a question of
+theirs came through (`sessions.asked`), absent for a message of their own.
 
 An agent that answers a mention in another agent's session is an author
 too, of kind ``agent`` (`agent_teams.mentions.contract.AgentAuthor`): the relay posts its
@@ -69,12 +70,15 @@ def author_of(caller: Any) -> Optional[Dict[str, Any]]:
         return channel_author(caller)
     if kind not in ("person", "local"):
         return None
+    through = str(getattr(caller, "through", "") or "")
     return {
         "kind": kind,
         "uid": str(getattr(caller, "uid", "") or ""),
         "name": str(getattr(caller, "name", "") or ""),
         "handle": str(getattr(caller, "handle", "") or "") or None,
         "emoji": str(getattr(caller, "emoji", "") or ""),
+        # The client their question came through (`sessions.asked`), when one did.
+        **({"through": through} if through else {}),
     }
 
 
@@ -94,9 +98,15 @@ def runs_mentions(author: Optional[Dict[str, Any]]) -> bool:
     -------
     bool
         True for a person signed in or the machine itself; never for an
-        agent (kind ``agent``), a channel's writer, or a message with no author.
+        agent (kind ``agent``), a channel's writer, a question that came
+        through a client, which may have written it (``through``), or a
+        message with no author.
     """
-    return isinstance(author, dict) and author.get("kind") in MENTIONING_KINDS
+    return (
+        isinstance(author, dict)
+        and author.get("kind") in MENTIONING_KINDS
+        and not author.get("through")
+    )
 
 
 @dataclass(frozen=True)

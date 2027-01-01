@@ -56,12 +56,16 @@ export function messageAuthorOf(raw: unknown): MessageAuthor | null {
         }
       : null;
   }
+  const through = (raw as Record<string, unknown>).through;
   return {
     kind,
     uid,
     name: name || uid,
     handle: typeof handle === 'string' && handle ? handle : null,
     emoji: typeof emoji === 'string' ? emoji.trim() : '',
+    ...(typeof through === 'string' && through.trim()
+      ? { through: through.trim() }
+      : {}),
   };
 }
 

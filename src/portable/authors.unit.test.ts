@@ -31,6 +31,20 @@ const researcher = {
   runs_as: { kind: 'organization', handle: 'pharmacie-bayart' },
 };
 
+describe('a person whose question came through a client', () => {
+  const eric = { kind: 'person', uid: 'u-1', name: 'Eric', handle: 'eric' };
+
+  it('keeps the client it came through, and a message of their own says none', () => {
+    expect(
+      messageAuthorOf({ ...eric, through: ' Claude Code ' })?.through,
+    ).toBe('Claude Code');
+    expect(messageAuthorOf(eric)).not.toHaveProperty('through');
+    expect(messageAuthorOf({ ...eric, through: 7 })).not.toHaveProperty(
+      'through',
+    );
+  });
+});
+
 describe('an agent author', () => {
   it('is read with its session and the account it runs as', () => {
     expect(messageAuthorOf(researcher)).toEqual({

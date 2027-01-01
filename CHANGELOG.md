@@ -16,6 +16,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **A first policy is never written over somebody else's**: one saved meanwhile is refused and said, as for every later version.
 - The tests hold `/policy` and the Policy page to one file of agents and the view both say of them (`agent_runtimes/tests/policy_parity.json`).
 - Documented in [Policy: what governs an agent](https://agent-runtimes.datalayer.tech/cli#policy-what-governs-an-agent).
+- **A question asked from Claude Code, Codex or another client signed in to the Datalayer MCP server (`ask_agent`) is a message of its person, through that client**: the chat and `agent sessions` say *Eric, through Claude Code*, and the agent is told where it comes from, as context. It opens, continues and resumes the person's sessions of the one agent asked, and does nothing else: it answers no question and no approval a turn waits on, acts in nobody's name, and runs no other agent it mentions.
 
 ## 1.14.42
 

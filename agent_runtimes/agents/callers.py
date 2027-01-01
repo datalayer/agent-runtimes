@@ -86,7 +86,7 @@ class Caller:
     ``at:<slug>`` for an agent at its address.
     """
 
-    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "attached" | "local"
+    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "asker" | "attached" | "local"
     uid: str = ""
     agentspec_uid: str = ""
     #: For an embed: the visit its token was issued for — the host's, kept
@@ -136,6 +136,9 @@ class Caller:
     #: For an attached agent: the thumbprint of the machine key its token is
     #: bound to (RFC 7638); ``""`` for anybody else.
     key: str = ""
+    #: For a person whose question came through a client they signed in to the
+    #: MCP server (`sessions.asked`): that client (``Claude Code``); ``""`` else.
+    through: str = ""
 
 
 LOCAL = Caller(kind="local")
@@ -548,8 +551,12 @@ class CallerVerifier:
                 f"ai-agents could not verify the host token ({response.status_code}).",
             )
         said = response.json()
+        from agent_runtimes.sessions.asked import ASKER, asker_of
         from agent_runtimes.sessions.channels import channel_caller
 
+        # A person's question through a client of theirs: nobody, until a route
+        # of a question lets it in as them (`sessions.asked.let_in`).
+        asker = asker_of(said)
         # A place a session declared: it names no person, only the session
         # it posts in and who wrote there.
         channel = channel_caller(said) if "channel" in said else None
@@ -560,16 +567,21 @@ class CallerVerifier:
             kind=(
                 str(channel["kind"])
                 if channel
+                else ASKER
+                if asker
                 else "visitor"
                 if said.get("visitor") is True
                 else "host"
             ),
             uid=str(said.get("sub") or ""),
             agentspec_uid=str(said.get("agentspec_uid") or ""),
-            visit=str(said.get("azp") or ""),
+            # An asker's sessions are the person's, whichever client asked.
+            visit="" if asker else str(said.get("azp") or ""),
             scopes=tuple(str(said.get("scope") or "").split()),
             deployment_uid=str(said.get("deployment_uid") or ""),
-            name=str((channel or {}).get("name") or ""),
+            name=str((channel or asker).get("name") or ""),
+            handle=asker.get("handle", ""),
+            through=asker.get("through", ""),
             session=str((channel or {}).get("session") or ""),
             channel=tuple((channel or {}).get("channel") or ()),
         )

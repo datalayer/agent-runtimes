@@ -182,6 +182,7 @@ export function MessageAuthorName({
           gap={0}
           sx={{ '& > :first-child': { display: 'none' } }}
         />
+        <AuthorThrough author={author} />
       </Box>
     );
   }
@@ -193,8 +194,25 @@ export function MessageAuthorName({
     >
       {/* A channel's author is known by where they wrote, never hydrated. */}
       {channelSaidBy(author) || author.name}
+      <AuthorThrough author={author} />
     </Text>
   );
+}
+
+/** The client a person's question came through, after their name: ", through Claude Code". */
+function AuthorThrough({
+  author,
+}: {
+  author: MessageAuthor;
+}): JSX.Element | null {
+  return author.through ? (
+    <Text
+      data-message-author-through={author.through}
+      sx={{ fontWeight: 'normal', fontSize: 1, color: 'fg.default' }}
+    >
+      , through {author.through}
+    </Text>
+  ) : null;
 }
 
 /**

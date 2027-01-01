@@ -144,6 +144,11 @@ export interface MessageAuthor {
    */
   channel?: MessageAuthorChannel;
   /**
+   * For a person whose question came through a client they signed in to the
+   * MCP server (`ask_agent`): that client, "Claude Code".
+   */
+  through?: string;
+  /**
    * For an `agent` author: the address (`<agent>:<session>`) of the session
    * it answered in, its own.
    */
