@@ -336,6 +336,8 @@ class _Level:
     version: int
     above: Tuple[Mapping[str, Any], ...]
     tools: Tuple[Mapping[str, Any], ...]
+    #: Why some tools are not among them.
+    tools_unlisted: str = ""
 
 
 def _own_level(
@@ -362,6 +364,7 @@ def _own_level(
         rules, version, refusal = own.result()
         if rules is None:
             raise PolicyRefused(f"IAM refused: {refusal}.")
+        inventory = listed.result() if listed else {}
         return _Level(
             uid,
             name,
@@ -370,9 +373,10 @@ def _own_level(
             tuple(level.result() for level in over),
             tuple(
                 item
-                for item in (listed.result().get("items") or [] if listed else [])
+                for item in inventory.get("items") or []
                 if isinstance(item, Mapping)
             ),
+            str(inventory.get("sourcesError") or ""),
         )
 
 
@@ -426,8 +430,11 @@ def write_level(uid: str, rules: Mapping[str, Any], version: int) -> int:
 
 
 def _level_change(level: _Level, rules: Mapping[str, Any], says: str) -> Change:
-    after = {key: value for key, value in rules.items() if value not in (None, {}, [])}
-    if after == level.rules:
+    after, held = (
+        {key: value for key, value in of.items() if value not in (None, {}, [])}
+        for of in (rules, level.rules)
+    )
+    if after == held:
         raise PolicyRefused(f"Nothing to change: {says.rpartition(' → ')[0]} already.")
 
     def save() -> str:
@@ -440,14 +447,6 @@ def _level_change(level: _Level, rules: Mapping[str, Any], says: str) -> Change:
 # --- its own policy: the tools and the company ------------------------------------------
 
 
-def _names(value: Any) -> List[str]:
-    return (
-        [str(one) for one in value if str(one).strip()]
-        if isinstance(value, list)
-        else []
-    )
-
-
 def tool_choice(
     rules: Optional[Mapping[str, Any]], tool: str, destructive: bool = False
 ) -> str:
@@ -455,8 +454,8 @@ def tool_choice(
     from agent_shield.policy.tools import layer_says
 
     held = rules or {}
-    listed = held.get("toolAllowlist")
-    if isinstance(listed, list) and tool not in _names(listed):
+    listed = model.only_these(held)
+    if listed is not None and tool not in listed:
         return "deny"
     said = layer_says(tool, held, layer="level", destructive=destructive)
     return said.decision if said else "allow"
@@ -497,19 +496,19 @@ def with_tool_choice(
     """
     from agent_shield.policy.tools import edited_rules
 
-    listed = rules.get("toolAllowlist")
-    others = [name for name in _names(listed) if name != tool]
+    listed = model.only_these(rules)
+    others = [name for name in listed or () if name != tool]
     # Its own words cleared first: what it says next is said once.
     cleared = edited_rules(rules, tool, "inherit")
     if choice == "inherit":
         return cleared
     if choice == "deny":
-        if isinstance(listed, list):
+        if listed is not None:
             return {**cleared, "toolAllowlist": others}
         return edited_rules(cleared, tool, "deny")
     offered = (
         {**cleared, "toolAllowlist": sorted([*others, tool])}
-        if isinstance(listed, list)
+        if listed is not None
         else cleared
     )
     # *Allow* is the absence of a word, unless the level asks before every tool that destroys.
@@ -518,10 +517,9 @@ def with_tool_choice(
     return edited_rules(offered, tool, choice)
 
 
-def _checked_list(rules: Mapping[str, Any]) -> None:
-    """An empty list narrows nothing at the gateway: it would offer every tool."""
-    listed = rules.get("toolAllowlist")
-    if isinstance(listed, list) and not _names(listed):
+def _still_restricted(rules: Mapping[str, Any]) -> None:
+    """Refuse an edit that leaves no tool in the list: the gateway would offer every one."""
+    if model.only_these(rules) is None:
         raise PolicyRefused(TOOLS_EMPTY)
 
 
@@ -545,7 +543,8 @@ def _tool(uid: str, words: Sequence[str], read: Readers) -> Change:
         said = "Asked first" if over == "ask" else "Not offered"
         raise PolicyRefused(f"{tool}: {said} by {by}. {NEVER_LOOSENED}")
     after = with_tool_choice(level.rules, tool, choice, destructive)
-    _checked_list(after)
+    if model.only_these(level.rules) is not None:
+        _still_restricted(after)
     now = tool_choice(after, tool, destructive)
     return _level_change(
         level, after, f"{tool}: {DECISION_WORDS[before]} → {DECISION_WORDS[now]}"
@@ -558,7 +557,7 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
         raise _usage("only")
     on = words[0] == "on"
     level = _own_level(uid, read, above=on, tools=on)
-    was = isinstance(level.rules.get("toolAllowlist"), list)
+    was = model.only_these(level.rules) is not None
     rest = {key: said for key, said in level.rules.items() if key != "toolAllowlist"}
     before = "On" if was else "Off"
     if on == was:
@@ -569,6 +568,11 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
             rest,
             "Only these tools: On → Off: a tool added later is offered.",
         )
+    if level.tools_unlisted:
+        raise PolicyRefused(
+            f"Not every tool could be listed ({level.tools_unlisted}), and a tool left "
+            "out would no longer be offered: try again."
+        )
     offered = sorted(
         {
             str(item["name"])
@@ -578,7 +582,7 @@ def _only(uid: str, words: Sequence[str], read: Readers) -> Change:
         }
     )
     after = {**rest, "toolAllowlist": offered}
-    _checked_list(after)
+    _still_restricted(after)
     return _level_change(
         level,
         after,

@@ -1346,7 +1346,7 @@
             ],
             "denied": [],
             "asked": [],
-            "only": [],
+            "only": null,
             "says": [
               "It has rules in time: read them in the Studio."
             ],

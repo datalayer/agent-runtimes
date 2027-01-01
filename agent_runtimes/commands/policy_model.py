@@ -1119,11 +1119,32 @@ def _shield_lists(rules: Mapping[str, Any]) -> Dict[str, Any]:
     }
 
 
+def only_these(rules: Optional[Mapping[str, Any]]) -> Optional[List[str]]:
+    """Return the only tools a level offers, or ``None`` when it offers every tool.
+
+    An empty list restricts nothing at the gateway: it is no restriction.
+
+    Parameters
+    ----------
+    rules : Mapping or None
+        The level's rules, as IAM keeps them.
+
+    Returns
+    -------
+    list of str or None
+        The tools its ``toolAllowlist`` names; ``None`` when it names none.
+    """
+    listed = (rules or {}).get("toolAllowlist")
+    return (
+        [str(name) for name in listed] if isinstance(listed, list) and listed else None
+    )
+
+
 def level_facts(rules: Mapping[str, Any]) -> List[str]:
     """The facts of a level, in short phrases: everything it narrows, counted."""
     facts = []
     denied = len(_strings(rules.get("toolDenylist")))
-    allowed = len(_strings(rules.get("toolAllowlist")))
+    allowed = len(only_these(rules) or ())
     waiting = len(waiting_tools(rules))
     decided = [rule.get("decision") for rule in _shield_rules(rules)]
     asks, refuses = decided.count("ask"), decided.count("deny")
@@ -1220,7 +1241,6 @@ def level_detail(rules: Mapping[str, Any]) -> Dict[str, Any]:
     also = also_set(rules)
     if also:
         says.append(f"It also sets {', '.join(also)}.")
-    allowlist = rules.get("toolAllowlist")
     return {
         "rules": [
             {
@@ -1248,7 +1268,7 @@ def level_detail(rules: Mapping[str, Any]) -> Dict[str, Any]:
         "says": says,
         "denied": _strings(rules.get("toolDenylist")),
         "asked": asked,
-        "only": _strings(allowlist) if isinstance(allowlist, list) else None,
+        "only": only_these(rules),
         "fetch": lists["fetch"],
         "servers": lists["servers"],
         "limits": [limit_words(*limit) for limit in _limits(rules)],
