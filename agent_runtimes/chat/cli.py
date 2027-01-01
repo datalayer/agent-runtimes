@@ -1036,7 +1036,8 @@ def _chat_deployed(
     welcomed: bool = False,
 ) -> NoReturn:
     """Chat with a deployed agent in a new session, under the welcome (drawn
-    here unless the `agent` this one goes on from drew it), and exit."""
+    here unless the `agent` this one goes on from drew it), and exit.
+    """
     from agent_runtimes.commands.ask import converse
 
     from .welcome import stop_waiting

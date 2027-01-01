@@ -300,9 +300,12 @@ def test_end_ends_the_session_and_the_prompt_and_its_runtime_runs_on(
     from agent_runtimes.commands import sessions as command
 
     ended: List[str] = []
-    monkeypatch.setattr(
-        command, "end_session", lambda address, token: ended.append(address) or "Ended."
-    )
+
+    def end_session(address: str, token: str) -> str:
+        ended.append(address)
+        return "Ended."
+
+    monkeypatch.setattr(command, "end_session", end_session)
     monkeypatch.setattr(command, "_token", lambda: "ada")
     tux = _prompt(cloud_runtime="runtime-1")
     assert _run(end, tux) == [end.NOTHING_TO_END]
