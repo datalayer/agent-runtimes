@@ -656,11 +656,13 @@ def test_the_gateway_and_the_signer_read_one_test_of_managed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A runtime the receipts' signer holds managed sends them to the gateway, or makes no agent."""
+    from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
+
     from agent_runtimes.guardrails import aarm_gateway
 
     monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
     monkeypatch.delenv(aarm_gateway.GATEWAY_URL_VARIABLE, raising=False)
-    with pytest.raises(aarm_gateway.ReceiptGatewayUnconfigured):
+    with pytest.raises(ReceiptGatewayUnconfigured):
         aarm_gateway.managed_gateway()
     monkeypatch.setattr(aarm, "runtime_is_managed", lambda: False)
     assert aarm_gateway.managed_gateway() is None

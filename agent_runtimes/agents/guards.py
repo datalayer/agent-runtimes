@@ -875,10 +875,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
         """The checks made again with the rules read now; a read that fails refuses the start."""
         import asyncio
 
-        from agent_runtimes.guardrails.agent_permissions import (
-            PermissionsUnavailable,
-            withhold_again,
-        )
+        from agent_shield.saas.permissions import PermissionsUnavailable
+
+        from agent_runtimes.guardrails.agent_permissions import withhold_again
 
         assert self.permissions is not None
         try:

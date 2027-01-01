@@ -116,7 +116,7 @@ def receipt_tenant(agentspec_uid: str, credential: str) -> str:
     """
     if agentspec_uid.strip():
         return agentspec_uid.strip()
-    from agent_runtimes.guardrails.managed_policies import account_of_token
+    from agent_shield.saas.tokens import account_of_token
 
     account = account_of_token(credential) if credential else ""
     if not account:

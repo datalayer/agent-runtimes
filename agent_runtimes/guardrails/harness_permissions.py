@@ -68,11 +68,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from agent_shield.aarm.receipts import shield_home
 from agent_shield.policy import Policy, Rule
 from agent_shield.policy.model import Harnesses
-
-from agent_runtimes.guardrails.agent_permissions import (
-    EffectivePermissions,
-    _skill_id,
-)
+from agent_shield.saas.permissions import EffectivePermissions
+from agent_shield.saas.permissions import skill_id as _skill_id
 
 logger = logging.getLogger(__name__)
 

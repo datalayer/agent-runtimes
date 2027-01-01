@@ -22,6 +22,7 @@ from typing import Any, cast
 import pytest
 from agent_shield.aarm import ReceiptLog, default_receipts_path
 from agent_shield.policy import Action, Context, Policy, decide
+from agent_shield.saas.permissions import PermissionsUnavailable, effective_permissions
 from typer.testing import CliRunner
 
 from agent_runtimes.adapters.acp_agent import (
@@ -29,9 +30,7 @@ from agent_runtimes.adapters.acp_agent import (
     acp_harness_agent,
 )
 from agent_runtimes.guardrails.agent_permissions import (
-    PermissionsUnavailable,
     agent_permissions,
-    effective_permissions,
     use_permissions_source,
 )
 from agent_runtimes.guardrails.harness_permissions import (
@@ -390,7 +389,7 @@ class TestWhatIsSaid:
             ),
         )
         monkeypatch.setattr(
-            "agent_runtimes.guardrails.agent_permissions.read_layers",
+            "agent_shield.saas.permissions.read_layers",
             lambda *a, **k: [
                 org(
                     skills={"deny": ["github"]},
@@ -816,7 +815,7 @@ class TestSetAside:
             ),
         )
         monkeypatch.setattr(
-            "agent_runtimes.guardrails.agent_permissions.read_layers",
+            "agent_shield.saas.permissions.read_layers",
             lambda *a, **k: [org(skills={"deny": ["github"]})],
         )
         result = CliRunner().invoke(command.app, ["show", "--harness", "claude-code"])

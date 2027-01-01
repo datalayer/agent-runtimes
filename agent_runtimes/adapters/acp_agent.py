@@ -1930,7 +1930,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """
         if self.permissions_reader is None:
             return []
-        from agent_runtimes.guardrails.agent_permissions import PermissionsUnavailable
+        from agent_shield.saas.permissions import PermissionsUnavailable
+
         from agent_runtimes.guardrails.harness_permissions import SetAsideRefused
 
         try:
@@ -3109,15 +3110,11 @@ def acp_harness_agent(
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
     # agent's Rules, the platform's default; the harness admitted by them.
-    from agent_runtimes.guardrails.aarm_gateway import (
-        ReceiptGatewayUnconfigured,
-        managed_gateway,
-        send_receipts,
-    )
-    from agent_runtimes.guardrails.agent_permissions import (
-        PermissionsUnavailable,
-        agent_permissions,
-    )
+    from agent_shield.saas.permissions import PermissionsUnavailable
+    from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
+
+    from agent_runtimes.guardrails.aarm_gateway import managed_gateway, send_receipts
+    from agent_runtimes.guardrails.agent_permissions import agent_permissions
     from agent_runtimes.guardrails.harness_permissions import (
         SetAsideRefused,
         rules_for_harness,

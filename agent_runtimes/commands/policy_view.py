@@ -688,7 +688,7 @@ def _model_of(
 
 def _permissions_of(levels: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
     """The skills withheld and the guards required or disabled by the levels read."""
-    from agent_runtimes.guardrails.agent_permissions import (
+    from agent_shield.saas.permissions import (
         PermissionsUnavailable,
         effective_permissions,
     )

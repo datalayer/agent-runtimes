@@ -554,14 +554,15 @@ class SpecChange:
 
 def _your_handle() -> str:
     """Who saves a change, as its record says it: the person's handle, as their sign-in says it."""
+    from agent_shield.saas.tokens import claims_of
+
     from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.guardrails.managed_policies import _claims_of
 
     try:
         _, token = make_client()
     except NotSignedIn:
         return ""
-    user = _claims_of(str(token)).get("user")
+    user = claims_of(str(token)).get("user")
     return str(user.get("handle") or "") if isinstance(user, Mapping) else ""
 
 

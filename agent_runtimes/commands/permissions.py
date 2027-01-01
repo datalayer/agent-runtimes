@@ -145,13 +145,14 @@ def show(
     ),
 ) -> None:
     """Show the skills withheld and the guards required or disabled."""
-    from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.agents.guards import EXECUTORS
-    from agent_runtimes.guardrails.agent_permissions import (
+    from agent_shield.saas.permissions import (
         PermissionsUnavailable,
         effective_permissions,
         read_layers,
     )
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.agents.guards import EXECUTORS
 
     try:
         client, token = make_client()
@@ -235,12 +236,10 @@ def _agent_shield_documents(
     iam_url: str, token: str, agent: str
 ) -> list[dict[str, Any]]:
     """The Shield's documents in force for one agent, strictest first, its own last."""
-    from agent_shield.saas import PolicyUnavailable
-
-    from agent_runtimes.guardrails.managed_policies import IamAgentPolicySource
+    from agent_shield.saas import IamPolicySource, PolicyUnavailable
 
     try:
-        served = IamAgentPolicySource(iam_url, token, agent).fetch()
+        served = IamPolicySource(iam_url, token, agent_uid=agent).fetch()
     except (PolicyUnavailable, ValueError) as unavailable:
         typer.echo(f"The Shield's documents cannot be read: {unavailable}.", err=True)
         raise typer.Exit(1) from None
@@ -495,8 +494,9 @@ def _set_agent_level(agent: str, tool: str, decision: str) -> None:
 
 
 def _your_uid() -> str:
+    from agent_shield.saas.tokens import account_of_token
+
     from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.guardrails.managed_policies import account_of_token
 
     try:
         _, token = make_client()

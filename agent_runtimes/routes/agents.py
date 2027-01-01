@@ -2693,14 +2693,12 @@ async def _create_agent(
         # they withhold left out before its model sees them, kept for its
         # record and for refusing a call that names one.
         from agent_shield.policy.files import PolicyRefused
+        from agent_shield.saas.permissions import PermissionsUnavailable
+        from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
 
         from agent_runtimes.guardrails.aarm import check_local_policy
-        from agent_runtimes.guardrails.aarm_gateway import (
-            ReceiptGatewayUnconfigured,
-            managed_gateway,
-        )
+        from agent_runtimes.guardrails.aarm_gateway import managed_gateway
         from agent_runtimes.guardrails.agent_permissions import (
-            PermissionsUnavailable,
             agent_permissions,
             withhold_skills,
         )

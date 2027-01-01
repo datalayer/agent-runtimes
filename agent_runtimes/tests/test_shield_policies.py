@@ -31,7 +31,13 @@ from agent_shield.policy import (
     decide,
     default_policy,
 )
-from agent_shield.saas import PolicyUnavailable, ServedPolicies
+from agent_shield.saas import (
+    SOCKET_EVENT,
+    PolicyUnavailable,
+    ServedPolicies,
+    policies_socket_url,
+)
+from agent_shield.saas.tokens import account_of_token
 from fastapi.testclient import TestClient
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart
@@ -45,10 +51,7 @@ from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import _SESSION
 from agent_runtimes.agents.rules import SESSION_RULE
 from agent_runtimes.guardrails import managed_policies
-from agent_runtimes.guardrails.managed_policies import (
-    account_of_token,
-    runtime_policies,
-)
+from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import (
     SessionRuleRefused,
     SessionRules,
@@ -174,13 +177,7 @@ class TestManagedFromIam:
 
         from websockets.asyncio.server import serve
 
-        from agent_runtimes.guardrails.managed_policies import (
-            SOCKET_EVENT,
-            ai_agents_socket_url,
-            runtime_policies,
-        )
-
-        assert ai_agents_socket_url(
+        assert policies_socket_url(
             "https://run1.datalayer.run/api/ai-agents/v1", "t"
         ) == ("wss://run1.datalayer.run/api/ai-agents/v1/ws?token=t")
         connected: asyncio.Event = asyncio.Event()

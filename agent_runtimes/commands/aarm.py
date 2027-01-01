@@ -36,9 +36,9 @@ from typing import Any, Optional
 import typer
 from agent_shield.aarm import LocalSigner, default_key_path, public_keys, verify
 from agent_shield.aarm import cli as shield_cli
+from agent_shield.saas.receipts import gateway_state
 
 from agent_runtimes.guardrails.aarm import receipt_log, session_receipts
-from agent_runtimes.guardrails.aarm_gateway import gateway_state
 
 app = typer.Typer(
     name="aarm",

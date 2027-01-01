@@ -76,9 +76,7 @@ def runtime_subject(credential: str, deployment_uid: str = "") -> Subject:
     """Who the run acts as: the deployment named, else the token's account, else local."""
     if deployment_uid:
         return Subject(type="deployment", id=deployment_uid)
-    from agent_runtimes.guardrails.managed_policies import (
-        account_of_token,  # noqa: PLC0415
-    )
+    from agent_shield.saas.tokens import account_of_token  # noqa: PLC0415
 
     account = account_of_token(credential) if credential else ""
     return Subject(type="account", id=account or "local")
