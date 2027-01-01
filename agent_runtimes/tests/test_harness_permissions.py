@@ -29,7 +29,8 @@ from agent_shield.guardrails.harness import (
     set_aside_skills,
     skill_named,
 )
-from agent_shield.policy import Action, Context, Policy, decide
+from agent_shield.policy import Action, Context, Policy, credentials_rule, decide
+from agent_shield.policy.model import Harnesses
 from agent_shield.saas.permissions import PermissionsUnavailable, effective_permissions
 from typer.testing import CliRunner
 
@@ -300,15 +301,16 @@ class TestGuards:
         with pytest.raises(HarnessRefused, match="cannot be held to it by the Shield"):
             build(tmp_path)
 
-    def test_the_documents_say_whose_key_runs_it_as_the_others_do(self) -> None:
+    def test_the_documents_leave_whose_key_runs_it_to_the_others(self) -> None:
         held = harness_permissions(
             an_app(skills=[]),
             effective_permissions([org(skills={"deny": ["github"]})]),
         )
-        documents = held.documents("platform")
+        documents = held.documents()
         assert [d.scope for d in documents] == ["organization"]
-        assert documents[0].harnesses.credentials == "platform"
         assert documents[0].harnesses.admit == []
+        runs_on = Policy(scope="team", harnesses=Harnesses(credentials="platform"))
+        assert credentials_rule([*documents, runs_on]) == "platform"
 
 
 class TestFailClosed:
