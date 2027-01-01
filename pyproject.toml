@@ -95,7 +95,7 @@ dependencies = [
     # and ShieldProxy.run_turn, the turn inside the `shield.turn` span the host
     # opened. Its `cedar` extra decides a policy's rules in time: without it,
     # an agent held to such rules is refused every call.
-    "datalayer-agent-shield[cedar]>=0.2.43,<0.3",
+    "datalayer-agent-shield[cedar]>=0.2.44,<0.3",
     # `CodeExecutionOutcome.outputs` — the mime bundles the A2UI converter
     # draws from; `code_sandboxes.environments`, the models the environments
     # client is typed with; one subpackage per provider, the typed Marimo

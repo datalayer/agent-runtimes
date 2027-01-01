@@ -33,7 +33,7 @@ import type {
   AgentBehaviour,
   AgentSpec,
 } from '../../types/agentspecs';
-import { TABLES, behaviourFor, isMarked } from '../agents/rules';
+import { TABLES, behaviourFor } from '../agents/rules';
 
 const app = (
   changes: Partial<AgentSpec> = {},
@@ -178,10 +178,8 @@ describe('what a rule decides', () => {
 
   it('asks first for a tool the catalogue marks, unless a rule names it', () => {
     const echo = 'runtime-sensitive-echo';
-    expect(isMarked(`${echo}:0.0.1`)).toBe(true);
-    expect(isMarked('runtime-echo')).toBe(false);
-    // A server's tool of the same name is not the catalogue's.
-    expect(isMarked(`google-workspace.${echo}`)).toBe(false);
+    expect(TABLES.asksFirst).toContain(echo);
+    expect(TABLES.asksFirst).not.toContain('runtime-echo');
     expect(behaviourFor(app(), 'runtime-echo')).toBe('do_it');
     expect(behaviourFor(app(), echo)).toBe('ask_first');
     const reads = rule(['read'], 'do_it');

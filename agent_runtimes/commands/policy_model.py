@@ -52,8 +52,8 @@ from agent_shield.rules import (
     tool_behaviours,
     tool_escalations,
 )
+from agent_shield.rules import MARKED as MARKED_BY_THE_CATALOGUE
 
-from agent_runtimes.agents.rules import MARKED as MARKED_BY_THE_CATALOGUE
 from agent_runtimes.agents.rules import TABLES, as_read, behaviour_for, decision_for
 
 #: The three behaviours, in the order a person asks about them.

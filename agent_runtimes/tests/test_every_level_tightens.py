@@ -26,6 +26,7 @@ from agent_shield.policy import (
     Context,
     Dogwood,
     Limits,
+    PlatformDefault,
     Policy,
     Rule,
     Threshold,
@@ -33,6 +34,7 @@ from agent_shield.policy import (
 )
 from agent_shield.policy.aarm import Aarm, ContextRule, Modify
 from agent_shield.policy.model import Mcp, Network
+from agent_shield.rules.bridge import SHIELD_LABEL
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
@@ -42,7 +44,6 @@ from agent_runtimes.agents.enforcement import (
     AgentRulesCapability,
 )
 from agent_runtimes.guardrails import aarm
-from agent_runtimes.guardrails.levels import PlatformDefault, lending_the_fewest
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.sessions.authors import posting_as
 from agent_runtimes.sessions.channels import CHANNEL
@@ -190,7 +191,7 @@ async def test_no_context_rule_of_a_level_lifts_what_the_agent_s_rules_say(
     scope: str, rules: str
 ) -> None:
     lifts = ContextRule(
-        name="let it", decision="allow", after=[aarm.RUNTIME_LABEL], classes=["read"]
+        name="let it", decision="allow", after=[SHIELD_LABEL], classes=["read"]
     )
     desk = Desk(rules, level(scope, aarm=Aarm(context=[lifts])))
     assert await desk.verdict() == rules
@@ -559,6 +560,17 @@ def test_a_native_tool_is_not_offered_where_a_level_asks_or_lists_hosts(
     assert "ask me first" in (policy_refusal("web_search") or "")
 
 
+@pytest.mark.parametrize("documents", [[], [level("organization", "allow")]])
+def test_web_search_is_offered_where_no_level_holds_it(
+    monkeypatch: pytest.MonkeyPatch, documents: List[Policy]
+) -> None:
+    """The platform's default limits every session's calls: it is not one of a native tool's documents."""
+    from agent_runtimes.agents.ceiling import policy_refusal
+
+    monkeypatch.setattr(aarm, "managed_documents", lambda: documents)
+    assert policy_refusal("web_search") is None
+
+
 def test_a_native_tool_is_not_offered_where_a_level_counts_the_calls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -578,7 +590,7 @@ def test_a_native_tool_is_not_offered_where_a_level_counts_the_calls(
         (Aarm(context=[HOLD.model_copy(update={"tools": ["native___web_*"]})]), "hold"),
         (Aarm(context=[HOLD.model_copy(update={"classes": ["send"]})]), ""),
         (Aarm(context=[HOLD.model_copy(update={"decision": "allow"})]), ""),
-        (Aarm(modify=[Modify(name="clean", redact=True)]), "rule 'clean'"),
+        (Aarm(modify=[Modify(name="clean", redact=True)]), "'clean'"),
     ],
 )
 def test_a_native_tool_is_not_offered_where_a_level_holds_it_by_what_the_session_did(
@@ -616,32 +628,20 @@ async def test_a_level_changed_during_a_run_holds_from_its_next_request(
 
 @pytest.mark.parametrize(("own", "rules"), list(product(VERDICTS, VERDICTS)))
 def test_a_native_agent_is_held_to_every_level_too(own: str, rules: str) -> None:
-    from agent_runtimes.adapters.acp_agent import ACPAgent
-
-    session = SimpleNamespace(
-        session_id="s",
-        policies=[level("session", own), level("team", rules), PlatformDefault.made()],
-        outcomes={},
-        mediator=Mediator(signer=LocalSigner(), agent=AgentIdentity(id="a")),
-        all_session_rules=lambda: [Rule(name="mine", decision="allow")],
+    agent, session = native(
+        level("session", own),
+        level("team", rules),
+        default_policy(),
+        mine=[Rule(name="mine", decision="allow")],
     )
-    agent = ACPAgent.__new__(ACPAgent)
-    agent._agent_id, agent._runtime_of = "native", {"s": "01SESSION"}
-    agent._governed(session, "01SESSION")
-    # The agent's own policy stays beside the platform's default.
-    assert len(session.policies_in_force()) == 3
-    assert [rule.name for rule in session.policies_in_force()[0].rules] == [
-        "the session's"
+    # Each stays a document of its own, a person's rules for the session too.
+    assert [policy.scope for policy in session.policies_in_force()] == [
+        "session",
+        "team",
+        "session",
+        "session",
     ]
-    action = Action(
-        kind="fs_read", action_class="read", title="Read", path="a", inside=True
-    )
-    outcome = agent._outcome(
-        session,
-        action,
-        Context(workspace="/w"),
-        "1",
-    )
+    outcome = agent._outcome(session, READS, Context(workspace="/w"), "1")
     assert outcome.verdict == strictest(own, rules)
     assert session.outcomes["1"] is outcome
 
@@ -669,29 +669,29 @@ def test_a_document_named_as_the_platform_s_default_is_still_a_level() -> None:
     refuses = Rule(name="no reading", decision="deny", classes=["read"])
     own = Policy(scope="session", rules=[refuses, *default_policy().rules])
     mine = Rule(name="mine", decision="allow", classes=["read"])
-    agent, session = native(own, PlatformDefault.made(), mine=[mine])
-    first, second = session.policies_in_force()
-    assert first.rules[0].name == "no reading"
-    assert [rule.name for rule in second.rules][0] == "mine"
+    agent, session = native(own, default_policy(), mine=[mine])
+    assert [policy.rules[0].name for policy in session.policies_in_force()] == [
+        "no reading",
+        default_policy().rules[0].name,
+        "mine",
+    ]
     outcome = agent._outcome(session, READS, Context(workspace="/w"), "1")
     assert outcome.verdict == "deny"
     # The default alone is what a person's rule loosens.
-    agent, session = native(PlatformDefault.made(), mine=[mine])
+    agent, session = native(default_policy(), mine=[mine])
     outcome = agent._outcome(session, READS, Context(workspace="/w"), "1")
     assert outcome.verdict == "allow"
 
 
 def test_the_platform_s_default_is_known_through_a_copy() -> None:
-    from agent_runtimes.guardrails.levels import is_platform_default
     from agent_runtimes.guardrails.shield_policy import datalayer_default, policies_of
 
-    assert is_platform_default(datalayer_default())
-    assert [is_platform_default(policy) for policy in policies_of()] == [True]
-    lent = lending_the_fewest([datalayer_default()], [])
-    assert is_platform_default(lent[0].model_copy(update={"rules": []}))
+    assert isinstance(datalayer_default(), PlatformDefault)
+    assert [type(policy) for policy in policies_of()] == [PlatformDefault]
+    copied = datalayer_default().model_copy(update={"rules": []})
+    assert isinstance(copied, PlatformDefault)
     said = default_policy().model_dump()
-    assert not is_platform_default(Policy.model_validate(said))
-    assert PlatformDefault.made().model_dump() == said
+    assert not isinstance(Policy.model_validate(said), PlatformDefault)
 
 
 @pytest.mark.asyncio
@@ -748,48 +748,31 @@ async def test_a_native_agent_is_asked_about_a_soft_limit_until_the_person_says_
     assert [await call(key) for key in "123"] == ["ask", "ask", "allow"]
 
 
-def test_a_native_agent_is_lent_the_servers_every_level_lists() -> None:
-    lent = lending_the_fewest(
-        [
-            level("organization", mcp=Mcp(allow=["a", "b"])),
-            level("team"),
-            level("session", mcp=Mcp(allow=["b"])),
-        ],
-        ["a", "b"],
-    )
-    assert [policy.mcp.allow for policy in lent] == [["b"], [], ["b"]]
-
-
-@pytest.mark.parametrize("pattern", ["google-*", "Google-Workspace", "*"])
-def test_a_native_agent_is_lent_the_servers_a_level_names_by_pattern(
-    pattern: str,
+@pytest.mark.parametrize(
+    ("organization", "own", "lent"),
+    [
+        (["google-workspace", "tavily"], ["tavily"], ["tavily"]),
+        (["google-*"], ["google-workspace"], ["google-workspace"]),
+        (["Google-Workspace"], ["google-workspace"], ["google-workspace"]),
+        (["google-workspace"], ["tavily"], []),
+        (["*"], [], ["google-workspace", "tavily"]),
+    ],
+)
+def test_a_native_agent_is_lent_the_servers_every_level_lists(
+    organization: List[str], own: List[str], lent: List[str]
 ) -> None:
     from agent_shield.acp.proxy import lend_mcp_servers
 
-    names = ["google-workspace", "tavily"]
-    servers = [SimpleNamespace(name=name) for name in names]
-    organization = level("organization", mcp=Mcp(allow=[pattern]))
-    rules = level("team", mcp=Mcp(allow=["google-workspace"]))
-    for documents in ([organization, rules], [rules, organization]):
-        lent = lending_the_fewest(documents, names)
-        assert lend_mcp_servers(servers, lent) == ([servers[0]], ["tavily"])
-    # A level that lists some alone is read the same way.
-    alone = lend_mcp_servers(servers, lending_the_fewest([organization], names))[0]
-    assert servers[0] in alone
-
-
-def test_levels_that_lend_no_server_in_common_lend_none() -> None:
-    from agent_shield.acp.proxy import lend_mcp_servers
-
-    lent = lending_the_fewest(
-        [
-            level("organization", mcp=Mcp(allow=["a"])),
-            level("session", mcp=Mcp(allow=["b"])),
-        ],
-        ["a", "b"],
-    )
-    servers = [SimpleNamespace(name="a"), SimpleNamespace(name="b")]
-    assert lend_mcp_servers(servers, lent) == ([], ["a", "b"])
+    servers = [SimpleNamespace(name=n) for n in ("google-workspace", "tavily")]
+    documents = [
+        level("organization", mcp=Mcp(allow=organization)),
+        level("team"),
+        level("session", mcp=Mcp(allow=own)),
+        default_policy(),
+    ]
+    for ordered in (documents, documents[::-1]):
+        given, _ = lend_mcp_servers(servers, ordered)
+        assert [server.name for server in given] == lent
 
 
 def test_a_native_agent_every_level_does_not_admit_is_refused() -> None:

@@ -211,20 +211,17 @@ def policy_refusal_of(url: str) -> str:
     Each level that lists hosts (``network.fetch``) is held to its own. A
     policy that cannot be read opens nothing.
     """
+    from agent_shield.policy import host_refusal
     from agent_shield.policy.files import PolicyRefused
     from agent_shield.saas import PolicyUnavailable
 
     from agent_runtimes.guardrails.aarm import managed_documents
-    from agent_runtimes.guardrails.levels import host_refusal
 
     try:
         documents = managed_documents()
     except (PolicyUnavailable, PolicyRefused) as unreadable:
         return str(unreadable)
-    return next(
-        (said for policy in documents if (said := host_refusal("a page", url, policy))),
-        "",
-    )
+    return host_refusal("a page", url, documents) or ""
 
 
 async def refusal_of(

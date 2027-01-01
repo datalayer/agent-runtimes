@@ -27,6 +27,7 @@ import pytest
 from agent_shield.aarm import FileDeferrals
 from agent_shield.policy import Policy
 from agent_shield.policy.aarm import Aarm, ContextRule, Timeouts
+from agent_shield.rules.bridge import SHIELD_LABEL
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.enforcement import (
@@ -59,7 +60,7 @@ def deferring(seconds: int) -> Policy:
                 ContextRule(
                     name="a resolver reads mail searches",
                     decision="defer",
-                    after=[aarm.RUNTIME_LABEL],
+                    after=[SHIELD_LABEL],
                     classes=["read"],
                 )
             ],

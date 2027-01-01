@@ -12,9 +12,8 @@
  * what it adds, as `agent_runtimes.agents.rules` does for the runtime, which
  * enforces:
  *
- * - the catalogue, as the engine reads it (`TABLES`);
- * - a tool of the catalogue marked to ask first (`approval: 'manual'`) that no
- *   rule names is asked about first where its classes say *do it*;
+ * - the catalogue, as the engine reads it (`TABLES`), with the tools it marks
+ *   to ask first (`approval: 'manual'`);
  * - of two rules on the same class, or on the same tool, the strictest is the
  *   one read, wherever it is written.
  *
@@ -24,10 +23,7 @@
  */
 
 import {
-  ASK_FIRST,
   BEHAVIOURS,
-  DO_IT,
-  RULE_ON_TOOL,
   decisionFor,
   splitRef,
   type ActionTables,
@@ -50,20 +46,10 @@ export const TABLES: ActionTables = {
       recipients: ['to', 'cc', 'bcc'],
     },
   },
+  asksFirst: Object.values(BACKEND_TOOL_CATALOG)
+    .filter(spec => spec.approval === 'manual')
+    .map(spec => splitRef(spec.id)[1]),
 };
-
-let markedTools: Set<string> | undefined;
-
-/** Whether the catalogue marks one of its tools to ask first (`approval: 'manual'`). */
-export function isMarked(tool: string): boolean {
-  const [server, name] = splitRef(tool);
-  markedTools ??= new Set(
-    Object.values(BACKEND_TOOL_CATALOG)
-      .filter(spec => spec.approval === 'manual')
-      .map(spec => splitRef(spec.id)[1]),
-  );
-  return server === null && markedTools.has(name);
-}
 
 /** The agent as its rules are read: the strictest first, as the engine reads the first of several. */
 export function asRead<T extends RulesSpec>(app: T): T {
@@ -92,18 +78,7 @@ export function behaviourFor(
   tool: string,
   options: DecisionOptions = {},
 ): AgentBehaviour {
-  const { behaviour, because } = decisionFor(
-    asRead(app),
-    tool,
-    TABLES,
-    options,
-  );
-  return behaviour === DO_IT &&
-    because !== RULE_ON_TOOL &&
-    !options.classes &&
-    isMarked(tool)
-    ? ASK_FIRST
-    : behaviour;
+  return decisionFor(asRead(app), tool, TABLES, options).behaviour;
 }
 
 // --- in words ----------------------------------------------------------------------

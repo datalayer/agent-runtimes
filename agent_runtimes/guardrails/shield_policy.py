@@ -1,14 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The documents that decide what a harness of this runtime may do, strictest first.
+"""The documents that decide what a harness of this runtime may do.
 
 The engine, the classes and the reading of an agent's Rules as a document
 (:func:`agent_shield.rules.bridge.rules_policy`) are the Shield's. The
 runtime says which documents are in force:
 
-- the agent's Rules on classes, as a ``team`` document that decides before the
-  platform's default, with the gateway toolsets the agent connects as its
+- the agent's Rules on classes, as a ``team`` document, beside which the
+  platform's default is not read, with the gateway toolsets the agent connects as its
   ``mcp.allow`` list: no other server is lent to a harness;
 - the ``session`` scope holds the platform's default: read and
   edit inside the workspace done, delete and execute and anything outside
@@ -37,11 +37,11 @@ from agent_shield.policy import (
     admits,
     credentials_rule,
     decide_budget,
+    default_policy,
 )
 from agent_shield.rules.bridge import rules_policy
 
 from agent_runtimes.agents.rules import as_read
-from agent_runtimes.guardrails.levels import PlatformDefault
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 
 
@@ -62,8 +62,7 @@ def policies_of(
         The gateway toolsets it connects, by name (``mcp.allow``).
     managed : Sequence[Policy], optional
         IAM's documents for the account (the organization's, the teams'),
-        placed first: the engine sorts by scope and keeps their order within
-        one, so IAM's ``team`` document decides before the agent spec's.
+        placed first: each is read alone, and the strictest answer stands.
     spend_limit : float
         The deployment's spend limit in credits a day (``agentspec_instance.spend_limit``,
         handed by ai-agents' keeper); above zero, a ``team`` document holding
@@ -134,34 +133,36 @@ def deployment_said(
 ) -> str:
     """The decision's sentence, with a deployment's spend limit told apart from the session's.
 
-    The engine names the scope that decided (*in the team policy*); when the
-    deployment's spend document alone decides the same, the sentence says it
+    The engine names the scope that decided (*in the team policy*); where it
+    says what the deployment's spend document alone says, the sentence says it
     is the deployment's limit of so many credits a day, held here for this
     session, which its keeper holds across the day — so the person reads why
     this session stops while the deployment's computer runs on, and the
     owner what to raise under Deploy.
     """
     sentence = str(decision.sentence)
-    if spend_limit <= 0 or decision.rule != "spend" or decision.scope != "team":
+    if spend_limit <= 0:
         return sentence
     alone = decide_budget(
         context, [deployment_spend_policy(spend_limit)], tokens=tokens, cost=cost
     )
-    if alone.verdict != decision.verdict or alone.sentence != sentence:
+    if alone.verdict != decision.verdict or alone.sentence not in sentence:
         return sentence
     hard = int(spend_limit)
-    said = sentence.replace(
+    said = alone.sentence.replace(
         " in the team policy",
         f" — the deployment's spend limit of {hard} credits a day, held here for this session;"
         f" its keeper holds the same {hard} across the day and stops its computer when a day's"
         " spending reaches it —",
         1,
     )
-    return said.replace(
+    said = said.replace(
         "a wider spend limit or a person's word would let it go on",
         "the owner raising the limit under Deploy, or a person's word, would let it go on",
         1,
     )
+    # The question may name other limits too: only its own is said otherwise.
+    return sentence.replace(alone.sentence, said, 1)
 
 
 def datalayer_default() -> Policy:
@@ -176,7 +177,7 @@ def datalayer_default() -> Policy:
         datalayer_authorize,  # noqa: PLC0415
     )
 
-    document = PlatformDefault.made()
+    document = default_policy()
     document.authorize = list(datalayer_authorize())
     return document
 
@@ -208,8 +209,8 @@ def policies_in_force(
 def harness_refusal(policies: Sequence[Policy], harness_id: str) -> Optional[str]:
     """Why the policies in force refuse ``harness_id`` on this runtime, or ``None``.
 
-    The ``harnesses`` section of the strictest scope that says anything: a
-    harness not admitted, or a credentials rule this runtime cannot keep. On
+    The ``harnesses`` section of every document that says anything: a
+    harness one does not admit, or a credentials rule this runtime cannot keep. On
     Datalayer a harness's calls go through ai-inference, on the platform's
     credentials and the account's credits, so ``platform`` is what happens
     there; a runtime elsewhere lends the account's own declared secret, so
@@ -217,10 +218,7 @@ def harness_refusal(policies: Sequence[Policy], harness_id: str) -> Optional[str
     """
     from agent_runtimes.adapters.harness_inference import on_datalayer
 
-    # Every level that lists any: a looser one admits fewer, never more.
-    refused = next(
-        (said for policy in policies if (said := admits([policy], harness_id))), None
-    )
+    refused = admits(policies, harness_id)
     if refused is not None:
         return f"The harness {harness_id!r} is refused: {refused}."
     rule = credentials_rule(policies)

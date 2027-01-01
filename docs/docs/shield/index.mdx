@@ -67,7 +67,7 @@ Proved locally through the A2A face with the ACP SDK's fake agent: one trace id 
 
 ## The policies: three levels, from IAM
 
-The Shield decides with **three documents of one schema** (agentspecs' `policies/` kind, the `agent-shield` package's schema carried verbatim), strictest first, the first decision winning:
+The Shield decides with **three documents of one schema** (agentspecs' `policies/` kind, the `agent-shield` package's schema carried verbatim), each read alone, the strictest answer standing:
 
 1. the **organization's** (and its teams'), written in IAM as the `shield` rule of the organization's policy layer (`PUT /mcp-policies/organization/{uid}` with `{"shield": {...}}`), validated by the Shield's own model — a team's refused when it would permit more than its organization's, in the engine's sentences;
 2. the **agent's** Rules, read into the `team` scope (`guardrails/shield_policy.py`);

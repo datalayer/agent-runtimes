@@ -11,12 +11,8 @@ what the runtime gives it, and what it adds:
 - the catalogue, as the engine reads it (:data:`TABLES`): what every tool of
   every MCP server and of the runtime does (`agent_runtimes.specs.actions`),
   and the tools that forward a message;
-- a tool of the catalogue marked to ask first (``approval: manual``) that no
-  rule names is asked about first where its classes say *do it*: a rule on
-  its class does not lift the mark, a rule that names it does;
-- what the arguments of a call make a classed tool do *besides* its own
-  classes (a post that notifies everyone publishes) is decided by its class,
-  even under a rule that names the tool;
+- the tools of the catalogue marked to ask first (``approval: manual``), which
+  only a rule that names them lets go unasked;
 - of two rules on the same class, or on the same tool, the strictest is the
   one read, wherever it is written.
 """
@@ -24,40 +20,40 @@ what the runtime gives it, and what it adds:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
-from functools import lru_cache
+from dataclasses import dataclass
 from typing import Any, FrozenSet, Optional, Set, Tuple
 
 from agent_shield.rules import (
-    ASK_FIRST,
     BEHAVIOURS,
     DEFAULT_BEHAVIOURS,
-    DO_IT,
-    RULE_ON_TOOL,
     ActionTables,
     Forwarding,
     OwnTool,
-    PlainRule,
-    PlainSpec,
     RuleDecision,
     RuleSpec,
     RulesSpec,
     split_ref,
 )
 from agent_shield.rules import decision_for as decided_by_the_rules
+from agent_shield.rules import rule_on_tool as named_by_a_rule
 
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
+from agent_runtimes.specs.backend_tools import BACKEND_TOOL_CATALOG
 
 __all__ = [
-    "MARKED",
     "TABLES",
-    "MarkedDecision",
     "as_read",
     "behaviour_for",
     "decision_for",
-    "is_marked",
     "rule_on_tool",
 ]
+
+#: The tools of the catalogue marked to ask first (``approval: manual``), by id.
+_ASKS_FIRST: FrozenSet[str] = frozenset(
+    split_ref(name)[1]
+    for name, spec in BACKEND_TOOL_CATALOG.items()
+    if spec.approval == "manual"
+)
 
 #: The catalogue, as the Shield's engine reads it.
 TABLES = ActionTables(
@@ -71,40 +67,8 @@ TABLES = ActionTables(
             recipients=("to", "cc", "bcc"),
         ),
     },
+    asks_first=_ASKS_FIRST,
 )
-
-#: Why a call was decided as it was: the catalogue marks the tool to ask first, and no rule names it.
-MARKED = "marked"
-
-
-@dataclass(frozen=True)
-class MarkedDecision(RuleDecision):
-    """A call of a tool the catalogue marks to ask first, which no rule names."""
-
-    @property
-    def sentence(self) -> str:
-        """The decision as a sentence a person reads."""
-        if self.because != MARKED:
-            # Tightened since, by a rule of the session.
-            return str(super().sentence)
-        return f"`{self.tool}` is marked to ask first, and no rule names it: ask you first."
-
-
-@lru_cache(maxsize=1)
-def _marked_tools() -> FrozenSet[str]:
-    from agent_runtimes.specs.backend_tools import BACKEND_TOOL_CATALOG
-
-    return frozenset(
-        split_ref(name)[1]
-        for name, spec in BACKEND_TOOL_CATALOG.items()
-        if spec.approval == "manual"
-    )
-
-
-def is_marked(tool: str) -> bool:
-    """Whether the catalogue marks one of its tools to ask first (``approval: manual``)."""
-    server, name = split_ref(tool)
-    return server is None and name in _marked_tools()
 
 
 def _named(target: str) -> str:
@@ -151,20 +115,6 @@ def as_read(app: RulesSpec) -> RulesSpec:
     return app
 
 
-def _classes_only(app: RulesSpec) -> PlainSpec:
-    """The agent with its rules on classes alone, whatever they name besides."""
-    return PlainSpec(
-        rules=tuple(
-            PlainRule(
-                rule.action,
-                tuple(item for item in rule.applies_to if item in DEFAULT_BEHAVIOURS),
-                rule.behaviour,
-            )
-            for rule in app.rules
-        )
-    )
-
-
 def decision_for(
     app: RulesSpec,
     tool: str,
@@ -202,31 +152,14 @@ def decision_for(
     agent_shield.rules.RuleError
         A rule, or a class, that cannot be read: nothing is decided from it.
     """
-    app = as_read(app)
-    if classes is None:
-        found = decided_by_the_rules(app, tool, tables=TABLES, arguments=arguments)
-        if (
-            found.behaviour == DO_IT
-            and found.because != RULE_ON_TOOL
-            and is_marked(tool)
-            and app.tool(split_ref(tool)[1]) is None
-        ):
-            return MarkedDecision(ASK_FIRST, found.tool, found.classes, MARKED)
-        return found
-    more = [item for item in besides or [] if item not in classes]
-    if not more:
-        return decided_by_the_rules(app, tool, tables=TABLES, classes=classes)
-    every = [*classes, *more]
-    found = decided_by_the_rules(app, tool, tables=TABLES, classes=every)
-    if found.because != RULE_ON_TOOL:
-        return found
-    # A rule names the tool: what the call does besides is still decided by its class.
-    other = decided_by_the_rules(
-        _classes_only(app), split_ref(tool)[1], tables=TABLES, classes=more
+    return decided_by_the_rules(
+        as_read(app),
+        tool,
+        tables=TABLES,
+        arguments=arguments,
+        classes=classes,
+        besides=besides or (),
     )
-    if _strictness(other.behaviour) > _strictness(found.behaviour):
-        return replace(other, tool=found.tool, classes=found.classes)
-    return found
 
 
 def behaviour_for(
@@ -246,13 +179,4 @@ def rule_on_tool(app: RulesSpec, tool: str) -> Optional[Tuple[str, str]]:
     None when no rule names it, the strictest when several do. `tool` is
     `server.tool` or a tool id.
     """
-    wanted = _named(tool)
-    found = [
-        (rule.behaviour, rule.action)
-        for rule in app.rules
-        if any(
-            target not in DEFAULT_BEHAVIOURS and _named(target) == wanted
-            for target in rule.applies_to
-        )
-    ]
-    return max(found, key=lambda pair: _strictness(pair[0])) if found else None
+    return named_by_a_rule(as_read(app), tool)

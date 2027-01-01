@@ -29,6 +29,7 @@ from agent_shield.aarm import (
 from agent_shield.policy import Policy, Rule
 from agent_shield.policy.aarm import Aarm, ContextRule, Modify, Timeouts
 from agent_shield.rules import RuleDecision
+from agent_shield.rules.bridge import SHIELD_LABEL, agent_document
 from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 from typer.testing import CliRunner
@@ -268,7 +269,7 @@ def deferring(seconds: int) -> Policy:
                 ContextRule(
                     name="a resolver reads mail searches",
                     decision="defer",
-                    after=[aarm.RUNTIME_LABEL],
+                    after=[SHIELD_LABEL],
                     classes=["read"],
                 )
             ],
@@ -349,8 +350,10 @@ async def test_what_an_import_claims_makes_a_decision_stricter_never_looser(
     decision: str, claim: str
 ) -> None:
     """A claimed `did:test` opens nothing; a claimed `sensitive` still closes."""
+    from agent_shield.guardrails.session_use import counted_by
+
     from agent_runtimes.agents.record import _SESSION
-    from agent_runtimes.guardrails.session_use import counted_by, session_uses
+    from agent_runtimes.guardrails.session_use import session_uses
 
     rule = ContextRule(
         name="after it", decision=decision, after=[claim], classes=["send"]
@@ -494,7 +497,7 @@ def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> Non
     outcome = mediator.evaluate(
         Action(kind="tool", action_class="read", title="look"),
         Context(workspace=""),
-        [aarm.agent_document("allow", "read", "reading")],
+        [agent_document("allow", "read", "reading")],
     )
     assert outcome.decision == "ALLOW"
     # IAM's own routes, as IAM serves them.

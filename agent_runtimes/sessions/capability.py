@@ -776,7 +776,7 @@ class SessionsCapability(AbstractCapability[Any]):
         # it there is nobody here.
         details.pop("rules", None)
         details.pop("held_by", None)
-        from agent_runtimes.guardrails.session_use import counted_by
+        from agent_shield.guardrails.session_use import counted_by
 
         if used := counted_by(details.pop("used", None)):
             details["used"] = used

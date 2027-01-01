@@ -7,6 +7,14 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.45
+
+- **What protects an agent is decided by agent-shield**: the rules, the levels of a policy, the limits, the rules in time, the approvals in advance, the credentials and the injected words are read by one engine, the one a native agent is held to. agent-runtimes keeps the catalogue and asks the person. It needs agent-shield 0.2.44.
+- **An approval is for the whole call it was given for.** Two calls whose arguments were alike for their first 500 characters shared one. One given in a chat is used again for the person who gave it alone, for eight hours at most.
+- **The git commands that look (`git log`, `git status`, `git show`, `git blame`, `git ls-files`) are no longer taken as only reading**: git runs what the repository's configuration names. They are asked about, or refused under a rule that leaves writing to you.
+- **The warnings one call, or one model request, crosses are asked about in one question** that names each of them. The limits are read again after each yes.
+- **A call that does more than one thing is held to what each policy says of each of them.**
+
 ## 1.14.44
 
 - **A session opened with `ask_agent` is kept on Datalayer as its person's own**, as one opened with `agent ask`: it is listed, read, renamed, paused, resumed and ended like any other, and its messages say *through Claude Code*. It was kept on the agent's runtime alone. Its events and its counts reach Datalayer however long the turn lasts.
