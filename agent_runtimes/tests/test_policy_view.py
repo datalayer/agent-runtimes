@@ -74,7 +74,7 @@ ORG_AGENT: Dict[str, Any] = {
     },
 }
 
-INVENTORY = {
+INVENTORY: Dict[str, Any] = {
     "items": [
         {"name": "search_gmail", "server": "google-workspace", "actionClass": "read"},
         {"name": "send_gmail", "server": "google-workspace", "actionClass": "send"},

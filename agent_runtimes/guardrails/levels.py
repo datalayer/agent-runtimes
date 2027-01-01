@@ -49,12 +49,14 @@ from agent_shield.policy.model import Limits, Mcp, Network
 __all__ = [
     "SAYS_NOTHING",
     "Floor",
+    "PlatformDefault",
     "held_to",
     "host_refusal",
     "is_platform_default",
     "lending_the_fewest",
     "levels_of",
     "said_by_the_floor",
+    "soft_limits_crossed",
 ]
 
 #: How strict each answer is, as the mediator names them.
@@ -120,12 +122,17 @@ def host_refusal(title: str, url: Optional[str], policy: Policy) -> Optional[str
     return said.sentence if said.verdict == "deny" else None
 
 
+def _lends(policy: Policy, server: str) -> bool:
+    """Whether a document that lists MCP servers lists one: names and patterns, whatever their case."""
+    return any(fnmatchcase(server.lower(), name.lower()) for name in policy.mcp.allow)
+
+
 def _of_servers(action: Action, server: Optional[str], policy: Policy) -> Optional[str]:
     """Why the document does not lend the MCP server a call is of, or ``None``."""
     lent = policy.mcp.allow
     if not server or not lent:
         return None
-    if any(fnmatchcase(server.lower(), name.lower()) for name in lent):
+    if _lends(policy, server):
         return None
     return (
         f"{action.title}: leave it to me — {server} is not among the MCP servers "
@@ -199,6 +206,18 @@ def held_to(
     return Floor(answer, sentence, tuple(soft))
 
 
+def soft_limits_crossed(
+    action: Action, context: Context, documents: Sequence[Policy]
+) -> Tuple[Tuple[str, str], ...]:
+    """The soft limits a call crosses that nobody was asked about yet, whichever level sets them."""
+    said = (_of_limits(action, context, policy) for policy in documents)
+    return tuple(
+        (limit.scope, limit.rule)
+        for limit in said
+        if limit is not None and limit.verdict == "ask"
+    )
+
+
 def said_by_the_floor(outcome: Any, floor: Optional[Floor]) -> bool:
     """Whether the mediator's answer is the floor's rather than its own reading of the documents."""
     if floor is None or outcome.context_rule is not None:
@@ -208,16 +227,24 @@ def said_by_the_floor(outcome: Any, floor: Optional[Floor]) -> bool:
 
 # --- a native agent's -------------------------------------------------------------
 
-_DEFAULT_NAMES = [rule.name for rule in default_policy().rules]
+
+class PlatformDefault(Policy):
+    """The platform's default, as this runtime makes it: what holds when no level speaks.
+
+    Known by what made it, which a copy keeps, and never by what it says: a
+    document read from IAM or from a file is a ``Policy``, whatever the names
+    of its rules, and only tightens.
+    """
+
+    @classmethod
+    def made(cls) -> "PlatformDefault":
+        """Make the default from the Shield's."""
+        return cls(**dict(default_policy()))
 
 
 def is_platform_default(policy: Policy) -> bool:
-    """Whether a document is the platform's default, which every level may loosen: what holds when none speaks."""
-    return (
-        policy.scope == "session"
-        and [rule.name for rule in policy.rules[-len(_DEFAULT_NAMES) :]]
-        == _DEFAULT_NAMES
-    )
+    """Whether a document is the platform's default, which every level may loosen."""
+    return isinstance(policy, PlatformDefault)
 
 
 def levels_of(policies: Sequence[Policy], rules: Sequence[Rule] = ()) -> List[Policy]:
@@ -228,17 +255,21 @@ def levels_of(policies: Sequence[Policy], rules: Sequence[Rule] = ()) -> List[Po
     return found
 
 
-def lending_the_fewest(policies: Sequence[Policy]) -> List[Policy]:
-    """The documents, those that list MCP servers all listing the ones each of them lends.
+def lending_the_fewest(
+    policies: Sequence[Policy], connected: Sequence[str]
+) -> List[Policy]:
+    """The documents, those that list MCP servers all listing the connected ones each of them lends.
 
-    The Shield lends a native agent what the strictest document listing any
-    lists, whatever a looser one left out. Levels that agree
-    on none list none, and the Shield then lends none.
+    The Shield lends a native agent the servers that the strictest document
+    listing any names, letter for letter, whatever a looser one left out. A
+    level names them by pattern too, in any case, as a call of one is held to
+    it (``held_to``), so each connected server is looked for in every list.
+    Levels that agree on none list none, and the Shield then lends none.
     """
-    lists = [policy.mcp.allow for policy in policies if policy.mcp.allow]
-    if len(lists) < 2:
-        return list(policies)
-    common = [name for name in lists[0] if all(name in other for other in lists[1:])]
+    listing = [policy for policy in policies if policy.mcp.allow]
+    common = [
+        name for name in connected if all(_lends(policy, name) for policy in listing)
+    ]
     return [
         policy.model_copy(update={"mcp": Mcp(allow=common)})
         if policy.mcp.allow

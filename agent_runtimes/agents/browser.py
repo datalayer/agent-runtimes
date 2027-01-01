@@ -484,10 +484,14 @@ class ChromiumBrowser:
             "Emulation.setDeviceMetricsOverride",
             {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": False},
         )
-        if not self._private:
-            # Every request the page makes is checked, not only the address
-            # asked for: a redirect, a link, a script's fetch.
-            await send("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
+        # Every request the page makes is checked, not only the address asked
+        # for: a redirect, a link, a script's fetch. Where private addresses
+        # are allowed, the policy's hosts are still held, and they are of the
+        # pages opened alone: nothing else of a page waits for them.
+        every: Dict[str, Any] = {"urlPattern": "*"}
+        if self._private:
+            every["resourceType"] = "Document"
+        await send("Fetch.enable", {"patterns": [every]})
 
     # --- events -------------------------------------------------------------------
 
@@ -505,12 +509,16 @@ class ChromiumBrowser:
         request_id = params.get("requestId")
         url = str(params.get("request", {}).get("url", ""))
         try:
-            refused = await self._refusal(url) if url.startswith("http") else ""
+            refused = ""
+            if url.startswith("http") and not self._private:
+                refused = await self._refusal(url)
             if not refused and params.get("resourceType") == "Document":
                 # A page opened, by its address, a link or a redirect; what
                 # the page loads for itself is not one.
                 refused = policy_refusal_of(url)
-            if refused or not url.startswith(("http", "data:", "blob:")):
+            if refused or not (
+                self._private or url.startswith(("http", "data:", "blob:"))
+            ):
                 logger.info("Its browser did not reach %s: %s", url, refused)
                 await self._connection.send(
                     "Fetch.failRequest",

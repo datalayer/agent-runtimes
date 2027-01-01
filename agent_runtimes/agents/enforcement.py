@@ -116,7 +116,7 @@ from agent_shield.policy.cedar import call_from_request
 from agent_shield.policy.decide import request_for
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.exceptions import SkipToolExecution
+from pydantic_ai.exceptions import SkipToolExecution, ToolRetryError
 from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 
@@ -1764,12 +1764,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 # now, as what the agent's own rules ask about is.
                 self._nobody_to_ask(mediator, outcome, decision, context, policies)
             if outcome.decision == STEP_UP:
+                crossed = set(floor.soft_limits) if floor is not None else set()
                 if outcome.base.decided_by == "limit" and outcome.base.scope:
-                    use.limits.soft_asked.add(
-                        (outcome.base.scope, outcome.base.rule or "")
-                    )
-                if floor is not None:
-                    use.limits.soft_asked.update(floor.soft_limits)
+                    crossed.add((outcome.base.scope, outcome.base.rule or ""))
                 asking = decision
                 sentence = sentence_of(decision)
                 if verdict != "ask":
@@ -1787,6 +1784,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     context,
                     policies,
                 )
+                if outcome.goes_on:
+                    # Asked about once the person said yes: a call refused, or
+                    # that nobody answered, crosses no soft limit for the next.
+                    use.limits.soft_asked.update(crossed)
             elif outcome.decision == DEFER:
                 outcome = await self._deferred(
                     mediator, outcome, tool_name, call.tool_call_id, context, policies
@@ -2033,16 +2034,25 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: dict[str, Any],
         handler: Callable[[dict[str, Any]], Awaitable[Any]],
     ) -> Any:
-        """While code it was let run runs, its sandbox's calls are of this turn."""
-        if call.tool_name not in CODE_TOOLS:
-            return await handler(args)
-        passed = {
-            part.tool: part.classes
-            for part in self.decide(call.tool_name, args).parts
-            if part.behaviour in (ASK_FIRST, IF_ASKED)
-        }
-        async with code_run_entered(self.agent_id, ctx, self, passed):
-            return await handler(args)
+        """While code it was let run runs, its sandbox's calls are of this turn.
+
+        A call given back to the model to try again (``ToolRetryError``: an MCP
+        tool's error, a ``ModelRetry``) reaches no other hook: it ends here.
+        """
+        try:
+            if call.tool_name not in CODE_TOOLS:
+                return await handler(args)
+            passed = {
+                part.tool: part.classes
+                for part in self.decide(call.tool_name, args).parts
+                if part.behaviour in (ASK_FIRST, IF_ASKED)
+            }
+            async with code_run_entered(self.agent_id, ctx, self, passed):
+                return await handler(args)
+        except ToolRetryError:
+            if self._outcomes.pop(call.tool_call_id, None) is not None:
+                self._ended(ctx, call, ok=False)
+            raise
 
     async def _computer_free(self, tool_name: str) -> None:
         """A call to a tool of its computer waits while a person has it."""

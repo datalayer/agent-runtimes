@@ -101,6 +101,7 @@ from agent_runtimes.guardrails.levels import (
     lending_the_fewest,
     levels_of,
     said_by_the_floor,
+    soft_limits_crossed,
 )
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import session_rules
@@ -1160,12 +1161,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 for policy in session.policies
             ]
 
-        session.policies_in_force = in_force  # type: ignore[method-assign]
+        session.policies_in_force = in_force
 
     def _outcome(
         self, session: SessionState, action: Action, context: Context, key: str | None
     ) -> Outcome:
-        """AARM's decision, held to the strictest of what each level says alone (`guardrails.levels`).
+        """Return AARM's decision, held to the strictest of what each level says alone (`guardrails.levels`).
 
         As the Shield's own, one receipt a call: the strictest scope that
         matches decides there, so a looser level's *ask me first* is a floor.
@@ -1193,10 +1194,39 @@ class ACPAgent(BaseAgent, ShieldProxy):
         )
         if floor is not None and said_by_the_floor(outcome, floor):
             outcome = replace(outcome, sentence=floor.sentence)
-            session.state.soft_asked.update(floor.soft_limits)
         if key is not None:
             session.outcomes[key] = outcome
         return outcome
+
+    async def ask_person(
+        self,
+        session: SessionState,
+        action: Action,
+        decision: Decision,
+        tool_call: ToolCallUpdate,
+        options: Sequence[PermissionOption],
+        *,
+        key: str,
+        **meta: Any,
+    ) -> RequestPermissionResponse:
+        """Ask the person; the soft limits the call crosses are asked about once they said yes.
+
+        A call refused, or that nobody answered, leaves them to be asked
+        about at the next one.
+        """
+        crossed = soft_limits_crossed(
+            action, session.context, session.policies_in_force()
+        )
+        answer = await super().ask_person(
+            session, action, decision, tool_call, options, key=key, **meta
+        )
+        chosen = getattr(answer.outcome, "option_id", None)
+        if any(
+            option.option_id == chosen and option.kind.startswith("allow")
+            for option in options
+        ):
+            session.state.soft_asked.update(crossed)
+        return answer
 
     def rules_in_force_of(self, runtime_session: str) -> dict[str, Any] | None:
         """What decides the runtime's session, or ``None`` when the harness holds no session for it."""
@@ -2075,7 +2105,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 rule="lent files are read-only",
                 decided_by="rule",
             )
-        return ShieldProxy.decide(self, session, action, key=key)
+        # Deciding asks nobody: a soft limit is asked about once the person
+        # said yes (`ask_person`), not when a call is only found to cross it.
+        asked = set(session.state.soft_asked)
+        decision = ShieldProxy.decide(self, session, action, key=key)
+        session.state.soft_asked.intersection_update(asked)
+        return decision
 
     # -- MCP lent ----------------------------------------------------------------
 
@@ -3060,7 +3095,7 @@ def acp_harness_agent(
 
     try:
         policies = lending_the_fewest(
-            policies_in_force(app, lent_names, token=credential or None)
+            policies_in_force(app, lent_names, token=credential or None), lent_names
         )
         # The skills and guards rules of its organization, teams and person:
         # fail closed on a managed runtime, before anything is lent.
@@ -3130,7 +3165,9 @@ def acp_harness_agent(
             workspace=root,
             policies=policies,
             policy_maker=lambda managed: agent.with_permissions(
-                lending_the_fewest(policies_of(app, lent_names, managed=managed))
+                lending_the_fewest(
+                    policies_of(app, lent_names, managed=managed), lent_names
+                )
             ),
             environment=harness_environment(harness, environment),
             lent=lent,

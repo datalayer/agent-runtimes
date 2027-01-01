@@ -13,11 +13,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from itertools import product
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 import pytest
 from agent_shield.aarm import LocalSigner, Mediator
 from agent_shield.aarm.mediator import AgentIdentity
+from agent_shield.acp.proxy import SessionState
+from agent_shield.acp.workspace import Workspace
 from agent_shield.policy import (
     Action,
     Context,
@@ -39,7 +41,7 @@ from agent_runtimes.agents.enforcement import (
     AgentRulesCapability,
 )
 from agent_runtimes.guardrails import aarm
-from agent_runtimes.guardrails.levels import lending_the_fewest
+from agent_runtimes.guardrails.levels import PlatformDefault, lending_the_fewest
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.sessions.authors import posting_as
 from agent_runtimes.sessions.channels import CHANNEL
@@ -277,7 +279,7 @@ def served(scope: str, subject: str, version: int, **fields: Any) -> Dict[str, A
 
 @pytest.fixture
 def unsigned(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Receipts signed by a local key: IAM's signing route is another test's."""
+    """Sign receipts with a local key: IAM's signing route is another test's."""
     from agent_runtimes.agents import enforcement
 
     monkeypatch.setattr(enforcement, "receipt_signer", lambda *_, **__: LocalSigner())
@@ -399,6 +401,62 @@ when temporal {{ formerly within 1h {action}::response{{ eventResource: resource
     assert await desk.verdict(ECHO) == "allow"
 
 
+@pytest.mark.asyncio
+async def test_a_soft_limit_is_asked_about_until_the_person_says_yes() -> None:
+    warned = level("session", limits=Limits(tool_calls=Threshold(soft=0, hard=9)))
+    refused = Desk("allow", warned, approve=False)
+    assert [await refused.verdict() for _ in range(2)] == ["deny", "deny"]
+    assert refused.asked == [ECHO, ECHO]
+    allowed = Desk("allow", warned)
+    assert [await allowed.verdict() for _ in range(2)] == ["ask", "allow"]
+
+
+@pytest.mark.asyncio
+async def test_a_soft_limit_nobody_could_be_asked_about_is_asked_about_later() -> None:
+    warned = level("session", limits=Limits(tool_calls=Threshold(soft=0, hard=9)))
+    desk = Desk("allow", warned)
+    entered = visitors.enter_visitor_run("01VISITOR")
+    try:
+        assert await desk.verdict() == "deny"
+    finally:
+        visitors.leave_visitor_run(entered)
+    assert await desk.verdict() == "ask"
+
+
+@pytest.mark.parametrize("tool", [SEARCH, "execute_code"])
+@pytest.mark.asyncio
+async def test_a_call_given_back_to_the_model_to_retry_ended_in_an_error(
+    tool: str,
+) -> None:
+    from pydantic_ai.exceptions import ToolRetryError
+    from pydantic_ai.messages import RetryPromptPart
+
+    rules: Any = Desk("allow").rules
+    args = {"code": "print(1)"} if tool == "execute_code" else {}
+    call = ToolCallPart(tool, args)
+
+    async def fails(ran: Dict[str, Any]) -> Any:
+        await rules.before_tool_execute(
+            None,
+            call=call,
+            tool_def=None,
+            args=dict(ran),
+        )
+        raise ToolRetryError(RetryPromptPart("the server answered an error"))
+
+    with pytest.raises(ToolRetryError):
+        await rules.wrap_tool_execute(
+            None,
+            call=call,
+            tool_def=None,
+            args=args,
+            handler=fails,
+        )
+    assert rules._outcomes == {}
+    kinds = [row["kind"] for row in rules._mediators().use_of("").history.rows()]
+    assert kinds == ["request", "error"]
+
+
 @pytest.mark.parametrize("scope", SCOPES)
 @pytest.mark.asyncio
 async def test_a_level_lends_only_the_servers_it_lists(scope: str) -> None:
@@ -471,14 +529,14 @@ def test_a_native_agent_is_held_to_every_level_too(own: str, rules: str) -> None
     from agent_runtimes.adapters.acp_agent import ACPAgent
 
     session = SimpleNamespace(
-        policies=[level("session", own), level("team", rules), default_policy()],
+        policies=[level("session", own), level("team", rules), PlatformDefault.made()],
         outcomes={},
         state=SimpleNamespace(soft_asked=set()),
         mediator=Mediator(signer=LocalSigner(), agent=AgentIdentity(id="a")),
         all_session_rules=lambda: [Rule(name="mine", decision="allow")],
     )
     agent = ACPAgent.__new__(ACPAgent)
-    agent._governed(session, "01SESSION")  # type: ignore[arg-type]
+    agent._governed(session, "01SESSION")
     # The agent's own policy stays beside the platform's default.
     assert len(session.policies_in_force()) == 3
     assert [rule.name for rule in session.policies_in_force()[0].rules] == [
@@ -488,7 +546,7 @@ def test_a_native_agent_is_held_to_every_level_too(own: str, rules: str) -> None
         kind="fs_read", action_class="read", title="Read", path="a", inside=True
     )
     outcome = agent._outcome(
-        session,  # type: ignore[arg-type]
+        session,
         action,
         Context(workspace="/w"),
         "1",
@@ -497,27 +555,146 @@ def test_a_native_agent_is_held_to_every_level_too(own: str, rules: str) -> None
     assert session.outcomes["1"] is outcome
 
 
+def native(*policies: Policy, mine: Sequence[Rule] = ()) -> Any:
+    """Give a native agent's Shield and a session of it under documents, with a person's rules for the session."""
+    from agent_runtimes.adapters.acp_agent import ACPAgent
+
+    session = SessionState(
+        session_id="s", workspace=Workspace("."), policies=list(policies)
+    )
+    session.mediator = Mediator(signer=LocalSigner(), agent=AgentIdentity(id="a"))
+    agent = ACPAgent.__new__(ACPAgent)
+    agent._governed(session, "01SESSION")
+    session.rules_from = lambda: list(mine)
+    return agent, session
+
+
+READS = Action(kind="fs_read", action_class="read", title="Read", path="a", inside=True)
+
+
+def test_a_document_named_as_the_platform_s_default_is_still_a_level() -> None:
+    """Hold a native agent to a document of IAM's whose rules end with the default's own names."""
+    refuses = Rule(name="no reading", decision="deny", classes=["read"])
+    own = Policy(scope="session", rules=[refuses, *default_policy().rules])
+    mine = Rule(name="mine", decision="allow", classes=["read"])
+    agent, session = native(own, PlatformDefault.made(), mine=[mine])
+    first, second = session.policies_in_force()
+    assert first.rules[0].name == "no reading"
+    assert [rule.name for rule in second.rules][0] == "mine"
+    outcome = agent._outcome(session, READS, Context(workspace="/w"), "1")
+    assert outcome.verdict == "deny"
+    # The default alone is what a person's rule loosens.
+    agent, session = native(PlatformDefault.made(), mine=[mine])
+    outcome = agent._outcome(session, READS, Context(workspace="/w"), "1")
+    assert outcome.verdict == "allow"
+
+
+def test_the_platform_s_default_is_known_through_a_copy() -> None:
+    from agent_runtimes.guardrails.levels import is_platform_default
+    from agent_runtimes.guardrails.shield_policy import datalayer_default, policies_of
+
+    assert is_platform_default(datalayer_default())
+    assert [is_platform_default(policy) for policy in policies_of()] == [True]
+    lent = lending_the_fewest([datalayer_default()], [])
+    assert is_platform_default(lent[0].model_copy(update={"rules": []}))
+    said = default_policy().model_dump()
+    assert not is_platform_default(Policy.model_validate(said))
+    assert PlatformDefault.made().model_dump() == said
+
+
+@pytest.mark.asyncio
+async def test_a_native_agent_is_asked_about_a_soft_limit_until_the_person_says_yes() -> (
+    None
+):
+    from acp.schema import (
+        AllowedOutcome,
+        PermissionOption,
+        RequestPermissionResponse,
+        ToolCallUpdate,
+    )
+
+    warned = level(
+        "session", "allow", limits=Limits(tool_calls=Threshold(soft=0, hard=9))
+    )
+    agent, session = native(level("organization", "allow"), warned)
+    agent.unavailable = None
+    agent.lent_files = SimpleNamespace(protects=lambda _: False)
+    agent.pinned_workspace = agent.harness_permissions = None
+    agent.audit = SimpleNamespace(write=lambda *_, **__: None)
+    answers = iter(["no", "yes"])
+
+    async def request_permission(**_: Any) -> Any:
+        return RequestPermissionResponse(
+            outcome=AllowedOutcome(outcome="selected", option_id=next(answers))
+        )
+
+    agent._face = SimpleNamespace(request_permission=request_permission)
+    options = [
+        PermissionOption(option_id="yes", name="Allow", kind="allow_once"),
+        PermissionOption(option_id="no", name="Refuse", kind="reject_once"),
+    ]
+
+    async def call(key: str) -> str:
+        decision = agent.decide(session, READS, key=key)
+        if decision.verdict == "ask":
+            await agent.ask_person(
+                session,
+                READS,
+                decision,
+                ToolCallUpdate(tool_call_id=key),
+                options,
+                key=key,
+            )
+        return str(decision.verdict)
+
+    # A call refused by another level asks nobody of the limit it crosses.
+    refuses = level("team", "deny")
+    session.policies = [*session.policies, refuses]
+    assert await call("0") == "deny"
+    session.policies = [policy for policy in session.policies if policy is not refuses]
+    # Said no, asked again; said yes, asked no more.
+    assert [await call(key) for key in "123"] == ["ask", "ask", "allow"]
+
+
 def test_a_native_agent_is_lent_the_servers_every_level_lists() -> None:
     lent = lending_the_fewest(
         [
             level("organization", mcp=Mcp(allow=["a", "b"])),
             level("team"),
             level("session", mcp=Mcp(allow=["b"])),
-        ]
+        ],
+        ["a", "b"],
     )
     assert [policy.mcp.allow for policy in lent] == [["b"], [], ["b"]]
 
 
-def test_levels_that_lend_no_server_in_common_lend_none() -> None:
-    from types import SimpleNamespace
+@pytest.mark.parametrize("pattern", ["google-*", "Google-Workspace", "*"])
+def test_a_native_agent_is_lent_the_servers_a_level_names_by_pattern(
+    pattern: str,
+) -> None:
+    from agent_shield.acp.proxy import lend_mcp_servers
 
+    names = ["google-workspace", "tavily"]
+    servers = [SimpleNamespace(name=name) for name in names]
+    organization = level("organization", mcp=Mcp(allow=[pattern]))
+    rules = level("team", mcp=Mcp(allow=["google-workspace"]))
+    for documents in ([organization, rules], [rules, organization]):
+        lent = lending_the_fewest(documents, names)
+        assert lend_mcp_servers(servers, lent) == ([servers[0]], ["tavily"])
+    # A level that lists some alone is read the same way.
+    alone = lend_mcp_servers(servers, lending_the_fewest([organization], names))[0]
+    assert servers[0] in alone
+
+
+def test_levels_that_lend_no_server_in_common_lend_none() -> None:
     from agent_shield.acp.proxy import lend_mcp_servers
 
     lent = lending_the_fewest(
         [
             level("organization", mcp=Mcp(allow=["a"])),
             level("session", mcp=Mcp(allow=["b"])),
-        ]
+        ],
+        ["a", "b"],
     )
     servers = [SimpleNamespace(name="a"), SimpleNamespace(name="b")]
     assert lend_mcp_servers(servers, lent) == ([], ["a", "b"])

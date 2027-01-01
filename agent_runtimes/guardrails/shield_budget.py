@@ -218,14 +218,15 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
             )
         if decision.verdict == "deny":
             raise ShieldBudgetExceeded(decision.sentence)
-        if decision.scope and decision.rule:
-            state.limits.soft_asked.add((decision.scope, decision.rule))
         try:
             await self._ask(decision.sentence)
         except GuardrailBlockedError as refused:
             raise ShieldBudgetExceeded(
                 f"{decision.sentence}; the person did not allow it ({refused})"
             ) from None
+        # Asked about once the person said yes: a no holds for the next request.
+        if decision.scope and decision.rule:
+            state.limits.soft_asked.add((decision.scope, decision.rule))
         return request_context
 
     async def after_model_request(

@@ -1038,11 +1038,13 @@ class TestTheModelBudget:
         )
         agent = Agent(FunctionModel(_model), capabilities=[budget])
         await agent.run("one")
-        with pytest.raises(
-            ShieldBudgetExceeded,
-            match="the person did not allow it \\(rejected by ada\\)",
-        ):
-            await agent.run("two")
+        # A no is not a yes to the next request: it is asked again.
+        for prompt in ("two", "three"):
+            with pytest.raises(
+                ShieldBudgetExceeded,
+                match="the person did not allow it \\(rejected by ada\\)",
+            ):
+                await agent.run(prompt)
 
     @pytest.mark.asyncio
     async def test_a_spend_limit_cannot_be_held_on_a_model_nobody_priced_and_says_so(
