@@ -6,13 +6,21 @@
 /**
  * What an agent does when its agent calls a tool.
  *
- * The decision is written three times — in agentspecs, in the runtime, and
- * here, where it is shown before it is made. `AGENT_BEHAVIOURS` is what
- * agentspecs decided for every agent of the catalogue: this one has to
- * agree with it, tool for tool.
+ * The engine is the Shield's. `AGENT_BEHAVIOURS` is what agentspecs decided
+ * for every agent of the catalogue: with the catalogue's tables, the engine
+ * has to agree with it, tool for tool.
  */
 
 import { describe, expect, it } from 'vitest';
+import {
+  BEHAVIOURS,
+  DEFAULT_BEHAVIOURS,
+  classesOf,
+  gives,
+  isReadOnly,
+  toolBehaviours,
+  toolEscalations,
+} from '@datalayer/agent-shield';
 import {
   AGENT_BEHAVIOURS,
   AGENT_ESCALATIONS,
@@ -25,23 +33,7 @@ import type {
   AgentBehaviour,
   AgentSpec,
 } from '../../types/agentspecs';
-import {
-  BEHAVIOURS,
-  DEFAULT_BEHAVIOURS,
-  behaviourFor,
-  classesOf,
-  conditionHolds,
-  gives,
-  isComparable,
-  isMarked,
-  isPattern,
-  isReadOnly,
-  matchesPattern,
-  splitRef,
-  strictest,
-  toolBehaviours,
-  toolEscalations,
-} from '../agents/rules';
+import { TABLES, behaviourFor, isMarked } from '../agents/rules';
 
 const app = (
   changes: Partial<AgentSpec> = {},
@@ -80,107 +72,36 @@ describe('action classes', () => {
   });
 
   it('reads a class by reference, with or without a version', () => {
-    expect(classesOf('tavily.tavily_search')).toEqual(['read']);
-    expect(classesOf('google-workspace:0.0.1.send_gmail_message')).toEqual([
-      'send',
-    ]);
-    expect(classesOf('runtime-send-mail:0.0.1')).toEqual(['send']);
-    expect(classesOf('chart.generate_pie_chart')).toEqual(['read']);
-    expect(splitRef('runtime-send-mail')).toEqual([
-      undefined,
-      'runtime-send-mail',
-    ]);
+    expect(classesOf('tavily.tavily_search', TABLES)).toEqual(['read']);
+    expect(
+      classesOf('google-workspace:0.0.1.send_gmail_message', TABLES),
+    ).toEqual(['send']);
+    expect(classesOf('runtime-send-mail:0.0.1', TABLES)).toEqual(['send']);
+    expect(classesOf('chart.generate_pie_chart', TABLES)).toEqual(['read']);
   });
 
   it('gives an unknown tool no class, and never takes it for a reader', () => {
-    expect(classesOf('github.create_issue')).toEqual([]);
-    expect(classesOf('google-workspace.a_tool_added_tomorrow')).toEqual([]);
-    expect(classesOf('constructor.toString')).toEqual([]);
-    expect(classesOf('toString')).toEqual([]);
+    expect(classesOf('github.create_issue', TABLES)).toEqual([]);
+    expect(classesOf('google-workspace.a_tool_added_tomorrow', TABLES)).toEqual(
+      [],
+    );
+    expect(classesOf('constructor.toString', TABLES)).toEqual([]);
+    expect(classesOf('toString', TABLES)).toEqual([]);
     expect(isReadOnly([])).toBe(false);
     expect(isReadOnly(['read'])).toBe(true);
     expect(isReadOnly(['read', 'write'])).toBe(false);
-  });
-
-  it('reads a pattern as Python does: stars, question marks, and nothing else', () => {
-    // The table of `agent_runtimes/tests/test_apps_specs.py`, word for word.
-    const patterns: Array<[string, string, boolean]> = [
-      ['search_gmail_messages', '*gmail*', true],
-      ['search_drive_files', '*gmail*', false],
-      ['get_a', 'get_?', true],
-      ['get_ab', 'get_?', false],
-      ['a.b', 'a.b', true],
-      ['axb', 'a.b', false],
-      ['a[1]', 'a[1]', true],
-      ['a1', 'a[1]', false],
-      ['a[!b]c', 'a[!b]c', true],
-      ['axc', 'a[!b]c', false],
-      ['[', '[', true],
-      ['a{b}', 'a{b}', true],
-      ['a|b', 'a|b', true],
-      ['a', 'a|b', false],
-      ['a+', 'a+', true],
-      ['aa', 'a+', false],
-      ['Search', 'search', false],
-      ['', '*', true],
-      ['line\nbreak', 'line*', true],
-    ];
-    for (const [name, pattern, expected] of patterns) {
-      expect(matchesPattern(name, pattern), `${name} ~ ${pattern}`).toBe(
-        expected,
-      );
-    }
-    expect(isPattern('generate_*') && isPattern('get_?')).toBe(true);
-    expect(isPattern('a[1]') || isPattern('plain_name')).toBe(false);
-  });
-
-  it('compares an argument with a word, a number, true or false', () => {
-    const condition = {
-      argument: 'mode',
-      equals: ['Delete', 3, true],
-      classes: [],
-    };
-    expect(conditionHolds(condition, { mode: 'delete' })).toBe(true);
-    expect(conditionHolds(condition, { mode: 3 })).toBe(true);
-    expect(conditionHolds(condition, { mode: true })).toBe(true);
-    // True is not 1, and a list is not a word.
-    expect(conditionHolds(condition, { mode: 1 })).toBe(false);
-    expect(conditionHolds(condition, { mode: ['delete'] })).toBe(false);
-    expect(conditionHolds(condition, { other: 'delete' })).toBe(false);
-    // A number no reader holds exactly equals nothing: not itself, not its neighbour.
-    const exact = {
-      argument: 'amount',
-      equals: [Number.MAX_SAFE_INTEGER],
-      classes: [],
-    };
-    expect(conditionHolds(exact, { amount: Number.MAX_SAFE_INTEGER })).toBe(
-      true,
-    );
-    expect(conditionHolds(exact, { amount: Number.MAX_SAFE_INTEGER + 1 })).toBe(
-      false,
-    );
-    expect(isComparable(Number.MAX_SAFE_INTEGER + 2)).toBe(false);
-    expect(
-      isComparable(1e20) || isComparable(Infinity) || isComparable(NaN),
-    ).toBe(false);
-    expect(isComparable(2.5) && isComparable(-3) && isComparable('word')).toBe(
-      true,
-    );
-    expect(isComparable(null) || isComparable(['x'])).toBe(false);
-    const among = { argument: 'ids', includes: ['TRASH'], classes: [] };
-    expect(conditionHolds(among, { ids: ['INBOX', 'trash'] })).toBe(true);
-    expect(conditionHolds(among, { ids: 'TRASH' })).toBe(true);
-    expect(conditionHolds(among, { ids: ['INBOX'] })).toBe(false);
   });
 });
 
 describe('what a rule decides', () => {
   it('agrees with agentspecs on every tool of every agent of the catalogue', () => {
     for (const [id, expected] of Object.entries(AGENT_BEHAVIOURS)) {
-      expect(toolBehaviours(AGENT_CATALOGUE[id]), id).toEqual(expected);
+      expect(toolBehaviours(AGENT_CATALOGUE[id], TABLES), id).toEqual(expected);
     }
     for (const [id, expected] of Object.entries(AGENT_ESCALATIONS)) {
-      expect(toolEscalations(AGENT_CATALOGUE[id]), id).toEqual(expected);
+      expect(toolEscalations(AGENT_CATALOGUE[id], TABLES), id).toEqual(
+        expected,
+      );
     }
     expect(
       Object.keys(AGENT_ESCALATIONS['inbox-triage']).length,
@@ -226,7 +147,6 @@ describe('what a rule decides', () => {
   });
 
   it('takes the most restricted class of a tool that does several things', () => {
-    expect(strictest(['do_it', 'ask_first', 'if_asked'])).toBe('ask_first');
     const ruled = app({
       rules: [rule(['write'], 'do_it'), rule(['delete'], 'leave_to_me')],
     });
@@ -275,16 +195,18 @@ describe('what a rule decides', () => {
   it('decides on what the tool is asked, and on the worst when nobody says', () => {
     const label = 'google-workspace.modify_gmail_message_labels';
     const drive = 'google-workspace.update_drive_file';
-    expect(classesOf(label, { remove_label_ids: ['INBOX'] })).toEqual([
+    expect(classesOf(label, TABLES, { remove_label_ids: ['INBOX'] })).toEqual([
       'write',
     ]);
-    expect(classesOf(label, { add_label_ids: ['STARRED', 'trash'] })).toEqual([
+    expect(
+      classesOf(label, TABLES, { add_label_ids: ['STARRED', 'trash'] }),
+    ).toEqual(['write', 'delete']);
+    expect(classesOf(label, TABLES)).toEqual(['write', 'delete']);
+    expect(classesOf(drive, TABLES, { trashed: 1 })).toEqual(['write']);
+    expect(classesOf(drive, TABLES, { trashed: true })).toEqual([
       'write',
       'delete',
     ]);
-    expect(classesOf(label)).toEqual(['write', 'delete']);
-    expect(classesOf(drive, { trashed: 1 })).toEqual(['write']);
-    expect(classesOf(drive, { trashed: true })).toEqual(['write', 'delete']);
     const ruled = app({ rules: [rule([label], 'do_it')] });
     const trash = { arguments: { add_label_ids: ['TRASH'] } };
     expect(
@@ -302,23 +224,32 @@ describe('what a rule decides', () => {
     const send = 'google-workspace.send_gmail_message';
     const mailbox = { user_google_email: 'eric@datalayer.io' };
     expect(
-      classesOf(send, { ...mailbox, to: 'client@acme.com', thread_id: 't' }),
+      classesOf(send, TABLES, {
+        ...mailbox,
+        to: 'client@acme.com',
+        thread_id: 't',
+      }),
     ).toEqual(['send']);
     const forward = { ...mailbox, forward_message_id: 'm1' };
     expect(
-      classesOf(send, { ...forward, to: 'Ana <ana@datalayer.io>' }),
+      classesOf(send, TABLES, { ...forward, to: 'Ana <ana@datalayer.io>' }),
     ).toEqual(['send']);
-    expect(classesOf(send, { ...forward, to: 'lawyer@firm.com' })).toEqual([
-      'send',
-      'publish',
-    ]);
     expect(
-      classesOf(send, { ...forward, bcc: 'ana@datalayer.io, x@gmail.com' }),
+      classesOf(send, TABLES, { ...forward, to: 'lawyer@firm.com' }),
     ).toEqual(['send', 'publish']);
     expect(
-      classesOf(send, { forward_message_id: 'm1', to: 'ana@datalayer.io' }),
+      classesOf(send, TABLES, {
+        ...forward,
+        bcc: 'ana@datalayer.io, x@gmail.com',
+      }),
     ).toEqual(['send', 'publish']);
-    expect(classesOf(send)).toEqual(['send']);
+    expect(
+      classesOf(send, TABLES, {
+        forward_message_id: 'm1',
+        to: 'ana@datalayer.io',
+      }),
+    ).toEqual(['send', 'publish']);
+    expect(classesOf(send, TABLES)).toEqual(['send']);
     const triage = AGENT_CATALOGUE['inbox-triage'];
     expect(
       behaviourFor(triage, send, {
@@ -342,6 +273,25 @@ describe('what a rule decides', () => {
     expect(behaviourFor(named, 'google-workspace.a_tool_added_tomorrow')).toBe(
       'ask_first',
     );
+  });
+
+  it('reads the strictest of two rules on the same class, wherever it is written', () => {
+    const send = 'google-workspace.send_gmail_message';
+    const free = rule(['send'], 'do_it');
+    const kept = rule(['send'], 'leave_to_me');
+    expect(behaviourFor(app({ rules: [free, kept] }), send)).toBe(
+      'leave_to_me',
+    );
+    expect(behaviourFor(app({ rules: [kept, free] }), send)).toBe(
+      'leave_to_me',
+    );
+  });
+
+  it('decides nothing from a rule it cannot read', () => {
+    const wrong = rule(['send'], 'whatever' as AgentBehaviour);
+    expect(() =>
+      behaviourFor(app({ rules: [wrong] }), 'tavily.tavily_search'),
+    ).toThrow('whatever');
   });
 
   it('reaches nothing the agent does not name', () => {
@@ -380,7 +330,7 @@ describe('what a rule decides', () => {
   });
 
   it('has Inbox triage read and draft alone, send on approval, and delete nothing', () => {
-    const decided = toolBehaviours(AGENT_CATALOGUE['inbox-triage']);
+    const decided = toolBehaviours(AGENT_CATALOGUE['inbox-triage'], TABLES);
     expect(decided['google-workspace.search_gmail_messages']).toBe('do_it');
     expect(decided['google-workspace.draft_gmail_message']).toBe('do_it');
     expect(decided['google-workspace.send_gmail_message']).toBe('ask_first');
@@ -401,7 +351,7 @@ describe('what a rule decides', () => {
       if (behaviour === 'do_it') {
         expect(tool).toContain('gmail');
         expect(
-          classesOf(tool, {}).every(
+          classesOf(tool, TABLES, {}).every(
             item => item === 'read' || item === 'write',
           ),
           tool,
@@ -419,25 +369,33 @@ describe('what a connection gives', () => {
     for (const [server, actions] of Object.entries(SERVER_ACTIONS)) {
       for (const name of Object.keys(actions.tools)) {
         const ref = `${server}.${name}`;
-        expect(gives(at(server, 'read'), ref), ref).toBe(
-          isReadOnly(classesOf(ref)),
+        expect(gives(at(server, 'read'), ref, TABLES), ref).toBe(
+          isReadOnly(classesOf(ref, TABLES)),
         );
-        expect(gives(at(server, 'write'), ref), ref).toBe(true);
+        expect(gives(at(server, 'write'), ref, TABLES), ref).toBe(true);
       }
     }
   });
 
   it('takes a tool nobody classed to write', () => {
-    expect(gives(at('github', 'read'), 'github.create_issue')).toBe(false);
-    expect(gives(at('github', 'write'), 'github.create_issue')).toBe(true);
+    expect(gives(at('github', 'read'), 'github.create_issue', TABLES)).toBe(
+      false,
+    );
+    expect(gives(at('github', 'write'), 'github.create_issue', TABLES)).toBe(
+      true,
+    );
   });
 
   it('gives nothing without a connection, nor outside its only', () => {
     const triage = AGENT_CATALOGUE['inbox-triage'];
-    expect(gives(triage, 'tavily.tavily_search')).toBe(false);
-    expect(gives(triage, 'google-workspace.search_drive_files')).toBe(false);
-    expect(gives(triage, 'google-workspace.send_gmail_message')).toBe(true);
-    expect(() => gives(triage, 'runtime-echo')).toThrow(
+    expect(gives(triage, 'tavily.tavily_search', TABLES)).toBe(false);
+    expect(gives(triage, 'google-workspace.search_drive_files', TABLES)).toBe(
+      false,
+    );
+    expect(gives(triage, 'google-workspace.send_gmail_message', TABLES)).toBe(
+      true,
+    );
+    expect(() => gives(triage, 'runtime-echo', TABLES)).toThrow(
       'not a tool of a server',
     );
   });

@@ -51,6 +51,7 @@
  * @module agents/agents/sceneChecks
  */
 
+import { classesOf, matches } from '@datalayer/agent-shield';
 import { SERVER_ACTIONS } from '../../specs/actions';
 import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { FRAME_CATALOGUE } from '../../specs/frames';
@@ -63,7 +64,7 @@ import type {
   SceneSystemSpec,
 } from '../../types/scenes';
 import type { TeamAgentspec, TeamSpec } from '../../types/teams';
-import { classesOf, matchesPattern } from './rules';
+import { TABLES } from './rules';
 
 /** The part of a scene a refusal is about: the sections of its spec. */
 export type SceneSection =
@@ -459,7 +460,7 @@ function toolProblem(
       connection => idOf(connection.server) === serverId,
     );
     const reached = (only: readonly string[] | undefined) =>
-      !only?.length || only.some(pattern => matchesPattern(tool, pattern));
+      !only?.length || only.some(pattern => matches(tool, pattern));
     if (
       connections.length &&
       !connections.some(connection => reached(connection.only))
@@ -473,14 +474,12 @@ function toolProblem(
   const declared = Object.keys(server?.tools ?? {});
   if (
     declared.length &&
-    !declared.some(
-      known => matchesPattern(known, tool) || matchesPattern(tool, known),
-    )
+    !declared.some(known => matches(known, tool) || matches(tool, known))
   ) {
     return `'${tool}', which ${serverId} does not offer.`;
   }
   if (does && server && declared.includes(tool)) {
-    const classes = classesOf(`${serverId}.${tool}`, {});
+    const classes = classesOf(`${serverId}.${tool}`, TABLES, {});
     if (classes.length && !classes.includes(does as never)) {
       return `'${tool}' to ${does}, and it ${classes.join(', ')}s.`;
     }

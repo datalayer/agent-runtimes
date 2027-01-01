@@ -500,15 +500,7 @@ export { DocumentExtension, NotebookExtension } from './extensions';
 // Agents: what one does when its agent calls a tool — the rules a
 // person wrote, decided on what the tool does.
 export {
-  BEHAVIOURS as AGENT_BEHAVIOUR_ORDER,
-  DEFAULT_BEHAVIOURS as AGENT_DEFAULT_BEHAVIOURS,
   behaviourFor,
-  classesOf,
-  isReadOnly,
-  toolBehaviours,
-  toolEscalations,
-  type BehaviourOptions,
-  type ToolArguments,
   AGENT_SCHEMA,
   AGENTSPEC_KEY_ORDER,
   DEFAULT_LAYOUTS as AGENT_DEFAULT_LAYOUTS,
