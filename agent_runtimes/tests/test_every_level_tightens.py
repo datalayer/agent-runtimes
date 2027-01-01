@@ -10,6 +10,7 @@ them all stands, whichever level said it.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from itertools import product
 from types import SimpleNamespace
@@ -385,6 +386,42 @@ async def test_the_bytes_it_writes_are_counted() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("limits", "tool", "args"),
+    [
+        (Limits(tool_calls=Threshold(soft=0, hard=1)), ECHO, {}),
+        (
+            Limits(bytes_written=Threshold(soft=0, hard=8)),
+            "write_computer_file",
+            {"path": "a", "content": "12345"},
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_two_calls_approved_together_do_not_both_take_the_last_place(
+    limits: Limits, tool: str, args: Dict[str, Any]
+) -> None:
+    desk = Desk("allow", level("session", limits=limits))
+    desk.rules.app.rules[0].applies_to.append("write")
+    both = asyncio.Event()
+
+    async def ask(name: str, given: dict, decision: Any) -> None:
+        desk.asked.append(name)
+        if len(desk.asked) == 2:
+            both.set()
+        await both.wait()
+
+    desk.rules.ask = ask
+    ended = await asyncio.gather(
+        *(desk.call(tool, **args) for _ in range(2)), return_exceptions=True
+    )
+    # Both were asked about, and both had their yes: a yes lifts no hard limit.
+    assert len(desk.asked) == 2
+    refused = [one for one in ended if isinstance(one, AgentRuleBlockedError)]
+    assert len(refused) == 1 and "over the hard limit" in str(refused[0])
+    assert desk.receipts[-1]["decision"] == "DENY"
+
+
 @pytest.mark.parametrize("scope", SCOPES)
 @pytest.mark.asyncio
 async def test_a_level_s_rules_in_time_read_what_the_session_did(scope: str) -> None:
@@ -519,6 +556,18 @@ def test_a_native_tool_is_not_offered_where_a_level_asks_or_lists_hosts(
     assert policy_refusal("web_search") is None
     documents.append(level("session", "ask"))
     assert "ask me first" in (policy_refusal("web_search") or "")
+
+
+def test_a_native_tool_is_not_offered_where_a_level_counts_the_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.agents.ceiling import policy_refusal
+
+    once = Limits(tool_calls=Threshold(soft=0, hard=1))
+    documents = [level("organization", "allow"), level("team", limits=once)]
+    monkeypatch.setattr(aarm, "managed_documents", lambda: documents)
+    refused = policy_refusal("web_search") or ""
+    assert "the team policy limits the calls of a session" in refused
 
 
 # --- a native agent --------------------------------------------------------------------

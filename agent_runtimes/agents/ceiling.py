@@ -323,8 +323,9 @@ def policy_refusal(kind: str) -> Optional[str]:
     """Why the Shield's documents in force here refuse a native tool, or ``None``.
 
     The provider runs it, so its calls never reach the runtime: it is
-    offered only when no document denies its class or asks first about it. A policy that cannot be
-    read refuses it (fail closed).
+    offered only when no document denies its class, asks first about it, or
+    limits how many calls a session makes: nothing here would count it. A
+    policy that cannot be read refuses it (fail closed).
     """
     from agent_shield.policy import Action, Context, decide
     from agent_shield.policy.files import PolicyRefused
@@ -364,6 +365,12 @@ def policy_refusal(kind: str) -> Optional[str]:
         said = decide(action, context, [rules])
         if said.verdict != "allow":
             return f"{words.capitalize()} is not offered: {said.sentence}. Nothing ran."
+        if policy.limits.tool_calls is not None:
+            return (
+                f"{words.capitalize()} is not offered: the {policy.scope} policy limits "
+                "the calls of a session, and the model's provider runs this one "
+                "uncounted. Nothing ran."
+            )
         if kind == "web_fetch" and policy.network.fetch:
             return (
                 f"{words.capitalize()} is not offered: the {policy.scope} policy lists "
