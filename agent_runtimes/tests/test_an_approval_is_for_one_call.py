@@ -295,3 +295,9 @@ async def test_an_approval_s_time_is_counted_from_its_answer(
     answered(9 * hour)
     with pytest.raises(guard.ToolApprovalTimeoutError):
         await call("call-1")
+    # Nor does a chat's continuation, which says it was answered just now, make it last.
+    store._APPROVALS[first.uid] = store._APPROVALS[first.uid].model_copy(
+        update={"status": "approved", "updated_at": _ago(0)}
+    )
+    with pytest.raises(guard.ToolApprovalTimeoutError):
+        await call("call-4")

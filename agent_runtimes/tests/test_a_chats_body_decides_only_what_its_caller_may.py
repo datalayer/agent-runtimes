@@ -29,6 +29,8 @@ NOW = "2026-12-26T00:00:00Z"
 
 
 def _record(record_id: str, agent_id: str, status: str = "pending") -> Any:
+    """An approval, asked by whoever chats in the test."""
+    guard.remember_asker(record_id, guard.asker_of_stream(agent_id, None))
     return ToolApprovalRecord(
         uid=record_id,
         agent_id=agent_id,
@@ -98,11 +100,15 @@ def test_a_person_s_chat_answers_nothing_another_person_asked(
     ada = guard.asker_of_stream("agent-a", "ada")
     for name, asker in (("hers", ada), ("his", guard.asker_of_stream("agent-a", "bo"))):
         tool_approvals._APPROVALS[name] = _record(name, "agent-a")
-        guard.remember_asker(name, asker)
+        guard._ASKED_BY[name] = asker
+    tool_approvals._APPROVALS["whose"] = _record("whose", "agent-a")
+    del guard._ASKED_BY["whose"]
 
     async def as_ada() -> None:
         set_request_user_jwt("ada")
-        await _presignal_deferred_approvals(_approved("hers", "his"), "agent-a")
+        await _presignal_deferred_approvals(
+            _approved("hers", "his", "whose"), "agent-a"
+        )
 
     asyncio.run(as_ada())
 

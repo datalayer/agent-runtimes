@@ -355,7 +355,7 @@ async def _presignal_deferred_approvals(
     if in_visitor_turn():
         return
 
-    from ..guardrails.tool_approvals import asked_by_another, asker_of_stream
+    from ..guardrails.tool_approvals import asked_by, asker_of_stream
     from ..routes.tool_approvals import (
         _APPROVALS,
         _APPROVALS_LOCK,
@@ -409,8 +409,8 @@ async def _presignal_deferred_approvals(
             if record.agent_id != agent_id:
                 # Another agent's: a chat with this one decides nothing of it.
                 continue
-            if asked_by_another(record_id, caller):
-                # Another person's: theirs to answer.
+            if not asked_by(record_id, caller):
+                # Another person's, or nobody knows whose: not theirs to answer here.
                 continue
             approved_by_id = record_id in approved_approval_ids
             rejected_by_id = record_id in rejected_approval_ids

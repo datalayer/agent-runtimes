@@ -112,10 +112,10 @@ def remember_asker(approval_id: str, asker: tuple[str, str]) -> None:
         _ASKED_BY.pop(next(iter(_ASKED_BY)))
 
 
-def asked_by_another(approval_id: str, person: str) -> bool:
-    """Whether an approval is known to have been asked by another person than ``person`` (`_asker_of`)."""
+def asked_by(approval_id: str, person: str) -> bool:
+    """Whether an approval is known to have been asked by ``person`` (`_asker_of`)."""
     asked = _ASKED_BY.get(approval_id)
-    return asked is not None and asked[0] != person
+    return asked is not None and asked[0] == person
 
 
 def _seconds_since_answered(approval: Any) -> float | None:
@@ -1345,8 +1345,8 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 for approval in records:
                     if approval.status not in {"approved", "rejected"}:
                         continue
-                    if _ASKED_BY.get(approval.uid) != asker:
-                        # Asked by another person, or in another conversation.
+                    if not asked_by_and_current(approval, asker):
+                        # Another person's, another conversation's, or its time is over.
                         continue
                     if not is_for(
                         approval,
@@ -1575,8 +1575,8 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
                 if approval.status != "approved":
                     continue
-                if _ASKED_BY.get(approval.uid) != asker:
-                    # Asked by another person, or in another conversation.
+                if not asked_by_and_current(approval, asker):
+                    # Another person's, another conversation's, or its time is over.
                     continue
 
                 # Fallback dedupe for continuation turns where tool_call_id is
