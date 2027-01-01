@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 import pytest
+from agent_shield.guardrails.content import personal_data_in
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
     ModelMessage,
@@ -27,7 +28,6 @@ from agent_runtimes.agents.guards import (
     classes_needed,
     credentials_in,
     holds,
-    personal_data_in,
     redact,
 )
 from agent_runtimes.agents.rules import Decision
@@ -322,16 +322,15 @@ async def test_a_streamed_answer_never_shows_a_credential():
             assert "BEGIN" not in shown
     # Withheld as it streamed; then, the answer holding one, asked again.
     assert shown == (
-        "Here is the key [a credential, withheld] and a block [a credential, withheld]"
-        "I will not show keys."
+        "Here is the key [redacted] and a block [redacted]I will not show keys."
     )
 
 
 def test_redaction_withholds_each_kind():
-    assert redact(f"a {AWS} b") == "a [a credential, withheld] b"
+    assert redact(f"a {AWS} b") == "a [redacted] b"
     assert redact(
         "x -----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY----- y"
-    ) == ("x [a credential, withheld] y")
+    ) == ("x [redacted] y")
 
 
 def test_validate_says_a_guard_the_runtime_does_not_run(tmp_path):

@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from agent_shield.guardrails.credentials import hold
+
 from agent_runtimes.agent.scenes.transcript import (
     PERSON,
     SceneConnection,
@@ -43,7 +45,7 @@ from agent_runtimes.agent.scenes.transcript import (
     millis,
     transcript_of_spans,
 )
-from agent_runtimes.guardrails.credentials import hold, redact
+from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.output.formats import A2UI_MEDIA_TYPE, NOTEBOOK_MEDIA_TYPE
 
 #: The kinds of answer a rehearsal line may name (agentspecs' ``AnswerKind``).

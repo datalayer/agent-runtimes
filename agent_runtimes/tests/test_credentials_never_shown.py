@@ -18,6 +18,13 @@ import uuid
 from typing import Any, Dict, List
 
 import pytest
+from agent_shield.guardrails.credentials import (
+    HELD,
+    REDACTED,
+    hold,
+    is_secret_name,
+    release,
+)
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
@@ -34,17 +41,12 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.guardrails import credentials
 from agent_runtimes.guardrails.credentials import (
-    HELD,
-    WITHHELD,
     CredentialsWithheldCapability,
     ToolErrorWithheld,
     credentials_in,
     credentials_withheld,
-    hold,
     redact,
-    release,
 )
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - a fixture
     state,
@@ -112,7 +114,7 @@ def _clean(text: str) -> None:
     ],
 )
 def test_a_variable_named_as_a_secret_is_one(name: str) -> None:
-    assert credentials.is_secret_name(name)
+    assert is_secret_name(name)
 
 
 @pytest.mark.parametrize(
@@ -128,13 +130,13 @@ def test_a_variable_named_as_a_secret_is_one(name: str) -> None:
     ],
 )
 def test_a_variable_that_says_where_or_who_is_not(name: str) -> None:
-    assert not credentials.is_secret_name(name)
+    assert not is_secret_name(name)
 
 
 def test_a_held_secret_is_withheld_by_its_value_and_said_as_one(secret: str) -> None:
     said = redact(f"curl -H 'Authorization: Bearer {secret}' then {SHAPED}")
     _clean(said)
-    assert said.count(WITHHELD) == 2
+    assert said.count(REDACTED) == 2
     assert credentials_in({"header": secret}) == [HELD]
     assert credentials_in(SHAPED) == ["a GitHub token"]
 
@@ -190,6 +192,20 @@ def _scanned_agent(
     return agent, seen
 
 
+def test_a_credential_written_after_a_hyphen_is_withheld_too() -> None:
+    for shaped in (
+        "AKIAIOSFODNN7EXAMPLE",
+        "ghp_" + "A1b2C3d4E5" * 4,
+        "xoxb-0123456789ab",
+        "sk-" + "a1B2c3D4e5" * 2,
+        "AIza" + "a1B2c" * 7,
+    ):
+        assert redact(f"backup-{shaped}.txt") == f"backup-{REDACTED}.txt"
+        assert len(credentials_in(f"backup-{shaped}")) == 1
+    google = "AIza" + "a1B2c" * 7
+    assert redact(f"key {google}-old") == f"key {REDACTED}-old"
+
+
 def test_nothing_the_model_reads_or_the_run_keeps_holds_a_credential(
     secret: str,
 ) -> None:
@@ -209,7 +225,7 @@ def test_nothing_the_model_reads_or_the_run_keeps_holds_a_credential(
     # What came back reached the model, withheld: it was not dropped.
     returned = json.loads(ModelMessagesTypeAdapter.dump_json(seen[1][0]))
     said = json.dumps(returned)
-    assert WITHHELD in said and '"found"' in said
+    assert REDACTED in said and '"found"' in said
     # What the run keeps, and every span of it.
     _clean(ModelMessagesTypeAdapter.dump_json(result.all_messages()).decode())
     spans = exporter.get_finished_spans()
@@ -238,7 +254,7 @@ def test_a_tool_s_error_is_said_with_its_credential_withheld(held: str) -> None:
     assert caught.value.kind == "RuntimeError"
     _clean(str(caught.value))
     _clean("".join(traceback.format_exception(caught.value)))
-    assert WITHHELD in str(caught.value)
+    assert REDACTED in str(caught.value)
 
 
 def test_every_agent_the_runtime_makes_withholds_credentials_last(
@@ -343,12 +359,12 @@ def test_an_mcp_server_that_fails_with_its_command_line_says_it_withheld(
             )
         assert started is None
         failure = manager.get_failed_servers()["r19-remote"]
-        assert "cannot spawn" in failure and WITHHELD in failure
+        assert "cannot spawn" in failure and REDACTED in failure
         _clean(failure)
         _clean(json.dumps(manager.get_all_servers_status(), default=str))
         _clean(caplog.text)
         # Held from then on: wherever else it would be shown.
-        assert redact(SENTINEL) == WITHHELD
+        assert redact(SENTINEL) == REDACTED
     finally:
         release(SENTINEL)
 
@@ -399,7 +415,7 @@ def test_the_secrets_given_to_the_runtime_are_held() -> None:
             env_vars={"R19_SANDBOX_TOKEN": SENTINEL},
         )
         _clean(redact(" ".join(given)))
-        assert redact(given[0]) == WITHHELD
+        assert redact(given[0]) == REDACTED
     finally:
         use_user_secret("dep-r19", None)
         set_runtime_credentials(None, None)
@@ -448,7 +464,7 @@ def test_a_step_is_shown_with_its_credential_withheld(secret: str) -> None:
     )
     shown = shown_step(step)
     _clean(repr(shown))
-    assert shown.output == [f"echo {WITHHELD}"]
+    assert shown.output == [f"echo {REDACTED}"]
 
 
 def test_the_stage_s_span_of_a_tool_call_holds_no_credential(secret: str) -> None:
@@ -533,6 +549,6 @@ def test_an_a2a_task_that_failed_says_why_without_the_credential(
     status = _final_status(events)
     assert status["state"] == "failed"
     said = json.dumps(status, default=str)
-    assert "the gateway refused Bearer" in said and WITHHELD in said
+    assert "the gateway refused Bearer" in said and REDACTED in said
     _clean(json.dumps(events, default=str))
     _clean(caplog.text)

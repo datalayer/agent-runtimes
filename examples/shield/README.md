@@ -218,7 +218,7 @@ The record of app-example: 21 entries
   tool_call Run echo [redacted]: completed
   tool_call Run echo [redacted]: shown  [kept: exit 0, output '[redacted]\n']
   step      turn: ended
-  turn      edit and run echo [a credential, withheld]
+  turn      edit and run echo [redacted]
   output
 
 The key appears nowhere in the record.

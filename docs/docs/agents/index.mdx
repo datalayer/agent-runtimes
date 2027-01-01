@@ -708,9 +708,11 @@ value.
 **What the model cannot see.** Each agent the runtime makes — the create
 route's, an agent's, a subagent's — carries
 `CredentialsWithheldCapability`, last of its capabilities
-(`agent_runtimes.guardrails.credentials`). A held secret, and anything shaped
-like a credential (a private key, an AWS, GitHub, Slack or Google key, an API
-key, a signed token), is replaced by `[a credential, withheld]` in:
+(`agent_runtimes.guardrails.credentials`). What a secret is and how it is
+redacted are the Shield's (`agent_shield.guardrails.credentials`), the same
+the audit and the receipts are written through. A held secret, and anything
+shaped like a credential (a private key, an AWS, GitHub, Slack or Google key,
+an API key, a signed token), is replaced by `[redacted]` in:
 
 - a tool's result and its error — before any other capability, the record,
   the stream to the browser or the span of the call reads it; a tool that

@@ -51,6 +51,7 @@ from typing import (
     Tuple,
 )
 
+from agent_shield.guardrails.content import personal_data_in
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
@@ -80,36 +81,6 @@ IN_FLIGHT = "in_flight"
 POST_RUN = "post_run"
 
 _PRIVATE_KEY_END = re.compile(r"-----END [A-Z ]+-----")
-
-#: Personal data the Sensitive Data Guard looks for, said as it is reported.
-PERSONAL_DATA = {
-    "email": "an email address",
-    "phone": "a phone number",
-    "ssn": "a social security number",
-    "credit_card": "a card number",
-    "iban": "an IBAN",
-}
-
-
-def _text_of(value: Any) -> str:
-    if isinstance(value, Mapping):
-        return " ".join(_text_of(inner) for inner in value.values())
-    if isinstance(value, (list, tuple)):
-        return " ".join(_text_of(inner) for inner in value)
-    return "" if value is None else str(value)
-
-
-def personal_data_in(value: Any) -> List[str]:
-    """The kinds of personal data a value holds, by the PII detector's patterns."""
-    from agent_runtimes.guardrails.input_output_safety import PII_PATTERNS
-
-    text = _text_of(value)
-    return [
-        said
-        for name, said in PERSONAL_DATA.items()
-        if re.search(PII_PATTERNS[name], text)
-    ]
-
 
 # --- the Guards -------------------------------------------------------------------
 

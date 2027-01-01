@@ -170,7 +170,7 @@ def forget_given_workload() -> None:
 
 
 def _hold(token: str) -> str:
-    from agent_runtimes.guardrails.credentials import hold
+    from agent_shield.guardrails.credentials import hold
 
     hold(token)
     return token

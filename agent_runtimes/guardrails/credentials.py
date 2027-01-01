@@ -10,16 +10,21 @@ model reads — its instructions, the prompt, a tool's description, a tool's
 result, a tool's error — never holds it, nor does what is kept of a run (the
 record, the transcript, the spans) or a sentence an error is said in.
 
-Two things are withheld, each as :data:`WITHHELD`:
+What a secret is, the secrets this runtime holds and the redaction are the
+Shield's (:mod:`agent_shield.guardrails.credentials`), the same the audit and
+the receipts are written through. Two things are redacted, each as
+``REDACTED`` (``[redacted]``):
 
 - **a secret this runtime holds**, by its value: every environment variable
-  whose name says it is one (:func:`is_secret_name`: ``*_KEY``, ``*_TOKEN``,
+  whose name says it is one (``is_secret_name``: ``*_KEY``, ``*_TOKEN``,
   ``*_SECRET``, ``*_PASSWORD``, ``*_SECRET_<UID>``…), and every value given to
-  it as one (:func:`hold`) — an MCP server's expanded header, a deployment's
+  it as one (``hold``) — an MCP server's expanded header, a deployment's
   user secret;
-- **what looks like a credential**, by its shape (:data:`CREDENTIALS`): a
-  private key, an AWS key, a GitHub or Slack token, an API key, a signed
-  token — the built-in check of every agent.
+- **what looks like a credential**, by its shape: a private key, an AWS key,
+  a GitHub or Slack token, an API key, a signed token — the built-in check
+  of every agent. The shapes are the precise ones: what a model reads is
+  files, commands' output and documentation, where ``token = load()`` is
+  code, not a credential.
 
 :class:`CredentialsWithheldCapability` is given to every agent the runtime
 makes; :func:`redact` is what everything else said or kept goes through.
@@ -32,14 +37,11 @@ print a secret changed — reversed, encoded — which no value matches.
 
 from __future__ import annotations
 
-import json
-import os
 import re
-import threading
 from dataclasses import replace
-from functools import lru_cache
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Mapping
 
+from agent_shield.guardrails import credentials as shield
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import (
@@ -58,221 +60,52 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.tools import ToolDefinition
 
-#: What a credential looks like, by kind. Precise patterns only: a check that
-#: cries wolf is turned off, and then it checks nothing.
-CREDENTIALS: Dict[str, re.Pattern[str]] = {
-    "a private key": re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----"),
-    "an AWS access key": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
-    "a GitHub token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"),
-    "a Slack token": re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}\b"),
-    "an API key": re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b"),
-    "a Google API key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
-    "a signed token": re.compile(
-        r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"
+__all__ = [
+    "CredentialsWithheldCapability",
+    "ToolErrorWithheld",
+    "credentials_in",
+    "credentials_withheld",
+    "redact",
+    "redact_messages",
+    "redacted",
+]
+
+#: What looks like a credential and the Shield's shapes pass over: one written
+#: right after a hyphen (``backup-AKIA…``), and a Google key a hyphen follows.
+_BY_KIND = (
+    ("an AWS access key", r"(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}\b"),
+    ("a Slack token", r"xox[abposr]-[A-Za-z0-9-]{10,}\b"),
+    ("an API key", r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b"),
+    ("a Google API key", r"AIza[0-9A-Za-z_-]{35}\b"),
+    (
+        "a signed token",
+        r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b",
     ),
-}
-
-#: The kind a secret this runtime holds is said as.
-HELD = "a stored secret"
-
-#: What a credential becomes in what is shown.
-WITHHELD = "[a credential, withheld]"
-
-_PRIVATE_KEY_BLOCK = re.compile(
-    r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----.*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\Z)",
-    re.DOTALL,
 )
-
-#: The words of a variable's name that make it a secret: one of them as a
-#: part of the name (``EARTHDATA_TOKEN``, ``DATALAYER_AGENT_USER_SECRET_<UID>``)…
-_SECRET_WORDS = frozenset(
-    {
-        "KEY",
-        "APIKEY",
-        "TOKEN",
-        "SECRET",
-        "PASSWORD",
-        "PASSWD",
-        "PAT",
-        "CREDENTIAL",
-        "CREDENTIALS",
-        "COOKIE",
-        "AUTHORIZATION",
-        "JWT",
-        "BEARER",
-    }
-)
-#: …unless the name ends with a word that says it is not the secret itself:
-#: where it is, who it is for, how long it lives (``DATALAYER_API_KEY_URL``,
-#: ``AWS_ACCESS_KEY_ID``, ``JWT_TOKEN_TTL``).
-_NOT_THE_SECRET = frozenset(
-    {
-        "URL",
-        "URI",
-        "HOST",
-        "PORT",
-        "PATH",
-        "FILE",
-        "DIR",
-        "ID",
-        "NAME",
-        "USER",
-        "USERNAME",
-        "TYPE",
-        "KIND",
-        "TTL",
-        "EXPIRY",
-        "EXPIRES",
-        "LIMIT",
-        "LENGTH",
-        "ENABLED",
-        "DISABLED",
-        "VALIDATE",
-        "HEADER",
-        "SCOPE",
-        "SCOPES",
-        "ALGORITHM",
-        "ALG",
-    }
-)
-
-#: Secrets whose names no word above gives away: LinkedIn's session cookie,
-#: pasted in Settings › LinkedIn, is named after the cookie.
-_SECRET_NAMES = frozenset({"LINKEDIN_LI_AT"})
-
-#: A value shorter than this is never withheld by its value: ``true``, a port,
-#: a name — withholding them would withhold every word that matches.
-MIN_SECRET_LENGTH = 8
-
-_held: set[str] = set()
-_lock = threading.Lock()
-_compiled: tuple[tuple[str, ...], re.Pattern[str] | None] = ((), None)
+_PASSED_OVER = re.compile(r"\b(?:" + "|".join(f"({p})" for _, p in _BY_KIND) + ")")
+#: One of these is in a text that holds one: the pattern is put to no other.
+_NEEDS = ("AIza", "-AKIA", "-ASIA", "-gh", "-xox", "-sk-", "-eyJ")
 
 
-@lru_cache(maxsize=4096)
-def is_secret_name(name: str) -> bool:
-    """Whether an environment variable's name says its value is a secret."""
-    if name.upper() in _SECRET_NAMES:
-        return True
-    words = [word for word in re.split(r"[^A-Za-z0-9]+", name.upper()) if word]
-    if not words or words[-1] in _NOT_THE_SECRET:
-        return False
-    return any(word in _SECRET_WORDS for word in words) or name.upper().endswith(
-        ("APIKEY", "_KEY", "TOKEN", "SECRET", "PASSWORD")
-    )
-
-
-def _secret_value(value: Any) -> str:
-    text = str(value or "").strip()
-    if len(text) < MIN_SECRET_LENGTH or text.startswith(("/", "~", "./")):
-        # A path names where a secret is, not the secret.
-        return ""
-    return text
-
-
-def hold(value: Any) -> None:
-    """Hold ``value`` as a secret: withheld wherever it would be shown."""
-    text = _secret_value(value)
-    if text:
-        with _lock:
-            _held.add(text)
-
-
-def hold_env(env: Mapping[str, Any]) -> None:
-    """Hold the values of ``env`` whose names say they are secrets."""
-    for name, value in env.items():
-        if is_secret_name(str(name)):
-            hold(value)
-
-
-#: An argument or a header that sends a credential: what is expanded into it
-#: is held, whatever the variable it came from is called.
-SENDS_CREDENTIAL = re.compile(
-    r"authorization|bearer|token|secret|password|api[-_]?key|x-[a-z-]*key",
-    re.IGNORECASE,
-)
-
-
-def hold_expansion(raw: str, name: str, value: str) -> None:
-    """Hold what ``${name}`` expanded to in ``raw`` when it is a credential:
-    the variable's name says so, or ``raw`` sends one (``Authorization: Bearer
-    ${…}``).
-    """
-    if value and (is_secret_name(name) or SENDS_CREDENTIAL.search(raw)):
-        hold(value)
-
-
-def release(value: Any) -> None:
-    """No longer hold ``value`` (a secret taken back)."""
-    with _lock:
-        _held.discard(str(value or "").strip())
-
-
-def held_secrets() -> List[str]:
-    """Every secret this runtime holds now, longest first."""
-    values = set(_held)
-    for name, value in list(os.environ.items()):
-        if is_secret_name(name):
-            text = _secret_value(value)
-            if text:
-                values.add(text)
-    return sorted(values, key=lambda text: (-len(text), text))
-
-
-def _held_pattern() -> re.Pattern[str] | None:
-    global _compiled
-    values = tuple(held_secrets())
-    cached_values, cached = _compiled
-    if values == cached_values:
-        return cached
-    pattern = (
-        re.compile("|".join(re.escape(value) for value in values)) if values else None
-    )
-    _compiled = (values, pattern)
-    return pattern
-
-
-def withhold(text: str) -> str:
-    """``text`` with every secret this runtime holds withheld."""
-    if not text:
-        return text
-    pattern = _held_pattern()
-    return pattern.sub(WITHHELD, text) if pattern is not None else text
+def _passed_over(text: str) -> bool:
+    return any(need in text for need in _NEEDS)
 
 
 def redact(text: str) -> str:
-    """A text with every credential in it withheld: the secrets this runtime
-    holds, by their value, then what looks like one; a key block to its end.
+    """A text with every credential in it redacted, as a model or a person reads it.
+
+    The secrets this runtime holds, by their value, then what has a
+    credential's own shape; a key block to its end.
     """
-    text = withhold(text)
-    text = _PRIVATE_KEY_BLOCK.sub(WITHHELD, text)
-    for kind, pattern in CREDENTIALS.items():
-        if kind != "a private key":
-            text = pattern.sub(WITHHELD, text)
+    text = shield.redact(text, precise=True)
+    if text and _passed_over(text):
+        text = _PASSED_OVER.sub(shield.REDACTED, text)
     return text
 
 
-def _text_of(value: Any) -> str:
-    if isinstance(value, str):
-        return value
-    try:
-        return json.dumps(value, default=str)
-    except (TypeError, ValueError):
-        return str(value)
-
-
-def credentials_in(value: Any) -> List[str]:
-    """The kinds of credential a value holds, in order, each once."""
-    text = _text_of(value)
-    found = [kind for kind, pattern in CREDENTIALS.items() if pattern.search(text)]
-    held = _held_pattern()
-    if held is not None and held.search(text):
-        found.insert(0, HELD)
-    return found
-
-
 def redacted(value: Any) -> Any:
-    """``value`` with every credential in it withheld, its shape kept.
+    """``value`` with every credential in it redacted, its shape kept.
 
     Text, and the text of a list, a tuple or a mapping, is redacted in place
     of its own; any other value that holds one is said as its redacted text.
@@ -290,6 +123,18 @@ def redacted(value: Any) -> Any:
     text = str(value)
     said = redact(text)
     return value if said == text else said
+
+
+def credentials_in(value: Any) -> List[str]:
+    """The kinds of credential a value holds, in order, each once."""
+    found = shield.credentials_in(value, precise=True)
+    text = value if isinstance(value, str) else str(value)
+    if _passed_over(text):
+        for match in _PASSED_OVER.finditer(text):
+            kind = _BY_KIND[(match.lastindex or 1) - 1][0]
+            if kind not in found:
+                found.append(kind)
+    return found
 
 
 # --- what the model reads ------------------------------------------------------------

@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from agent_shield.guardrails.credentials import release
 
 from agent_runtimes.agents import battle_books
 from agent_runtimes.agents.battle_books import (
@@ -30,7 +31,7 @@ from agent_runtimes.agents.visitors import (
     enter_battle_run,
     leave_battle_run,
 )
-from agent_runtimes.guardrails.credentials import redact, release
+from agent_runtimes.guardrails.credentials import redact
 
 BOOKS = "books-key-of-the-demo-account"
 

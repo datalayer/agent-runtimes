@@ -214,7 +214,7 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
     token = str(answer.get("access_token") or "")
     if not token:
         raise GmailRefused("IAM answered no Gmail access token.")
-    from agent_runtimes.guardrails.credentials import hold, release
+    from agent_shield.guardrails.credentials import hold, release
 
     if held is not None:
         release(held["token"])

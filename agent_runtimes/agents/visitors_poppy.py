@@ -61,7 +61,7 @@ _RUN_COMPANIES: ContextVar[Optional[Mapping[str, tuple[str, ...]]]] = ContextVar
 
 def take_key() -> str:
     """The key of this runtime to ai-agents, taken out of the environment the first time; ``""`` for none."""
-    from agent_runtimes.guardrails.credentials import hold
+    from agent_shield.guardrails.credentials import hold
 
     with _LOCK:
         if "key" not in _KEY:

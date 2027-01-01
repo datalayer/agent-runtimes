@@ -19,13 +19,14 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any, Mapping
 
-from agent_runtimes.guardrails.credentials import (
+from agent_shield.guardrails.credentials import (
     SENDS_CREDENTIAL,
     hold,
     hold_env,
     hold_expansion,
-    redact,
 )
+
+from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.declared_secrets import env_for_server, server_env_names
 from agent_runtimes.mcp.agentcore_gateway import gateway_auth_of
 from agent_runtimes.mcp.catalog_mcp_servers import MCP_SERVER_CATALOG

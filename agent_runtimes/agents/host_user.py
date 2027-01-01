@@ -40,8 +40,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 
 import jwt
+from agent_shield.guardrails.credentials import hold, release
 
-from agent_runtimes.guardrails.credentials import hold, release
 from agent_runtimes.types import AgentSpec
 
 __all__ = [

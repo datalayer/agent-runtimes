@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, cast
 
+from agent_shield.guardrails.credentials import release
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Agent as PydanticAgent
@@ -42,7 +43,6 @@ from ..capabilities import (
     model_settings_from,
 )
 from ..events import create_event
-from ..guardrails.credentials import release
 from ..guardrails.declared_secrets import (
     DeclaredSecrets,
     ReservedSecretName,

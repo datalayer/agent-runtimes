@@ -9,6 +9,7 @@ import dataclasses
 from typing import Any, List
 
 import pytest
+from agent_shield.guardrails.credentials import hold, release
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
@@ -30,7 +31,6 @@ from agent_runtimes.capabilities.debug import (
     with_debug_dump,
 )
 from agent_runtimes.capabilities.factory import build_capabilities_from_agent_spec
-from agent_runtimes.guardrails.credentials import hold, release
 
 
 def _model(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:

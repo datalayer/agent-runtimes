@@ -251,7 +251,7 @@ def inference_sign_in(model: str) -> SignIn:
         client, token = make_client()
     except NotSignedIn:
         raise ValueError(SIGN_IN_FIRST) from None
-    from agent_runtimes.guardrails.credentials import hold
+    from agent_shield.guardrails.credentials import hold
 
     # Withheld from whatever the model reads and from every sentence said.
     hold(token)

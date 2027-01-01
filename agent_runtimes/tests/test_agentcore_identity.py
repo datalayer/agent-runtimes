@@ -23,13 +23,14 @@ try:
 except UnknownServiceError:  # pragma: no cover - an older botocore
     pytest.skip("botocore has no AgentCore service model", allow_module_level=True)
 
+from agent_shield.guardrails.credentials import held_secrets  # noqa: E402
+
 from agent_runtimes import identity  # noqa: E402
 from agent_runtimes.agentcore.identity import (  # noqa: E402
     AgentCoreIdentity,
     use_workload_token,
     workload_token_from_headers,
 )
-from agent_runtimes.guardrails.credentials import held_secrets  # noqa: E402
 from agent_runtimes.plugins.points import (  # noqa: E402
     AuthorizationDeclined,
     AuthorizationRequired,
