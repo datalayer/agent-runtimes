@@ -1209,8 +1209,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
             return super()._outcome(session, action, context, key)
         runtime_session = self._runtime_of.get(session.session_id)
         if runtime_session:
-            # The one still held, and among the latest used.
+            # The one still held, and among the latest used: a log let go is
+            # not read again, and the rules in time see what was lost.
             session.history = self._use_of(runtime_session).history
+            context = replace(context, history=session.history)
         floor = held_to(
             session.mediator,
             action,

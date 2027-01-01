@@ -435,8 +435,9 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
     back = _run(resumed.import_all(everything))
     assert {one.address for one in back} == {first.address, second.address}
     assert _run(resumed.get(first.address, scope="ada")).turns == 1
-    # What it used of its limits comes back whole: the export is the platform's.
-    assert _run(resumed.get(first.address)).metadata["used"] == used
+    # What it used of its limits comes back, and not the yes: the token this
+    # is done with is one the agent's own code can read.
+    assert _run(resumed.get(first.address)).metadata["used"] == {"": {"tool_calls": 7}}
     assert _run(resumed.get(second.address, scope="bob")).name == "B"
     assert _run(resumed.list(scope="ada")) == [_run(resumed.get(first.address))]
 

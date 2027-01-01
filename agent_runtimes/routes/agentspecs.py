@@ -3816,7 +3816,6 @@ async def import_conversation(
             if authorized.caller.kind != "local"
             else None,
             replace=replace,
-            by_platform=authorized.caller.kind == "local",
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None

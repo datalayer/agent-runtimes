@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Mapping, Optional, Set, Tuple
 
+from agent_shield.aarm.context import BUILT_IN_LABELS
 from agent_shield.policy.decide import LimitState
 from agent_shield.policy.temporal import EventLog
 
@@ -44,6 +45,10 @@ __all__ = [
 #: How many sessions keep their events and their mediator: the latest used.
 #: More than a runtime holds open (``routes.agentspecs.SESSIONS_HELD``).
 SESSIONS_HELD = 1024
+
+#: The labels the Shield itself gives for what a session did, beside
+#: ``BUILT_IN_LABELS``. A host's own can open something (``confirmed:<what>``).
+_DID = ("did:", "tool:")
 
 #: The counters a session carries when it is paused; a terminal does not outlive it.
 _COUNTERS = ("tool_calls", "bytes_written", "model_tokens", "spend")
@@ -191,6 +196,16 @@ def _counted(value: Any) -> Dict[str, Any]:
         for name in (*_COUNTERS, "last_tokens", "last_credits")
         if type(value.get(name)) is int and value[name] > 0
     }
+    labels = value.get("labels")
+    if isinstance(labels, (list, tuple)):
+        did = {
+            label
+            for label in labels
+            if isinstance(label, str)
+            and (label in BUILT_IN_LABELS or label.startswith(_DID))
+        }
+        if did:
+            found["labels"] = sorted(did)
     try:
         until = datetime.fromisoformat(str(value.get("until") or ""))
     except ValueError:
@@ -201,12 +216,13 @@ def _counted(value: Any) -> Dict[str, Any]:
 
 
 def counted_by(carried: Any) -> Dict[str, Any]:
-    """What a session carried, of an export a person gives: its counters alone.
+    """What a session carried, of an export: its counts and what it did, never a yes.
 
-    A person writes what they like in an export. Counters, and the moment of
-    the latest event, only hold the session to more. The yeses and the labels
-    could let a call through that nobody allowed: they are not taken, and the
-    person is asked again.
+    An export is a file its person can write, and the token a whole runtime's
+    are imported with is one the agent's own code can read. The counters, the
+    moment of the latest event and the labels of what the session did are
+    taken. A yes to a soft limit, and a label that stands for one
+    (``confirmed:<what>``), are not: the person is asked again.
     """
     if not isinstance(carried, Mapping):
         return {}
