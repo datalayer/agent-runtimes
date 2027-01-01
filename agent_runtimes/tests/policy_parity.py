@@ -111,7 +111,15 @@ def view_of(case: Mapping[str, Any]) -> Dict[str, Any]:
                 ],
                 **{
                     key: level["detail"][key]
-                    for key in ("denied", "only", "says", "limits", "fetch", "servers")
+                    for key in (
+                        "denied",
+                        "asked",
+                        "only",
+                        "says",
+                        "limits",
+                        "fetch",
+                        "servers",
+                    )
                 },
             }
             for level in view["levels"]

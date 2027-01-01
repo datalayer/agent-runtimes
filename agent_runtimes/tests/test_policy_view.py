@@ -21,7 +21,7 @@ from typer.testing import CliRunner
 
 from agent_runtimes.agents.hosted import People
 from agent_runtimes.commands import permissions as command
-from agent_runtimes.commands import policy_view
+from agent_runtimes.commands import policy_model, policy_view
 from agent_runtimes.commands.policy_view import (
     ASKS,
     OWN,
@@ -1008,3 +1008,36 @@ def test_the_recorded_changes_of_its_permissions_stand_under_them() -> None:
         policy_of(AGENT, part="permissions", read=stubs()),
         part="permissions",
     )
+
+
+def test_every_part_of_a_level_that_narrows_is_said_of_it() -> None:
+    from agent_shield.policy.tools import DESTRUCTIVE_SENTINEL
+    from agent_shield.saas.layers import NUMBER_CAPS, RULE_SAYS, WHOLE_CAPS
+
+    assert policy_model.DESTROYING == DESTRUCTIVE_SENTINEL
+    assert {*policy_model.CAP_WORDS, "maxCreditsPerDay"} == {*WHOLE_CAPS, *NUMBER_CAPS}
+    said = {
+        *policy_model.CAP_WORDS,
+        *policy_model.ALSO_IN_RULES,
+        "maxCreditsPerDay",
+        "toolDenylist",
+        "toolAllowlist",
+        "approvalPolicy",
+        "shield",
+        "connectionSettings",
+    }
+    # Signing in without the consent page narrows nothing.
+    assert set(RULE_SAYS) - said == {"ssoAdmitsWithoutConsent"}
+    for rules, facts in (
+        ({"approvalPolicy": {"a": "ask", "b": "allow"}}, ["1 tool asked first"]),
+        (
+            {"toolDenylist": ["a"], "approvalPolicy": {"a": "ask"}},
+            ["1 tool denied"],
+        ),
+        ({"maxCallsPerMinute": 60}, ["60 tool calls a minute"]),
+        ({"shield": {"mcp": {"allow": ["odoo"]}}}, ["only 1 MCP server"]),
+        ({"shield": {"harnesses": {"admit": ["codex"]}}}, ["1 native agent admitted"]),
+        ({"skills": {"deny": [], "allow": []}}, ["also sets skills"]),
+        ({"guards": {"required": []}, "shield": {"rules": []}}, []),
+    ):
+        assert policy_model.level_facts(rules) == facts

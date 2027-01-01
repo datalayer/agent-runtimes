@@ -1015,26 +1015,159 @@ def _shield_rules(rules: Mapping[str, Any]) -> List[Mapping[str, Any]]:
     return [rule for rule in found or [] if isinstance(rule, Mapping)]
 
 
+#: The name ``approvalPolicy`` keeps for every tool that destroys.
+DESTROYING = "destructiveHint"
+#: The caps beside the credits a day, in the order they are said.
+CAP_WORDS: Dict[str, str] = {
+    "maxCallsPerMinute": "tool calls a minute",
+    "maxConcurrentSandboxes": "sandboxes at once",
+    "storageBytes": "bytes of storage",
+    "gpuHoursPerMonth": "GPU hours a month",
+    "sessionMaxHours": "hours a sign-in lasts",
+}
+#: What else a level may hold, edited elsewhere: named, so that it is never read as empty.
+ALSO_IN_RULES: Dict[str, str] = {
+    "allowedClients": "MCP clients",
+    "allowedProviders": "model providers",
+    "allowedEnvironments": "environments",
+    "environments": "custom environments",
+    "agentProtocols": "agent protocols",
+    "purchasing": "purchasing",
+    "skills": "skills",
+    "guards": "guards",
+}
+ALSO_IN_SHIELD: Dict[str, str] = {
+    "firewall": "a firewall",
+    "rate_limits": "rate limits",
+    "aarm": "AARM approvals",
+}
+
+
+def _part(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def asked_tools(rules: Mapping[str, Any]) -> Tuple[List[str], bool]:
+    """The tools a level asks about first, and whether it asks before every tool that destroys."""
+    approvals = _part(rules.get("approvalPolicy"))
+    tools = [
+        str(tool)
+        for tool, mode in approvals.items()
+        if mode == "ask" and tool != DESTROYING
+    ]
+    return sorted(tools), approvals.get(DESTROYING) == "ask"
+
+
+def waiting_tools(rules: Mapping[str, Any]) -> List[str]:
+    """Those of them it does not switch off as well: a tool that is off is never asked about."""
+    denied = set(_strings(rules.get("toolDenylist")))
+    return [tool for tool in asked_tools(rules)[0] if tool not in denied]
+
+
+def caps_of(rules: Mapping[str, Any]) -> List[str]:
+    """The caps a level sets beside its credits a day, each in words."""
+    return [
+        f"{_number(rules[cap])} {words}"
+        for cap, words in CAP_WORDS.items()
+        if isinstance(rules.get(cap), (int, float))
+    ]
+
+
+def _holds(value: Any) -> bool:
+    """Whether a part of a level says anything: not only empty lists; an empty ``allow`` lets nothing through."""
+    if value is None or value == "":
+        return False
+    if isinstance(value, Mapping):
+        return isinstance(value.get("allow"), list) or any(
+            _holds(one) for one in value.values()
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_holds(one) for one in value)
+    return True
+
+
+def also_set(rules: Mapping[str, Any]) -> List[str]:
+    """The other parts a level sets, by name."""
+    shield = _shield(rules)
+    return [
+        *(words for key, words in ALSO_IN_RULES.items() if _holds(rules.get(key))),
+        *(words for key, words in ALSO_IN_SHIELD.items() if _holds(shield.get(key))),
+    ]
+
+
+def _limits(rules: Mapping[str, Any]) -> List[Tuple[str, Any, Any]]:
+    """The limits in a session a level sets, each with both its thresholds."""
+    return [
+        (str(name), limit["soft"], limit["hard"])
+        for name, limit in _part(_shield(rules).get("limits")).items()
+        if isinstance(limit, Mapping)
+        and isinstance(limit.get("soft"), (int, float))
+        and isinstance(limit.get("hard"), (int, float))
+    ]
+
+
+def _shield_lists(rules: Mapping[str, Any]) -> Dict[str, Any]:
+    """What a level's Shield document reaches and admits, and whose credentials run a native agent."""
+    shield = _shield(rules)
+    harnesses = _part(shield.get("harnesses"))
+    return {
+        "fetch": _strings(_part(shield.get("network")).get("fetch")),
+        "servers": _strings(_part(shield.get("mcp")).get("allow")),
+        "admit": _strings(harnesses.get("admit")),
+        "credentials": str(harnesses.get("credentials") or ""),
+        "inTime": _holds(shield.get("dogwood")),
+    }
+
+
 def level_facts(rules: Mapping[str, Any]) -> List[str]:
-    """A few facts of a level, in short phrases: what it denies, asks and caps."""
+    """The facts of a level, in short phrases: everything it narrows, counted."""
     facts = []
     denied = len(_strings(rules.get("toolDenylist")))
     allowed = len(_strings(rules.get("toolAllowlist")))
+    waiting = len(waiting_tools(rules))
     decided = [rule.get("decision") for rule in _shield_rules(rules)]
     asks, refuses = decided.count("ask"), decided.count("deny")
     if denied:
         facts.append(f"{counted(denied, 'tool', 'tools')} denied")
     if allowed:
         facts.append(f"only {counted(allowed, 'tool', 'tools')} allowed")
+    if waiting:
+        facts.append(f"{counted(waiting, 'tool', 'tools')} asked first")
+    if asked_tools(rules)[1]:
+        facts.append("tools that destroy asked first")
     if asks:
         facts.append(f"{counted(asks, 'rule asks', 'rules ask')} first")
     if refuses:
         facts.append(counted(refuses, "rule refuses", "rules refuse"))
     if isinstance(rules.get("maxCreditsPerDay"), (int, float)):
         facts.append(f"{_number(rules['maxCreditsPerDay'])} credits a day")
+    facts.extend(caps_of(rules))
     company = company_of(rules)
     if company is not None:
         facts.append(f"Odoo company: {company_words(company)}")
+    lists = _shield_lists(rules)
+    limits = len(_limits(rules))
+    if lists["fetch"]:
+        facts.append(
+            f"fetches only from {counted(len(lists['fetch']), 'place', 'places')}"
+        )
+    if lists["servers"]:
+        facts.append(
+            f"only {counted(len(lists['servers']), 'MCP server', 'MCP servers')}"
+        )
+    if limits:
+        facts.append(f"{counted(limits, 'limit', 'limits')} in a session")
+    if lists["admit"]:
+        facts.append(
+            f"{counted(len(lists['admit']), 'native agent', 'native agents')} admitted"
+        )
+    if lists["credentials"]:
+        facts.append("credentials of native agents")
+    if lists["inTime"]:
+        facts.append("rules in time")
+    also = also_set(rules)
+    if also:
+        facts.append(f"also sets {', '.join(also)}")
     return facts
 
 
@@ -1061,39 +1194,32 @@ def level_detail(rules: Mapping[str, Any]) -> Dict[str, Any]:
     -------
     dict
         ``rules`` (each ``name``, ``decides``, ``covers``, ``reason``),
-        ``says`` (sentences: its credits a day, its company, its other caps),
-        ``denied``, ``asked``, ``only`` (``None`` when it lists none),
-        ``fetch``, ``servers``, ``limits`` and ``inTime``.
+        ``says`` (sentences: its caps, its company, its native agents, and
+        what else it sets), ``denied``, ``asked``, ``only`` (``None`` when it
+        lists none), ``fetch``, ``servers`` and ``limits``.
     """
-    from agent_shield.policy.tools import DESTRUCTIVE_SENTINEL
-    from agent_shield.saas.layers import NUMBER_CAPS, RULE_SAYS, WHOLE_CAPS
-
-    shield = _shield(rules)
     says: List[str] = []
     if isinstance(rules.get("maxCreditsPerDay"), (int, float)):
         says.append(f"At most {_number(rules['maxCreditsPerDay'])} credits a day.")
-    for cap in (*WHOLE_CAPS, *NUMBER_CAPS):
-        if cap != "maxCreditsPerDay" and isinstance(rules.get(cap), (int, float)):
-            says.append(
-                f"At most {_number(rules[cap])} {RULE_SAYS[cap].split(',')[0]}."
-            )
+    says.extend(f"At most {cap}." for cap in caps_of(rules))
     company = company_of(rules)
     if company is not None:
         says.append(f"Works in the Odoo company {company_words(company)}.")
-    approvals = rules.get("approvalPolicy")
-    approvals = approvals if isinstance(approvals, Mapping) else {}
-    if approvals.get(DESTRUCTIVE_SENTINEL) == "ask":
-        says.append("Asks first before every tool that destroys.")
-    harnesses = shield.get("harnesses")
-    harnesses = harnesses if isinstance(harnesses, Mapping) else {}
-    if harnesses.get("admit"):
-        says.append(f"Native agents admitted: {', '.join(harnesses['admit'])}.")
-    if harnesses.get("credentials"):
+    asked, destroying = asked_tools(rules)
+    if destroying:
+        says.append(ASKS_DESTROYING)
+    lists = _shield_lists(rules)
+    if lists["admit"]:
+        says.append(f"Native agents admitted: {', '.join(lists['admit'])}.")
+    if lists["credentials"]:
         says.append(
-            f"Their credentials: {CREDENTIALS_WORDS.get(harnesses['credentials'], harnesses['credentials'])}."
+            f"Their credentials: {CREDENTIALS_WORDS.get(lists['credentials'], lists['credentials'])}."
         )
-    limits = shield.get("limits")
-    limits = limits if isinstance(limits, Mapping) else {}
+    if lists["inTime"]:
+        says.append(IN_TIME)
+    also = also_set(rules)
+    if also:
+        says.append(f"It also sets {', '.join(also)}.")
     allowlist = rules.get("toolAllowlist")
     return {
         "rules": [
@@ -1110,7 +1236,7 @@ def level_detail(rules: Mapping[str, Any]) -> Dict[str, Any]:
                         ),
                         WHERE_WORDS.get(str(rule.get("where")), ""),
                         ", ".join(_strings(rule.get("paths"))),
-                        ", ".join(f"`{one}`" for one in _strings(rule.get("commands"))),
+                        ", ".join(f"“{one}”" for one in _strings(rule.get("commands"))),
                     )
                     if part
                 ),
@@ -1121,23 +1247,20 @@ def level_detail(rules: Mapping[str, Any]) -> Dict[str, Any]:
         ],
         "says": says,
         "denied": _strings(rules.get("toolDenylist")),
-        "asked": sorted(
-            str(tool)
-            for tool, mode in approvals.items()
-            if mode == "ask" and tool != DESTRUCTIVE_SENTINEL
-        ),
+        "asked": asked,
         "only": _strings(allowlist) if isinstance(allowlist, list) else None,
-        "fetch": _strings((shield.get("network") or {}).get("fetch")),
-        "servers": _strings((shield.get("mcp") or {}).get("allow")),
-        "limits": [
-            limit_words(str(name), limit["soft"], limit["hard"])
-            for name, limit in limits.items()
-            if isinstance(limit, Mapping) and "soft" in limit and "hard" in limit
-        ],
-        "inTime": bool(shield.get("dogwood")),
+        "fetch": lists["fetch"],
+        "servers": lists["servers"],
+        "limits": [limit_words(*limit) for limit in _limits(rules)],
     }
 
 
+#: The tools that destroy, as an action it asks first.
+USES_DESTROYING = "Use any tool that destroys"
+#: Said of a level that asks before every tool that destroys.
+ASKS_DESTROYING = "Asks first before every tool that destroys."
+#: Said of a level with rules in time, which need the Studio's form.
+IN_TIME = "It has rules in time: read them in the Studio."
 #: Whose credentials run a native agent a level admits.
 CREDENTIALS_WORDS: Dict[str, str] = {
     "account": "The account’s own declared secret",
@@ -1242,11 +1365,18 @@ def behaviours_of(
     seen: Set[Tuple[str, str]] = set()
 
     def add(
-        group: str, says: str, note: str = "", by: str = "", phrase: str = ""
+        group: str,
+        says: str,
+        note: str = "",
+        by: str = "",
+        phrase: str = "",
+        counts: bool = False,
     ) -> None:
         words = _tidy(says)
-        if words and (group, words.lower()) not in seen:
-            seen.add((group, words.lower()))
+        # A count of tools is a level's own: two may count as many different tools.
+        once = f"{words} {by}".lower() if counts else words.lower()
+        if words and (group, once) not in seen:
+            seen.add((group, once))
             groups[group].append(
                 {
                     "says": words,
@@ -1285,10 +1415,15 @@ def behaviours_of(
             group = {"ask": "asks", "deny": "never"}.get(str(rule.get("decision")), "")
             if group and isinstance(rule.get("name"), str):
                 add(group, str(rule["name"]), by=by)
+        waiting = len(waiting_tools(rules))
+        if waiting:
+            add("asks", f"Use {waiting} of its tools", by=by, counts=True)
+        if asked_tools(rules)[1]:
+            add("asks", USES_DESTROYING, by=by)
         denied = len(_strings(rules.get("toolDenylist")))
         if denied:
             off = counted(denied, "tool that is", "tools that are")
-            add("never", f"Use {off} switched off", by=by)
+            add("never", f"Use {off} switched off", by=by, counts=True)
     if with_rules:
         for says, _, group in ALWAYS_WITH_YOU:
             add(group, says, ALWAYS)

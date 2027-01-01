@@ -1161,9 +1161,6 @@ def _draw_level_detail(out: Any, detail: Mapping[str, Any]) -> None:
         for limit in detail["limits"]:
             _text(out, [("· ", "dim"), (limit, "")], 4, 6)
         drawn = True
-    if detail["inTime"]:
-        _text(out, [("It has rules in time: read them in the Studio.", "")], 4)
-        drawn = True
     if not drawn:
         _say(out, f"    {model.NOTHING_YET}", "dim")
 

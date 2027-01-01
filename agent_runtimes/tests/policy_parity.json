@@ -276,7 +276,7 @@
             "label": "Agent",
             "name": "Accountant",
             "state": "Policy",
-            "says": "only 1 tool allowed · 1 rule asks first · 1 rule refuses"
+            "says": "only 1 tool allowed · 1 rule asks first · 1 rule refuses · fetches only from 1 place · only 1 MCP server · 1 limit in a session"
           }
         ],
         "details": [
@@ -286,6 +286,7 @@
               "odoo_delete_records",
               "odoo_pay"
             ],
+            "asked": [],
             "only": null,
             "says": [
               "At most 1500000 credits a day.",
@@ -317,6 +318,7 @@
               }
             ],
             "denied": [],
+            "asked": [],
             "only": [
               "search_gmail"
             ],
@@ -693,6 +695,7 @@
             "denied": [
               "send_gmail"
             ],
+            "asked": [],
             "only": null,
             "says": [
               "Works in the Odoo company id 3."
@@ -704,6 +707,7 @@
           {
             "rules": [],
             "denied": [],
+            "asked": [],
             "only": null,
             "says": [],
             "limits": [],
@@ -1032,6 +1036,325 @@
           }
         ],
         "details": [],
+        "rules": []
+      }
+    },
+    {
+      "name": "An agent whose levels ask, cap and admit",
+      "agent": {
+        "uid": "agent-6",
+        "name": "Notes",
+        "isOwner": true,
+        "runsAs": {
+          "type": "team",
+          "uid": "team-1",
+          "handle": "sales",
+          "source_organization_uid": "org-1",
+          "source_organization_handle": "acme"
+        }
+      },
+      "spec": {
+        "schema": "agent/v1",
+        "id": "desk",
+        "name": "Notes",
+        "kind": "chat",
+        "version": "0.0.1"
+      },
+      "spaces": {},
+      "levels": [
+        {
+          "scope": "organization",
+          "uid": "org-1",
+          "rules": {
+            "approvalPolicy": {
+              "send_gmail": "ask",
+              "create_event": "ask",
+              "search_gmail": "allow",
+              "destructiveHint": "ask"
+            },
+            "toolDenylist": [
+              "odoo_pay"
+            ],
+            "maxCallsPerMinute": 60,
+            "gpuHoursPerMonth": 2.5,
+            "storageBytes": 1000000,
+            "sessionMaxHours": 8,
+            "maxConcurrentSandboxes": 2,
+            "skills": {
+              "deny": [
+                "web-search"
+              ]
+            },
+            "guards": {
+              "disabled": []
+            },
+            "allowedProviders": [
+              "bedrock"
+            ],
+            "shield": {
+              "scope": "organization",
+              "harnesses": {
+                "admit": [
+                  "claude-code",
+                  "codex"
+                ],
+                "credentials": "either"
+              },
+              "rate_limits": {
+                "requests": {
+                  "rate": 60,
+                  "per": "minute"
+                }
+              }
+            }
+          }
+        },
+        {
+          "scope": "team",
+          "uid": "team-1",
+          "rules": {
+            "toolDenylist": [
+              "send_gmail"
+            ],
+            "approvalPolicy": {
+              "send_gmail": "ask",
+              "read_drive": "ask",
+              "write_drive": "ask"
+            },
+            "shield": {
+              "scope": "team",
+              "network": {
+                "fetch": [
+                  "docs.datalayer.ai",
+                  "*.example.com"
+                ]
+              },
+              "mcp": {
+                "allow": [
+                  "odoo"
+                ]
+              },
+              "limits": {
+                "spend": {
+                  "soft": 300,
+                  "hard": 500
+                },
+                "tool_calls": {
+                  "soft": 50,
+                  "hard": 100
+                }
+              }
+            }
+          }
+        },
+        {
+          "scope": "agent",
+          "uid": "agent-6",
+          "rules": {
+            "toolAllowlist": [],
+            "shield": {
+              "scope": "session",
+              "rules": [
+                {
+                  "name": "Push the code",
+                  "decision": "ask",
+                  "classes": [
+                    "publish"
+                  ],
+                  "paths": [
+                    "docs/",
+                    "src/"
+                  ],
+                  "commands": [
+                    "git push",
+                    "gh release"
+                  ]
+                }
+              ],
+              "dogwood": {
+                "mode": "enforce",
+                "policies": "forbid(principal, action, resource);"
+              }
+            }
+          }
+        }
+      ],
+      "view": {
+        "runsAs": "sales (team)",
+        "summary": [
+          "Notes asks you first to use 2 of its tools and will never use 1 tool that is switched off.",
+          "It reaches no connection and no Space, and has no computer.",
+          "Decided by acme (organization), sales (team) and its own policy."
+        ],
+        "behaviours": {
+          "alone": [],
+          "asks": [
+            {
+              "says": "Use 2 of its tools",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use any tool that destroys",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use 2 of its tools",
+              "note": "",
+              "from": "sales (team)"
+            },
+            {
+              "says": "Push the code",
+              "note": "",
+              "from": "its own policy"
+            },
+            {
+              "says": "Pay more than its limit",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ],
+          "never": [
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "acme (organization)"
+            },
+            {
+              "says": "Use 1 tool that is switched off",
+              "note": "",
+              "from": "sales (team)"
+            },
+            {
+              "says": "Change a password, a key or a sign-in",
+              "note": "whatever its rules say",
+              "from": ""
+            }
+          ]
+        },
+        "reach": {
+          "connections": {
+            "lines": [],
+            "none": "Reaches nothing: no connection"
+          },
+          "spaces": {
+            "lines": [],
+            "none": "Reaches no Space"
+          },
+          "computer": {
+            "lines": [],
+            "none": "No computer"
+          },
+          "company": ""
+        },
+        "permissions": [
+          {
+            "says": "Reaches nothing: no connection",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "Reaches no Space",
+            "detail": "",
+            "removes": ""
+          },
+          {
+            "says": "No computer",
+            "detail": "",
+            "removes": ""
+          }
+        ],
+        "levels": [
+          {
+            "label": "Organization",
+            "name": "acme",
+            "state": "Policy",
+            "says": "1 tool denied · 2 tools asked first · tools that destroy asked first · 60 tool calls a minute · 2 sandboxes at once · 1000000 bytes of storage · 2.5 GPU hours a month · 8 hours a sign-in lasts · 2 native agents admitted · credentials of native agents · also sets model providers, skills, rate limits"
+          },
+          {
+            "label": "Team",
+            "name": "sales",
+            "state": "Policy",
+            "says": "1 tool denied · 2 tools asked first · fetches only from 2 places · only 1 MCP server · 2 limits in a session"
+          },
+          {
+            "label": "Agent",
+            "name": "Notes",
+            "state": "Policy",
+            "says": "1 rule asks first · rules in time"
+          }
+        ],
+        "details": [
+          {
+            "rules": [],
+            "denied": [
+              "odoo_pay"
+            ],
+            "asked": [
+              "create_event",
+              "send_gmail"
+            ],
+            "only": null,
+            "says": [
+              "At most 60 tool calls a minute.",
+              "At most 2 sandboxes at once.",
+              "At most 1000000 bytes of storage.",
+              "At most 2.5 GPU hours a month.",
+              "At most 8 hours a sign-in lasts.",
+              "Asks first before every tool that destroys.",
+              "Native agents admitted: claude-code, codex.",
+              "Their credentials: Either.",
+              "It also sets model providers, skills, rate limits."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          },
+          {
+            "rules": [],
+            "denied": [
+              "send_gmail"
+            ],
+            "asked": [
+              "read_drive",
+              "send_gmail",
+              "write_drive"
+            ],
+            "only": null,
+            "says": [],
+            "limits": [
+              "Credits spent in a session: warns at 300, stops at 500 credits (100 a USD)",
+              "Calls in a session: warns at 50, stops at 100 calls"
+            ],
+            "fetch": [
+              "docs.datalayer.ai",
+              "*.example.com"
+            ],
+            "servers": [
+              "odoo"
+            ]
+          },
+          {
+            "rules": [
+              {
+                "name": "Push the code",
+                "decides": "Asks you first",
+                "covers": "Share or publish · docs/, src/ · “git push”, “gh release”",
+                "reason": ""
+              }
+            ],
+            "denied": [],
+            "asked": [],
+            "only": [],
+            "says": [
+              "It has rules in time: read them in the Studio."
+            ],
+            "limits": [],
+            "fetch": [],
+            "servers": []
+          }
+        ],
         "rules": []
       }
     }
