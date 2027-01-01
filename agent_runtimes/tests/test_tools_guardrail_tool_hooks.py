@@ -15,8 +15,6 @@ import pytest
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.guardrails.tool_approvals import (
-    asker_now,
-    remember_asker,
     _APPROVED_TOOL_GRANTS_BY_SCOPE,
     ToolApprovalConfig,
     ToolApprovalExecutionReservationError,
@@ -24,6 +22,8 @@ from agent_runtimes.guardrails.tool_approvals import (
     ToolApprovalRejectedError,
     ToolApprovalTimeoutError,
     ToolsGuardrailCapability,
+    asker_now,
+    remember_asker,
 )
 from agent_runtimes.routes.tool_approvals import (
     _APPROVALS,
@@ -331,7 +331,9 @@ async def test_pre_tool_reuses_recent_approval_for_matching_args(
                 created_at=_now_iso(),
                 updated_at=_now_iso(),
             )
-        remember_asker("approval-reuse-match", asker_now(ToolApprovalConfig(agent_id="agent-1")))
+        )
+        remember_asker(
+            "approval-reuse-match", asker_now(ToolApprovalConfig(agent_id="agent-1"))
         )
         capability = ToolsGuardrailCapability(
             config=ToolApprovalConfig(
@@ -435,7 +437,9 @@ async def test_manager_reuses_recent_approval_for_matching_args() -> None:
                 created_at=_now_iso(),
                 updated_at=_now_iso(),
             )
-        remember_asker("approval-manager-match", asker_now(ToolApprovalConfig(agent_id="agent-1")))
+        )
+        remember_asker(
+            "approval-manager-match", asker_now(ToolApprovalConfig(agent_id="agent-1"))
         )
         manager = ToolApprovalManager(
             ToolApprovalConfig(agent_id="agent-1", timeout=0.01)
