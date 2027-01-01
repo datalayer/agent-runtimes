@@ -7,79 +7,82 @@ One reading and one drawing for the chat's ``/collaborators``, ``/channels``
 and ``/policy``, for the same lines typed in ``agent sessions join``, and for
 ``agent permissions policy`` and ``agent permissions tools --agent``.
 
-An agent's policy follows the one account it runs as (its launch billing
-entity: a person, an organization or a team), then the agent's own layer;
-whoever asks in a session is narrowed by their own layer too, and by their
-teams of the organization the agent runs as. The people, teams and
-organizations an agent or a session is *shared with* add no layer: they are
-said under collaborators, never under policy.
+An agent's policy is what the Studio's Policy page shows, in the same words
+and the same order (:mod:`agent_runtimes.commands.policy_model`): who it runs
+as, a summary, what it does alone, asks first and never does; then its
+Permissions, its Policy in force, level by level, and its Rules. ``/policy``
+draws it whole at a glance; a part named, its exact detail.
 
-Read with the person's sign-in:
+It follows the one account the agent runs as (its launch billing entity: a
+person, an organization or a team), then the agent's own level. Whoever asks
+in a session is narrowed by their own level too, and by their teams of the
+organization the agent runs as: the tools are decided with these as well. The
+people, teams and organizations an agent or a session is *shared with* add no
+level: they are said under collaborators, never under policy.
 
-- the agent (``GET /api/runtimes/v1/agents/{uid}``) and its draft spec, for
-  who it runs as and its own rules;
-- each layer of its chain on IAM (``/api/iam/v1/mcp-policies/{scope}/{uid}``);
-- the gateway's tools on Agent Server (``/api/ai-agents/v1/server/tools``),
-  each decided here with the layers read, by agent-shield's ``tool_verdict``,
-  the function the gateway decides a call with;
+Read with the person's sign-in, at once rather than one after the other, and
+only what the part asked for needs:
+
+- the agent (``GET /api/runtimes/v1/agents/{uid}``) and its draft definition,
+  for who it runs as, its permissions and its own rules;
+- each level of its chain on IAM (``/api/iam/v1/mcp-policies/{scope}/{uid}``);
+- for its tools alone, the gateway's tools on Agent Server
+  (``/api/ai-agents/v1/server/tools``), each decided here with the levels
+  read, by agent-shield's ``tool_verdict``, the function the gateway decides a
+  call with;
 - a session's sharing and channels on ai-agents
   (``…/agents/sessions/{address}/sharing|channels``).
 
-In a terminal the tables are drawn; piped, they are markdown tables with
-nothing cut. Every refusal is a sentence (:class:`PolicyRefused`).
+Every refusal is a sentence (:class:`PolicyRefused`). What is changed from
+here is :mod:`agent_runtimes.commands.policy_changes`'.
 """
 
 from __future__ import annotations
 
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-#: Why a layer is in an agent's chain.
+from agent_runtimes.commands import policy_model as model
+
+#: Why a level is in an agent's chain.
 RUNS_AS = "runs as"
 ASKS = "asks"
 OWN = "agent"
 
-#: What each reason reads as, beside a layer.
-WHY_WORDS: Dict[str, str] = {
-    RUNS_AS: "the account it runs as",
-    ASKS: "you, asking it",
-    OWN: "the agent's own",
+#: The parts of a policy, in the order they are drawn; ``/policy <part>`` draws one.
+PARTS: Tuple[str, ...] = (
+    "permissions",
+    "levels",
+    "rules",
+    "tools",
+    "skills",
+    "guards",
+)
+
+#: The decisions of a tool, allowed first, and what the Studio's editor calls each.
+DECISIONS: Tuple[str, ...] = ("allow", "ask", "deny")
+DECISION_WORDS: Dict[str, str] = {
+    "allow": "Allow",
+    "ask": "Ask first",
+    "deny": "Not offered",
 }
 
-#: The parts of a policy, in the order they are drawn; ``/policy <part>`` draws one.
-SECTIONS: Tuple[str, ...] = ("layers", "skills", "guards", "rules", "limits", "tools")
-
-#: The decisions of a tool, allowed first.
-DECISIONS: Tuple[str, ...] = ("allow", "ask", "deny")
-
-#: How each decision is coloured in a terminal.
+#: How each decision, and each behaviour, is coloured in a terminal.
 DECISION_STYLES: Dict[str, str] = {"allow": "green", "ask": "yellow", "deny": "red"}
+GROUP_STYLES: Dict[str, str] = {"alone": "green", "asks": "yellow", "never": "red"}
 
 #: The rule a tool whose definition changed since it was approved is asked about under.
 RULE_DEFINITION_CHANGED = "definitionChanged"
 
-#: What the behaviours of an agent's own rules read as.
-BEHAVIOUR_WORDS: Dict[str, str] = {
-    "do_it": "does it alone",
-    "if_asked": "only what was approved in advance",
-    "ask_first": "asks first",
-    "leave_to_me": "never: left to a person",
-}
-
-FOLLOWS = (
-    "Policy follows the account an agent runs as, then the agent's own layer; "
-    "whoever it is shared with adds no layer."
-)
-
 #: Said under the tools: where each decision shown was made.
-DECIDED_HERE = "Decided here from the layers; the gateway decides at call time."
+DECIDED_HERE = "Decided here from the levels; the gateway decides at call time."
 
-#: What lists the denied tools too: in a chat and in a session, on the command line.
-MORE_IN_A_CHAT = "/policy all"
+#: What is typed in a chat to read a policy; on the command line, the command with the agent's uid.
+IN_A_CHAT = "/policy"
 
-#: Said in grey under `/policy`: how the whole of it is asked for.
-MORE_DETAILS = "/policy all to show more details"
-MORE_ON_THE_COMMAND_LINE = "--all"
+#: How many actions a behaviour, and how many lines each thing it reaches, show at a glance.
+SHOWN_ACTIONS, SHOWN_REACH = 6, 3
 
 NOT_A_SESSION = (
     "This conversation is not a session yet: it is one from its first message."
@@ -87,7 +90,7 @@ NOT_A_SESSION = (
 
 
 class PolicyRefused(RuntimeError):
-    """What governs an agent could not be read: said in a sentence."""
+    """What governs an agent could not be read or changed: said in a sentence."""
 
 
 @dataclass(frozen=True)
@@ -96,14 +99,20 @@ class Readers:
 
     #: The agent as the Operator keeps it, by its uid.
     agent: Callable[[str], Mapping[str, Any]]
-    #: The agent's draft spec, by its uid.
-    spec: Callable[[str], Mapping[str, Any]]
+    #: The agent's draft definition, by its uid: its ``spec``, and the Studio's ``state`` beside it.
+    definition: Callable[[str], Mapping[str, Any]]
     #: The person and what they are a member of (`agents.hosted.People`).
     people: Callable[[], Any]
-    #: One layer by scope and subject: its rules (``None`` when the person may not read it), its version, IAM's sentence.
+    #: One level by scope and subject: its rules (``None`` when the person may not read it), its version, IAM's sentence.
     layer: Callable[[str, str], Tuple[Optional[Mapping[str, Any]], int, str]]
     #: The gateway's tools the person reaches (Agent Server's ``/server/tools``).
     inventory: Callable[[], Mapping[str, Any]]
+    #: The name of each Space the person reaches, by its uid.
+    spaces: Callable[[], Mapping[str, str]]
+    #: What the person approved in advance for the agent.
+    approvals: Callable[[str], Sequence[Mapping[str, Any]]]
+    #: What waits for the person's yes now, whichever agent asked it.
+    waiting: Callable[[], Sequence[Mapping[str, Any]]]
 
 
 def readers() -> Readers:
@@ -112,7 +121,7 @@ def readers() -> Readers:
     Returns
     -------
     Readers
-        The agent, its spec, the person, a layer and the gateway's tools, each read when asked.
+        What an agent's policy is read from, each read when asked.
 
     Raises
     ------
@@ -144,7 +153,7 @@ def readers() -> Readers:
         layers = Layers(iam_url, str(token))
     except LayerRefused as refused:
         raise PolicyRefused(
-            f"The policy layers cannot be reached: {refused}."
+            f"The policy levels cannot be reached: {refused}."
         ) from None
     signed = {"Authorization": f"Bearer {token}"}
 
@@ -154,9 +163,9 @@ def readers() -> Readers:
         except AgentRefusedError as refused:
             raise PolicyRefused(refused.reason) from None
 
-    def spec(uid: str) -> Mapping[str, Any]:
+    def definition(uid: str) -> Mapping[str, Any]:
         try:
-            return dict(client.get_agent_definition(uid).get("spec") or {})
+            return dict(client.get_agent_definition(uid))
         except AgentRefusedError as refused:
             raise PolicyRefused(refused.reason) from None
 
@@ -195,26 +204,59 @@ def readers() -> Readers:
             )
         return dict(answer.json() or {})
 
+    def spaces() -> Mapping[str, str]:
+        return {str(space.uid): str(space.name) for space in client.list_spaces()}
+
+    def approvals(uid: str) -> Sequence[Mapping[str, Any]]:
+        from agent_runtimes.commands.policy_grants import Approvals, GrantsRefused
+
+        try:
+            with httpx.Client(timeout=20.0, headers=signed) as http:
+                return Approvals(http, iam_url).of(uid)
+        except GrantsRefused as refused:
+            raise PolicyRefused(str(refused)) from None
+
+    def waiting() -> Sequence[Mapping[str, Any]]:
+        from agent_runtimes.commands.tool_approvals import (
+            ApprovalsClient,
+            ApprovalsError,
+        )
+
+        base = str(DatalayerURLs.from_environment().ai_agents_url).rstrip("/")
+        try:
+            return ApprovalsClient(base, str(token), iam_url=iam_url).list(limit=200)
+        except ApprovalsError as refused:
+            raise PolicyRefused(str(refused).strip()) from None
+
     return Readers(
-        agent=agent, spec=spec, people=people, layer=layer, inventory=inventory
+        agent=agent,
+        definition=definition,
+        people=people,
+        layer=layer,
+        inventory=inventory,
+        spaces=spaces,
+        approvals=approvals,
+        waiting=waiting,
     )
 
 
-# --- the layers of an agent ----------------------------------------------------------
+# --- the levels of an agent ----------------------------------------------------------
 
 
-def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
-    """List the layers a call of an agent is decided with when ``me`` asks it, outermost first.
+def chain_of(agent: Mapping[str, Any], me: Any = None) -> List[Dict[str, Any]]:
+    """List the levels an agent's policy comes from, outermost first.
 
-    Those of the one account the agent runs as; then, of whoever asks, their
-    teams of the organization it runs as and their own layer; then the
-    agent's own, the innermost. Never a principal the agent is shared with.
+    Those of the one account the agent runs as, then the agent's own, the
+    innermost: what the Studio shows. With ``me``, those a call is decided
+    with when ``me`` asks: between the two, their teams of the organization it
+    runs as and their own level. Never a principal the agent is shared with.
 
     Parameters
     ----------
     agent : Mapping
-        The agent as the Operator keeps it (``uid``, ``name``, ``launch.billing_entity``).
-    me : People
+        The agent as the Operator keeps it (``uid``, ``name``, ``access``,
+        ``launch.billing_entity``).
+    me : People or None
         The person who asks, and what they are a member of.
 
     Returns
@@ -233,7 +275,7 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
     handle = str(entity.get("handle") or "")
 
     def one(scope: str, subject: str, name: str, why: str) -> Dict[str, Any]:
-        return {"scope": scope, "subject": subject, "name": name, "why": why}
+        return {"scope": scope, "subject": subject, "name": name or subject, "why": why}
 
     chain: List[Dict[str, Any]] = []
     if kind == "team":
@@ -254,7 +296,7 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
         chain.append(one("team", whose, handle, RUNS_AS))
     elif kind == "organization" and whose:
         chain.append(one("organization", whose, handle, RUNS_AS))
-        for team in me.of_kind("team"):
+        for team in me.of_kind("team") if me is not None else ():
             if str(team.get("organization_uid") or "") == whose:
                 chain.append(
                     one(
@@ -265,108 +307,50 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
                     )
                 )
     elif kind == "user" and whose:
-        chain.append(one("personal", whose, handle, RUNS_AS))
+        # Somebody it is shared with does not run it as themselves: the person is its owner.
+        chain.append(
+            one(
+                "personal",
+                whose,
+                "You" if agent.get("access") == "owner" else "Its owner",
+                RUNS_AS,
+            )
+        )
     else:
         raise PolicyRefused(
             f"The agent {uid} names nobody it runs as: its policy cannot be read."
         )
-    if me.uid and not any(
-        (layer["scope"], layer["subject"]) == ("personal", me.uid) for layer in chain
+    if (
+        me is not None
+        and me.uid
+        and not any(
+            (layer["scope"], layer["subject"]) == ("personal", me.uid)
+            for layer in chain
+        )
     ):
-        chain.append(one("personal", str(me.uid), str(me.handle or ""), ASKS))
+        chain.append(one("personal", str(me.uid), "You", ASKS))
     chain.append(one("agent", uid, str(agent.get("name") or ""), OWN))
     return chain
 
 
-def layer_words(layer: Mapping[str, Any]) -> str:
-    """Name a layer as a line does: ``organization @acme``, ``you``, ``the agent``.
-
-    Parameters
-    ----------
-    layer : Mapping
-        One layer of :func:`chain_of`.
-
-    Returns
-    -------
-    str
-        Its scope and whose it is, by handle when it is known.
-    """
-    scope = str(layer.get("scope") or "")
-    name = str(layer.get("name") or "")
-    who = f"@{name}" if name else str(layer.get("subject") or "")
-    if scope == "agent":
-        return "the agent"
-    if scope == "personal":
-        return "you" if layer.get("why") == ASKS else f"{who} (personal)"
-    return f"{scope} {who}"
-
-
-def _targets(rule: Mapping[str, Any]) -> List[str]:
-    """What a rule of a spec covers: its file writes one class alone, or a list."""
-    said = rule.get("applies_to") or rule.get("appliesTo") or []
-    return [said] if isinstance(said, str) else [str(entry) for entry in said]
-
-
-def _layer_says(rules: Mapping[str, Any]) -> str:
-    """What a layer's document holds, counted on one line."""
-    from agent_shield.policy.tools import layer_tools
-    from agent_shield.saas.layers import NUMBER_CAPS, WHOLE_CAPS
-
-    skills = rules.get("skills") or {}
-    guards = rules.get("guards") or {}
-    counted = (
-        (len(layer_tools(rules)), "tool"),
-        (len(rules.get("toolAllowlist") or []), "tool allowed only"),
-        (len(skills.get("deny") or []) + len(skills.get("allow") or []), "skill"),
-        (
-            len(guards.get("required") or []) + len(guards.get("disabled") or []),
-            "guard",
-        ),
-        (sum(1 for cap in (*WHOLE_CAPS, *NUMBER_CAPS) if cap in rules), "limit"),
+def decider_words(level: Mapping[str, Any]) -> str:
+    """Name the level that decided a tool: ``acme (organization)``, ``You``, ``its own policy``."""
+    return (
+        model.OWN_POLICY if level.get("scope") == "agent" else model.level_words(level)
     )
-    said = [
-        f"{count} {word}{'s' if count > 1 else ''}" for count, word in counted if count
-    ]
-    if rules.get("shield"):
-        said.append("a Shield document")
-    return ", ".join(said) or "nothing of tools, skills, guards or limits"
-
-
-def _limits(layers: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
-    """The caps in force: for each, the lowest a layer says, and the layer that says it."""
-    from agent_shield.saas.layers import NUMBER_CAPS, RULE_SAYS, WHOLE_CAPS
-
-    found: List[Dict[str, Any]] = []
-    for cap in (*WHOLE_CAPS, *NUMBER_CAPS):
-        said = [
-            (layer["rules"][cap], layer)
-            for layer in layers
-            if isinstance((layer.get("rules") or {}).get(cap), (int, float))
-        ]
-        if said:
-            value, layer = min(said, key=lambda pair: pair[0])
-            found.append(
-                {
-                    "rule": cap,
-                    "says": RULE_SAYS.get(cap, cap),
-                    "value": value,
-                    "level": layer_words(layer),
-                }
-            )
-    return found
 
 
 def tool_rows(
     items: Sequence[Mapping[str, Any]], layers: Sequence[Mapping[str, Any]]
 ) -> List[Dict[str, Any]]:
-    """Decide each tool with the layers read, as the gateway decides a call.
+    """Decide each tool with the levels read, as the gateway decides a call.
 
     Parameters
     ----------
     items : sequence of Mapping
         The gateway's tools, as Agent Server lists them.
     layers : sequence of Mapping
-        The agent's chain, each with its ``rules`` (``None`` where not readable).
+        The agent's chain, each with its ``rules`` (``None`` where none is written or readable).
 
     Returns
     -------
@@ -377,7 +361,7 @@ def tool_rows(
     Raises
     ------
     PolicyRefused
-        A layer's approval policy says a word nobody wrote.
+        A level's approval policy says a word nobody wrote.
     """
     from agent_shield.policy.tools import tool_verdict
 
@@ -387,20 +371,14 @@ def tool_rows(
         if layer.get("rules") is not None
     ]
     words = {
-        (str(layer["scope"]), str(layer["subject"])): layer_words(layer)
+        (str(layer["scope"]), str(layer["subject"])): decider_words(layer)
         for layer in layers
     }
     rows: List[Dict[str, Any]] = []
     for item in items:
         name = str(item.get("name") or "")
         try:
-            said = tool_verdict(
-                name,
-                read,
-                destructive=bool(
-                    (item.get("annotations") or {}).get("destructiveHint")
-                ),
-            )
+            said = tool_verdict(name, read, destructive=destroys(item))
         except ValueError as refused:
             raise PolicyRefused(f"The policy cannot be read: {refused}.") from None
         decision, level, rule = said.decision, said.layer, said.rule
@@ -431,6 +409,11 @@ def tool_rows(
     return rows
 
 
+def destroys(item: Mapping[str, Any]) -> bool:
+    """Whether a tool of the gateway says it destroys."""
+    return bool((item.get("annotations") or {}).get("destructiveHint"))
+
+
 def counts_of(rows: Sequence[Mapping[str, Any]]) -> Dict[str, int]:
     """Count tools by decision.
 
@@ -450,10 +433,61 @@ def counts_of(rows: Sequence[Mapping[str, Any]]) -> Dict[str, int]:
     }
 
 
+# --- the reading ----------------------------------------------------------------------
+
+#: What each part is read from, beside the agent itself; ``""`` is the glance, ``all`` every part.
+_NEEDS: Dict[str, Tuple[str, ...]] = {
+    "": ("definition", "levels"),
+    "permissions": ("definition",),
+    "levels": ("levels",),
+    "rules": ("definition", "approvals", "waiting"),
+    "tools": ("levels", "people", "inventory"),
+    "skills": ("levels",),
+    "guards": ("levels",),
+    "all": ("definition", "levels", "approvals", "waiting", "people", "inventory"),
+}
+
+
+#: Reads one level by scope and subject: its rules, its version, IAM's sentence.
+ReadsLevel = Callable[[str, str], Tuple[Optional[Mapping[str, Any]], int, str]]
+
+
+def read_level(read: ReadsLevel, level: Mapping[str, Any]) -> Dict[str, Any]:
+    """Read one level: its rules (``None`` when none is written or it is hidden), its version.
+
+    Parameters
+    ----------
+    read : callable
+        What reads it, by scope and subject (`Readers.layer`).
+    level : Mapping
+        One level of :func:`chain_of`.
+
+    Returns
+    -------
+    dict
+        The level with ``rules``, ``version``, ``hidden`` and why it is.
+    """
+    rules, version, refusal = read(level["scope"], level["subject"])
+    return {
+        **level,
+        "rules": dict(rules) if rules is not None and version else None,
+        "version": version or None,
+        "hidden": rules is None,
+        "refusal": refusal,
+    }
+
+
 def policy_of(
-    agent_uid: str, *, session: str = "", read: Optional[Readers] = None
+    agent_uid: str,
+    *,
+    session: str = "",
+    part: str = "",
+    read: Optional[Readers] = None,
 ) -> Dict[str, Any]:
     """Read the policy in force for an agent, for the person who asks.
+
+    What the part needs is read at once: the agent, its definition and its own
+    level together, then the levels of the account it runs as.
 
     Parameters
     ----------
@@ -461,119 +495,236 @@ def policy_of(
         The agent's uid.
     session : str
         The session's address it is read in, when it is one.
+    part : str
+        One of :data:`PARTS`, ``all`` for every part, nothing for the glance.
     read : Readers or None
         What reads it; Datalayer with the person's sign-in when unsaid.
 
     Returns
     -------
     dict
-        ``agent``, ``runsAs``, ``session``, ``layers``, ``skills``, ``guards``,
-        ``rules``, ``limits``, ``tools``, ``counts``, ``decided`` (where the
-        tools' decisions were made) and ``notes``.
+        ``agent``, ``runsAs``, ``session`` and ``unread`` (why a source was
+        not read, by part), then what the part was read for: ``summary``,
+        ``behaviours``, ``reach``, ``permissions``, ``rules``, ``approvals``,
+        ``levels``, ``skills``, ``guards``, ``tools``, ``counts``, ``decided``
+        and ``notes``.
 
     Raises
     ------
     PolicyRefused
-        What could not be read, in the sentence of whoever refused.
+        The agent could not be read, or the one source of the part asked.
     """
-    from agent_runtimes.agents.hosted import entity_says
-    from agent_runtimes.agents.rules import DEFAULT_BEHAVIOURS
+    read = read or readers()
+    needs = _NEEDS[part]
+    unread: Dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        asked: Dict[str, "Future[Any]"] = {"agent": pool.submit(read.agent, agent_uid)}
+        if "definition" in needs:
+            asked["definition"] = pool.submit(read.definition, agent_uid)
+        if "levels" in needs:
+            asked["own"] = pool.submit(read.layer, "agent", agent_uid)
+        if "people" in needs:
+            asked["people"] = pool.submit(read.people)
+        if "inventory" in needs:
+            asked["inventory"] = pool.submit(read.inventory)
+        if "approvals" in needs:
+            asked["approvals"] = pool.submit(read.approvals, agent_uid)
+        if "waiting" in needs:
+            asked["waiting"] = pool.submit(read.waiting)
+        agent = {**asked["agent"].result()}
+        agent["uid"] = str(agent.get("uid") or agent_uid)
+        chain = chain_of(agent)
+        above = (
+            [pool.submit(read_level, read.layer, level) for level in chain[:-1]]
+            if "levels" in needs
+            else []
+        )
+        definition: Optional[Mapping[str, Any]] = None
+        spaces: Mapping[str, str] = {}
+        if "definition" in asked:
+            try:
+                definition = asked["definition"].result()
+            except PolicyRefused as refused:
+                unread["permissions"] = unread["rules"] = str(refused)
+        spec = (definition or {}).get("spec") or {}
+        if part != "rules" and (spec.get("permissions") or {}).get("spaces"):
+            spaces = read.spaces()
+        levels: Optional[List[Dict[str, Any]]] = None
+        if "levels" in needs:
+            try:
+                levels = [
+                    *(level.result() for level in above),
+                    read_level(lambda scope, uid: asked["own"].result(), chain[-1]),
+                ]
+            except PolicyRefused as refused:
+                unread["levels"] = str(refused)
+        tools = _tools_read(read, pool, asked, agent, chain, levels)
+        under_rules: Dict[str, List[Mapping[str, Any]]] = {}
+        for name in ("approvals", "waiting"):
+            if name in asked:
+                try:
+                    under_rules[name] = [dict(one) for one in asked[name].result()]
+                except PolicyRefused as refused:
+                    unread[name] = str(refused)
+    if part not in ("", "all"):
+        missing = unread.get(
+            "levels" if part in ("tools", "skills", "guards") else part
+        )
+        if missing:
+            raise PolicyRefused(missing)
+    outer = chain[-2]
+    view: Dict[str, Any] = {
+        "agent": {
+            "uid": agent["uid"],
+            "name": str(agent.get("name") or agent["uid"]),
+            "access": str(agent.get("access") or ""),
+        },
+        "runsAs": {
+            **dict((agent.get("launch") or {}).get("billing_entity") or {}),
+            "says": model.level_words(outer),
+        },
+        "session": session.upper() or None,
+        "unread": unread,
+    }
+    view.update(
+        _model_of(
+            view["agent"]["name"], definition, spaces, levels, part in ("", "all")
+        )
+    )
+    if "approvals" in under_rules:
+        view["approvals"] = under_rules["approvals"]
+    if "waiting" in under_rules:
+        view["waiting"] = len(
+            model.waiting_of(
+                under_rules["waiting"], str(spec.get("id") or ""), agent["uid"]
+            )
+        )
+    if levels is not None:
+        view.update(_permissions_of(levels))
+    view.update(tools)
+    return view
+
+
+def _model_of(
+    name: str,
+    definition: Optional[Mapping[str, Any]],
+    spaces: Mapping[str, str],
+    levels: Optional[List[Dict[str, Any]]],
+    glance: bool,
+) -> Dict[str, Any]:
+    """What the Policy page says, from what was read of it; its glance when all of it was."""
+    found: Dict[str, Any] = {}
+    lines: List[model.Line] = []
+    rows: List[Dict[str, Any]] = []
+    known = levels or []
+    reach = None
+    if definition is not None:
+        spec = definition.get("spec") or {}
+        lines = model.permission_lines(spec, definition.get("state"), spaces)
+        rows = model.rule_rows(spec)
+        reach = model.reach_of(lines, known)
+        said = model.said_by_rules(lines, rows)
+        found["permissions"] = [
+            {**model.as_json(line), "number": at, "inRules": line.key in said}
+            for at, line in enumerate(lines, 1)
+        ]
+        found["rules"], found["reach"] = rows, reach
+        changes = (definition.get("state") or {}).get("permissionChanges") or []
+        found["changes"] = [
+            {**change, "says": model.change_words(change)}
+            for change in reversed(changes[-model.CHANGES_SHOWN :])
+        ]
+    if glance:
+        behaviours = model.behaviours_of(lines, rows, known, definition is not None)
+        found["behaviours"] = behaviours
+        found["summary"] = model.summary_of(
+            name, behaviours, reach, levels, rows if definition is not None else None
+        )
+    if levels is not None:
+        found["levels"] = [
+            {
+                **model.level_row(level),
+                "detail": model.level_detail(level["rules"])
+                if level["rules"] is not None
+                else None,
+            }
+            for level in levels
+        ]
+    return found
+
+
+def _permissions_of(levels: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    """The skills withheld and the guards required or disabled by the levels read."""
     from agent_runtimes.guardrails.agent_permissions import (
         PermissionsUnavailable,
         effective_permissions,
     )
 
-    read = read or readers()
-    agent = read.agent(agent_uid)
-    me = read.people()
-    notes: List[str] = [FOLLOWS]
-    layers: List[Dict[str, Any]] = []
-    for layer in chain_of({**agent, "uid": agent.get("uid") or agent_uid}, me):
-        rules, version, refusal = read.layer(layer["scope"], layer["subject"])
-        layers.append(
-            {
-                **layer,
-                "rules": None if rules is None else dict(rules),
-                "version": version or None,
-                "readable": rules is not None,
-            }
-        )
-        if rules is None:
-            notes.append(
-                f"The layer of {layer_words(layer)} is not yours to read ({refusal}): "
-                "what it narrows is not counted here."
-            )
-    # Skills and guards follow the account the agent runs as and the agent's
-    # own layer: whoever asks narrows the tools of their calls, nothing else.
-    enforced = [
-        {
-            "scope": layer["scope"],
-            "subject": layer["subject"],
-            **{
-                rule: layer["rules"][rule]
-                for rule in ("skills", "guards")
-                if isinstance(layer["rules"].get(rule), Mapping)
-            },
-        }
-        for layer in layers
-        if layer["readable"] and layer["why"] != ASKS
-    ]
     try:
-        permissions = effective_permissions(enforced).to_json()
+        permissions = effective_permissions(
+            [
+                {
+                    "scope": level["scope"],
+                    "subject": level["subject"],
+                    **{
+                        rule: level["rules"][rule]
+                        for rule in ("skills", "guards")
+                        if isinstance(level["rules"].get(rule), Mapping)
+                    },
+                }
+                for level in levels
+                if level["rules"] is not None
+            ]
+        ).to_json()
     except PermissionsUnavailable as unavailable:
         raise PolicyRefused(str(unavailable)) from None
-    rules_said: Optional[List[Dict[str, Any]]] = None
-    try:
-        spec = read.spec(agent_uid)
-    except PolicyRefused as refused:
-        notes.append(f"Its own rules are not yours to read ({refused}).")
-    else:
-        rules_said = [
-            {
-                "action": str(rule.get("action") or ""),
-                "appliesTo": _targets(rule),
-                "behaviour": str(rule.get("behaviour") or ""),
-            }
-            for rule in spec.get("rules") or []
-            if isinstance(rule, Mapping)
-        ]
-    inventory = read.inventory()
-    tools = tool_rows(
+    return {"skills": permissions["skills"], "guards": permissions["guards"]}
+
+
+def _tools_read(
+    read: Readers,
+    pool: ThreadPoolExecutor,
+    asked: Mapping[str, "Future[Any]"],
+    agent: Mapping[str, Any],
+    chain: Sequence[Mapping[str, Any]],
+    levels: Optional[Sequence[Mapping[str, Any]]],
+) -> Dict[str, Any]:
+    """The gateway's tools decided with the agent's levels and those of whoever asks."""
+    if "inventory" not in asked or levels is None:
+        return {}
+    known = {(level["scope"], level["subject"]): level for level in levels}
+    full = chain_of(agent, asked["people"].result())
+    asking = {
+        (level["scope"], level["subject"]): pool.submit(read_level, read.layer, level)
+        for level in full
+        if (level["scope"], level["subject"]) not in known
+    }
+    decided = [
+        known.get(key) or asking[key].result()
+        for key in ((level["scope"], level["subject"]) for level in full)
+    ]
+    inventory = asked["inventory"].result()
+    rows = tool_rows(
         [item for item in inventory.get("items") or [] if isinstance(item, Mapping)],
-        layers,
+        decided,
     )
+    notes = [
+        f"{decider_words(level)}: {model.HIDDEN_SAYS} What it narrows is not counted here."
+        for level in decided
+        if level["hidden"]
+    ]
     if inventory.get("sourcesError"):
         notes.append(f"Not listed: {inventory['sourcesError']}.")
-    entity = dict((agent.get("launch") or {}).get("billing_entity") or {})
     return {
-        "agent": {
-            "uid": str(agent.get("uid") or agent_uid),
-            "name": str(agent.get("name") or ""),
-            "access": str(agent.get("access") or ""),
-        },
-        "runsAs": {**entity, "says": entity_says(entity)},
-        "session": session.upper() or None,
-        "layers": [
-            {
-                **layer,
-                "says": _layer_says(layer["rules"]) if layer["readable"] else None,
-            }
-            for layer in layers
-        ],
-        "skills": permissions["skills"],
-        "guards": permissions["guards"],
-        "rules": rules_said,
-        "defaults": dict(DEFAULT_BEHAVIOURS),
-        "limits": _limits([layer for layer in layers if layer["readable"]]),
-        "tools": tools,
-        "counts": counts_of(tools),
+        "tools": rows,
+        "counts": counts_of(rows),
         "decided": DECIDED_HERE,
         "notes": notes,
     }
 
 
 def without_rules(view: Mapping[str, Any]) -> Dict[str, Any]:
-    """Return a policy as its JSON says it: each layer by what it holds, not its whole document.
+    """Return a policy as its JSON says it: each level by what it says, not its whole document.
 
     Parameters
     ----------
@@ -583,13 +734,15 @@ def without_rules(view: Mapping[str, Any]) -> Dict[str, Any]:
     Returns
     -------
     dict
-        The same, each layer without its ``rules``.
+        The same, each level without its ``rules``.
     """
+    if "levels" not in view:
+        return dict(view)
     return {
         **view,
-        "layers": [
-            {key: value for key, value in layer.items() if key != "rules"}
-            for layer in view["layers"]
+        "levels": [
+            {key: value for key, value in level.items() if key != "rules"}
+            for level in view["levels"]
         ],
     }
 
@@ -625,6 +778,36 @@ def narrowed(rows: Sequence[Mapping[str, Any]], only: str) -> List[Mapping[str, 
 
 def _say(out: Any, text: str = "", style: Optional[str] = None) -> None:
     out.print(text, style=style, markup=False, highlight=False)
+
+
+def _text(
+    out: Any,
+    pieces: Sequence[Tuple[str, str]],
+    indent: int = 0,
+    hang: Optional[int] = None,
+) -> None:
+    """Draw a line of styled pieces, wrapped under itself in a terminal, whole when piped."""
+    from rich.padding import Padding
+    from rich.text import Text
+
+    line = Text()
+    for words, style in pieces:
+        line.append(words, style=style or None)
+    if not out.is_terminal:
+        out.print(Text(" " * indent) + line, highlight=False, soft_wrap=True)
+        return
+    under = indent if hang is None else hang
+    width = max(20, out.width - under)
+    first, rest = (
+        line.divide([max(0, under - indent)]) if under > indent else (None, line)
+    )
+    wrapped = rest.wrap(out, width)
+    for at, one in enumerate(wrapped):
+        one.rstrip()
+        if at == 0 and first is not None:
+            out.print(Padding(first + one, (0, 0, 0, indent)), highlight=False)
+        else:
+            out.print(Padding(one, (0, 0, 0, under)), highlight=False)
 
 
 def _table(
@@ -673,52 +856,398 @@ def _levels(levels: Sequence[str]) -> str:
     return " and ".join(levels)
 
 
+def studio_policy_url(agent_uid: str) -> str:
+    """Where the Studio shows and changes an agent's policy."""
+    from agent_runtimes.agent.paused import SITE
+
+    return f"{SITE}/studio/agents/{agent_uid}?tab=govern&part=policy"
+
+
+def read_only_says(name: str) -> str:
+    """What somebody who does not own an agent is told of its policy."""
+    return f"Only the owner of {name} changes its policy. You see what applies."
+
+
+def _link(out: Any, url: str) -> None:
+    """Draw a link on a line of its own, never cut: a terminal opens it whole."""
+    out.print(url, style="dim", markup=False, highlight=False, soft_wrap=True)
+
+
+def _heading(out: Any, title: str, asks: str) -> None:
+    _say(out)
+    _text(out, [(title, "bold"), (f"  {asks}", "dim")])
+
+
+def _not_read(out: Any, title: str, why: str) -> None:
+    _text(out, [(f"{title} could not be read. {why}", "red")], 2)
+
+
 def _draw_head(out: Any, view: Mapping[str, Any]) -> None:
     agent = view["agent"]
-    named = f"{agent['name']} ({agent['uid']})" if agent["name"] else agent["uid"]
-    lines = [
-        f"Policy of {named}",
-        f"Run as: {view['runsAs']['says'] or 'nobody said'}",
+    _text(out, [(f"Policy of {agent['name']}", "bold"), (f"  {agent['uid']}", "dim")])
+    _say(out, f"Runs as {view['runsAs']['says']}")
+    if view["session"]:
+        _say(out, f"Session {view['session']}", "dim")
+
+
+def _draw_behaviours(out: Any, view: Mapping[str, Any], shown: int, ask: str) -> None:
+    _say(out)
+    _say(out, model.DOES_TITLE, "bold")
+    for group in model.GROUPS:
+        word, stem, none = model.GROUP_WORDS[group]
+        items = view["behaviours"][group]
+        style = f"bold {GROUP_STYLES[group]}"
+        _text(out, [(word, style), (f"  {stem if items else none}", "dim")], 2)
+        kept = items[:shown] if shown else items
+        for item in kept:
+            notes = [
+                part
+                for part in (
+                    item["note"],
+                    f"set by {item['from']}" if item["from"] else "",
+                )
+                if part
+            ]
+            _text(
+                out,
+                [
+                    ("· ", "dim"),
+                    (item["says"], ""),
+                    (f" ({', '.join(notes)})" if notes else "", "dim"),
+                ],
+                4,
+                6,
+            )
+        if len(items) > len(kept):
+            _say(out, f"    and {len(items) - len(kept)} more: {ask} all", "dim")
+    for sentence in _partial(view):
+        _text(out, [(sentence, "dim")], 2)
+
+
+def _partial(view: Mapping[str, Any]) -> List[str]:
+    """What the behaviours lack: a source not read, a level this person may not read."""
+    names = {
+        "permissions": "Its permissions",
+        "levels": "Its policies",
+        "rules": "Its rules",
+    }
+    said = [
+        f"{names[part]} could not be read, so this is not the whole picture."
+        for part in names
+        if part in view["unread"]
     ]
-    if agent["access"]:
-        lines.append(
-            "You: its owner"
-            if agent["access"] == "owner"
-            else f"You: it is shared with you ({agent['access']})"
+    if any(level["hidden"] for level in view.get("levels") or []):
+        said.append(model.HIDDEN_TOO)
+    return said
+
+
+def _draw_reach(out: Any, view: Mapping[str, Any], shown: int, ask: str) -> None:
+    for key, label in (
+        ("connections", "Connections"),
+        ("spaces", "Spaces"),
+        ("computer", "Computer"),
+    ):
+        group = view["reach"][key]
+        lines = group["lines"] or [group["none"]]
+        kept = lines[:shown] if shown else lines
+        for at, says in enumerate(kept):
+            _text(out, [(f"{label if at == 0 else '':<13}", "dim"), (says, "")], 2, 15)
+        if len(lines) > len(kept):
+            _say(
+                out,
+                f"{'':15}and {len(lines) - len(kept)} more: {ask} permissions",
+                "dim",
+            )
+    if view["reach"]["company"]:
+        _text(out, [(view["reach"]["company"], "")], 2)
+
+
+def draw_glance(out: Any, view: Mapping[str, Any], ask: str = IN_A_CHAT) -> None:
+    """Draw a policy whole, at a glance: what the Studio's Policy page shows before a part is opened.
+
+    Parameters
+    ----------
+    out : Console
+        Where it is drawn.
+    view : Mapping
+        What :func:`policy_of` read.
+    ask : str
+        What is typed to read a part.
+    """
+    unread = view["unread"]
+    _say(out)
+    for at, sentence in enumerate(view["summary"]):
+        _text(out, [(sentence, "" if at == 0 else "dim")])
+    _draw_behaviours(out, view, SHOWN_ACTIONS, ask)
+
+    _heading(out, model.PERMISSIONS_TITLE, model.PERMISSIONS_ASKS)
+    if "permissions" in unread:
+        _not_read(out, model.PERMISSIONS_TITLE, unread["permissions"])
+    else:
+        _draw_reach(out, view, SHOWN_REACH, ask)
+        lines = sum(1 for line in view["permissions"] if not line["inRules"])
+        _say(
+            out, f"  Every permission, line by line ({lines}): {ask} permissions", "dim"
+        )
+
+    _heading(out, model.LEVELS_TITLE, model.LEVELS_ASKS)
+    if "levels" in unread:
+        _not_read(out, model.LEVELS_TITLE, unread["levels"])
+    else:
+        _draw_levels_glance(out, view["levels"], ask)
+
+    _heading(out, model.RULES_TITLE, model.RULES_ASKS)
+    if "rules" in unread:
+        _not_read(out, model.RULES_TITLE, unread["rules"])
+    else:
+        count = len(view["rules"])
+        _text(
+            out,
+            [(f"{'' if count else model.NO_RULE + ' '}{model.BY_DEFAULT}", "")],
+            2,
+        )
+        _say(
+            out,
+            f"  Every rule, as it is written ({count}): {ask} rules"
+            if count
+            else f"  What always stays with you: {ask} rules",
+            "dim",
         )
     if view["session"]:
-        lines.append(f"Session: {view['session']}")
-    if out.is_terminal:
-        from rich.panel import Panel
-        from rich.text import Text
+        _say(out, f"  The rules of this session too: {ask} rules", "dim")
 
-        out.print(Panel(Text("\n".join(lines)), expand=False, border_style="cyan"))
+
+def _draw_levels_glance(
+    out: Any, levels: Sequence[Mapping[str, Any]], ask: str
+) -> None:
+    if not any(level["hidden"] or level["rules"] is not None for level in levels):
+        _text(out, [(model.NO_POLICY, "")], 2)
     else:
-        for line in lines:
-            _say(out, line)
+        _say(out, f"  {model.TIGHTENS}", "dim")
+    width = max(len(str(level["name"])) for level in levels)
+    styles = {"policy": "bold", "none": "dim", "hidden": "yellow"}
+    for level in levels:
+        name = str(level["name"]) if level["label"] != level["name"] else ""
+        _text(
+            out,
+            [
+                (f"{level['label']:<13}", "dim"),
+                (f"{name:<{width}}  ", ""),
+                (f"{level['stateWord']:<10}", styles[level["state"]]),
+                (level["says"], "" if level["state"] == "policy" else "dim"),
+            ],
+            2,
+            15,
+        )
+    written = sum(1 for level in levels if level["rules"] is not None)
+    if written:
+        _say(out, f"  What each level says, exactly ({written}): {ask} levels", "dim")
 
 
-def _draw_layers(out: Any, view: Mapping[str, Any]) -> None:
-    _table(
+def _draw_permissions(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> None:
+    lines = [line for line in view["permissions"] if not line["inRules"]]
+    _heading(
+        out, model.PERMISSIONS_TITLE, f"Every permission, line by line ({len(lines)})"
+    )
+    for line in lines:
+        number = f"{line['number']:>3}" if line["removes"] else "  ·"
+        _text(out, [(f"{number}  ", "dim"), (line["says"], "bold")], 0, 5)
+        detail = str(line["detail"])
+        tools = list(line["through"])
+        if len(tools) > 3 and not whole:
+            detail = detail.replace(
+                ", ".join(tools), f"{', '.join(tools[:3])} and {len(tools) - 3} more"
+            )
+        if detail:
+            _text(out, [(detail, "dim")], 5)
+    said = sum(1 for line in view["permissions"] if line["inRules"])
+    if said:
+        _text(
+            out,
+            [
+                (
+                    f"{model.counted(said, 'line', 'lines')} about what it does alone or "
+                    f"asks first {'is' if said == 1 else 'are'} said once, in Rules "
+                    f"({ask} rules).",
+                    "dim",
+                )
+            ],
+            2,
+        )
+    if _owns(view):
+        _say(out, f"  Take one away: {ask} remove <number>", "dim")
+    _text(
         out,
-        f"Layers ({len(view['layers'])}), outermost first; each only narrows",
-        ("Level", "Whose", "Why", "Version", "Says"),
         [
             (
-                layer["scope"],
-                layer_words(layer),
-                WHY_WORDS[layer["why"]],
-                str(layer["version"] or "none written"),
-                layer["says"] if layer["readable"] else "not yours to read",
+                model.PREVIEW_SPACES
+                if view["reach"]["spaces"]["lines"]
+                else model.PREVIEW_NO_SPACE,
+                "dim",
             )
-            for layer in view["layers"]
         ],
+        2,
     )
+    _say(out)
+    _say(out, f"  {model.CHANGES_TITLE}", "bold")
+    if not view["changes"]:
+        _text(out, [(model.NO_CHANGES, "dim")], 2)
+    for change in view["changes"]:
+        _text(out, [("· ", "dim"), (change["says"], "")], 2, 4)
 
 
-def _draw_skills(out: Any, view: Mapping[str, Any]) -> None:
+def _draw_levels(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> None:
+    levels = view["levels"]
+    written = [level for level in levels if level["detail"] is not None]
+    _heading(out, model.LEVELS_TITLE, f"What each level says, exactly ({len(written)})")
+    if not written:
+        _draw_levels_glance(out, levels, ask)
+    for level in levels:
+        name = str(level["name"])
+        label = "" if level["label"] == name else f"  {level['label']}"
+        if level["detail"] is None:
+            if written:
+                _text(
+                    out,
+                    [(name, "bold"), (f"{label}  {level['says']}", "dim")],
+                    2,
+                )
+            continue
+        _text(out, [(name, "bold"), (label, "dim")], 2)
+        _draw_level_detail(out, level["detail"])
+
+
+def _draw_level_detail(out: Any, detail: Mapping[str, Any]) -> None:
+    """Say exactly what one level's policy holds."""
+    drawn = False
+    for rule in detail["rules"]:
+        group = model.GROUP_OF_DECISION[rule["decision"]]
+        _text(
+            out,
+            [
+                ("· ", "dim"),
+                (f"{rule['name']}  ", ""),
+                (rule["decides"], GROUP_STYLES[group]),
+            ],
+            4,
+            6,
+        )
+        more = ". ".join(
+            part
+            for part in (
+                f"Covers: {rule['covers']}" if rule["covers"] else "",
+                rule["reason"],
+            )
+            if part
+        )
+        if more:
+            _text(out, [(more, "dim")], 6)
+        drawn = True
+    for sentence in detail["says"]:
+        _text(out, [(sentence, "")], 4)
+        drawn = True
+    for title, names in (
+        ("Tools switched off", detail["denied"]),
+        ("Tools asked first", detail["asked"]),
+        ("Only these tools", detail["only"]),
+        ("Fetches only from", detail["fetch"]),
+        ("Only these MCP servers", detail["servers"]),
+    ):
+        if names:
+            _text(out, [(f"{title}: ", "dim"), (", ".join(names), "")], 4)
+            drawn = True
+    if detail["limits"]:
+        _say(out, "    Limits in a session", "dim")
+        for limit in detail["limits"]:
+            _text(out, [("· ", "dim"), (limit, "")], 4, 6)
+        drawn = True
+    if detail["inTime"]:
+        _text(out, [("It has rules in time: read them in the Studio.", "")], 4)
+        drawn = True
+    if not drawn:
+        _say(out, f"    {model.NOTHING_YET}", "dim")
+
+
+def draw_rules(out: Any, rows: Sequence[Mapping[str, Any]]) -> None:
+    """Draw an agent's own rules, what decides with none, and what always stays with a person.
+
+    Parameters
+    ----------
+    out : Console
+        Where it is drawn.
+    rows : sequence of Mapping
+        The rules (:func:`agent_runtimes.commands.policy_model.rule_rows`).
+    """
+    _heading(
+        out,
+        model.RULES_TITLE,
+        f"Every rule, as it is written ({len(rows)})" if rows else model.NO_RULE,
+    )
+    for at, row in enumerate(rows, 1):
+        group = model.GROUP_OF_BEHAVIOUR.get(row["behaviour"], "asks")
+        _text(
+            out,
+            [
+                (f"{at:>3}  ", "dim"),
+                (f"{row['action']}  ", "bold"),
+                (row["says"], GROUP_STYLES[group]),
+            ],
+            0,
+            5,
+        )
+        _text(out, [(f"Covers: {', '.join(row['covers'])}. {row['means']}", "dim")], 5)
+    _text(out, [(model.BY_DEFAULT, "dim")], 2)
+    _text(out, [(model.ALWAYS_TITLE, "bold"), (f"  {model.ALWAYS_INTRO}", "dim")], 2)
+    for says, why, _ in model.ALWAYS_WITH_YOU:
+        _text(out, [("· ", "dim"), (f"{says}. ", ""), (why, "dim")], 2, 4)
+
+
+def _draw_rules(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> None:
+    from agent_runtimes.agent.paused import SITE
+    from agent_runtimes.commands.policy_grants import actions_to_approve, draw_approvals
+
+    draw_rules(out, view["rules"])
+    if _owns(view):
+        _say(out, f"  Change one: {ask} rule <number or action> <what it does>", "dim")
+    _text(out, [(model.STRICTEST, "dim")], 2)
+    _say(out)
+    spec = {
+        "rules": [
+            {"behaviour": row["behaviour"], "applies_to": row["appliesTo"]}
+            for row in view["rules"]
+        ]
+    }
+    if "approvals" in view["unread"]:
+        _not_read(out, "What is approved in advance", view["unread"]["approvals"])
+    elif view["approvals"] or actions_to_approve(spec):
+        draw_approvals(out, view["agent"]["name"], view["approvals"])
+    else:
+        _say(out, "Approved in advance", "bold")
+        _text(
+            out,
+            [
+                (
+                    "None of its rules says Do it if I asked, so nothing it does waits "
+                    "on an approval in advance.",
+                    "dim",
+                )
+            ],
+            2,
+        )
+    _say(out)
+    _say(out, model.WAITING_TITLE, "bold")
+    if "waiting" in view["unread"]:
+        _not_read(out, model.WAITING_TITLE, view["unread"]["waiting"])
+    else:
+        _text(out, [(model.waiting_words(view["waiting"]), "")], 2)
+    _text(out, [(f"{model.WAITING_WHERE} /approvals, or", "dim")], 2)
+    _link(out, f"{SITE}/agents/approvals")
+
+
+def _draw_skills(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> None:
     skills = view["skills"]
-    _say(out, "Skills withheld:", "bold")
+    _say(out)
+    _say(out, "Skills withheld", "bold")
     if not skills["denied"] and not skills["allowLists"]:
         _say(out, "  none")
     for skill, levels in sorted(skills["denied"].items()):
@@ -728,11 +1257,12 @@ def _draw_skills(out: Any, view: Mapping[str, Any]) -> None:
         _say(out, f"  any skill but {admitted}: outside {said['level']}'s allow list")
 
 
-def _draw_guards(out: Any, view: Mapping[str, Any]) -> None:
+def _draw_guards(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> None:
     from agent_runtimes.agents.guards import EXECUTORS
 
     guards = view["guards"]
-    _say(out, "Guards required:", "bold")
+    _say(out)
+    _say(out, "Guards required", "bold")
     if not guards["required"]:
         _say(out, "  none")
     for guard, levels in sorted(guards["required"].items()):
@@ -742,55 +1272,19 @@ def _draw_guards(out: Any, view: Mapping[str, Any]) -> None:
             else " (agent-runtimes cannot run it: no session starts)"
         )
         _say(out, f"  {guard}: required by {_levels(levels)}{unrun}")
-    _say(out, "Guards disabled:", "bold")
+    _say(out, "Guards disabled", "bold")
     if not guards["disabled"]:
         _say(out, "  none")
     for guard, levels in sorted(guards["disabled"].items()):
         _say(out, f"  {guard}: disabled by {_levels(levels)}")
 
 
-def _draw_rules(out: Any, view: Mapping[str, Any]) -> None:
-    rules = view["rules"]
-    defaults = ", ".join(
-        f"{action} {BEHAVIOUR_WORDS.get(behaviour, behaviour)}"
-        for action, behaviour in view["defaults"].items()
-    )
-    if rules is None:
-        _say(out, "Its own rules: not yours to read", "bold")
-        return
-    if not rules:
-        _say(out, "Its own rules: none", "bold")
-    else:
-        _table(
-            out,
-            f"Its own rules ({len(rules)})",
-            ("Action", "Behaviour", "Covers"),
-            [
-                (
-                    rule["action"],
-                    BEHAVIOUR_WORDS.get(rule["behaviour"], rule["behaviour"]),
-                    ", ".join(rule["appliesTo"]) or "-",
-                )
-                for rule in rules
-            ],
-        )
-    _say(out, f"  With no rule of its own: {defaults}.")
-
-
-def _draw_limits(out: Any, view: Mapping[str, Any]) -> None:
-    _say(out, "Limits:", "bold")
-    if not view["limits"]:
-        _say(out, "  none said by a layer")
-    for limit in view["limits"]:
-        _say(
-            out,
-            f"  {limit['rule']}: {limit['value']} ({limit['says']}), said by {limit['level']}",
-        )
-
-
 def _counted(rows: Sequence[Mapping[str, Any]]) -> str:
     counts = counts_of(rows)
-    return ", ".join(f"{counts[decision]} {decision}" for decision in DECISIONS)
+    return (
+        f"{counts['allow']} allowed, {counts['ask']} asked first, "
+        f"{counts['deny']} not offered"
+    )
 
 
 def draw_tools(
@@ -799,15 +1293,15 @@ def draw_tools(
     only: str = "",
     *,
     denied: bool = False,
-    more: str = MORE_IN_A_CHAT,
+    more: str = f"{IN_A_CHAT} all tools",
 ) -> None:
     """Draw the gateway's tools, a table a server, the allowed first, counted in each heading.
 
-    The denied tools are counted in every heading and listed only when asked
-    for: under an allowlist they are hundreds of rows around the few that
-    matter. A server whose tools are all denied keeps its heading, with no
-    table; one line under the tables says how many are not shown, and what
-    lists them.
+    The tools not offered are counted in every heading and listed only when
+    asked for: under a list of the only tools offered they are hundreds of rows
+    around the few that matter. A server with no tool offered keeps its
+    heading, with no table; one line under the tables says how many are not
+    shown, and what lists them.
 
     Parameters
     ----------
@@ -818,25 +1312,23 @@ def draw_tools(
     only : str
         A server, or a part of a name, to narrow to.
     denied : bool
-        Whether the denied tools are listed too.
+        Whether the tools not offered are listed too.
     more : str
-        What lists the denied tools, where this is drawn (``/policy all`` in a
+        What lists them, where this is drawn (``/policy all tools`` in a
         chat, ``--all`` on the command line).
     """
     kept = narrowed(rows, only)
     of = f" matching “{only.strip()}”" if only.strip() else ""
     _say(
         out,
-        f"Gateway tools{of}: {len(kept)} ({_counted(kept)})"
-        if kept
-        else f"Gateway tools{of}: none",
+        f"Tools{of}: {len(kept)} ({_counted(kept)})" if kept else f"Tools{of}: none",
         "bold",
     )
     servers: Dict[str, List[Mapping[str, Any]]] = {}
     for row in kept:
         servers.setdefault(row["server"], []).append(row)
     for server, every in servers.items():
-        heading = f"{server}: {len(every)} tool{'s' if len(every) > 1 else ''} ({_counted(every)})"
+        heading = f"{server}: {model.counted(len(every), 'tool', 'tools')} ({_counted(every)})"
         tools = [tool for tool in every if denied or tool["decision"] != "deny"]
         if not tools:
             _say(out, heading, "bold")
@@ -848,7 +1340,7 @@ def draw_tools(
             [
                 (
                     tool["tool"],
-                    tool["decision"],
+                    DECISION_WORDS[tool["decision"]],
                     tool["class"],
                     f"{tool['level']} ({tool['rule']})",
                     "changed since approved" if tool["changed"] else "-",
@@ -861,7 +1353,7 @@ def draw_tools(
     if hidden:
         _say(
             out,
-            f"  {hidden} denied tool{'s' if hidden > 1 else ''} not shown: "
+            f"  {model.counted(hidden, 'tool', 'tools')} not offered: "
             f"{more} lists {'them' if hidden > 1 else 'it'}.",
         )
     if any(row["changed"] for row in kept):
@@ -874,60 +1366,106 @@ def draw_tools(
         _say(out, f"  {DECIDED_HERE}", "dim")
 
 
-_DRAWN: Dict[str, Callable[[Any, Mapping[str, Any]], None]] = {
-    "layers": _draw_layers,
+_DRAWN: Dict[str, Callable[[Any, Mapping[str, Any], str, bool], None]] = {
+    "permissions": _draw_permissions,
+    "levels": _draw_levels,
+    "rules": _draw_rules,
     "skills": _draw_skills,
     "guards": _draw_guards,
-    "rules": _draw_rules,
-    "limits": _draw_limits,
 }
+_TITLES: Dict[str, str] = {
+    "permissions": model.PERMISSIONS_TITLE,
+    "levels": model.LEVELS_TITLE,
+    "rules": model.RULES_TITLE,
+    "tools": "Tools",
+    "skills": "Skills",
+    "guards": "Guards",
+}
+
+
+def _owns(view: Mapping[str, Any]) -> bool:
+    return bool(view["agent"]["access"] == "owner")
 
 
 def draw_policy(
     out: Any,
     view: Mapping[str, Any],
     *,
-    section: str = "",
+    part: str = "",
     only: str = "",
-    denied: bool = False,
-    more: str = MORE_IN_A_CHAT,
+    whole: bool = False,
+    ask: str = IN_A_CHAT,
 ) -> None:
-    """Draw a policy: who the agent runs as, its layers, skills, guards, rules, limits and tools.
+    """Draw a policy: at a glance, one part exactly, or everything.
 
     Parameters
     ----------
     out : Console
-        Where it is drawn: tables in a terminal, markdown tables piped.
+        Where it is drawn: coloured in a terminal, nothing cut when piped.
     view : Mapping
-        What :func:`policy_of` read.
-    section : str
-        One part alone (one of :data:`SECTIONS`); every part when unsaid.
+        What :func:`policy_of` read, for the same part.
+    part : str
+        One of :data:`PARTS` alone; the glance when unsaid.
     only : str
         With the tools: a server, or a part of a name, to narrow to.
-    denied : bool
-        Whether the denied tools are listed too (:func:`draw_tools`).
-    more : str
-        What lists the denied tools, where this is drawn.
-
-    Raises
-    ------
-    PolicyRefused
-        ``section`` names no part.
+    whole : bool
+        Whether nothing is left out: with no part, every part; with the tools,
+        those not offered too.
+    ask : str
+        What is typed to read it: ``/policy``, or the command with the agent's uid.
     """
-    if section and section not in SECTIONS:
-        raise PolicyRefused(
-            f"A policy's parts are {', '.join(SECTIONS)}, not {section!r}."
-        )
     _draw_head(out, view)
-    for name in SECTIONS:
-        if section and name != section:
-            continue
-        if name == "tools":
-            draw_tools(out, view["tools"], only, denied=denied, more=more)
-        else:
-            _DRAWN[name](out, view)
-    for note in view["notes"]:
-        _say(out, note, "dim")
+    if whole and not part:
+        _say(out)
+        for at, sentence in enumerate(view["summary"]):
+            _text(out, [(sentence, "" if at == 0 else "dim")])
+        _draw_behaviours(out, view, 0, ask)
+    if not part and not whole:
+        draw_glance(out, view, ask)
+    else:
+        for name in PARTS if not part else (part,):
+            why = view["unread"].get(
+                "levels" if name in ("tools", "skills", "guards") else name
+            )
+            if why:
+                _say(out)
+                _not_read(out, _TITLES[name], why)
+            elif name == "tools":
+                _say(out)
+                draw_tools(
+                    out, view["tools"], only, denied=whole, more=f"{ask} all tools"
+                )
+                for note in view["notes"]:
+                    _say(out, f"  {note}", "dim")
+            else:
+                _DRAWN[name](out, view, ask, whole)
+    _draw_foot(out, view, ask, glance=not part and not whole)
+
+
+def _draw_foot(out: Any, view: Mapping[str, Any], ask: str, glance: bool) -> None:
+    """Who changes it and how, where the Studio shows it, and how the rest is asked for."""
+    from agent_runtimes.agent.paused import SITE
+
+    _say(out)
+    if not _owns(view):
+        _text(out, [(read_only_says(view["agent"]["name"]), "")])
+    else:
+        _say(out, f"Change it: {ask} help, or in the Studio:")
+        _link(out, studio_policy_url(view["agent"]["uid"]))
+        if glance:
+            _text(
+                out,
+                [
+                    (
+                        "What was decided while it ran, allowed, held or refused, is on "
+                        "its Shield:",
+                        "dim",
+                    )
+                ],
+            )
+            _link(out, f"{SITE}/agents/shields")
+    if glance:
+        _say(out, f"{ask} all to show more details", "dim")
 
 
 # --- collaborators and channels --------------------------------------------------------
@@ -1296,72 +1834,44 @@ SESSION_LINES: Dict[str, str] = {
     "/who": "who is connected to this session now, and from where",
     "/channels": "the channels this session is part of",
     "/policy": (
-        "the policy in force: who the agent runs as, its layers, skills, guards, "
-        "rules and the tools allowed or asked about (`/policy tools <server>` narrows; "
-        "`/policy all` lists the denied tools too)"
+        "the policy in force: what the agent does alone, asks first and never does, what "
+        "it reaches, who decided (`/policy <part>` and `/policy all` say more; "
+        "`/policy help` says how its owner changes it)"
     ),
 }
 
 
-def policy_asked(argv: str) -> Tuple[bool, str, str]:
-    """Read what follows ``/policy``: ``all`` first for the denied tools too,
-    then one part, and what narrows its tools.
+def _session_policy(out: Any, argv: str, address: str, token: str) -> None:
+    """Answer ``/policy`` typed in a joined session: read it, or change it once ``--yes`` says so."""
+    from agent_runtimes.commands.policy_changes import asked_of, draw_help, planned
 
-    Parameters
-    ----------
-    argv : str
-        What was typed after the command's name.
-
-    Returns
-    -------
-    tuple
-        Whether the denied tools are listed too, the part (``""`` for all of
-        them) and the word that narrows the tools.
-
-    Raises
-    ------
-    PolicyRefused
-        The first word after ``all``, or the first, names no part.
-    """
-    words = argv.split()
-    denied = bool(words) and words[0] == "all"
-    section, only = policy_words(
-        " ".join(words[1:] if denied else words), "/policy all" if denied else "/policy"
-    )
-    return denied, section, only
-
-
-def policy_words(argv: str, name: str = "/policy") -> Tuple[str, str]:
-    """Read what follows ``/policy`` or ``/policy all``: one part, and what narrows its tools.
-
-    Parameters
-    ----------
-    argv : str
-        What was typed after the command's name.
-    name : str
-        The command typed, said in a refusal.
-
-    Returns
-    -------
-    tuple of str
-        The part (``""`` for all of them) and the word that narrows the tools.
-
-    Raises
-    ------
-    PolicyRefused
-        The first word names no part.
-    """
-    words = argv.split()
-    if not words:
-        return "", ""
-    if words[0] not in SECTIONS:
-        raise PolicyRefused(
-            f"`{name}` alone shows it whole; one part is one of {', '.join(SECTIONS)} "
-            f"(`{name} tools <server>` narrows the tools), not {words[0]!r}."
+    asked = asked_of(argv)
+    uid = address.partition(":")[0].upper()
+    if asked.help:
+        draw_help(out, agent_uid=uid)
+        return
+    if asked.change:
+        change = planned(uid, asked.change)
+        _say(out, change.says)
+        _say(out, change.kept, "dim")
+        # The lines of a session are its conversation's: nothing else is asked there.
+        _say(
+            out,
+            change.save()
+            if asked.yes
+            else f"Nothing is changed yet: `{IN_A_CHAT} {argv.strip()} --yes` changes it.",
         )
-    if words[0] != "tools" and len(words) > 1:
-        raise PolicyRefused(f"`{name} {words[0]}` takes nothing else.")
-    return words[0], " ".join(words[1:])
+        return
+    reading = asked.part or ("all" if asked.whole else "")
+    draw_policy(
+        out,
+        policy_of(uid, session=address, part=reading),
+        part=asked.part,
+        only=asked.only,
+        whole=asked.whole,
+    )
+    if reading in ("rules", "all"):
+        draw_rules_of_session(out, lambda: _session_rules(token, address))
 
 
 def _session_rules(token: str, address: str) -> Mapping[str, Any]:
@@ -1435,18 +1945,7 @@ def session_command(
         elif name == "/channels":
             draw_channels(out, read_channels(token, address), address)
         elif name == "/policy":
-            denied, section, only = policy_asked(argv)
-            draw_policy(
-                out,
-                policy_of(address.partition(":")[0].upper(), session=address),
-                section=section,
-                only=only,
-                denied=denied,
-            )
-            if section in ("", "rules"):
-                draw_rules_of_session(out, lambda: _session_rules(token, address))
-            if not denied:
-                _say(out, MORE_DETAILS)
+            _session_policy(out, argv, address, token)
         else:
             _say(out, f"Unknown command: {name}. A session answers:")
             for known, shows in SESSION_LINES.items():
@@ -1457,30 +1956,31 @@ def session_command(
 
 
 __all__ = [
-    "MORE_DETAILS",
-    "MORE_IN_A_CHAT",
-    "MORE_ON_THE_COMMAND_LINE",
+    "IN_A_CHAT",
+    "PARTS",
     "PolicyRefused",
     "Readers",
-    "SECTIONS",
     "SESSION_LINES",
     "chain_of",
     "collaborators_of",
     "counts_of",
     "draw_channels",
     "draw_collaborators",
+    "draw_glance",
     "draw_policy",
     "draw_present",
+    "draw_rules",
     "draw_rules_of_session",
     "draw_tools",
-    "layer_words",
     "narrowed",
     "policy_of",
-    "policy_words",
     "read_channels",
     "read_collaborators",
+    "read_level",
+    "read_only_says",
     "readers",
     "session_command",
+    "studio_policy_url",
     "tool_rows",
     "without_rules",
 ]

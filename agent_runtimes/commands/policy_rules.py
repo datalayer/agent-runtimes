@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import typer
@@ -40,6 +42,12 @@ from agent_runtimes.agents.rules import (
     LEAVE_TO_ME,
     classes_of,
     split_ref,
+)
+from agent_runtimes.commands.policy_model import (
+    BEHAVIOUR_SAYS,
+    permission_lines,
+    rule_rows,
+    targets_of,
 )
 
 
@@ -72,14 +80,6 @@ DEFAULT_RULE_WORDS: Dict[str, str] = {
     "publish": "Share anything",
     "write": "Create or change anything",
     "read": "Read anything",
-}
-
-#: Each behaviour as a person reads it.
-BEHAVIOUR_SAYS: Dict[str, str] = {
-    DO_IT: "Do it",
-    IF_ASKED: "Do it if I asked",
-    ASK_FIRST: "Ask me first",
-    LEAVE_TO_ME: "Leave it to me",
 }
 
 _CREDENTIAL_WORDS = frozenset(
@@ -121,25 +121,6 @@ def changes_a_credential(tool: str) -> bool:
         for at, word in enumerate(words)
     )
     return credential and any(word in _CHANGE_WORDS for word in words)
-
-
-def targets_of(rule: Mapping[str, Any]) -> List[str]:
-    """Read what a rule of a spec covers.
-
-    Parameters
-    ----------
-    rule : Mapping
-        The rule, as its file writes it: ``applies_to`` one class or a list.
-
-    Returns
-    -------
-    list of str
-        Its classes and tools.
-    """
-    said = rule.get("applies_to")
-    if isinstance(said, str):
-        return [said]
-    return [str(item) for item in said or []]
 
 
 def checked_target(action: str) -> str:
@@ -206,7 +187,7 @@ def always_a_person(rule: Mapping[str, Any]) -> str:
 def _shared_rule(rule: Mapping[str, Any], action: str) -> RulesRefused:
     return RulesRefused(
         f"The rule “{rule.get('action')}” covers {', '.join(targets_of(rule))} together: "
-        f"change it in the agent's file (`agent specs pull`, then `agent specs push`), "
+        "change it by its number (`agent permissions policy <agent> rule <number> …`), "
         f"so {action} is not decided apart from the others by accident."
     )
 
@@ -307,28 +288,167 @@ def rules_without(
     return kept
 
 
+def with_rule_at(
+    rules: Sequence[Mapping[str, Any]], at: int, behaviour: str
+) -> List[Dict[str, Any]]:
+    """Give a spec's rules with one, by its place, at a behaviour.
+
+    Parameters
+    ----------
+    rules : sequence of Mapping
+        The rules the spec holds.
+    at : int
+        The rule's place.
+    behaviour : str
+        ``do_it``, ``if_asked``, ``ask_first`` or ``leave_to_me``.
+
+    Returns
+    -------
+    list of dict
+        The rules to save.
+
+    Raises
+    ------
+    RulesRefused
+        What it covers always stays with a person.
+    """
+    found = [dict(rule) for rule in rules]
+    found[at]["behaviour"] = behaviour
+    refused = always_a_person(found[at])
+    if refused:
+        raise RulesRefused(refused)
+    return found
+
+
+def with_new_rule(
+    rules: Sequence[Mapping[str, Any]], action: str
+) -> List[Dict[str, Any]]:
+    """Give a spec's rules with one more, on an action, in its default words and at its default.
+
+    Parameters
+    ----------
+    rules : sequence of Mapping
+        The rules the spec holds.
+    action : str
+        One of :data:`RULE_ACTIONS`.
+
+    Returns
+    -------
+    list of dict
+        The rules to save.
+    """
+    return rules_with(rules, action, DEFAULT_BEHAVIOURS[action])
+
+
 #: A key at the first column of a YAML file: where the block before it ends.
 _KEY = re.compile(r"^[^\s#\-][^#]*:(\s|$)")
-_RULES_KEY = re.compile(r"^rules\s*:")
 
 
-def _rule_lines(rule: Mapping[str, Any]) -> List[str]:
-    dumped = yaml.safe_dump(
-        dict(rule),
-        sort_keys=False,
-        allow_unicode=True,
-        default_flow_style=False,
-        width=1000,
-    ).splitlines()
-    return [f"  - {dumped[0]}\n", *(f"    {line}\n" for line in dumped[1:])]
+def _dumped(value: Any) -> List[str]:
+    return [
+        f"{line}\n"
+        for line in yaml.safe_dump(
+            value,
+            sort_keys=False,
+            allow_unicode=True,
+            default_flow_style=False,
+            width=1000,
+        ).splitlines()
+    ]
+
+
+def _block_lines(key: str, value: Any) -> List[str]:
+    """One key of an agent's file as it is written: an entry of its list two spaces in."""
+    if not (isinstance(value, list) and value):
+        return _dumped({key: value})
+    lines = [f"{key}:\n"]
+    for entry in value:
+        first, *rest = _dumped(entry) if isinstance(entry, dict) else _dumped([entry])
+        if isinstance(entry, dict):
+            lines += [f"  - {first}", *(f"    {line}" for line in rest)]
+        else:
+            lines += [f"  {first}", *(f"  {line}" for line in rest)]
+    return lines
+
+
+def _with_block(lines: List[str], key: str, block: List[str]) -> List[str]:
+    """A file's lines with one key's block replaced, added at the end when it has none."""
+    named = re.compile(rf"^{re.escape(key)}\s*:")
+    start = next((at for at, line in enumerate(lines) if named.match(line)), None)
+    if start is None:
+        return [*lines, *block]
+    end = start + 1
+    while end < len(lines) and not (
+        _KEY.match(lines[end]) or lines[end].startswith(("---", "..."))
+    ):
+        end += 1
+    # The blank lines and comments above the next key are that key's.
+    while end > start + 1 and (
+        not lines[end - 1].strip() or lines[end - 1].startswith("#")
+    ):
+        end -= 1
+    return [*lines[:start], *block, *lines[end:]]
+
+
+def source_with(text: str, spec: Mapping[str, Any]) -> str:
+    """Rewrite an agent's file as another spec, everything that stays as it was written.
+
+    Only the blocks of the keys that change are replaced (added at the end
+    when the file has none, removed when the spec has it no more): comments
+    and the order of the other keys stay.
+
+    Parameters
+    ----------
+    text : str
+        The agent spec, as it was written.
+    spec : Mapping
+        The spec it says from now.
+
+    Returns
+    -------
+    str
+        The file to save.
+
+    Raises
+    ------
+    RulesRefused
+        The file is not an agent, or the rewritten file would not read as that spec.
+    """
+    before = yaml.safe_load(text)
+    if not isinstance(before, dict):
+        raise RulesRefused("The agent's file is not an agent.")
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    for key in dict.fromkeys([*before, *spec]):
+        if key in spec and (key not in before or before[key] != spec[key]):
+            lines = _with_block(lines, str(key), _block_lines(str(key), spec[key]))
+        elif key not in spec:
+            lines = _with_block(lines, str(key), [])
+    after = "".join(lines)
+    try:
+        read_back = yaml.safe_load(after)
+    except yaml.YAMLError:
+        read_back = None
+    if read_back != dict(spec):
+        raise RulesRefused(
+            "The agent's file could not be rewritten with this alone changed: "
+            "change it in the file (`agent specs pull`, then `agent specs push`)."
+        )
+    return after
+
+
+def _spec_with_rules(
+    spec: Mapping[str, Any], rules: Sequence[Mapping[str, Any]]
+) -> Dict[str, Any]:
+    after = {key: value for key, value in spec.items() if key != "rules"}
+    if rules:
+        after["rules"] = [dict(rule) for rule in rules]
+    return after
 
 
 def source_with_rules(text: str, rules: Sequence[Mapping[str, Any]]) -> str:
     """Rewrite an agent's file with other rules, everything else as it was written.
-
-    Only the ``rules`` block is replaced (added at the end when the file has
-    none, removed when no rule is left): comments and the order of the other
-    keys stay.
 
     Parameters
     ----------
@@ -351,41 +471,7 @@ def source_with_rules(text: str, rules: Sequence[Mapping[str, Any]]) -> str:
     before = yaml.safe_load(text)
     if not isinstance(before, dict):
         raise RulesRefused("The agent's file is not an agent.")
-    lines = text.splitlines(keepends=True)
-    if lines and not lines[-1].endswith("\n"):
-        lines[-1] += "\n"
-    block = ["rules:\n"] if rules else []
-    for rule in rules:
-        block.extend(_rule_lines(rule))
-    start = next((at for at, line in enumerate(lines) if _RULES_KEY.match(line)), None)
-    if start is None:
-        written = [*lines, *block]
-    else:
-        end = start + 1
-        while end < len(lines) and not (
-            _KEY.match(lines[end]) or lines[end].startswith(("---", "..."))
-        ):
-            end += 1
-        # The blank lines and comments above the next key are that key's.
-        while end > start + 1 and (
-            not lines[end - 1].strip() or lines[end - 1].startswith("#")
-        ):
-            end -= 1
-        written = [*lines[:start], *block, *lines[end:]]
-    after = "".join(written)
-    wanted = {key: value for key, value in before.items() if key != "rules"}
-    if rules:
-        wanted["rules"] = [dict(rule) for rule in rules]
-    try:
-        read_back = yaml.safe_load(after)
-    except yaml.YAMLError:
-        read_back = None
-    if read_back != wanted:
-        raise RulesRefused(
-            "The agent's file could not be rewritten with this rule alone changed: "
-            "change it in the file (`agent specs pull`, then `agent specs push`)."
-        )
-    return after
+    return source_with(text, _spec_with_rules(before, rules))
 
 
 def problems_of(text: str) -> List[str]:
@@ -427,8 +513,8 @@ def agent_rules(store: Any, uid: str) -> Dict[str, Any]:
     -------
     dict
         ``agent`` (uid, name, version), ``rules`` (each with ``action``,
-        ``appliesTo``, ``behaviour``) and ``defaults`` (what decides an
-        action no rule covers).
+        ``appliesTo``, ``behaviour`` and its words) and ``defaults`` (what
+        decides an action no rule covers).
 
     Raises
     ------
@@ -442,20 +528,133 @@ def agent_rules(store: Any, uid: str) -> Dict[str, Any]:
     except DeployRefused as refused:
         raise RulesRefused(str(refused)) from None
     spec = item.model.get("spec")
-    rules = (spec.get("rules") or []) if isinstance(spec, dict) else []
     return {
         "agent": {"uid": uid, "name": item.name, "version": item.version},
-        "rules": [
-            {
-                "action": str(rule.get("action") or ""),
-                "appliesTo": targets_of(rule),
-                "behaviour": str(rule.get("behaviour") or ""),
-            }
-            for rule in rules
-            if isinstance(rule, Mapping)
-        ],
+        "rules": rule_rows(spec) if isinstance(spec, dict) else [],
         "defaults": dict(DEFAULT_BEHAVIOURS),
     }
+
+
+@dataclass(frozen=True)
+class SpecChange:
+    """A change of an agent's draft, worked out and not saved yet."""
+
+    #: The agent, as it was read: its name, its version, whether the caller owns it.
+    agent: Any
+    before: Mapping[str, Any]
+    after: Mapping[str, Any]
+    #: Saves it, and answers ``name``, ``version``, ``done`` and ``rules``.
+    save: Callable[[], Dict[str, Any]]
+
+
+def _your_handle() -> str:
+    """Who saves a change, as its record says it: the person's handle, as their sign-in says it."""
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.guardrails.managed_policies import _claims_of
+
+    try:
+        _, token = make_client()
+    except NotSignedIn:
+        return ""
+    user = _claims_of(str(token)).get("user")
+    return str(user.get("handle") or "") if isinstance(user, Mapping) else ""
+
+
+def _recorded(
+    state: Any, before: Mapping[str, Any], after: Mapping[str, Any]
+) -> Dict[str, Any]:
+    """What is kept beside a draft, with this change of its permissions added to its record."""
+    held = dict(state) if isinstance(state, Mapping) else {}
+    was = [line.says for line in permission_lines(before, held)]
+    now = [line.says for line in permission_lines(after, held)]
+    removed = [says for says in was if says not in now]
+    added = [says for says in now if says not in was]
+    if not removed and not added:
+        return held
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    return {
+        **held,
+        "permissionChanges": [
+            *(held.get("permissionChanges") or []),
+            {"at": at, "by": _your_handle(), "removed": removed, "added": added},
+        ],
+    }
+
+
+def spec_change(
+    store: Any,
+    uid: str,
+    edit: Callable[[Dict[str, Any], Any], Dict[str, Any]],
+    check: Optional[Callable[[str], List[str]]] = None,
+) -> SpecChange:
+    """Work out a change of an agent's spec as the Studio's Policy page saves it.
+
+    Its draft is read once; the spec is edited in the text it was written as;
+    the text is checked as `agent specs push` checks a file. Saved, spec and
+    text go together, the save naming the draft that was read, and a change of
+    its permissions is added to their record.
+
+    Parameters
+    ----------
+    store : AgentStore
+        The caller's agents on Datalayer.
+    uid : str
+        The agent's uid.
+    edit : callable
+        The spec to save, from the spec it holds and the agent as it was read.
+    check : callable or None
+        What keeps a text from being saved (`problems_of` unsaid).
+
+    Returns
+    -------
+    SpecChange
+        What it was, what it would be, and what saves it.
+
+    Raises
+    ------
+    RulesRefused
+        The platform's sentence, a rule that cannot be, a spec that is not
+        ready, or an agent written in Python: its rules are its code's.
+    """
+    from agent_runtimes.agents.deployments import DeployRefused
+    from agent_runtimes.agents.store import definition_of, drafted
+
+    try:
+        item = store.item(uid)
+        text, _, code = drafted(item)
+    except DeployRefused as refused:
+        raise RulesRefused(str(refused)) from None
+    if code is not None:
+        raise RulesRefused(
+            f"{item.name} is written in Python: its rules are those its {code['file']} "
+            f"builds. Change them there, then `agent specs push {code['file']} --agent {uid}`."
+        )
+    held = yaml.safe_load(text)
+    if not isinstance(held, dict):
+        raise RulesRefused("The agent's file is not an agent.")
+    spec = edit(held, item)
+    after = source_with(text, spec)
+    problems = (check or problems_of)(after) if spec != held else []
+    if problems:
+        raise RulesRefused("; ".join(problems))
+
+    def save() -> Dict[str, Any]:
+        made = {"name": item.name, "rules": list(spec.get("rules") or [])}
+        if after == text:
+            return {**made, "version": item.version, "done": "unchanged"}
+        version = item.cut + 1
+        state = _recorded(item.model.get("state"), held, spec)
+        try:
+            store.save(uid, definition_of(after, spec, None, version, state), item.said)
+        except DeployRefused as refused:
+            raise RulesRefused(str(refused)) from None
+        return {
+            **made,
+            "version": version,
+            "done": "saved" if version != item.version else "rewritten",
+        }
+
+    return SpecChange(item, held, spec, save)
 
 
 def change_agent_rules(
@@ -464,11 +663,7 @@ def change_agent_rules(
     edit: Callable[[List[Dict[str, Any]]], List[Dict[str, Any]]],
     check: Optional[Callable[[str], List[str]]] = None,
 ) -> Dict[str, Any]:
-    """Change an agent's own rules as the Studio's Rules card saves them.
-
-    Its draft is read once; its rules are edited in the text it was written
-    as; the text is checked as `agent specs push` checks a file; spec and text
-    are saved together, the save naming the draft that was read.
+    """Change an agent's own rules and save them (:func:`spec_change`).
 
     Parameters
     ----------
@@ -490,35 +685,16 @@ def change_agent_rules(
     Raises
     ------
     RulesRefused
-        The platform's sentence, a rule that cannot be, a spec that is not
-        ready, or an agent written in Python: its rules are its code's.
+        As :func:`spec_change`.
     """
-    from agent_runtimes.agents.deployments import DeployRefused
-    from agent_runtimes.agents.store import drafted, push
-
-    try:
-        item = store.item(uid)
-        text, _, code = drafted(item)
-    except DeployRefused as refused:
-        raise RulesRefused(str(refused)) from None
-    if code is not None:
-        raise RulesRefused(
-            f"{item.name} is written in Python: its rules are those its {code['file']} "
-            f"builds. Change them there, then `agent specs push {code['file']} --agent {uid}`."
-        )
-    held = yaml.safe_load(text)
-    if not isinstance(held, dict):
-        raise RulesRefused("The agent's file is not an agent.")
-    rules = edit([dict(rule) for rule in held.get("rules") or []])
-    after = source_with_rules(text, rules)
-    problems = (check or problems_of)(after)
-    if problems:
-        raise RulesRefused("; ".join(problems))
-    try:
-        version, done = push(store, uid, after, expected=item.said)
-    except DeployRefused as refused:
-        raise RulesRefused(str(refused)) from None
-    return {"name": item.name, "version": version, "done": done, "rules": rules}
+    return spec_change(
+        store,
+        uid,
+        lambda spec, _: _spec_with_rules(
+            spec, edit([dict(rule) for rule in spec.get("rules") or []])
+        ),
+        check,
+    ).save()
 
 
 # --- the rules of one running session -------------------------------------------------
@@ -758,13 +934,13 @@ def draw_agent_rules(out: Any, found: Mapping[str, Any]) -> None:
     found : Mapping
         `agent_rules`' answer.
     """
-    from agent_runtimes.commands.policy_view import _draw_rules, _say
+    from agent_runtimes.commands.policy_view import _say, draw_rules
 
     agent = found["agent"]
     _say(
         out, f"{agent['name'] or agent['uid']}, version {agent['version']} (its draft)."
     )
-    _draw_rules(out, found)
+    draw_rules(out, found["rules"])
 
 
 # --- the verbs ------------------------------------------------------------------------
@@ -891,7 +1067,7 @@ def _session_token() -> str:
     return _token()
 
 
-def _saved_words(uid: str, made: Mapping[str, Any]) -> str:
+def saved_words(uid: str, made: Mapping[str, Any]) -> str:
     version, done = made["version"], made["done"]
     if done == "unchanged":
         return f"Nothing to save: version {version} of {made['name']} says so already."
@@ -1004,7 +1180,7 @@ def rules_set(
     if as_json:
         typer.echo(json.dumps(made, indent=2))
         return
-    typer.echo(f"✓ {target}: {BEHAVIOUR_SAYS[behaviour]}. {_saved_words(uid, made)}")
+    typer.echo(f"✓ {target}: {BEHAVIOUR_SAYS[behaviour]}. {saved_words(uid, made)}")
     if behaviour == IF_ASKED:
         typer.echo(
             "  It then does only what is approved in advance: "
@@ -1052,7 +1228,7 @@ def rules_unset(
         if default
         else "what the tool does decides again"
     )
-    typer.echo(f"✓ {target}: no rule of its own, {falls}. {_saved_words(uid, made)}")
+    typer.echo(f"✓ {target}: no rule of its own, {falls}. {saved_words(uid, made)}")
 
 
 __all__ = [

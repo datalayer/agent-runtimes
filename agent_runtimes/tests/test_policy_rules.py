@@ -329,8 +329,8 @@ def test_rules_of_an_agent_are_listed_by_default(platform: Platform):
     listed = runner.invoke(command.app, ["rules", AGENT.lower()])
     assert listed.exit_code == 0, listed.output
     assert "Desk, version 3 (its draft)." in listed.output
-    assert "Send anything" in listed.output and "asks first" in listed.output
-    assert "gmail.label_message, gmail.archive_message" in listed.output
+    assert "Send anything  Ask me first" in listed.output
+    assert "Covers: label_message (gmail), archive_message (gmail)." in listed.output
     said = json.loads(
         runner.invoke(command.app, ["rules", "ls", AGENT, "--json"]).output
     )
@@ -338,6 +338,9 @@ def test_rules_of_an_agent_are_listed_by_default(platform: Platform):
         "action": "Send anything",
         "appliesTo": ["send"],
         "behaviour": "ask_first",
+        "covers": ["Send"],
+        "says": "Ask me first",
+        "means": "It waits for your yes.",
     }
     assert said["defaults"]["read"] == "do_it"
 

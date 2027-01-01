@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.43
+
+- **`/policy` says what the agent's Policy page in the Studio says**, in the same words and the same order: a summary, what the agent does alone, asks you first and never does, what it reaches, each level of the policy in force, its rules. One part is `/policy permissions`, `levels`, `rules`, `tools`, `skills` or `guards`; `/policy all` leaves nothing out. Only what is asked for is read, at once.
+- **`/policy` changes what that page lets the agent's owner change**: a permission (`remove`), the agent's own policy (`tool`, `only`, `company`, `shield`, `limit`, `host`, `server`, `admit`, `credentials`), its rules (`rule`) and what you approve in advance (`approve`, `withdraw`). Each change is shown, before and after, with when it is in force, then asked; `--yes` answers. `/policy help` lists them. Rules in time stay in the Studio.
+- **`agent permissions policy <agent>` takes the same words** after the agent's uid, for reading and for changing. `--only`, `--server` and `--all` are gone: say the part, `tools <server>` and `all`.
+- **A first policy is never written over somebody else's**: one saved meanwhile is refused and said, as for every later version.
+- The tests hold `/policy` and the Policy page to one file of agents and the view both say of them (`agent_runtimes/tests/policy_parity.json`).
+- Documented in [Policy: what governs an agent](https://agent-runtimes.datalayer.tech/cli#policy-what-governs-an-agent).
+
 ## 1.14.42
 
 - **A new session on an always-on agent opens the same chat as any other.** *New session* in the `agent` picker, `agent --connect <agent-ulid>` and `agent connect https://<slug>.agent.datalayer.ai` showed a bare `You:` line, with no colors and no slash commands, and `agent --connect <agent-ulid>` could reach the assistant every runtime starts with instead of the agent named. All three now open the full chat with that agent. A session nobody wrote in is not kept when you leave.

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
@@ -180,6 +181,73 @@ def checked_words(words: str) -> str:
     if len(said) > 200:
         raise GrantsRefused("Say it in 200 characters at most.")
     return said
+
+
+@dataclass(frozen=True)
+class Approval:
+    """What a person is about to approve in advance, checked and not given yet."""
+
+    action: str
+    to: List[str]
+    until: str
+    words: str
+
+    def for_agent(self, agent_uid: str, spec: Optional[Mapping[str, Any]]) -> None:
+        """Check that a rule of the agent would use it.
+
+        Parameters
+        ----------
+        agent_uid : str
+            The agent's uid.
+        spec : Mapping or None
+            Its spec.
+
+        Raises
+        ------
+        GrantsRefused
+            No rule of it says *Do it if I asked* on this action.
+        """
+        if self.action not in actions_to_approve(spec):
+            raise GrantsRefused(
+                f"No rule of this agent leaves {self.action} to Do it if I asked, so "
+                "nothing would use it: `agent permissions rules set "
+                f"{self.action} if-asked {agent_uid}` first."
+            )
+
+
+def checked_approval(
+    action: str, to: Sequence[str], until: str, words: str
+) -> Approval:
+    """Check an approval in advance as it was typed.
+
+    Parameters
+    ----------
+    action : str
+        One of :data:`IN_ADVANCE_ACTIONS`.
+    to : sequence of str
+        Whom it reaches; anyone when empty.
+    until : str
+        Its last day, ``YYYY-MM-DD``.
+    words : str
+        The person's words.
+
+    Returns
+    -------
+    Approval
+        What is given to IAM.
+
+    Raises
+    ------
+    GrantsRefused
+        The action, a recipient, the day or the words cannot be.
+    """
+    wanted = action.strip().lower()
+    if wanted not in IN_ADVANCE_ACTIONS:
+        raise GrantsRefused(
+            f"What is approved in advance is one of {', '.join(IN_ADVANCE_ACTIONS)}, "
+            f"not {action!r}."
+        )
+    return Approval(wanted, recipients_of(to), until_of(until), checked_words(words))
 
 
 def in_order(approvals: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
@@ -653,20 +721,13 @@ def grants_add(
     as_json: bool = typer.Option(False, "--json", help="Print the approval as JSON."),
 ) -> None:
     """Approve in advance what a rule that says Do it if I asked may do without asking."""
-    uid, wanted = agent.strip().upper(), action.strip().lower()
+    uid = agent.strip().upper()
     try:
-        if wanted not in IN_ADVANCE_ACTIONS:
-            raise GrantsRefused(
-                f"What is approved in advance is one of {', '.join(IN_ADVANCE_ACTIONS)}, "
-                f"not {action!r}."
-            )
-        reached, ends, said = recipients_of(to), until_of(until), checked_words(words)
-        if wanted not in actions_to_approve(_spec_of(uid)):
-            raise GrantsRefused(
-                f"No rule of this agent leaves {wanted} to Do it if I asked, so nothing "
-                f"would use it: `agent permissions rules set {wanted} if-asked {uid}` first."
-            )
-        given = _approvals().give(uid, wanted, reached, ends, said)
+        wanted = checked_approval(action, to, until, words)
+        wanted.for_agent(uid, _spec_of(uid))
+        given = _approvals().give(
+            uid, wanted.action, wanted.to, wanted.until, wanted.words
+        )
     except GrantsRefused as refused:
         raise _refuse(refused) from None
     if as_json:
@@ -757,6 +818,7 @@ __all__ = [
     "ACTING_WORDS",
     "APPROVALS_PATH",
     "Acting",
+    "Approval",
     "Approvals",
     "GrantsRefused",
     "IN_ADVANCE_ACTIONS",
@@ -764,6 +826,7 @@ __all__ = [
     "actions_to_approve",
     "app",
     "approval_line",
+    "checked_approval",
     "checked_words",
     "draw_acting",
     "draw_approvals",

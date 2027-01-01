@@ -172,26 +172,36 @@ class Deployments:
 
     def app(self, uid: str) -> StoredApp:
         """Read one agent (`GET /api/runtimes/v1/agents/{uid}`)."""
+        at = f"{self.objects}/{quote(uid, safe='')}"
+        app = self._app_of(self.http.get(at))
+        if app.cut and app.version != app.cut:
+            body = self._answer(
+                self.http.get(f"{at}/definition"), "The agent could not be read"
+            )
+            return self._as_cut(app, body.get("definition") or {})
+        return app
+
+    def _app_of(self, answered: httpx.Response) -> StoredApp:
+        body = self._answer(answered, "The agent could not be read")
+        return stored_app_of(body.get("agent") or {})
+
+    def _as_cut(self, app: StoredApp, draft: Mapping[str, Any]) -> StoredApp:
+        """The agent at the version its draft is, its draft read.
+
+        A run of its tests is kept beside its spec, in its draft: the draft is
+        another version only when what it defines changed.
+        """
+        if not app.cut or app.version == app.cut:
+            return app
         body = self._answer(
-            self.http.get(f"{self.objects}/{quote(uid, safe='')}"),
+            self.http.get(
+                f"{self.objects}/{quote(app.uid, safe='')}/versions/{app.cut}"
+            ),
             "The agent could not be read",
         )
-        app = stored_app_of(body.get("agent") or {})
-        if app.cut and app.version != app.cut:
-            # A run of its tests is kept beside its spec, in its draft: the
-            # draft is another version only when what it defines changed.
-            at = f"{self.objects}/{quote(uid, safe='')}"
-            draft, cut = (
-                self._answer(
-                    self.http.get(f"{at}/{path}"), "The agent could not be read"
-                ).get("definition")
-                or {}
-                for path in ("definition", f"versions/{app.cut}")
-            )
-            if all(
-                draft.get(key) == cut.get(key) for key in ("spec", "source", "code")
-            ):
-                return replace(app, version=app.cut)
+        cut = body.get("definition") or {}
+        if all(draft.get(key) == cut.get(key) for key in ("spec", "source", "code")):
+            return replace(app, version=app.cut)
         return app
 
     def ensure_version(self, app: Any, version: int, reason: str = "shipped") -> None:

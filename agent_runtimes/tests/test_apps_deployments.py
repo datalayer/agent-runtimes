@@ -58,6 +58,7 @@ class FakePlatform:
             "launch": {
                 "billing_entity": {"type": "user", "uid": "me", "handle": "ana"}
             },
+            "access": "owner",
             "sharing": {"public": False, "access": {}},
             "definition": {
                 "versions": [

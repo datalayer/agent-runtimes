@@ -24,7 +24,7 @@ from agent_runtimes.chat.commands import (
     policy,
 )
 from agent_runtimes.chat.tux import RUNS_WITHOUT_RUNTIME
-from agent_runtimes.commands import policy_view
+from agent_runtimes.commands import policy_changes, policy_view
 from agent_runtimes.commands.policy_view import PolicyRefused
 from agent_runtimes.tests.test_policy_view import (
     AGENT,
@@ -127,51 +127,113 @@ def test_policy_draws_what_governs_the_agent_of_this_session(
     chat = Chat()
     asyncio.run(policy.execute(chat, ""))
     assert chat.failed == []
-    assert f"Policy of Accountant ({AGENT})" in chat.said
-    assert f"Session: {SESSION}" in chat.said
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in chat.said
+    assert f"Policy of Accountant  {AGENT}" in chat.said
+    assert f"Session {SESSION}" in chat.said
+    assert "Policy in force  Who decided" in chat.said
+    # At a glance: the runtime is not asked for the session's rules.
+    assert datalayer == []
     narrowed = Chat()
     asyncio.run(policy.execute(narrowed, "tools odoo"))
-    assert "Gateway tools matching “odoo”: 2" in narrowed.said
+    assert "Tools matching “odoo”: 2" in narrowed.said
 
 
-def test_policy_counts_the_denied_tools_and_policy_all_lists_them(
-    datalayer: List[Any],
-) -> None:
-    registry = build_registry(Chat(), discover=False)
-    names = [spec.name for spec in registry.as_mapping().values()]
-    # One command: `/policy all` lists the denied tools too.
-    assert "policy-all" not in names
+def test_policy_all_leaves_nothing_out(datalayer: List[Any]) -> None:
     chat = Chat()
-    asyncio.run(policy.execute(chat, ""))
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in chat.said
+    asyncio.run(policy.execute(chat, "tools"))
     assert "odoo_delete_records" not in chat.said
-    assert "1 denied tool not shown: /policy all lists it." in chat.said
-    # It ends by saying how the rest is shown.
-    assert "/policy all to show more details" in chat.said
+    assert "1 tool not offered: /policy all tools lists it." in chat.said
     everything = Chat()
     asyncio.run(policy.execute(everything, "all"))
     assert everything.failed == []
-    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in everything.said
     assert "odoo_delete_records" in everything.said
-    assert "not shown" not in everything.said
+    assert "This session's rules (1)" in everything.said
     assert "to show more details" not in everything.said
-    # The same parts and the same narrowing, refused in its own name.
-    narrowed = Chat()
-    asyncio.run(policy.execute(narrowed, "all tools odoo"))
-    assert "Gateway tools matching “odoo”: 2" in narrowed.said
-    assert "odoo_delete_records" in narrowed.said
     wrong = Chat()
     asyncio.run(policy.execute(wrong, "all everything"))
-    assert "`/policy all` alone shows it whole" in wrong.failed[0]
-    assert "google-workspace" not in narrowed.said and "Layers (" not in narrowed.said
+    assert "A policy's parts are" in wrong.failed[0]
 
 
 def test_policy_before_the_first_message_is_the_agents(datalayer: List[Any]) -> None:
     chat = Chat(session_uid="")
-    asyncio.run(policy.execute(chat, "layers"))
+    asyncio.run(policy.execute(chat, "levels"))
     assert chat.failed == []
-    assert "Session:" not in chat.said and "Layers (4)" in chat.said
+    assert "Session " not in chat.said
+    assert "What each level says, exactly (2)" in chat.said
+
+
+def test_policy_help_and_its_completion_name_every_change(datalayer: List[Any]) -> None:
+    chat = Chat()
+    asyncio.run(policy.execute(chat, "help"))
+    choices = policy.ARGS[0].resolve_choices()
+    for verb in policy_changes.VERBS:
+        assert f"/policy {verb} " in chat.said and verb in choices
+    assert set(policy_view.PARTS) < set(choices)
+    assert f"/studio/agents/{AGENT}?tab=govern&part=policy" in chat.said
+
+
+class _Saved:
+    """A change worked out, and how many times it was saved."""
+
+    def __init__(self) -> None:
+        self.times = 0
+
+    def planned(self, agent: str, words: Any) -> Any:
+        assert (agent, tuple(words)) == (AGENT, ("tool", "send_gmail", "deny"))
+        return policy_changes.Change(
+            "Accountant",
+            "send_gmail: Ask first → Not offered",
+            "In force at once.",
+            self.save,
+        )
+
+    def save(self) -> str:
+        self.times += 1
+        return policy_changes.SAVED
+
+
+def test_a_change_is_shown_then_asked_and_no_is_the_answer(
+    datalayer: List[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = _Saved()
+    monkeypatch.setattr(policy_changes, "planned", saved.planned)
+    asked: List[Any] = []
+
+    def confirm(question: str, default: bool) -> Any:
+        asked.append((question, default))
+
+        async def answer() -> bool:
+            return len(asked) > 1
+
+        return SimpleNamespace(ask_async=answer)
+
+    monkeypatch.setattr("questionary.confirm", confirm)
+    monkeypatch.setattr("agent_runtimes.agent.launch.interactive", lambda: True)
+    declined = Chat()
+    asyncio.run(policy.execute(declined, "tool send_gmail deny"))
+    assert asked == [("Change the policy of Accountant?", False)]
+    assert declined.said.splitlines() == [
+        "send_gmail: Ask first → Not offered",
+        "In force at once.",
+        "Nothing was changed.",
+    ]
+    assert saved.times == 0
+    accepted = Chat()
+    asyncio.run(policy.execute(accepted, "tool send_gmail deny"))
+    assert saved.times == 1 and policy_changes.SAVED in accepted.said
+
+
+def test_a_change_with_nobody_to_ask_needs_yes(
+    datalayer: List[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = _Saved()
+    monkeypatch.setattr(policy_changes, "planned", saved.planned)
+    monkeypatch.setattr("agent_runtimes.agent.launch.interactive", lambda: False)
+    chat = Chat()
+    asyncio.run(policy.execute(chat, "tool send_gmail deny"))
+    assert saved.times == 0
+    assert "`/policy tool send_gmail deny --yes` says it" in chat.said
+    asyncio.run(policy.execute(chat, "tool send_gmail deny --yes"))
+    assert saved.times == 1
 
 
 def test_policy_refused_is_a_sentence_and_a_local_agent_is_told_what_applies(
@@ -187,7 +249,7 @@ def test_policy_refused_is_a_sentence_and_a_local_agent_is_told_what_applies(
     assert "agent permissions show" in local.said
     cloud = Chat()
     asyncio.run(policy.execute(cloud, "everything"))
-    assert "one part is one of layers" in cloud.failed[0]
+    assert "A policy's parts are" in cloud.failed[0]
     assert cloud.said == ""
 
 
@@ -249,7 +311,7 @@ def test_policy_rules_adds_the_rules_of_this_session(datalayer: List[Any]) -> No
     chat = Chat()
     asyncio.run(policy.execute(chat, "rules"))
     assert ("rules", "GET", "/01SESSION/rules") in datalayer
-    assert "Its own rules (1)" in chat.said
+    assert "Every rule, as it is written (1)" in chat.said
     assert "This session's rules (1)" in chat.said and "deny delete" in chat.said
     assert "No purchases" in chat.said and "may only tighten" in chat.said
     tools = Chat()
@@ -266,6 +328,6 @@ def test_a_session_whose_rules_the_runtime_refuses_says_why(
     monkeypatch.setattr("agent_runtimes.chat.commands.sessions_shared.ask", refused)
     chat = Chat()
     asyncio.run(policy.execute(chat, "rules"))
-    assert "Its own rules (1)" in chat.said
+    assert "Every rule, as it is written (1)" in chat.said
     assert "This session's rules: not read (This session is not yours.)" in chat.said
     assert chat.failed == []

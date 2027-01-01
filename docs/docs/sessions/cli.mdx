@@ -746,7 +746,7 @@ session's address.
 | `/share` | Whom this session is shared with, their role and permission; `/share add <handle\|uid> [read\|write]` and `/share remove <handle\|uid>` (a uid is a ULID: Google and GitHub accounts have no well-defined handle) for its person and the agent's owner, within the agent's collaborators. |
 | `/collaborators` | The agent's collaborators, each with their level, and who this session is shared with. |
 | `/channels` | The channels this session is part of, and who declared each. |
-| `/policy`, `/policy all` | The policy in force for this agent and session; `/policy tools <server>` narrows its tools; `/policy rules` shows the agent's own rules and this session's. `/policy` lists the tools allowed or asked about and counts the denied; `/policy all` lists the denied too. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |
+| `/policy`, `/policy <part>`, `/policy all` | The policy in force for this agent, as its Policy page in the Studio says it: what it does alone, asks you first and never does, what it reaches, who decided. `/policy rules` adds this session's rules. Its owner changes it with `/policy tool`, `limit`, `rule` and the others `/policy help` lists; each change is shown, then asked. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |
 
 `/help` lists these under one heading, **Sessions**. Before the first
 message, `/pause`, `/swap` and the `/sessions` verbs on the current session
