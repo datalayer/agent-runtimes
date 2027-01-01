@@ -54,6 +54,7 @@ from typing import (
     Union,
 )
 
+from agent_shield.rules import BEHAVIOURS
 from pydantic import BaseModel, ConfigDict, ValidationError
 from reactor import (
     Command,
@@ -102,7 +103,6 @@ from agent_runtimes.agents.plugins import (
     register_application,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import BEHAVIOURS
 from agent_runtimes.agents.session import (
     Channel,
     Feedback,

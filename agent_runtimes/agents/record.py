@@ -1103,7 +1103,7 @@ class AgentRecorder:
         refused = str(getattr(enforced, "refused", "") or "")
         behaviour = REFUSED if refused else getattr(decision, "behaviour", "")
         # Kept for the call's event, whether or not the record keeps decisions.
-        from agent_runtimes.agents.rules import BEHAVIOURS
+        from agent_shield.rules import BEHAVIOURS
 
         self._decided[
             str(getattr(enforced, "tool_name", "") or getattr(decision, "tool", ""))

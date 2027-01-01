@@ -181,8 +181,9 @@ def exempts(tool: str, classes: Sequence[str], behaviour: str) -> bool:
     proposal or a confirmation at a company the run's deployment lets its visitors use, its rules
     saying *do it*.
     """
+    from agent_shield.rules import DO_IT
+
     from agent_runtimes.agents.poppy_connections import domain_of, pap_tool
-    from agent_runtimes.agents.rules import DO_IT
 
     if behaviour != DO_IT:
         return False

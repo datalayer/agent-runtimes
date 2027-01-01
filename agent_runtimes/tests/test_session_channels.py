@@ -444,7 +444,8 @@ def test_a_turn_from_a_channel_asks_nobody_for_an_approval() -> None:
     """A call that waits for a person is not made, in a sentence, and no
     approval is asked for; what the rules do without asking is done, and a
     person's own turn is asked as ever."""
-    from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
+    from agent_shield.rules import ASK_FIRST, DO_IT
+
     from agent_runtimes.sessions.authors import posting_as
 
     ann = {

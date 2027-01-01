@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_shield.rules import ASK_FIRST, DO_IT
 
 from agent_runtimes.agents import (
     poppy_connections,
@@ -25,7 +26,6 @@ from agent_runtimes.agents import (
     visitors_poppy,
 )
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
-from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
 from agent_runtimes.mcp import datalayer_gateway, displays
 from agent_runtimes.models.models import remember_agentspec_instance
 

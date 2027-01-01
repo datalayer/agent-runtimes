@@ -31,6 +31,7 @@ from agent_shield.policy import (
     decide,
     default_policy,
 )
+from agent_shield.rules import SESSION_RULE
 from agent_shield.saas import (
     SOCKET_EVENT,
     PolicyUnavailable,
@@ -49,7 +50,6 @@ from agent_runtimes.agents import opening, plugins, principal, sessions
 from agent_runtimes.agents.loading import load_agent
 from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import _SESSION
-from agent_runtimes.agents.rules import SESSION_RULE
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import (
@@ -384,7 +384,7 @@ class TestManagedFromIam:
             )
             # The next pull fails with every copy expired: nothing is decided, in the sentence.
             managed.answer = PolicyUnavailable("IAM at https://iam.test answered 503")
-            runtime_policies().managed().kept = served(ORGANIZATION, minutes=-1)  # type: ignore[union-attr]
+            runtime_policies().managed().kept = served(ORGANIZATION, minutes=-1)
             await asyncio.sleep(0.3)
             refused = agent.decide(state, act("read", path="a.py", inside=True))
             assert (

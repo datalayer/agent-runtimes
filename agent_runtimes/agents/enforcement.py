@@ -114,6 +114,24 @@ from agent_shield.policy import ACTION_CLASSES, Action, Context
 from agent_shield.policy import Decision as ShieldDecision
 from agent_shield.policy.cedar import call_from_request
 from agent_shield.policy.decide import request_for
+from agent_shield.rules import (
+    ASK_FIRST,
+    BEHAVIOURS,
+    DO_IT,
+    IF_ASKED,
+    LEAVE_TO_ME,
+    RULE_ON_TOOL,
+    SESSION_RULE,
+    UNCLASSED,
+    RuleDecision,
+    classes_of,
+    condition_holds,
+    gives,
+    is_read_only,
+    matches,
+    signs_of,
+    split_ref,
+)
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import SkipToolExecution, ToolRetryError
@@ -153,27 +171,7 @@ from agent_runtimes.agents.poppy_connections import (
 from agent_runtimes.agents.poppy_connections import (
     connection_actions as company_actions,
 )
-from agent_runtimes.agents.rules import (
-    ASK_FIRST,
-    BEHAVIOURS,
-    DO_IT,
-    IF_ASKED,
-    LEAVE_TO_ME,
-    MARKED,
-    RULE_ON_TOOL,
-    SESSION_RULE,
-    UNCLASSED,
-    Decision,
-    classes_of,
-    condition_holds,
-    decision_for,
-    gives,
-    is_read_only,
-    matches,
-    rule_on_tool,
-    signs_of,
-    split_ref,
-)
+from agent_runtimes.agents.rules import MARKED, TABLES, decision_for, rule_on_tool
 from agent_runtimes.agents.saving import (
     APPROVE_AND_SAVE,
     DRAFT_LIMIT,
@@ -298,7 +296,7 @@ _OUTCOMES_HELD = 256
 logger = logging.getLogger(__name__)
 
 #: What the person is asked with: the tool, its arguments, the decision.
-Ask = Callable[[str, Dict[str, Any], Decision], Awaitable[Any]]
+Ask = Callable[[str, Dict[str, Any], RuleDecision], Awaitable[Any]]
 
 #: What the person is shown of a call in place of its arguments: the call's arguments in.
 Shown = Callable[[Mapping[str, Any]], Awaitable[Dict[str, Any]]]
@@ -326,12 +324,12 @@ def _company_confirm(tool_name: str) -> Optional[str]:
 class AgentRuleBlockedError(GuardrailBlockedError):
     """A tool call the agent's rules leave to the person."""
 
-    def __init__(self, decision: Decision, sentence: str = ""):
+    def __init__(self, decision: RuleDecision, sentence: str = ""):
         self.decision = decision
         super().__init__(sentence or sentence_of(decision))
 
 
-def sentence_of(decision: Decision) -> str:
+def sentence_of(decision: RuleDecision) -> str:
     """A decision as a sentence, its own reasons included."""
     if decision.because == LEFT_AT_THE_COMPANY:
         domain = _company_confirm(decision.tool) or "the company"
@@ -374,10 +372,10 @@ class Enforced:
     tool_name: str
     """The tool the agent called, as the runtime names it."""
 
-    decision: Decision
+    decision: RuleDecision
     """The decision that is acted on: the strictest of `parts`."""
 
-    parts: Tuple[Decision, ...] = ()
+    parts: Tuple[RuleDecision, ...] = ()
     """For code, `call_tool` and the like: what each tool it reaches was decided."""
 
     approved: Optional[Approval] = None
@@ -616,7 +614,7 @@ async def code_run_entered(
 
 def _no_code_running(tool_name: str) -> "AgentRuleBlockedError":
     return AgentRuleBlockedError(
-        Decision(LEAVE_TO_ME, tool_name, ("write",), NO_CODE_RUNNING),
+        RuleDecision(LEAVE_TO_ME, tool_name, ("write",), NO_CODE_RUNNING),
         NO_CODE_RUNNING_SENTENCE.format(tool=tool_name),
     )
 
@@ -747,7 +745,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
     when they are asked, in place of the arguments the model wrote — a place
     as Datalayer names it. The call itself runs with its own arguments."""
 
-    alone: Dict[str, Callable[[Decision], str]] = field(default_factory=dict)
+    alone: Dict[str, Callable[[RuleDecision], str]] = field(default_factory=dict)
     """For a tool of the runtime's own, by name: what it says when nobody is
     present and no rule covers what it does, in place of the common sentence."""
 
@@ -1055,7 +1053,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             return Enforced(tool_name, self._decide_team(tool_name, args))
         return Enforced(tool_name, _unclassed(tool_name))
 
-    def _decide_host(self, tool_name: str) -> Decision:
+    def _decide_host(self, tool_name: str) -> RuleDecision:
         """A tool of the host page: run by the page, never here.
 
         What the page passes (`host_context`) is reading. A function it
@@ -1075,7 +1073,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         name: str,
         arguments: Optional[Mapping[str, Any]],
         server_hint: Optional[str] = None,
-    ) -> Decision:
+    ) -> RuleDecision:
         ref = self.mcp_ref(name, server_hint)
         if ref is None:
             return _unclassed(name)
@@ -1085,25 +1083,25 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     def _decide_team(
         self, tool_name: str, arguments: Optional[Mapping[str, Any]]
-    ) -> Decision:
+    ) -> RuleDecision:
         """A tool of its agent team (`TEAM_TOOL`): no connection gives it, the
         runtime holds it for every agent. Its classes are the catalogue's
         (`datalayer-teams`), and a team tool nobody classed is left to the
         person, as any other; a rule that names the tool decides it.
         """
         ref = self._ref_on(TEAMS_SERVER_ID, tool_name)
-        classes = tuple(classes_of(ref, arguments))
+        classes = tuple(classes_of(ref, arguments, tables=TABLES))
         if not classes:
-            return Decision(LEAVE_TO_ME, ref, (), UNCLASSED)
+            return RuleDecision(LEAVE_TO_ME, ref, (), UNCLASSED)
         named = rule_on_tool(self.app, ref)
         if named is not None:
-            return Decision(named[0], ref, classes, RULE_ON_TOOL, named[1])
-        return Decision(DO_IT, ref, classes, TEAM_TOOL)
+            return RuleDecision(named[0], ref, classes, RULE_ON_TOOL, named[1])
+        return RuleDecision(DO_IT, ref, classes, TEAM_TOOL)
 
     def _decide_code(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
         if not computer_gives(self.app, tool_name):
             because = NO_SKILL if tool_name in SKILL_SCRIPT_TOOLS else NO_SHELL
-            refused = Decision(LEAVE_TO_ME, tool_name, ("write",), because)
+            refused = RuleDecision(LEAVE_TO_ME, tool_name, ("write",), because)
             return Enforced(tool_name, refused)
         code = args.get("code")
         references: Iterable[Tuple[str, Optional[str]]] = ()
@@ -1120,7 +1118,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         )
         if not parts:
             return Enforced(
-                tool_name, Decision(DO_IT, tool_name, ("write",), "default")
+                tool_name, RuleDecision(DO_IT, tool_name, ("write",), "default")
             )
         return Enforced(tool_name, _strictest(parts), parts)
 
@@ -1163,7 +1161,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             # The runtime holds the team tools for every agent: no connection gives them.
             return True
         if server is not None and company_actions(self.app, tool_name) is None:
-            return gives(self.app, self._ref_on(server, tool_name))
+            return gives(self.app, self._ref_on(server, tool_name), tables=TABLES)
         if not computer_gives(self.app, tool_name):
             return False
         if tool_name.startswith(HOST_TOOL_PREFIX):
@@ -1184,7 +1182,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if tool_name == "call_tool" or not self._is_mcp_tool(tool_name):
             return True
         ref = self.mcp_ref(tool_name)
-        return ref is not None and gives(self.app, ref)
+        return ref is not None and gives(self.app, ref, tables=TABLES)
 
     async def prepare_tools(
         self, ctx: RunContext[Any], tool_defs: list[ToolDefinition]
@@ -1225,7 +1223,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 refused = native_refusal(ceiling, str(tool.kind))
                 if refused:
                     raise AgentRuleBlockedError(
-                        Decision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),
+                        RuleDecision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),
                         refused,
                     )
         return request_context
@@ -1259,7 +1257,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         return sentence_for(self.app, on_its_own=alone)
 
     def signed(
-        self, tool_name: str, args: Dict[str, Any], decision: Decision
+        self, tool_name: str, args: Dict[str, Any], decision: RuleDecision
     ) -> Dict[str, Any]:
         """The arguments of a call as they are sent: what a server's tool sends
         closed with the agent's byline, when its spec names
@@ -1284,7 +1282,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         self, name: str, arguments: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
         ref = self.mcp_ref(name)
-        argument = signs_of(ref) if ref is not None else ""
+        argument = signs_of(ref, tables=TABLES) if ref is not None else ""
         text = arguments.get(argument) if argument else None
         if not isinstance(text, str) or not text.strip():
             return None
@@ -1296,7 +1294,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         self,
         tool_name: str,
         args: Dict[str, Any],
-        decision: Decision,
+        decision: RuleDecision,
         sentence: str = "",
     ) -> None:
         if self.ask is not None:
@@ -1366,7 +1364,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     def _acts_in_a_test(
         self, call: ToolCallPart, tool_def: ToolDefinition, args: Dict[str, Any]
-    ) -> Optional[Decision]:
+    ) -> Optional[RuleDecision]:
         """The first part of a call that acts on the world in a test, or None.
 
         Its own shell and files are its own, and a tool the page runs changes
@@ -1593,7 +1591,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         call: ToolCallPart,
         tool_def: Optional[ToolDefinition],
         args: Mapping[str, Any],
-        decision: Decision,
+        decision: RuleDecision,
         verdict: str,
         *,
         refusal: Optional[str] = None,
@@ -1859,7 +1857,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         self,
         mediator: Mediator,
         outcome: Outcome,
-        decision: Decision,
+        decision: RuleDecision,
         context: Context,
         policies: List[Any],
     ) -> None:
@@ -1893,7 +1891,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         outcome: Outcome,
         tool_name: str,
         args: Dict[str, Any],
-        decision: Decision,
+        decision: RuleDecision,
         sentence: str,
         context: Context,
         policies: List[Any],
@@ -2099,7 +2097,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
 
 def _undecided(
-    decision: Decision, tool_name: str, error: BaseException
+    decision: RuleDecision, tool_name: str, error: BaseException
 ) -> AgentRuleBlockedError:
     """The refusal of a call the mediator could not decide or record."""
     return AgentRuleBlockedError(
@@ -2176,7 +2174,7 @@ def _written_by(tool_name: str, args: Mapping[str, Any]) -> Optional[int]:
 _GOES_ON = ShieldDecision(verdict="allow", decided_by="rule", counted=True, sentence="")
 
 
-def _approved_with_its_code(decision: Decision) -> bool:
+def _approved_with_its_code(decision: RuleDecision) -> bool:
     """Whether the person approved this tool, for no more than it does here, as
     they were shown the code that calls it.
     """
@@ -2184,12 +2182,12 @@ def _approved_with_its_code(decision: Decision) -> bool:
     return classes is not None and set(decision.classes) <= set(classes)
 
 
-def _acts(decision: Decision) -> bool:
+def _acts(decision: RuleDecision) -> bool:
     """Whether a decision is about acting on the world: anything but reading."""
     return any(item != "read" for item in decision.classes)
 
 
-def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
+def _unruled(enforced: "Enforced", tool_name: str) -> Optional[RuleDecision]:
     """The first part of a call that acts and that no rule of its own covers,
     or None: what background work does not do. Its own computer —
     its shell, its files — is its own, so is what it says in its agent team
@@ -2206,7 +2204,7 @@ def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
     return None
 
 
-def unattended_sentence(decision: Decision) -> str:
+def unattended_sentence(decision: RuleDecision) -> str:
     """Why background work did not do something, in a sentence."""
     if decision.because == MARKED:
         return MARKED_SENTENCE.format(tool=decision.tool)
@@ -2247,11 +2245,11 @@ def _serves(server: str, name: str) -> bool:
     )
 
 
-def _unclassed(name: str) -> Decision:
-    return Decision(LEAVE_TO_ME, name, (), UNCLASSED)
+def _unclassed(name: str) -> RuleDecision:
+    return RuleDecision(LEAVE_TO_ME, name, (), UNCLASSED)
 
 
-def _strictest(decisions: Sequence[Decision]) -> Decision:
+def _strictest(decisions: Sequence[RuleDecision]) -> RuleDecision:
     return max(decisions, key=lambda decision: BEHAVIOURS.index(decision.behaviour))
 
 

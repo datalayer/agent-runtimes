@@ -401,7 +401,7 @@ def _servers_of(name: str, by_server: Mapping[str, Iterable[str]]) -> list[str]:
 
 
 def _allowed_on(ceiling: Ceiling, server: str, name: str) -> bool:
-    from agent_runtimes.agents.rules import matches
+    from agent_shield.rules import matches
 
     if ceiling.servers is not None and server not in ceiling.servers:
         return False

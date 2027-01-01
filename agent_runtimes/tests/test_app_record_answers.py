@@ -11,6 +11,7 @@ a Track keeps its record as the Track says.
 from typing import Any, Dict
 
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.enforcement import AgentRuleBlockedError
@@ -26,7 +27,6 @@ from agent_runtimes.agents.record import (
     keep_days_of,
     kept_of,
 )
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 from agent_runtimes.tests.test_apps_enforcement import Harness
@@ -77,7 +77,7 @@ async def test_a_question_nobody_answered_in_time_says_so() -> None:
     recorder = recorder_of_triage(["approvals"])
     harness = Harness(recorder.app, answered=recorder.answered)
 
-    async def late(tool: str, args: dict, decision: Decision) -> None:
+    async def late(tool: str, args: dict, decision: RuleDecision) -> None:
         raise ToolApprovalTimeoutError(f"Approval for tool '{tool}' timed out after 1s")
 
     harness.capability.ask = late

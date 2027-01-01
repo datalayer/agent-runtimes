@@ -253,7 +253,8 @@ def channel_refusal(tool: str, behaviour: str) -> str:
         The sentence said in place of the call's result; ``""`` for a turn
         that is no channel's, and for a call that waits for nobody.
     """
-    from agent_runtimes.agents.rules import ASK_FIRST
+    from agent_shield.rules import ASK_FIRST
+
     from agent_runtimes.sessions.authors import posting
 
     said = posting()

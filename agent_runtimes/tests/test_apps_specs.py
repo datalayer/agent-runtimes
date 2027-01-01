@@ -15,14 +15,11 @@ import sys
 from pathlib import Path
 
 import pytest
-
-from agent_runtimes.agents import (
+from agent_shield.rules import (
     BEHAVIOURS,
     DEFAULT_BEHAVIOURS,
-    behaviour_for,
     classes_of,
     condition_holds,
-    decision_for,
     is_comparable,
     is_pattern,
     is_read_only,
@@ -32,6 +29,9 @@ from agent_runtimes.agents import (
     tool_behaviours,
     tool_escalations,
 )
+
+from agent_runtimes.agents import behaviour_for, decision_for
+from agent_runtimes.agents.rules import TABLES
 from agent_runtimes.specs.actions import (
     ACTION_CLASSES,
     AGENT_BEHAVIOURS,
@@ -158,10 +158,12 @@ class TestActionClasses:
             assert bool(actions.checked) == bool(actions.tools), identity
 
     def test_classes_are_read_by_reference(self) -> None:
-        assert classes_of("tavily.tavily_search") == ["read"]
-        assert classes_of("google-workspace:0.0.1.send_gmail_message") == ["send"]
-        assert classes_of("runtime-send-mail:0.0.1") == ["send"]
-        assert classes_of("chart.generate_pie_chart") == ["read"]
+        assert classes_of("tavily.tavily_search", tables=TABLES) == ["read"]
+        assert classes_of(
+            "google-workspace:0.0.1.send_gmail_message", tables=TABLES
+        ) == ["send"]
+        assert classes_of("runtime-send-mail:0.0.1", tables=TABLES) == ["send"]
+        assert classes_of("chart.generate_pie_chart", tables=TABLES) == ["read"]
         assert split_ref("runtime-send-mail") == (None, "runtime-send-mail")
 
     def test_a_pattern_means_what_it_means_in_agentspecs(self) -> None:
@@ -194,9 +196,9 @@ class TestActionClasses:
         assert not condition_holds(among, {"ids": ["INBOX"]})
 
     def test_an_unknown_tool_has_no_class_and_is_never_a_reader(self) -> None:
-        assert classes_of("github.create_issue") == []
-        assert classes_of("google-workspace.a_tool_added_tomorrow") == []
-        assert classes_of("no-such-server.anything") == []
+        assert classes_of("github.create_issue", tables=TABLES) == []
+        assert classes_of("google-workspace.a_tool_added_tomorrow", tables=TABLES) == []
+        assert classes_of("no-such-server.anything", tables=TABLES) == []
         assert not is_read_only([])
         assert is_read_only(["read"])
         assert not is_read_only(["read", "write"])
@@ -206,9 +208,14 @@ class TestWhatARuleDecides:
     def test_it_agrees_with_agentspecs_on_every_tool_of_every_application(self) -> None:
         assert set(AGENT_BEHAVIOURS) == set(AGENT_CATALOGUE)
         for identity, expected in AGENT_BEHAVIOURS.items():
-            assert tool_behaviours(AGENT_CATALOGUE[identity]) == expected, identity
+            assert (
+                tool_behaviours(AGENT_CATALOGUE[identity], tables=TABLES) == expected
+            ), identity
         for identity, escalations in AGENT_ESCALATIONS.items():
-            assert tool_escalations(AGENT_CATALOGUE[identity]) == escalations, identity
+            assert (
+                tool_escalations(AGENT_CATALOGUE[identity], tables=TABLES)
+                == escalations
+            ), identity
         assert AGENT_ESCALATIONS["inbox-triage"]
 
     def test_reading_needs_no_rule_and_what_acts_waits_for_a_person(self) -> None:
@@ -258,15 +265,19 @@ class TestWhatARuleDecides:
 
     def test_what_a_tool_does_can_depend_on_what_it_is_asked(self) -> None:
         label = "google-workspace.modify_gmail_message_labels"
-        assert classes_of(label, {"remove_label_ids": ["INBOX"]}) == ["write"]
-        assert classes_of(label, {"add_label_ids": ["STARRED", "trash"]}) == [
+        assert classes_of(label, {"remove_label_ids": ["INBOX"]}, tables=TABLES) == [
+            "write"
+        ]
+        assert classes_of(
+            label, {"add_label_ids": ["STARRED", "trash"]}, tables=TABLES
+        ) == [
             "write",
             "delete",
         ]
-        assert classes_of(label) == ["write", "delete"]
-        assert classes_of("google-workspace.update_drive_file", {"trashed": 1}) == [
-            "write"
-        ]
+        assert classes_of(label, tables=TABLES) == ["write", "delete"]
+        assert classes_of(
+            "google-workspace.update_drive_file", {"trashed": 1}, tables=TABLES
+        ) == ["write"]
         ruled = app(rules=[rule([label], "do_it")])
         # Labelling is done; trashing is a deletion no rule lets through.
         starred = {"add_label_ids": ["STARRED"]}
@@ -314,7 +325,7 @@ class TestWhatARuleDecides:
         )
 
     def test_inbox_triage_sends_on_approval_and_deletes_nothing(self) -> None:
-        decided = tool_behaviours(AGENT_CATALOGUE["inbox-triage"])
+        decided = tool_behaviours(AGENT_CATALOGUE["inbox-triage"], tables=TABLES)
         assert decided["google-workspace.send_gmail_message"] == "ask_first"
         assert decided["google-workspace.manage_gmail_filter"] == "ask_first"
         assert decided["google-workspace.search_drive_files"] == "leave_to_me"
@@ -322,7 +333,9 @@ class TestWhatARuleDecides:
         for tool, behaviour in decided.items():
             if behaviour == "do_it":
                 assert "gmail" in tool
-                assert set(classes_of(tool, {})) <= {"read", "write"}, tool
+                assert set(classes_of(tool, {}, tables=TABLES)) <= {"read", "write"}, (
+                    tool
+                )
         for tool, arguments in (
             ("manage_gmail_label", {"action": "delete"}),
             ("modify_gmail_message_labels", {"add_label_ids": ["TRASH"]}),
@@ -369,7 +382,7 @@ class TestWhatARuleDecides:
         assert (blocked.behaviour, blocked.because) == ("leave_to_me", "read_only")
         assert "only reads" in blocked.sentence
         # It is the same decision `behaviour_for` gives, for every tool.
-        for tool in tool_behaviours(triage):
+        for tool in tool_behaviours(triage, tables=TABLES):
             assert decision_for(triage, tool, arguments={}).behaviour == behaviour_for(
                 triage, tool, arguments={}
             )

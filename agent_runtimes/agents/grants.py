@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
 
-from agent_runtimes.agents.rules import Decision
+from agent_shield.rules import RuleDecision
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ def _standing(approval: Approval, now: Optional[datetime] = None) -> bool:
 
 def covers(
     approval: Approval,
-    decision: Decision,
+    decision: RuleDecision,
     arguments: Optional[Mapping[str, Any]] = None,
     *,
     now: Optional[datetime] = None,
@@ -172,7 +172,9 @@ def covers(
 
 
 #: What the capability asks before it asks the person: the approval covering a call, if any.
-Granted = Callable[[str, Mapping[str, Any], Decision], Awaitable[Optional[Approval]]]
+Granted = Callable[
+    [str, Mapping[str, Any], RuleDecision], Awaitable[Optional[Approval]]
+]
 
 #: How the standing approvals are read: the agent, the deployment; the approvals out.
 Read = Callable[[str, str], Awaitable[List[Dict[str, Any]]]]
@@ -244,7 +246,7 @@ class StandingApprovals:
         return found
 
     async def granted(
-        self, tool_name: str, arguments: Mapping[str, Any], decision: Decision
+        self, tool_name: str, arguments: Mapping[str, Any], decision: RuleDecision
     ) -> Optional[Approval]:
         """The approval covering a call, or None: then the person is asked."""
         for approval in await self.approvals():

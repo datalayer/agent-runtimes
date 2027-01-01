@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import httpx
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -36,7 +37,6 @@ from agent_runtimes.agents.enforcement import (
     Enforced,
 )
 from agent_runtimes.agents.plugins import rules_for
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.sessions.authors import posting_as
 from agent_runtimes.sessions.channels import FROM_A_CHANNEL
 from agent_runtimes.types import AgentSpec
@@ -211,10 +211,10 @@ class Run:
     def __init__(
         self, app: AgentSpec, *, approve: bool = True, nobody: bool = False
     ) -> None:
-        self.asked: list[tuple[str, dict, Decision]] = []
+        self.asked: list[tuple[str, dict, RuleDecision]] = []
         self.recorded: list[Enforced] = []
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append((tool, args, decision))
             if not approve:
                 raise AgentRuleBlockedError(decision)

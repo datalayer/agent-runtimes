@@ -28,6 +28,7 @@ from agent_shield.aarm import (
 )
 from agent_shield.policy import Policy, Rule
 from agent_shield.policy.aarm import Aarm, ContextRule, Modify, Timeouts
+from agent_shield.rules import RuleDecision
 from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 from typer.testing import CliRunner
@@ -38,7 +39,6 @@ from agent_runtimes.agents.enforcement import (
     AgentRulesCapability,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.guardrails import aarm
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
@@ -65,12 +65,12 @@ class Desk:
         answer_after: float = 0.0,
         **options: Any,
     ) -> None:
-        self.asked: List[tuple[str, Decision]] = []
+        self.asked: List[tuple[str, RuleDecision]] = []
         self.recorded: List[Any] = []
         self.receipts: List[Dict[str, Any]] = []
         self.approve = approve
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append((tool, decision))
             if answer_after:
                 await asyncio.sleep(answer_after)

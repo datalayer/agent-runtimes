@@ -194,12 +194,13 @@ def classes_needed(app: AgentSpec) -> Dict[str, str]:
     ``network`` at each fetch, by its host; what a tool publishes is the
     gateway's class, not one a Policy's rules name.
     """
+    from agent_shield.rules import tool_behaviours
     from agentspecs.actions import ActionClass, classes_of
 
-    from agent_runtimes.agents.rules import tool_behaviours
+    from agent_runtimes.agents.rules import TABLES, as_read
 
     doing: Dict[ActionClass, List[str]] = {}
-    for ref in tool_behaviours(app):
+    for ref in tool_behaviours(as_read(app), tables=TABLES):
         for action in classes_of(ref):
             doing.setdefault(action, []).append(ref)
     for tool in app.code_tools:

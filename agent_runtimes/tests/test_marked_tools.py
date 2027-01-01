@@ -14,20 +14,14 @@ from typing import Any, List, Optional
 
 import pytest
 from agent_shield.policy import Policy, Rule
+from agent_shield.rules import DO_IT, IF_ASKED, LEAVE_TO_ME
 
 from agent_runtimes.agents.enforcement import (
     ASK_FIRST,
     AgentRuleBlockedError,
     AgentRulesCapability,
 )
-from agent_runtimes.agents.rules import (
-    DO_IT,
-    IF_ASKED,
-    LEAVE_TO_ME,
-    MARKED,
-    decision_for,
-    is_marked,
-)
+from agent_runtimes.agents.rules import MARKED, decision_for, is_marked
 from agent_runtimes.commands.policy_model import (
     behaviours_of,
     permission_lines,

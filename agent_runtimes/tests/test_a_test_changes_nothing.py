@@ -11,6 +11,7 @@ and the refusal is the tool's result, so the test is judged on what it tried.
 from typing import Any, Mapping
 
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai.exceptions import SkipToolExecution
 from pydantic_ai.messages import ToolCallPart
 
@@ -21,7 +22,6 @@ from agent_runtimes.agents.enforcement import (
     Enforced,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.types import AgentSpec
 
 POST = "odoo-accounting__odoo_accounting_post_invoice"
@@ -58,11 +58,11 @@ class Harness:
         self.asked: list[str] = []
         self.recorded: list[Enforced] = []
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append(tool)  # And it approves.
 
         async def granted(
-            tool: str, args: Mapping[str, Any], decision: Decision
+            tool: str, args: Mapping[str, Any], decision: RuleDecision
         ) -> Any:
             return "approved in advance"
 

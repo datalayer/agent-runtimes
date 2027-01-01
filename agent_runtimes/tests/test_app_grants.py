@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.enforcement import (
@@ -24,7 +25,6 @@ from agent_runtimes.agents.grants import (
     recipients_of,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.types import AgentSpec
 
 AGENTSPEC_UID = "01J9APP"
@@ -49,8 +49,8 @@ def _approval(**changes: Any) -> dict:
     return raw
 
 
-def _decision(*classes: str) -> Decision:
-    return Decision(
+def _decision(*classes: str) -> RuleDecision:
+    return RuleDecision(
         "if_asked",
         "google-workspace.send_gmail_message",
         classes,
@@ -139,7 +139,7 @@ class Harness:
                 raise approvals
             return approvals
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append(tool)
 
         self.capability = AgentRulesCapability(

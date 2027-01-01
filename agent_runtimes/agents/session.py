@@ -46,6 +46,7 @@ from typing import (
     Union,
 )
 
+from agent_shield.rules import RuleDecision
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
@@ -62,7 +63,6 @@ from agent_runtimes.agents.forms import form_defaults, form_fields, refused_by
 from agent_runtimes.agents.guards import AgentCheckBlockedError, AgentChecksCapability
 from agent_runtimes.agents.loading import agent_id_of
 from agent_runtimes.agents.record import INCLUDED_BY, AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.agents.uploads import accepts
 from agent_runtimes.specs.ui import SurfaceComponents
 from agent_runtimes.types import AgentSpec
@@ -1633,7 +1633,7 @@ class Session:
         return bool(answer == ALLOW)
 
     async def _ask_rule(
-        self, tool: str, arguments: Dict[str, Any], decision: Decision
+        self, tool: str, arguments: Dict[str, Any], decision: RuleDecision
     ) -> None:
         """Ask before a rule's guarded call — the question names the tool and
         its arguments, then the rule; raise when refused, saying what

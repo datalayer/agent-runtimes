@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 import httpx
 import jwt
 import pytest
+from agent_shield.rules import RuleDecision
 from fastapi import FastAPI
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import AbstractCapability
@@ -42,7 +43,6 @@ from agent_runtimes.agents.enforcement import (
 )
 from agent_runtimes.agents.own_routes import OwnRoutesOnly
 from agent_runtimes.agents.principal import forget_runtime_proof, give_runtime_proof
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.agents.visitors import (
     enter_visitor_run,
     leave_visitor_run,
@@ -130,7 +130,7 @@ class Person:
         self.asked: List[str] = []
 
     async def __call__(
-        self, tool: str, args: Dict[str, Any], decision: Decision
+        self, tool: str, args: Dict[str, Any], decision: RuleDecision
     ) -> None:
         self.asked.append(tool)
         if not self.approves:
@@ -423,7 +423,7 @@ async def test_a_person_who_answers_after_the_code_ended_makes_nothing(
     answer = asyncio.Event()
     late: List[Any] = []
 
-    async def slow(tool: str, args: Dict[str, Any], decision: Decision) -> None:
+    async def slow(tool: str, args: Dict[str, Any], decision: RuleDecision) -> None:
         asked.set()
         await answer.wait()
 

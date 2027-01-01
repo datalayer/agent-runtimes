@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_shield.rules import ASK_FIRST, RuleDecision
 
 from agent_runtimes.agents.enforcement import AgentRulesCapability
 from agent_runtimes.agents.guards import AgentChecks, AgentChecksCapability
@@ -33,7 +34,6 @@ from agent_runtimes.agents.principal import (
     give_principal_token,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import ASK_FIRST, Decision
 from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 - a fixture
     _DummyRequest,
     creation_spy,
@@ -221,7 +221,7 @@ def test_a_rule_that_asks_tells_the_channels_before_asking(approvals):
         told.append((tool, sentence))
 
     rules = AgentRulesCapability(app=load_agent(APP), notify=notify)
-    decision = Decision(ASK_FIRST, "gmail_send", ("send",), "rule")
+    decision = RuleDecision(ASK_FIRST, "gmail_send", ("send",), "rule")
     asyncio.run(rules._ask("gmail_send", {}, decision))
     assert told == [("gmail_send", decision.sentence)]
     assert approvals == ["gmail_send"]
@@ -233,13 +233,13 @@ def test_a_question_asked_in_the_session_itself_tells_no_channel(approvals):
     async def notify(tool: str, sentence: str) -> None:
         told.append(tool)
 
-    async def ask(tool: str, args: dict, decision: Decision) -> None:
+    async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
         return None
 
     rules = AgentRulesCapability(app=load_agent(APP), notify=notify, ask=ask)
     asyncio.run(
         rules._ask(
-            "gmail_send", {}, Decision(ASK_FIRST, "gmail_send", ("send",), "rule")
+            "gmail_send", {}, RuleDecision(ASK_FIRST, "gmail_send", ("send",), "rule")
         )
     )
     assert told == [] and approvals == []

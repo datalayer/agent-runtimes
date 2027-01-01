@@ -12,6 +12,7 @@ left to them — whatever form the call takes: a tool by its runtime name,
 from typing import Any
 
 import pytest
+from agent_shield.rules import RuleDecision, classes_of, gives
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -24,7 +25,7 @@ from agent_runtimes.agents.enforcement import (
     AgentRulesCapability,
     Enforced,
 )
-from agent_runtimes.agents.rules import Decision, classes_of, gives
+from agent_runtimes.agents.rules import TABLES
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.specs.actions import SERVER_ACTIONS
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
@@ -51,11 +52,11 @@ class Harness:
     def __init__(
         self, spec: AgentSpec, *, approve: bool = True, **options: Any
     ) -> None:
-        self.asked: list[tuple[str, Decision]] = []
+        self.asked: list[tuple[str, RuleDecision]] = []
         self.recorded: list[Enforced] = []
         self.approve = approve
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append((tool, decision))
             if not self.approve:
                 raise AgentRuleBlockedError(decision)
@@ -294,31 +295,34 @@ def test_a_read_connection_gives_no_tool_that_writes_anywhere_in_the_catalogue()
         writing = app(mcp_servers=[{"server": server, "access": "write"}])
         for name in actions.tools:
             ref = f"{server}.{name}"
-            classes = classes_of(ref)
-            assert gives(reading, ref) == (
+            classes = classes_of(ref, tables=TABLES)
+            assert gives(reading, ref, tables=TABLES) == (
                 bool(classes) and set(classes) == {"read"}
             ), ref
-            assert gives(writing, ref), ref
+            assert gives(writing, ref, tables=TABLES), ref
 
 
 def test_a_tool_nobody_classed_is_not_given_by_a_read_connection() -> None:
     # Unknown is taken to write: a read connection to a server nobody
     # classed gives nothing, one that reads and writes gives it to decide.
     assert not gives(
-        app(mcp_servers=[{"server": "github", "access": "read"}]), "github.create_issue"
+        app(mcp_servers=[{"server": "github", "access": "read"}]),
+        "github.create_issue",
+        tables=TABLES,
     )
     assert gives(
         app(mcp_servers=[{"server": "github", "access": "write"}]),
         "github.create_issue",
+        tables=TABLES,
     )
 
 
 def test_nothing_is_given_without_a_connection_nor_outside_only() -> None:
-    assert not gives(TRIAGE, "tavily.tavily_search")
-    assert not gives(TRIAGE, "google-workspace.search_drive_files")
-    assert gives(TRIAGE, "google-workspace.send_gmail_message")
+    assert not gives(TRIAGE, "tavily.tavily_search", tables=TABLES)
+    assert not gives(TRIAGE, "google-workspace.search_drive_files", tables=TABLES)
+    assert gives(TRIAGE, "google-workspace.send_gmail_message", tables=TABLES)
     with pytest.raises(ValueError, match="not a tool of a server"):
-        gives(TRIAGE, "runtime-echo")
+        gives(TRIAGE, "runtime-echo", tables=TABLES)
 
 
 @pytest.mark.asyncio

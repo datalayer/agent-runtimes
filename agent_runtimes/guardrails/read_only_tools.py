@@ -145,7 +145,9 @@ def read_only_tools(server_id: str, tool_names: Iterable[str]) -> Set[str]:
 
     Empty for a server the catalogue does not vouch for.
     """
-    from agent_runtimes.agents.rules import classes_of, is_read_only
+    from agent_shield.rules import classes_of, is_read_only
+
+    from agent_runtimes.agents.rules import TABLES
 
     catalogue_id = vouched_catalogue_id(server_id)
     if catalogue_id is None:
@@ -156,7 +158,7 @@ def read_only_tools(server_id: str, tool_names: Iterable[str]) -> Set[str]:
         if "__" in bare:
             bare = bare.split("__", 1)[1]
         # Everything the tool can do: what it is asked is not known yet.
-        if bare and is_read_only(classes_of(f"{catalogue_id}.{bare}")):
+        if bare and is_read_only(classes_of(f"{catalogue_id}.{bare}", tables=TABLES)):
             readers.add(bare)
     return readers
 

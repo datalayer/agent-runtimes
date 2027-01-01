@@ -57,15 +57,15 @@ from agent_shield.policy import (
     credentials_rule,
     decide_budget,
 )
-from agent_shield.saas import PolicyUnavailable
-
-from agent_runtimes.agents.rules import (
+from agent_shield.rules import (
     ASK_FIRST,
     DEFAULT_BEHAVIOURS,
     DO_IT,
     IF_ASKED,
     LEAVE_TO_ME,
 )
+from agent_shield.saas import PolicyUnavailable
+
 from agent_runtimes.guardrails.levels import PlatformDefault
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 
