@@ -362,3 +362,13 @@ def test_a_native_agent_is_decided_on_the_events_still_held() -> None:
     # The very next call reads the log that says what was lost, not the old one.
     agent.decide(session, READS, key="2")
     assert read[1] is use.history and read[1] is not read[0]
+
+
+@pytest.mark.parametrize(
+    "said", [10**400, float("inf"), float("nan"), -1, True, "1", None]
+)
+def test_dollars_a_file_says_that_are_no_amount_are_not_counted(said: Any) -> None:
+    from agent_runtimes.guardrails.session_use import _counted
+
+    assert "usd_pending" not in _counted({"usd_pending": said})
+    assert _counted({"usd_pending": 0.004}) == {"usd_pending": 0.004}

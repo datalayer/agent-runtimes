@@ -24,7 +24,6 @@ Finding a session's costs the same however many are kept, and asks nothing.
 
 from __future__ import annotations
 
-import math
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -197,6 +196,10 @@ class SessionUses:
             self.of(session, name or agent).take(value)
 
 
+#: The most dollars counted toward a credit a session carries: a file that says more, or no number, says nothing.
+_USD_HELD = 1_000_000
+
+
 def _counted(value: Any) -> Dict[str, Any]:
     if not isinstance(value, Mapping):
         return {}
@@ -209,8 +212,7 @@ def _counted(value: Any) -> Dict[str, Any]:
     if (
         isinstance(pending, (int, float))
         and not isinstance(pending, bool)
-        and math.isfinite(pending)
-        and pending > 0
+        and 0 < pending < _USD_HELD
     ):
         found["usd_pending"] = pending
     did = {
