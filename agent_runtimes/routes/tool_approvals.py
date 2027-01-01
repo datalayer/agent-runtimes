@@ -108,6 +108,13 @@ class ToolApprovalRecord(BaseModel):
     updated_at: str
     #: The digest of the call's whole arguments (`digest`): this runtime's, never sent.
     arguments_digest: str = Field(default="", exclude=True)
+    #: When it was answered, whatever became of it since: this runtime's, never sent.
+    decided_at: str | None = Field(default=None, exclude=True)
+
+    @property
+    def answered_at(self) -> str:
+        """When it was answered: what its time is counted from."""
+        return self.decided_at or self.updated_at
 
     @property
     def digest(self) -> str:
@@ -559,7 +566,12 @@ async def update_local_approval_status(
         record = _APPROVALS.get(approval_id)
         if record and record.status == "pending":
             updated = record.model_copy(
-                update={"status": status, "note": note, "updated_at": _now_iso()}
+                update={
+                    "status": status,
+                    "note": note,
+                    "updated_at": (now := _now_iso()),
+                    "decided_at": now,
+                }
             )
             _APPROVALS[approval_id] = updated
         else:
@@ -836,7 +848,30 @@ async def forward_approval_to_ai_agents(
         return None
 
 
-async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecord:
+async def _create_approval(
+    body: ToolApprovalCreateRequest, asker: tuple[str, str] | None = None
+) -> ToolApprovalRecord:
+    """
+    File an approval, or find the one this very call already has.
+
+    Parameters
+    ----------
+    body : ToolApprovalCreateRequest
+        The call to approve.
+    asker : tuple of str, optional
+        Who asks, and in which conversation (`guardrails.tool_approvals.asker_now`).
+        An approval is found again for them alone, while it stands.
+
+    Returns
+    -------
+    ToolApprovalRecord
+        The approval, pending when it is new.
+    """
+    from agent_runtimes.guardrails.tool_approvals import (
+        asked_by_and_current,
+        remember_asker,
+    )
+
     digest = body.arguments_digest or digest_of(body.tool_args)
     if body.tool_call_id:
         async with _APPROVALS_LOCK:
@@ -847,7 +882,10 @@ async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecor
                     agent_id=body.agent_id,
                     tool_name=body.tool_name,
                     tool_call_id=body.tool_call_id,
-                ) and record.status not in {"deleted", "executing", "consumed"}:
+                ) and (
+                    record.status not in {"deleted", "executing", "consumed"}
+                    and asked_by_and_current(record, asker)
+                ):
                     # Return an exact-envelope match so continuation turns don't
                     # create a duplicate approval for the same logical call.
                     return record
@@ -865,6 +903,8 @@ async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecor
         updated_at=now,
         arguments_digest=digest,
     )
+    if asker is not None:
+        remember_asker(record.uid, asker)
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
     await _publish_approval_event(
@@ -914,7 +954,8 @@ async def _update_approval(
             update={
                 "status": status,
                 "note": note,
-                "updated_at": _now_iso(),
+                "updated_at": (now := _now_iso()),
+                "decided_at": now,
             }
         )
         _APPROVALS[approval_id] = updated

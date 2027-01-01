@@ -315,6 +315,10 @@ def _company_confirm(tool_name: str) -> Optional[str]:
     return domain_of(found[0]) if found and found[1] == "pap_confirm" else None
 
 
+#: Why a resolver's yes is not taken when the policies cannot be read by then.
+NOT_READ = "The policies in force could not be read when it was answered."
+
+
 class AgentRuleBlockedError(GuardrailBlockedError):
     """A tool call the agent's rules leave to the person."""
 
@@ -1298,7 +1302,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: Dict[str, Any],
         decision: RuleDecision,
         sentence: str = "",
+        called: Optional[Mapping[str, Any]] = None,
     ) -> None:
+        """Ask the person, who is shown ``args``, about the call made with
+        ``called``, what is shown when that is the call itself: what their
+        approval is bound to.
+        """
         if self.ask is not None:
             await self.ask(tool_name, args, decision)
             return
@@ -1325,7 +1334,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 **{key: str(value)[:limit] for key, value in args.items()},
                 **marks,
             },
-            arguments={**args, **marks},
+            arguments={**(args if called is None else called), **marks},
         )
 
     async def before_tool_execute(
@@ -1936,6 +1945,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                         await self._shown(tool_name, args),
                         decision,
                         sentence,
+                        args,
                     ),
                     tool_name,
                     sentence,
@@ -2007,12 +2017,24 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 from agent_runtimes.routes.tool_approvals import forget_deferral
 
                 forget_deferral(filed)
+        unread: Optional[Exception] = None
         if resolved["resolution"]["outcome"] == "allow":
-            context, policies = self._at_the_answer(decision, context, policies)
+            try:
+                context, policies = self._at_the_answer(decision, context, policies)
+            except Exception as error:  # noqa: BLE001 - raised once it is receipted
+                unread = error
         found = mediator.deferral_resolved(
-            outcome, resolved, context=context, policies=policies, key=tool_call_id
+            outcome,
+            resolved,
+            context=context,
+            policies=policies,
+            key=tool_call_id,
+            # What is in force cannot be read: the resolver's yes is not taken.
+            stopped=NOT_READ if unread is not None else None,
         )
         self._receipted(found)
+        if unread is not None:
+            raise unread
         return found
 
     async def _filed(

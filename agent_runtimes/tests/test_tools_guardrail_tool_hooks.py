@@ -102,6 +102,9 @@ async def _reset_approvals() -> None:
 
 
 async def _put_record(record: ToolApprovalRecord) -> None:
+    """Keep an approval, asked by whoever asks in the test."""
+    config = ToolApprovalConfig(agent_id=record.agent_id)
+    remember_asker(record.uid, asker_now(config))
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
 
@@ -332,9 +335,6 @@ async def test_pre_tool_reuses_recent_approval_for_matching_args(
                 updated_at=_now_iso(),
             )
         )
-        remember_asker(
-            "approval-reuse-match", asker_now(ToolApprovalConfig(agent_id="agent-1"))
-        )
         capability = ToolsGuardrailCapability(
             config=ToolApprovalConfig(
                 agent_id="agent-1",
@@ -437,9 +437,6 @@ async def test_manager_reuses_recent_approval_for_matching_args() -> None:
                 created_at=_now_iso(),
                 updated_at=_now_iso(),
             )
-        )
-        remember_asker(
-            "approval-manager-match", asker_now(ToolApprovalConfig(agent_id="agent-1"))
         )
         manager = ToolApprovalManager(
             ToolApprovalConfig(agent_id="agent-1", timeout=0.01)

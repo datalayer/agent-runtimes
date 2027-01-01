@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncIterator, Iterator, List
+from types import SimpleNamespace
+from typing import Any, AsyncIterator, Iterator, List, cast
 
 import pytest
 from agent_shield.approvals import STANDING_SECONDS
+from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.switches import ConversationSwitches, conversation_switches
 from agent_runtimes.guardrails import tool_approvals as guard
@@ -226,3 +229,69 @@ async def test_an_approval_nobody_is_known_to_have_asked_lets_nothing_through() 
     asked: List[str] = []
     await _answered(_manager().request_and_wait("echo", ARGS), asked)
     assert len(asked) == 1 and asked != [record.uid]
+
+
+async def _filed(asker: Any, call: str = "call-1") -> store.ToolApprovalRecord:
+    return await store._create_approval(
+        store.ToolApprovalCreateRequest(
+            agent_id="a", tool_name="echo", tool_args=ARGS, tool_call_id=call
+        ),
+        asker,
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_id_of_a_call_does_not_say_whose_it_is() -> None:
+    ada, bob, elsewhere = ("ada", "one"), ("bob", "one"), ("ada", "two")
+    first = await _filed(ada)
+    await store._update_approval(first.uid, "approved", None)
+    assert (await _filed(ada)).uid == first.uid
+    for other in (bob, elsewhere, None):
+        assert (await _filed(other)).status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_an_approval_s_time_is_counted_from_its_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ada = guard.asker_now(ToolApprovalConfig(agent_id="a"))
+    first = await _filed(ada)
+    await store._update_approval(first.uid, "approved", None)
+    hour = STANDING_SECONDS / 8
+
+    def answered(ago: float) -> None:
+        store._APPROVALS[first.uid] = store._APPROVALS[first.uid].model_copy(
+            update={"decided_at": _ago(ago)}
+        )
+
+    guardrail = guard.ToolsGuardrailCapability(
+        config=ToolApprovalConfig(
+            agent_id="a", timeout=0.01, tools_requiring_approval=["echo"]
+        )
+    )
+
+    async def call(call_id: str) -> Any:
+        return await guardrail.before_tool_execute(
+            cast(Any, None),
+            call=ToolCallPart(tool_name="echo", args=ARGS, tool_call_id=call_id),
+            tool_def=cast(Any, None),
+            args=dict(ARGS),
+        )
+
+    # Resumed seven hours after the yes: it stands one hour more, not eight.
+    answered(7 * hour)
+    assert await call("call-1") == ARGS
+    clock = SimpleNamespace(monotonic=lambda: time.monotonic() + 0.5 * hour)
+    monkeypatch.setattr(guard, "time", clock)
+    assert await call("call-2") == ARGS
+    clock.monotonic = lambda: time.monotonic() + 1.5 * hour
+    with pytest.raises(guard.ToolApprovalTimeoutError):
+        await call("call-3")
+    # Resumed nine hours after it: asked again.
+    guard._APPROVED_TOOL_GRANTS_BY_SCOPE.clear()
+    store._APPROVALS[first.uid] = store._APPROVALS[first.uid].model_copy(
+        update={"status": "approved"}
+    )
+    answered(9 * hour)
+    with pytest.raises(guard.ToolApprovalTimeoutError):
+        await call("call-1")

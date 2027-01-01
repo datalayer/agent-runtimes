@@ -68,6 +68,7 @@ async def wrap_agui_stream_with_approvals(
     """
     from ..guardrails.approved_calls import digest_of
     from ..guardrails.tool_approvals import (
+        asked_by_and_current,
         asker_of_stream,
         remember_asker,
         stands_for,
@@ -213,6 +214,7 @@ async def wrap_agui_stream_with_approvals(
                         candidate.agent_id == agent_id
                         and candidate.tool_call_id == tool_call_id
                         and candidate.status != "deleted"
+                        and asked_by_and_current(candidate, asker)
                     ):
                         existing_record = candidate
                         break
@@ -241,6 +243,7 @@ async def wrap_agui_stream_with_approvals(
         approval_id = remote_approval_id or ""
         used_mirror = isinstance(approval_id, str) and bool(approval_id)
         if used_mirror:
+            remember_asker(approval_id, asker)
             record = await mirror_approval_to_local(
                 {
                     "uid": approval_id,
@@ -258,8 +261,7 @@ async def wrap_agui_stream_with_approvals(
                 tool_args=normalized_tool_args,
                 tool_call_id=tool_call_id or None,
             )
-            record = await _create_approval(req)
-        remember_asker(record.uid, asker)
+            record = await _create_approval(req, asker)
 
         if user_jwt_token:
             register_approval_credentials(record.uid, user_jwt_token)

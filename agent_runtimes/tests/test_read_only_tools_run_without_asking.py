@@ -701,7 +701,7 @@ async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
     class _Asked(Exception):
         pass
 
-    async def create(req: Any) -> Any:
+    async def create(req: Any, asker: Any) -> Any:
         raise _Asked(req.tool_call_id)
 
     monkeypatch.setattr(routes, "_create_approval", create)

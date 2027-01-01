@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from typing import Any, Iterator, List
+from typing import Any, Dict, Iterator, List
 
 import pytest
 from agent_shield.aarm import FileDeferrals
@@ -51,7 +51,7 @@ def nothing_kept() -> Iterator[None]:
 def asked_while(desk: Desk, meanwhile: Any) -> None:
     """Have the person say yes only after something happened."""
 
-    async def ask(tool: str, args: dict, decision: Any, sentence: str) -> None:
+    async def ask(tool: str, args: dict, decision: Any, *said: Any) -> None:
         desk.asked.append(tool)
         meanwhile()
 
@@ -159,7 +159,7 @@ async def test_a_rule_in_time_reads_what_the_session_did_meanwhile() -> None:
     desk = Desk("ask", level("team", dogwood=ONCE_AN_HOUR))
     both = asyncio.Event()
 
-    async def ask(tool: str, args: dict, decision: Any, sentence: str) -> None:
+    async def ask(tool: str, args: dict, decision: Any, *said: Any) -> None:
         desk.asked.append(tool)
         if len(desk.asked) == 2:
             both.set()
@@ -209,6 +209,48 @@ async def test_a_document_written_while_a_resolver_is_waited_for_wins() -> None:
         await desk.call()
     await resolving
     assert resolutions(desk) == [("deny", "shield", "policy", "ana")]
+
+
+@pytest.mark.asyncio
+async def test_a_resolver_s_yes_is_receipted_as_refused_when_nothing_can_be_read() -> (
+    None
+):
+    desk = Desk("allow", deferring())
+
+    def unreadable() -> List[Policy]:
+        raise PolicyUnavailable("IAM does not answer")
+
+    async def resolver() -> None:
+        store = FileDeferrals()
+        while not store.pending():
+            await asyncio.sleep(0.02)
+        setattr(desk.rules, "documents", unreadable)
+        store.resolve(store.pending()[0]["id"], "allow", by="ana", method="cli")
+
+    resolving = asyncio.create_task(resolver())
+    with pytest.raises(AgentRuleBlockedError):
+        await desk.call()
+    await resolving
+    assert [receipt["decision"] for receipt in desk.receipts] == ["DEFER", "DENY"]
+
+
+@pytest.mark.asyncio
+async def test_a_yes_is_for_the_call_made_not_for_what_was_shown_of_it() -> None:
+    desk = Desk("ask")
+    bound: List[Any] = []
+
+    async def shown(args: Any) -> Dict[str, Any]:
+        return {"channel": "general"}
+
+    async def ask(
+        tool: str, args: dict, decision: Any, sentence: str, called: Any
+    ) -> None:
+        bound.append((args, dict(called)))
+
+    desk.rules.shown[ECHO] = shown
+    setattr(desk.rules, "_ask", ask)
+    await desk.call(text="hi", channel_id="C1")
+    assert bound == [({"channel": "general"}, {"text": "hi", "channel_id": "C1"})]
 
 
 @pytest.mark.asyncio

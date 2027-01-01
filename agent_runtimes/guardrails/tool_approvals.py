@@ -112,6 +112,47 @@ def remember_asker(approval_id: str, asker: tuple[str, str]) -> None:
         _ASKED_BY.pop(next(iter(_ASKED_BY)))
 
 
+def asked_by_another(approval_id: str, person: str) -> bool:
+    """Whether an approval is known to have been asked by another person than ``person`` (`_asker_of`)."""
+    asked = _ASKED_BY.get(approval_id)
+    return asked is not None and asked[0] != person
+
+
+def _seconds_since_answered(approval: Any) -> float | None:
+    """How long ago an approval was answered; None when that cannot be told."""
+    try:
+        answered = datetime.fromisoformat(approval.answered_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    age = (datetime.now(timezone.utc) - answered).total_seconds()
+    return age if age >= 0 else None
+
+
+def asked_by_and_current(approval: Any, asker: tuple[str, str] | None) -> bool:
+    """
+    Whether an approval found again for its own call is still theirs to use.
+
+    Parameters
+    ----------
+    approval : Any
+        The approval's record.
+    asker : tuple of str or None
+        Who asks now, and in which conversation; None when it is not known.
+
+    Returns
+    -------
+    bool
+        True when they asked it, in this conversation, and, once approved,
+        its time is not over: a call's id alone says neither.
+    """
+    if _ASKED_BY.get(approval.uid) != asker:
+        return False
+    if approval.status not in {"approved", "executing"}:
+        return True
+    age = _seconds_since_answered(approval)
+    return age is not None and age < STANDING_SECONDS
+
+
 def stands_for(
     approval: Any,
     digest: str,
@@ -149,12 +190,8 @@ def stands_for(
         return False
     if not is_for(approval, digest, agent_id=agent_id, tool_name=tool_name):
         return False
-    try:
-        answered = datetime.fromisoformat(approval.updated_at.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    age = (datetime.now(timezone.utc) - answered).total_seconds()
-    return 0 <= age <= seconds
+    age = _seconds_since_answered(approval)
+    return age is not None and age <= seconds
 
 
 def has_tool_grant_for_scope(
@@ -633,7 +670,7 @@ class ToolApprovalManager:
                 # another conversation is that conversation's: on an agent
                 # two people talk to, or one person in two conversations,
                 # the same call is asked again.
-                if _ASKED_BY.get(approval.uid) != asker:
+                if not asked_by_and_current(approval, asker):
                     continue
                 if not is_for(
                     approval,
@@ -695,9 +732,8 @@ class ToolApprovalManager:
             tool_call_id=tool_call_id,
             arguments_digest=digest,
         )
-        record = await _create_approval(req)
+        record = await _create_approval(req, asker)
         approval_id = record.uid
-        remember_asker(approval_id, asker)
 
         # Fast-path: if the record was already decided (e.g. continuation turn
         # returned an existing approved/rejected record), skip the wait.
@@ -812,11 +848,13 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         return has_tool_grant_for_scope(scope_key, tool_name, digest, self._asker())
 
     def _remember_tool_grant(
-        self, *, scope_key: str, tool_name: str, digest: str
+        self, *, scope_key: str, tool_name: str, digest: str, approval: Any = None
     ) -> None:
-        """Remember a grant for this call in the scope."""
+        """Remember a grant for this call in the scope, from when its approval was answered."""
         key = _grant_key(tool_name, digest, self._asker())
-        _APPROVED_TOOL_GRANTS_BY_SCOPE.setdefault(scope_key, {})[key] = time.monotonic()
+        age = _seconds_since_answered(approval) if approval is not None else None
+        since = time.monotonic() - (age or 0.0)
+        _APPROVED_TOOL_GRANTS_BY_SCOPE.setdefault(scope_key, {})[key] = since
 
     def __post_init__(self) -> None:
         """Check the configured hooks."""
@@ -1288,7 +1326,8 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         continue
                     if approval.tool_call_id != call_tool_id:
                         continue
-                    if approval.tool_name != call.tool_name:
+                    if not asked_by_and_current(approval, asker):
+                        # Another person's, another conversation's, or its time is over.
                         continue
                     if not is_for(
                         approval,
@@ -1341,6 +1380,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                     scope_key=approval_scope_key,
                     tool_name=call.tool_name,
                     digest=digest,
+                    approval=matched,
                 )
             elif matched.status == "rejected":
                 approvals[call_tool_id] = ToolDenied(
@@ -1461,7 +1501,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
         recent_window_seconds = 120.0
         now = datetime.now(timezone.utc)
-        approval_to_execute: str | None = None
+        approval_to_execute: Any = None
         asker = self._asker()
 
         logger.info(
@@ -1497,6 +1537,9 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         tool_name=call.tool_name,
                         tool_call_id=tool_call_id,
                     )
+                    if not asked_by_and_current(approval, asker):
+                        # Another person's, another conversation's, or its time is over.
+                        continue
                     if not envelope_matches:
                         logger.info(
                             "[tool-approval:dedup] matching tool_call_id=%s has "
@@ -1515,7 +1558,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                             approval.uid,
                             tool_call_id,
                         )
-                        approval_to_execute = approval.uid
+                        approval_to_execute = approval
                         break
                     # tool_call_id matches but still pending — this is the
                     # original outstanding approval for this very call. Bail
@@ -1569,7 +1612,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         approval.uid,
                         age_seconds,
                     )
-                    approval_to_execute = approval.uid
+                    approval_to_execute = approval
                     break
                 else:
                     logger.info(
@@ -1583,7 +1626,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
         if approval_to_execute is not None:
             await self._reserve_approval_for_execution(
-                approval_id=approval_to_execute,
+                approval_id=approval_to_execute.uid,
                 tool_name=call.tool_name,
                 arguments=args,
                 tool_call_id=tool_call_id,
@@ -1593,6 +1636,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 scope_key=approval_scope_key,
                 tool_name=call.tool_name,
                 digest=digest,
+                approval=approval_to_execute,
             )
             return args
 
@@ -1625,6 +1669,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             scope_key=approval_scope_key,
             tool_name=call.tool_name,
             digest=digest,
+            approval=_APPROVALS.get(approval_id),
         )
 
         self._log_decision(

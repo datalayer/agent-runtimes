@@ -237,8 +237,8 @@ async def test_a_person_asked_by_the_agent_s_rules_reads_the_warning_too() -> No
         "ask", level("team", limits=calls(0, 9)), level("team", limits=calls(0, 8))
     )
 
-    async def ask(tool: str, args: dict, decision: Any, sentence: str) -> None:
-        asked.append(sentence)
+    async def ask(tool: str, args: dict, decision: Any, *said: Any) -> None:
+        asked.append(said[0])
 
     setattr(desk.rules, "_ask", ask)
     with within("s"):
