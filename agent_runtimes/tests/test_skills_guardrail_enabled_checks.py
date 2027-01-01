@@ -226,6 +226,8 @@ async def test_display_name_with_skill_suffix_resolves_without_snapshot_name(
 async def test_a_skill_approval_stands_for_that_skill_in_that_conversation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from agent_shield.rules.switches import Offered
+
     from agent_runtimes.agents import switches
     from agent_runtimes.streams import pubsub
 
@@ -234,7 +236,7 @@ async def test_a_skill_approval_stands_for_that_skill_in_that_conversation(
     monkeypatch.setattr(
         switches,
         "offered_of",
-        lambda agent_id: switches.Offered(skills=frozenset({"alpha"})),
+        lambda agent_id: Offered(skills=frozenset({"alpha"})),
     )
     asked: list[tuple[str, str]] = []
 
@@ -273,6 +275,8 @@ async def test_a_skill_approval_stands_for_that_skill_in_that_conversation(
 async def test_approved_switched_off_in_the_menu_ends_a_skills_standing_approval(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from agent_shield.rules.switches import Offered
+
     from agent_runtimes.agents import switches
     from agent_runtimes.streams import pubsub
 
@@ -281,7 +285,7 @@ async def test_approved_switched_off_in_the_menu_ends_a_skills_standing_approval
     monkeypatch.setattr(
         switches,
         "offered_of",
-        lambda agent_id: switches.Offered(skills=frozenset({"alpha", "beta"})),
+        lambda agent_id: Offered(skills=frozenset({"alpha", "beta"})),
     )
     asked: list[str] = []
 

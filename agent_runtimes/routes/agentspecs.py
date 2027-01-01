@@ -4590,6 +4590,8 @@ def _switches_answer(live: Any) -> Dict[str, Any]:
     The tools of its agent's running servers (``mcp_read_only``): those the
     catalogue classes read only (`guardrails.read_only_tools`).
     """
+    from agent_shield.rules.switches import SwitchRefused
+
     from agent_runtimes.agents import switches
 
     answer = live.switches.as_dict()
@@ -4597,7 +4599,7 @@ def _switches_answer(live: Any) -> Dict[str, Any]:
         answer["mcp_read_only"] = switches.read_only_of(
             switches.offered_of(live.agent_id)
         )
-    except switches.SwitchRefused:
+    except SwitchRefused:
         answer["mcp_read_only"] = {}
     return answer
 
@@ -4618,12 +4620,14 @@ async def switch_in_session(
     tool it does not list, a skill not active, codemode — is a 422 in a
     sentence. Answers the conversation's switches.
     """
+    from agent_shield.rules.switches import SwitchRefused
+
     from agent_runtimes.agents import switches
 
     live, _ = await _held(agent_uid, session_uid, request)
     try:
         live.switches.switch(body, switches.offered_of(live.agent_id))
-    except switches.SwitchRefused as refused:
+    except SwitchRefused as refused:
         raise _refused(refused) from None
     return _switches_answer(live)
 

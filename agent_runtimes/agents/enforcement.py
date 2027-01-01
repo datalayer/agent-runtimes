@@ -132,6 +132,7 @@ from agent_shield.rules import (
     signs_of,
     split_ref,
 )
+from agent_shield.rules.advance import AdvanceApproval
 from agent_shield.rules.session import tightened
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
@@ -150,7 +151,7 @@ from agent_runtimes.agents.computer import (
     part_of,
     wait_until_handed_back,
 )
-from agent_runtimes.agents.grants import Approval, Granted
+from agent_runtimes.agents.grants import Granted
 from agent_runtimes.agents.guards import Answered, asked_and_answered
 from agent_runtimes.agents.host_user import (
     HOST_CONTEXT_TOOL,
@@ -379,7 +380,7 @@ class Enforced:
     parts: Tuple[RuleDecision, ...] = ()
     """For code, `call_tool` and the like: what each tool it reaches was decided."""
 
-    approved: Optional[Approval] = None
+    approved: Optional[AdvanceApproval] = None
     """For *Do it if I asked*: the approval given in advance that covers it."""
 
     refused: str = ""

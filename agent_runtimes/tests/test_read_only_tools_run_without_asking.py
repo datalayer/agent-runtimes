@@ -18,13 +18,13 @@ import asyncio
 from typing import Any, Dict, Iterator, List, cast
 
 import pytest
+from agent_shield.rules.switches import Offered
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents import switches
 from agent_runtimes.agents.switches import (
     STANDS,
     ConversationSwitches,
-    Offered,
     conversation_switches,
 )
 from agent_runtimes.guardrails import read_only_tools
