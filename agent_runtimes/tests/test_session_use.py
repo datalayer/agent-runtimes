@@ -48,7 +48,13 @@ when temporal {{ formerly within 1h {_ACTION}::response{{ eventResource: resourc
 
 @pytest.fixture(autouse=True)
 def nothing_used() -> Iterator[None]:
-    """Start and end with no session known."""
+    """Start and end with no session known.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
     session_uses().clear()
     yield
     session_uses().clear()
@@ -56,7 +62,18 @@ def nothing_used() -> Iterator[None]:
 
 @contextmanager
 def within(session: str) -> Iterator[None]:
-    """Run in a session."""
+    """Run in a session.
+
+    Parameters
+    ----------
+    session : str
+        The session to run in.
+
+    Yields
+    ------
+    None
+        While the block runs.
+    """
     before = _SESSION.set(session)
     try:
         yield
