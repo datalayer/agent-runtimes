@@ -631,7 +631,7 @@ class CodeSandboxManager:
                 self._config.jupyter_token = jupyter_token
             # The sandbox's token is used by its tools, never shown to the
             # model; nor are the secrets given to its kernel.
-            from agent_runtimes.guardrails.credentials import hold, hold_env
+            from agent_shield.guardrails.credentials import hold, hold_env
 
             hold(self._config.jupyter_token)
             if env_vars:

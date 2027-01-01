@@ -60,6 +60,8 @@ class _FakeManager:
         tool_name: str,
         safe_args: dict[str, str],
         tool_call_id: str | None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Request approval and wait for response."""
         self.calls.append((tool_name, safe_args, tool_call_id))

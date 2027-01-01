@@ -16,9 +16,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+from agent_shield.guardrails.credentials import hold_env, hold_expansion
 from mcp.client.stdio import stdio_client
 
-from agent_runtimes.guardrails.credentials import hold_env, hold_expansion, redact
+from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.mcp.toolsets import (
     MCP_SERVER_STARTUP_TIMEOUT,
     get_config_mcp_toolsets,

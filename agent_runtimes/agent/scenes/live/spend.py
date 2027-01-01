@@ -25,7 +25,9 @@ DAY_S = 86400.0
 
 def catalogue_credits(model: Any, usage: Any) -> float:
     """A model call's credits at the catalogue's price; `LookupError` for a model nobody priced."""
-    from agent_runtimes.guardrails.shield_budget import CREDITS_PER_USD, catalogue_usd
+    from agent_shield.guardrails.budget import CREDITS_PER_USD
+
+    from agent_runtimes.guardrails.shield_budget import catalogue_usd
 
     usd = catalogue_usd(model, usage)
     if usd is None:

@@ -32,9 +32,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import typer
 import yaml
-from typer.core import TyperGroup
-
-from agent_runtimes.agents.rules import (
+from agent_shield.rules import (
     ASK_FIRST,
     DEFAULT_BEHAVIOURS,
     DO_IT,
@@ -43,6 +41,9 @@ from agent_runtimes.agents.rules import (
     classes_of,
     split_ref,
 )
+from typer.core import TyperGroup
+
+from agent_runtimes.agents.rules import TABLES
 from agent_runtimes.commands.policy_model import (
     BEHAVIOUR_SAYS,
     permission_lines,
@@ -174,7 +175,9 @@ def always_a_person(rule: Mapping[str, Any]) -> str:
     covered = []
     if any(item not in RULE_ACTIONS and changes_a_credential(item) for item in targets):
         covered.append("credential")
-    if any(item == "buy" or "buy" in classes_of(item) for item in targets):
+    if any(
+        item == "buy" or "buy" in classes_of(item, tables=TABLES) for item in targets
+    ):
         covered.append("payment")
     behaviour = str(rule.get("behaviour") or "")
     for entry in covered:
@@ -554,14 +557,15 @@ class SpecChange:
 
 def _your_handle() -> str:
     """Who saves a change, as its record says it: the person's handle, as their sign-in says it."""
+    from agent_shield.saas.tokens import claims_of
+
     from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.guardrails.managed_policies import _claims_of
 
     try:
         _, token = make_client()
     except NotSignedIn:
         return ""
-    user = _claims_of(str(token)).get("user")
+    user = claims_of(str(token)).get("user")
     return str(user.get("handle") or "") if isinstance(user, Mapping) else ""
 
 

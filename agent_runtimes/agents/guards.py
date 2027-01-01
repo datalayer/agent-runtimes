@@ -51,6 +51,7 @@ from typing import (
     Tuple,
 )
 
+from agent_shield.guardrails.content import personal_data_in
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
@@ -80,36 +81,6 @@ IN_FLIGHT = "in_flight"
 POST_RUN = "post_run"
 
 _PRIVATE_KEY_END = re.compile(r"-----END [A-Z ]+-----")
-
-#: Personal data the Sensitive Data Guard looks for, said as it is reported.
-PERSONAL_DATA = {
-    "email": "an email address",
-    "phone": "a phone number",
-    "ssn": "a social security number",
-    "credit_card": "a card number",
-    "iban": "an IBAN",
-}
-
-
-def _text_of(value: Any) -> str:
-    if isinstance(value, Mapping):
-        return " ".join(_text_of(inner) for inner in value.values())
-    if isinstance(value, (list, tuple)):
-        return " ".join(_text_of(inner) for inner in value)
-    return "" if value is None else str(value)
-
-
-def personal_data_in(value: Any) -> List[str]:
-    """The kinds of personal data a value holds, by the PII detector's patterns."""
-    from agent_runtimes.guardrails.input_output_safety import PII_PATTERNS
-
-    text = _text_of(value)
-    return [
-        said
-        for name, said in PERSONAL_DATA.items()
-        if re.search(PII_PATTERNS[name], text)
-    ]
-
 
 # --- the Guards -------------------------------------------------------------------
 
@@ -223,12 +194,13 @@ def classes_needed(app: AgentSpec) -> Dict[str, str]:
     ``network`` at each fetch, by its host; what a tool publishes is the
     gateway's class, not one a Policy's rules name.
     """
+    from agent_shield.rules import tool_behaviours
     from agentspecs.actions import ActionClass, classes_of
 
-    from agent_runtimes.agents.rules import tool_behaviours
+    from agent_runtimes.agents.rules import TABLES, as_read
 
     doing: Dict[ActionClass, List[str]] = {}
-    for ref in tool_behaviours(app):
+    for ref in tool_behaviours(as_read(app), tables=TABLES):
         for action in classes_of(ref):
             doing.setdefault(action, []).append(ref)
     for tool in app.code_tools:
@@ -875,10 +847,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
         """The checks made again with the rules read now; a read that fails refuses the start."""
         import asyncio
 
-        from agent_runtimes.guardrails.agent_permissions import (
-            PermissionsUnavailable,
-            withhold_again,
-        )
+        from agent_shield.saas.permissions import PermissionsUnavailable
+
+        from agent_runtimes.guardrails.agent_permissions import withhold_again
 
         assert self.permissions is not None
         try:
@@ -946,6 +917,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
         if self.ask is not None:
             await self.ask(tool_name, args, sentence)
             return
+        from agent_runtimes.guardrails.approved_calls import shown
         from agent_runtimes.guardrails.tool_approvals import (
             ToolApprovalConfig,
             ToolApprovalManager,
@@ -955,13 +927,12 @@ class AgentChecksCapability(AbstractCapability[Any]):
             await self.notify(tool_name, sentence)
         config = ToolApprovalConfig.from_env()
         config.agent_id = self.agent_id or config.agent_id
+        # Whose, and why: a Gate asks as a rule does.
+        marks = _marks_of(self.checks.app.id, self.agentspec_uid, sentence)
         await ToolApprovalManager(config).request_and_wait(
             tool_name=tool_name,
-            tool_args={
-                **{key: str(value)[:500] for key, value in args.items()},
-                # Whose, and why: a Gate asks as a rule does.
-                **_marks_of(self.checks.app.id, self.agentspec_uid, sentence),
-            },
+            tool_args={**shown(args), **marks},
+            arguments={**args, **marks},
         )
 
     async def wrap_run_event_stream(

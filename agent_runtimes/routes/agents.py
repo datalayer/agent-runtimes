@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, cast
 
+from agent_shield.guardrails.credentials import release
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Agent as PydanticAgent
@@ -42,7 +43,6 @@ from ..capabilities import (
     model_settings_from,
 )
 from ..events import create_event
-from ..guardrails.credentials import release
 from ..guardrails.declared_secrets import (
     DeclaredSecrets,
     ReservedSecretName,
@@ -2693,14 +2693,12 @@ async def _create_agent(
         # they withhold left out before its model sees them, kept for its
         # record and for refusing a call that names one.
         from agent_shield.policy.files import PolicyRefused
+        from agent_shield.saas.permissions import PermissionsUnavailable
+        from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
 
         from agent_runtimes.guardrails.aarm import check_local_policy
-        from agent_runtimes.guardrails.aarm_gateway import (
-            ReceiptGatewayUnconfigured,
-            managed_gateway,
-        )
+        from agent_runtimes.guardrails.aarm_gateway import managed_gateway
         from agent_runtimes.guardrails.agent_permissions import (
-            PermissionsUnavailable,
             agent_permissions,
             withhold_skills,
         )

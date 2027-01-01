@@ -24,6 +24,7 @@ from typing import Any, AsyncIterator, Dict, List
 
 import httpx
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
@@ -50,7 +51,7 @@ from agent_runtimes.agents.mail import (
     tell_arrivals,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision, decision_for
+from agent_runtimes.agents.rules import decision_for
 from agent_runtimes.agents.saving import signed
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 
@@ -140,10 +141,10 @@ class Asked:
 
     def __init__(self, approve: bool = True) -> None:
         self.approve = approve
-        self.asked: List[tuple[str, Dict[str, Any], Decision]] = []
+        self.asked: List[tuple[str, Dict[str, Any], RuleDecision]] = []
 
     async def __call__(
-        self, tool: str, args: Dict[str, Any], decision: Decision
+        self, tool: str, args: Dict[str, Any], decision: RuleDecision
     ) -> None:
         self.asked.append((tool, dict(args), decision))
         if not self.approve:
@@ -411,11 +412,11 @@ def test_a_send_is_shown_whole_when_the_person_is_asked(monkeypatch) -> None:
     monkeypatch.setattr(ToolApprovalManager, "request_and_wait", request_and_wait)
     rules = AgentRulesCapability(app=triage())
     long = "x" * 3000
-    send = Decision(
+    send = RuleDecision(
         "ask_first", "google-workspace.send_gmail_message", ("send",), "rule_on_class"
     )
     asyncio.run(rules._ask(f"{GW}send_gmail_message", {"body": long}, send))
-    write = Decision(
+    write = RuleDecision(
         "ask_first", "google-workspace.manage_gmail_label", ("write",), "rule_on_class"
     )
     asyncio.run(rules._ask(f"{GW}manage_gmail_label", {"name": long}, write))

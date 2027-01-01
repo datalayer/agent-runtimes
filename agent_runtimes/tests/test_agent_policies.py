@@ -24,16 +24,18 @@ from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pytest
-from agent_shield.saas import PolicyUnavailable
+from agent_shield.saas import ManagedPolicies, PolicyUnavailable
+from agent_shield.saas.permissions import (
+    PermissionsUnavailable,
+    effective_permissions,
+    read_layers,
+)
 from typer.testing import CliRunner
 
 from agent_runtimes.commands import permissions as command
-from agent_runtimes.guardrails import agent_permissions as permissions_module
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.agent_permissions import (
     agent_permissions,
-    effective_permissions,
-    read_layers,
     use_permissions_source,
 )
 from agent_runtimes.guardrails.managed_policies import runtime_policies
@@ -367,10 +369,11 @@ class TestPushes:
     def pulls(self, monkeypatch: pytest.MonkeyPatch) -> List[int]:
         counted: List[int] = []
 
-        async def refresh_now() -> None:
+        async def refresh(_: ManagedPolicies) -> None:
             counted.append(1)
 
-        monkeypatch.setattr(runtime_policies(), "refresh_now", refresh_now)
+        # Told of a change, the Shield's copy pulls IAM (`ManagedPolicies.hold_socket`).
+        monkeypatch.setattr(ManagedPolicies, "refresh", refresh)
         return counted
 
     def test_a_push_for_this_agent_concerns_it_another_agents_does_not(
@@ -381,11 +384,14 @@ class TestPushes:
         iam.answers[SHIELD_AGENT] = served_documents(expires=expires)
         policies = runtime_policies()
         policies.in_force()
-        assert policies.concerns({"scope": "agent", "subject_uid": AGENT})
-        assert not policies.concerns({"scope": "agent", "subject_uid": OTHER_AGENT})
+        managed = policies.managed()
+        assert managed is not None
+        concerns = managed.source.concerns
+        assert concerns({"scope": "agent", "subject_uid": AGENT})
+        assert not concerns({"scope": "agent", "subject_uid": OTHER_AGENT})
         # An entity's document may be what applies here: IAM decides, so it pulls.
-        assert policies.concerns({"scope": "team", "subject_uid": TEAM})
-        assert policies.concerns({"scope": "organization", "subject_uid": ORG})
+        assert concerns({"scope": "team", "subject_uid": TEAM})
+        assert concerns({"scope": "organization", "subject_uid": ORG})
 
     def test_an_agents_push_on_a_runtime_for_no_agent_does_not_concern_it(
         self, iam: Iam
@@ -394,8 +400,11 @@ class TestPushes:
         iam.answers[SHIELD_ACCOUNT] = served_documents(expires=expires)
         policies = runtime_policies()
         policies.in_force()
-        assert not policies.concerns({"scope": "agent", "subject_uid": AGENT})
-        assert policies.concerns({"scope": "team", "subject_uid": TEAM})
+        managed = policies.managed()
+        assert managed is not None
+        concerns = managed.source.concerns
+        assert not concerns({"scope": "agent", "subject_uid": AGENT})
+        assert concerns({"scope": "team", "subject_uid": TEAM})
 
     async def test_over_the_socket_another_agents_push_is_ignored(
         self, iam: Iam, monkeypatch: pytest.MonkeyPatch, pulls: List[int]
@@ -547,9 +556,7 @@ class TestTheAgentsOwnLayer:
         monkeypatch.setenv("DATALAYER_AGENT_UID", AGENT)
         iam.answers[PERMISSIONS_AGENT] = (503, {"detail": "agents unreachable"})
         iam.answers[PERMISSIONS_ACCOUNT] = (200, {"success": True, "layers": []})
-        with pytest.raises(
-            permissions_module.PermissionsUnavailable, match="answered 503"
-        ):
+        with pytest.raises(PermissionsUnavailable, match="answered 503"):
             agent_permissions()
         assert iam.paths() == [f"{PERMISSIONS_AGENT}{AGENT}"]
 

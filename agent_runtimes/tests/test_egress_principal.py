@@ -31,6 +31,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_shield.saas.tokens import account_of_token
 
 from agent_runtimes.agents import callers, egress_principal, principal
 from agent_runtimes.agents.egress_principal import PLACEHOLDER
@@ -490,7 +491,7 @@ def test_the_placeholder_names_no_account_for_the_policies_socket(actor, monkeyp
     asyncio.run(ensure_principal_token("dep-1", None))
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])
     assert principal_token("dep-1") == PLACEHOLDER
-    assert managed_policies.account_of_token(PLACEHOLDER) == ""
+    assert account_of_token(PLACEHOLDER) == ""
     policies = managed_policies.RuntimePolicies()
     policies._credential, policies._account = "the-first-credential", "u-owner"
     assert policies.credential_now() == "the-first-credential"

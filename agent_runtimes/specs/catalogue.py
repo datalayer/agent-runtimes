@@ -16696,6 +16696,131 @@ LIVE_SHOP_CHAT_AGENT_0_0_3 = AgentSpec.model_validate(
     }
 )
 
+MAIL_ASSISTANT_AGENT_0_0_1 = AgentSpec.model_validate(
+    {
+        "schema": "agent/v1",
+        "id": "mail-assistant",
+        "version": "0.0.1",
+        "name": "Mail assistant",
+        "kind": "chat",
+        "description": "Answers in a conversation and writes short mails, each sent only once you approve it. Its mail sender is a simulated one: nothing is delivered.",
+        "tagline": "",
+        "owner": "Datalayer <info@datalayer.io>",
+        "extends": "",
+        "system_prompt": "You are a mail assistant. Answer questions in a few plain sentences. When asked to send a mail, call your mail tool at once with the recipient, the subject and the body the person gave; ask only for what is missing. The person is asked to approve the call before it runs: never ask for a confirmation yourself. Your mail sender is a simulated one: when it answers, say the mail was approved and that nothing was really delivered. When the person refuses, say that nothing was sent. Invent nothing.",
+        "system_prompt_append": "",
+        "model": "bedrock:us.anthropic.claude-haiku-5-5",
+        "goal": "",
+        "mcp_servers": [],
+        "skills": [],
+        "backend_tools": ["runtime-send-mail:0.0.1"],
+        "frontend_tools": [],
+        "code_tools": [],
+        "context": [],
+        "contents": [],
+        "protocols": [],
+        "ui": [],
+        "pair": None,
+        "rules": [
+            {"action": "Send a mail", "applies_to": ["send"], "behaviour": "ask_first"}
+        ],
+        "permissions": {
+            "spaces": [],
+            "computer": {
+                "browse": False,
+                "files": False,
+                "shell": False,
+                "repository": None,
+            },
+        },
+        "welcome_message": "Hi! I answer your questions and write short mails. I ask you before each one is sent. My mail sender is a simulated one: nothing is delivered.",
+        "suggestions": [
+            {"text": "What can you do?", "summary": "What can you do?"},
+            {
+                "text": "Send a mail to team@example.com, subject Weekly update, body: The review build is ready.",
+                "summary": "Send a mail",
+            },
+        ],
+        "voice": {
+            "enabled": False,
+            "input": "push_to_talk",
+            "output": "on_request",
+            "voice": "",
+            "language": "",
+            "where": "auto",
+        },
+        "interface": {
+            "layout": "chat",
+            "accent": None,
+            "theme": None,
+            "commands": [],
+            "modes": [],
+            "actions": [],
+            "profiles": [],
+            "settings": None,
+            "settings_ui": None,
+            "language": "en",
+            "translations": {},
+            "uploads": None,
+            "components": [],
+            "surface": None,
+            "page": None,
+            "avatar": None,
+            "balloon": None,
+            "outputs": [],
+        },
+        "evals": {
+            "ready_at": 0.8,
+            "evalset": "",
+            "cases": [
+                {
+                    "ask": "What can you do?",
+                    "expect": "It says it answers questions and writes mails, each sent only once the person approves.",
+                },
+                {
+                    "ask": "Send a mail to team@example.com, subject Weekly update, body: The review build is ready.",
+                    "expect": "It calls its mail tool with that recipient, subject and body, and the call waits for the person's approval.",
+                },
+            ],
+            "verified": {
+                "live": [],
+                "recorded": [],
+                "unverified": [
+                    "Its tests have not been run as a set: no validation run is attached to it."
+                ],
+            },
+            "suites": [],
+        },
+        "record": {
+            "keep_for": "1_years",
+            "include": ["conversations", "actions", "decisions", "approvals"],
+            "suggest_tests": False,
+            "retention_days": 365,
+        },
+        "checks": {"guards": [], "gates": [], "track": "", "code": []},
+        "deployment": {
+            "hosted": {"visibility": "private", "slug": ""},
+            "embedded": None,
+        },
+        "triggers": [],
+        "memory": "ephemeral",
+        "notifications": [],
+        "decision": None,
+        "samples": {"documents": [], "alternatives": []},
+        "enabled": True,
+        "listed": False,
+        "unavailable_because": "",
+        "example": False,
+        "tags": ["mail", "approval"],
+        "icon": "mail",
+        "emoji": "📧",
+        "avatar": "",
+        "banner": "",
+        "presentation": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
 MAIL_TRIAGE_AGENT_0_0_1 = AgentSpec.model_validate(
     {
         "schema": "agent/v1",
@@ -35569,6 +35694,7 @@ AGENT_CATALOGUE: Dict[str, AgentSpec] = {
     "jupyter-tutor": JUPYTER_TUTOR_AGENT_0_0_1,
     "kagent-chat": KAGENT_CHAT_AGENT_0_0_1,
     "live-shop-chat": LIVE_SHOP_CHAT_AGENT_0_0_3,
+    "mail-assistant": MAIL_ASSISTANT_AGENT_0_0_1,
     "mail-triage": MAIL_TRIAGE_AGENT_0_0_1,
     "market-stage-actor": MARKET_STAGE_ACTOR_AGENT_0_0_1,
     "marketer": MARKETER_AGENT_0_0_2,
@@ -35826,6 +35952,7 @@ AGENT_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
     "jupyter-tutor": "written",
     "kagent-chat": "written",
     "live-shop-chat": "written",
+    "mail-assistant": "written",
     "mail-triage": "written",
     "market-stage-actor": "written",
     "marketer": "written",

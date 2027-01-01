@@ -22,6 +22,7 @@ from typing import Any, List, Tuple, cast
 
 import pytest
 from agent_shield.policy import KIND_CLASS, Context, class_of, decide
+from agent_shield.rules.bridge import rules_policy
 
 from agent_runtimes.adapters.acp_agent import (
     WORKSPACE_VARIABLE,
@@ -44,7 +45,7 @@ from agent_runtimes.adapters.harness_skills import (
     skill_specs_of,
     write_lent_files,
 )
-from agent_runtimes.guardrails.shield_policy import policies_of, rules_policy
+from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalRejectedError
 from agent_runtimes.types import (
     AgentRuleSpec,
@@ -624,14 +625,12 @@ class TestPermissionsAreRules:
     async def test_always_becomes_a_session_rule(
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from agent_shield.policy import Policy, Rule
-
-        from agent_runtimes.guardrails.levels import PlatformDefault
+        from agent_shield.policy import Policy, Rule, default_policy
 
         # The platform's default, made to ask before edits: the person's
-        # "always" is a rule put first in it, and loosens no level's document.
+        # "always" is a level of its own, which loosens the default alone.
         asks = Rule(name="ask before edits", decision="ask", classes=["write"])
-        default = PlatformDefault.made()
+        default = default_policy()
         tightened = default.model_copy(update={"rules": [asks, *default.rules]})
         approvals = Approvals("approve")
         agent = an_agent(workspace, approvals=approvals, policies=[tightened])
@@ -652,10 +651,10 @@ class TestPermissionsAreRules:
                 "Write hello.txt",
             ]
             state = agent.sessions[agent._acp_of["t"]]
-            # The request names no path (its notification did), so the rule
-            # names the kind: every edit of this session is allowed.
+            # The request names no path, its notification did: the rule is for
+            # that file, not for every edit of the session.
             assert [(r.name, r.kinds, r.paths) for r in state.session_rules] == [
-                ("always: Edit hello.txt", ["edit"], [])
+                ("always: Edit hello.txt", ["edit"], ["hello.txt"])
             ]
             assert (workspace / "hello.txt").exists()
             # The same session: the rule decides the agent's permission,
@@ -931,7 +930,8 @@ class TestCommandsByTheRules:
         ) == [
             ("allow", "Read the repository: a command that only reads"),
             ("allow", "Read the repository: a command that only reads"),
-            ("allow", "Read the repository: a command that only reads"),
+            # git may run what the repository's own configuration names.
+            ("deny", "Change a file: any other command"),
             ("allow", "Read the repository: a command that only reads"),
             ("deny", "Change a file: any other command"),
             ("deny", "Change a file"),
@@ -1510,6 +1510,44 @@ class TestSkillsLentInTheHarnessFormat:
         ).read_text() == "written by the agent\n"
         rows = [r for r in agent.audit.rows if r.get("decision") == "deny"]
         assert any("lent files are read-only" == r.get("rule") for r in rows)
+
+    @pytest.mark.asyncio
+    async def test_a_call_of_several_files_writes_none_of_them(
+        self, workspace: Path
+    ) -> None:
+        from types import SimpleNamespace
+
+        from agent_shield.policy import Action
+
+        harness = reading_skills()
+        lent = write_lent_files(workspace, harness, an_app())
+        agent = an_agent(workspace, harness=harness, lent_files=lent)
+        try:
+            for kind, acts, refused in (
+                ("edit", "write", True),
+                ("other", "write", True),
+                ("delete", "delete", True),
+                ("read", "read", False),
+            ):
+                action = Action(
+                    kind=kind,
+                    title="t",
+                    path="notes.md",
+                    inside=True,
+                    **{"class": acts},
+                )
+                session = SimpleNamespace(
+                    paths_of=lambda key: {"notes.md": True, "CLAUDE.md": True}
+                )
+                if refused:
+                    decision = agent.decide(session, action, key="1:a")
+                    assert decision.rule == "lent files are read-only"
+                else:
+                    # Reading them is not refused here: the policies decide it.
+                    with pytest.raises(AttributeError):
+                        agent.decide(session, action, key="1:a")
+        finally:
+            await agent.cleanup()
 
     def test_harness_agent_writes_them_before_the_start(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

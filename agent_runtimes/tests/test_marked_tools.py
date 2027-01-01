@@ -14,20 +14,14 @@ from typing import Any, List, Optional
 
 import pytest
 from agent_shield.policy import Policy, Rule
+from agent_shield.rules import DO_IT, IF_ASKED, LEAVE_TO_ME, MARKED
 
 from agent_runtimes.agents.enforcement import (
     ASK_FIRST,
     AgentRuleBlockedError,
     AgentRulesCapability,
 )
-from agent_runtimes.agents.rules import (
-    DO_IT,
-    IF_ASKED,
-    LEAVE_TO_ME,
-    MARKED,
-    decision_for,
-    is_marked,
-)
+from agent_runtimes.agents.rules import TABLES, decision_for
 from agent_runtimes.commands.policy_model import (
     behaviours_of,
     permission_lines,
@@ -92,9 +86,10 @@ def test_the_marked_tools_are_those_of_the_catalogue() -> None:
         name for name, spec in BACKEND_TOOL_CATALOG.items() if spec.approval == "manual"
     }
     assert ECHO in marked
-    assert {name for name in BACKEND_TOOL_CATALOG if is_marked(name)} == marked
+    assert TABLES.asks_first == marked
     # A server's tool of the same name is not the catalogue's.
-    assert not is_marked(f"google-workspace.{ECHO}")
+    served = decision_for(an_agent(), f"google-workspace.{ECHO}")
+    assert served.because != MARKED
 
 
 @pytest.mark.parametrize(

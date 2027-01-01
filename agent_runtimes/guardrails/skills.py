@@ -14,6 +14,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
+from .approved_calls import shown
 from .common import GuardrailBlockedError
 
 
@@ -195,17 +196,17 @@ class SkillsGuardrailCapability(AbstractCapability[Any]):
         # What the approval stands for, said on the call asked: this skill,
         # in this conversation.
         stands = standing_of(self.agent_id, f"skill:{skill_id}")
-        tool_args: dict[str, Any] = {
+        said: dict[str, Any] = {
             "skill": requested_skill_name or skill_id,
             "skill_id": skill_id,
             "source_tool": source_tool,
-            "args": {k: str(v)[:500] for k, v in args.items()},
+            **({STANDS: stands} if stands else {}),
         }
-        if stands:
-            tool_args[STANDS] = stands
         manager = self._get_approval_manager()
         await manager.request_and_wait(
-            tool_name=f"skill:{skill_id}", tool_args=tool_args
+            tool_name=f"skill:{skill_id}",
+            tool_args={**said, "args": shown(args)},
+            arguments={**said, "args": args},
         )
         stand_in_conversation(self.agent_id, stands)
 
@@ -251,7 +252,7 @@ class SkillsGuardrailCapability(AbstractCapability[Any]):
             await self._request_skill_approval(
                 skill_id,
                 source_tool="execute_code",
-                args={"code": code[:1000]},
+                args={"code": code},
             )
 
     async def before_tool_execute(

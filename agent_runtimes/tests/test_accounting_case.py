@@ -27,6 +27,7 @@ import httpx
 import pytest
 from agent_shield.policy import Authorization, Policy
 from agent_shield.policy.aarm import Aarm, ContextRule, Timeouts
+from agent_shield.rules.bridge import SHIELD_LABEL
 from pydantic_ai import Agent, Tool
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -149,7 +150,7 @@ def sarah_approves_leos_drafts(seconds: int = 60) -> Policy:
                 ContextRule(
                     name="Sarah approves draft entries",
                     decision="defer",
-                    after=[aarm.RUNTIME_LABEL],
+                    after=[SHIELD_LABEL],
                     classes=["write"],
                     tools=["*create_draft_journal_entry"],
                 )

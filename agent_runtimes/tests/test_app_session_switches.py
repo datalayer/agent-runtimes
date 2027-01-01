@@ -14,13 +14,12 @@ import asyncio
 from typing import Any, Dict, Iterator, List
 
 import pytest
+from agent_shield.rules.switches import Offered, SwitchRefused
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import switches
 from agent_runtimes.agents.switches import (
     ConversationSwitches,
-    Offered,
-    SwitchRefused,
     conversation_switches,
     in_force,
 )
@@ -112,7 +111,7 @@ def test_a_skill_all_the_skills_and_a_skills_approval() -> None:
     [
         (
             {"kind": "server", "server": "booking-com", "enabled": True},
-            "booking-com is not running on this runtime: there is nothing of it to switch.",
+            "booking-com is not running here: there is nothing of it to switch.",
         ),
         (
             {"kind": "tool", "server": "kiwi", "tool": "book", "enabled": True},
@@ -120,15 +119,15 @@ def test_a_skill_all_the_skills_and_a_skills_approval() -> None:
         ),
         (
             {"kind": "skill", "skill": "crawl", "enabled": True},
-            "crawl is not a skill this runtime offers.",
+            "crawl is not a skill offered here.",
         ),
         (
             {"kind": "skills", "skills": ["travel-planning", "crawl"], "enabled": True},
-            "crawl is not a skill this runtime offers.",
+            "crawl is not a skill offered here.",
         ),
         (
             {"kind": "codemode", "enabled": True},
-            "Codemode is the agent's: this runtime does not switch it for one conversation.",
+            "Codemode is the agent's: it is not switched for one conversation.",
         ),
         (
             {"kind": "everything", "enabled": True},
@@ -352,7 +351,7 @@ def test_a_refused_switch_says_why(
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
-        "booking-com is not running on this runtime: there is nothing of it to switch.",
+        "booking-com is not running here: there is nothing of it to switch.",
     )
 
 

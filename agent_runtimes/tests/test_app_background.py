@@ -13,6 +13,7 @@ own; a session somebody opened is not concerned.
 from typing import Any
 
 import pytest
+from agent_shield.rules import RuleDecision
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.agent import app_capabilities
@@ -23,7 +24,6 @@ from agent_runtimes.agents.enforcement import (
     Enforced,
 )
 from agent_runtimes.agents.record import _SESSION, AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.agents.saving import SAVE_TOOL
 from agent_runtimes.types import AgentSpec
 
@@ -49,10 +49,10 @@ WRITE_DOES = [{"action": "Keep a page", "applies_to": ["write"], "behaviour": "d
 
 class Harness:
     def __init__(self, spec: AgentSpec, *, nobody: bool = True) -> None:
-        self.asked: list[tuple[str, Decision]] = []
+        self.asked: list[tuple[str, RuleDecision]] = []
         self.recorded: list[Enforced] = []
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append((tool, decision))
 
         self.capability = AgentRulesCapability(

@@ -30,6 +30,7 @@
  * @module agents/agents/agentspec
  */
 
+import { BEHAVIOURS } from '@datalayer/agent-shield';
 import type {
   AgentAccent,
   AgentThemeMode,
@@ -80,7 +81,6 @@ import type {
   AgentUploadsSpec,
   UiChoice,
 } from '../../types/agentspecs';
-import { BEHAVIOURS } from './rules';
 import { PROTOCOL_CATALOGUE } from '../../specs/protocols';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { UI_RENDERER_CATALOGUE } from '../../specs/uiRenderers';

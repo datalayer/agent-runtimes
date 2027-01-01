@@ -164,7 +164,7 @@ def _harness_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
     """Each test's harness reads its own skills from a home of its own: the
     person's ``~/.claude/skills`` is never searched, nor set aside.
     """
-    from agent_runtimes.guardrails import harness_permissions
+    from agent_shield.guardrails import harness as harness_permissions
 
     # Beside the test's directory, not in it: a test may check that stays empty.
     home = tmp_path.parent / f"{tmp_path.name}-harness-home"

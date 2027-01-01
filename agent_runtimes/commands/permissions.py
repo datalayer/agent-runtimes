@@ -72,13 +72,11 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
     """What applies to an agent on a native agent harness, through the Shield's proxy.
 
     Its skills and guards rules become documents of the policy the proxy
-    enforces (:mod:`agent_runtimes.guardrails.harness_permissions`); what
+    enforces (:mod:`agent_shield.guardrails.harness`); what
     the harness runs without asking is said, read from its spec.
     """
     from agent_shield.aarm.receipts import shield_home
-    from agentspecs.harnesses import get_harness
-
-    from agent_runtimes.guardrails.harness_permissions import (
+    from agent_shield.guardrails.harness import (
         GUARD_DOCUMENTS,
         GUARD_FORMS,
         GUARD_RULES,
@@ -89,6 +87,7 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
         not_enforced,
         set_aside_kept,
     )
+    from agentspecs.harnesses import get_harness
 
     harness = get_harness(harness_id)
     if harness is None:
@@ -145,13 +144,14 @@ def show(
     ),
 ) -> None:
     """Show the skills withheld and the guards required or disabled."""
-    from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.agents.guards import EXECUTORS
-    from agent_runtimes.guardrails.agent_permissions import (
+    from agent_shield.saas.permissions import (
         PermissionsUnavailable,
         effective_permissions,
         read_layers,
     )
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.agents.guards import EXECUTORS
 
     try:
         client, token = make_client()
@@ -235,12 +235,10 @@ def _agent_shield_documents(
     iam_url: str, token: str, agent: str
 ) -> list[dict[str, Any]]:
     """The Shield's documents in force for one agent, strictest first, its own last."""
-    from agent_shield.saas import PolicyUnavailable
-
-    from agent_runtimes.guardrails.managed_policies import IamAgentPolicySource
+    from agent_shield.saas import IamPolicySource, PolicyUnavailable
 
     try:
-        served = IamAgentPolicySource(iam_url, token, agent).fetch()
+        served = IamPolicySource(iam_url, token, agent_uid=agent).fetch()
     except (PolicyUnavailable, ValueError) as unavailable:
         typer.echo(f"The Shield's documents cannot be read: {unavailable}.", err=True)
         raise typer.Exit(1) from None
@@ -495,8 +493,9 @@ def _set_agent_level(agent: str, tool: str, decision: str) -> None:
 
 
 def _your_uid() -> str:
+    from agent_shield.saas.tokens import account_of_token
+
     from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.guardrails.managed_policies import account_of_token
 
     try:
         _, token = make_client()

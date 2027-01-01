@@ -127,7 +127,7 @@ async def ask_token(
         token = str((response.json() or {}).get("access_token") or "")
         if not token:
             raise IdentityRefused("Datalayer IAM answered no GitHub access token.")
-        from agent_runtimes.guardrails.credentials import hold
+        from agent_shield.guardrails.credentials import hold
 
         # Withheld wherever it would be shown, should a tool ever echo it.
         hold(token)

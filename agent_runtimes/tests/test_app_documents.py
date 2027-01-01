@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 
 import httpx
 import pytest
+from agent_shield.rules import UNCLASSED
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -30,7 +31,6 @@ from agent_runtimes.agents.documents import (
 )
 from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import UNCLASSED
 from agent_runtimes.types import AgentSpec
 
 RETURNS = "eric/support/returns.md"

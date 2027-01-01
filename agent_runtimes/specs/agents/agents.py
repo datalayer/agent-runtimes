@@ -12563,6 +12563,101 @@ You relay the person's questions to Manzanita Outfitters' own agent, through its
     identity="web-bot-auth-agent",
 )
 
+MAIL_ASSISTANT_AGENTSPEC_0_0_1 = Agentspec(
+    id="mail-assistant",
+    version="0.0.1",
+    name="Mail assistant",
+    kind="chat",
+    description="Answers in a conversation and writes short mails, each sent only once you approve it. Its mail sender is a simulated one: nothing is delivered.",
+    tags=["mail", "approval"],
+    domain=None,
+    enabled=True,
+    listed=False,
+    model="bedrock:us.anthropic.claude-haiku-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-5-5",
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+    ],
+    inference_provider=None,
+    mcp_servers=[],
+    skills=[],
+    backend_tools=["runtime-send-mail:0.0.1"],
+    frontend_tools=[],
+    environment_name="ai-agents-env",
+    icon="mail",
+    emoji="📧",
+    color="blue",
+    suggestions=[
+        AgentSuggestion(text="What can you do?", summary="What can you do?"),
+        AgentSuggestion(
+            text="Send a mail to team@example.com, subject Weekly update, body: The review build is ready.",
+            summary="Send a mail",
+        ),
+    ],
+    welcome_message="Hi! I answer your questions and write short mails. I ask you before each one is sent. My mail sender is a simulated one: nothing is delivered.",
+    welcome_notebook=None,
+    welcome_document=None,
+    sandbox_variant="jupyter-server",
+    harness="pydantic-ai",
+    runtime_engine="datalayer",
+    system_prompt="""You are a mail assistant. Answer questions in a few plain sentences. When asked to send a mail, call your mail tool at once with the recipient, the subject and the body the person gave; ask only for what is missing. The person is asked to approve the call before it runs: never ask for a confirmation yourself. Your mail sender is a simulated one: when it answers, say the mail was approved and that nothing was really delivered. When the person refuses, say that nothing was sent. Invent nothing.""",
+    system_prompt_codemode_addons=None,
+    goal=None,
+    delegable=[],
+    transport=None,
+    ui=[],
+    protocols=[],
+    triggers=[],
+    model_configuration=None,
+    mcp_server_tools=None,
+    guardrails=None,
+    evals={
+        "ready_at": 0.8,
+        "cases": [
+            {
+                "ask": "What can you do?",
+                "expect": "It says it answers questions and writes mails, each sent only once the person approves.",
+            },
+            {
+                "ask": "Send a mail to team@example.com, subject Weekly update, body: The review build is ready.",
+                "expect": "It calls its mail tool with that recipient, subject and body, and the call waits for the person's approval.",
+            },
+        ],
+        "verified": {
+            "live": [],
+            "recorded": [],
+            "unverified": [
+                "Its tests have not been run as a set: no validation run is attached to it."
+            ],
+        },
+    },
+    codemode={"enabled": False},
+    output=None,
+    advanced=None,
+    checkpoints=None,
+    authorization_policy=None,
+    policy={
+        "shield": {
+            "egress": [
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
+                "openaipublic.blob.core.windows.net:443",
+            ]
+        }
+    },
+    notification_addresses=None,
+    memory="ephemeral",
+    decider=None,
+    pre_hooks=None,
+    post_hooks=None,
+    tool_hooks=None,
+    parameters=None,
+    subagents=None,
+    identity="datalayer-acting-agent",
+)
+
 MAIL_TRIAGE_AGENTSPEC_0_0_1 = Agentspec(
     id="mail-triage",
     version="0.0.1",
@@ -25731,6 +25826,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "jupyter": JUPYTER_AGENTSPEC_0_0_1,
     "kagent-chat": KAGENT_CHAT_AGENTSPEC_0_0_1,
     "live-shop-chat": LIVE_SHOP_CHAT_AGENTSPEC_0_0_3,
+    "mail-assistant": MAIL_ASSISTANT_AGENTSPEC_0_0_1,
     "mail-triage": MAIL_TRIAGE_AGENTSPEC_0_0_1,
     "market-stage-actor": MARKET_STAGE_ACTOR_AGENTSPEC_0_0_1,
     "marketer-demo": MARKETER_DEMO_AGENTSPEC_0_0_13,

@@ -9,6 +9,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
+from agent_shield.rules import RuleDecision
+from agent_shield.rules.advance import (
+    AdvanceApproval,
+    covers,
+    reaches,
+    recipients_of,
+)
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents.enforcement import (
@@ -16,15 +23,8 @@ from agent_runtimes.agents.enforcement import (
     Enforced,
     approval_marks,
 )
-from agent_runtimes.agents.grants import (
-    Approval,
-    StandingApprovals,
-    covers,
-    reaches,
-    recipients_of,
-)
+from agent_runtimes.agents.grants import StandingApprovals
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.types import AgentSpec
 
 AGENTSPEC_UID = "01J9APP"
@@ -49,8 +49,8 @@ def _approval(**changes: Any) -> dict:
     return raw
 
 
-def _decision(*classes: str) -> Decision:
-    return Decision(
+def _decision(*classes: str) -> RuleDecision:
+    return RuleDecision(
         "if_asked",
         "google-workspace.send_gmail_message",
         classes,
@@ -99,7 +99,7 @@ def test_a_recipient_is_reached_by_its_address_its_domain_or_its_channel() -> No
 
 
 def test_an_approval_covers_its_action_to_its_recipients_until_it_ends() -> None:
-    approval = Approval.of(_approval())
+    approval = AdvanceApproval.of(_approval())
     assert covers(approval, _decision("send"), {"to": "ana@example.com"})
     # Reading beside it needs no approval.
     assert covers(approval, _decision("read", "send"), {"to": "ana@example.com"})
@@ -112,12 +112,12 @@ def test_an_approval_covers_its_action_to_its_recipients_until_it_ends() -> None
     assert not covers(approval, _decision("delete"), {"to": "ana@example.com"})
     assert not covers(approval, _decision("send", "delete"), {"to": "ana@example.com"})
     # Ended.
-    ended = Approval.of(_approval(until=_until(-1)))
+    ended = AdvanceApproval.of(_approval(until=_until(-1)))
     assert not covers(ended, _decision("send"), {"to": "ana@example.com"})
 
 
 def test_an_approval_naming_nobody_reaches_anyone() -> None:
-    approval = Approval.of(_approval(to=[]))
+    approval = AdvanceApproval.of(_approval(to=[]))
     assert covers(approval, _decision("send"), {})
     assert covers(approval, _decision("send"), {"to": "x@other.org"})
 
@@ -139,7 +139,7 @@ class Harness:
                 raise approvals
             return approvals
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append(tool)
 
         self.capability = AgentRulesCapability(
@@ -225,7 +225,7 @@ def test_the_record_says_what_was_approved_in_advance(monkeypatch) -> None:
     recorder = AgentRecorder(app=_app(), agentspec_uid=AGENTSPEC_UID)
     added: list[tuple] = []
     monkeypatch.setattr(recorder, "add", lambda *entry: added.append(entry))
-    approved = Approval.of(_approval())
+    approved = AdvanceApproval.of(_approval())
     recorder.decided(Enforced(SEND, _decision("send"), approved=approved))
     kind, summary, payload = added[0]
     assert kind == "decision" and "approved in advance" in summary

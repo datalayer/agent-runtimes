@@ -9,22 +9,24 @@ import base64
 import io
 import json
 import urllib.error
+import urllib.request
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from agent_shield.saas.permissions import (
+    NO_PERMISSIONS,
+    PermissionsUnavailable,
+    effective_permissions,
+    read_layers,
+)
 
 from agent_runtimes.agents.guards import AgentChecks
-from agent_runtimes.guardrails import agent_permissions as permissions_module
 from agent_runtimes.guardrails.agent_permissions import (
-    NO_PERMISSIONS,
     AgentPermissionsCapability,
-    PermissionsUnavailable,
     SkillWithheld,
     agent_permissions,
-    effective_permissions,
     forget_withheld,
-    read_layers,
     use_permissions_source,
     withheld_of,
     withhold_skills,
@@ -156,7 +158,7 @@ class TestReadingThem:
         def refused(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 503, "down", {}, None)
 
-        monkeypatch.setattr(permissions_module.urllib.request, "urlopen", refused)
+        monkeypatch.setattr(urllib.request, "urlopen", refused)
         with pytest.raises(PermissionsUnavailable, match="answered 503"):
             agent_permissions()
 
@@ -171,7 +173,7 @@ class TestReadingThem:
             }
             return io.BytesIO(json.dumps(body).encode())
 
-        monkeypatch.setattr(permissions_module.urllib.request, "urlopen", answer)
+        monkeypatch.setattr(urllib.request, "urlopen", answer)
         token = _jwt(USER)
         layers = read_layers("http://iam.test/", token)
         assert asked == [
@@ -186,7 +188,7 @@ class TestReadingThem:
 
     def test_an_answer_with_no_layers_refuses(self, monkeypatch):
         monkeypatch.setattr(
-            permissions_module.urllib.request,
+            urllib.request,
             "urlopen",
             lambda request, timeout: io.BytesIO(b'{"success": true}'),
         )
@@ -451,7 +453,8 @@ class TestTheCommand:
             personal(guards={"required": [], "disabled": ["sensitive-data-guard"]}),
         ]
         monkeypatch.setattr(
-            permissions_module, "read_layers", lambda iam_url, token, agent="": served
+            "agent_shield.saas.permissions.read_layers",
+            lambda iam_url, token, agent="": served,
         )
         result = CliRunner().invoke(command.app, ["show"])
         assert result.exit_code == 0, result.output
@@ -480,6 +483,6 @@ class TestTheCommand:
                 "The agent permissions cannot be read: IAM at x answered 500"
             )
 
-        monkeypatch.setattr(permissions_module, "read_layers", unreadable)
+        monkeypatch.setattr("agent_shield.saas.permissions.read_layers", unreadable)
         result = CliRunner().invoke(command.app, ["show"])
         assert result.exit_code == 1

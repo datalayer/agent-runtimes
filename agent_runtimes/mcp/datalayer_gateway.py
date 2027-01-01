@@ -192,9 +192,8 @@ def _offering(toolset: Any, patterns: tuple[str, ...]) -> Any:
     between (`held_calls.resume`, `direct_call_tool`), and only when it is one
     of the tools offered here.
     """
+    from agent_shield.rules import matches
     from pydantic_ai.toolsets import FilteredToolset
-
-    from agent_runtimes.agents.rules import matches
 
     def named(name: str) -> bool:
         return any(matches(name, pattern) for pattern in patterns)

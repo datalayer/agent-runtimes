@@ -15,6 +15,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
+from .approved_calls import shown
 from .common import GuardrailBlockedError
 
 
@@ -182,11 +183,13 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
             if self._spec_requires_approval(raw_tool_name)
             else standing_of(self.agent_id, raw_tool_name)
         )
-        tool_args = {k: str(v)[:500] for k, v in args.items()}
-        if stands:
-            tool_args[STANDS] = stands
+        marks = {STANDS: stands} if stands else {}
         manager = self._get_approval_manager()
-        await manager.request_and_wait(tool_name=raw_tool_name, tool_args=tool_args)
+        await manager.request_and_wait(
+            tool_name=raw_tool_name,
+            tool_args={**shown(args), **marks},
+            arguments={**args, **marks},
+        )
         stand_in_conversation(self.agent_id, stands)
 
     @staticmethod

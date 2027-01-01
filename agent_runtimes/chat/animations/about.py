@@ -30,7 +30,7 @@ def about_tagline() -> str:
     title = escape(agent_heading())
     return (
         "[bold white]AI agents for teams[/bold white]\n"
-        "[dim]Work with your team in the same agent session[/dim]\n"
+        "[dim]Work with your team in the same agent session with a policy[/dim]\n"
         "\n"
         f"[bold rgb(26,188,156)]{title}[/bold rgb(26,188,156)]\n"
         "[dim]─────────────────────────────────────────────[/dim]\n"

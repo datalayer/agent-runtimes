@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from agent_shield.guardrails.credentials import is_secret_name
 
 from agent_runtimes.guardrails import credentials
 from agent_runtimes.guardrails.declared_secrets import declared_secrets
@@ -404,7 +405,7 @@ def test_the_catalogue_gives_it_when_there_never_requires_it() -> None:
     assert "LINKEDIN_LI_AT" not in declared.kernel
     assert all("LINKEDIN_LI_AT" not in names for names in declared.consumers.values())
     assert declared.missing(lambda name: False, who="a") == []
-    assert credentials.is_secret_name("LINKEDIN_LI_AT")
+    assert is_secret_name("LINKEDIN_LI_AT")
 
 
 def test_a_deployment_is_never_given_it() -> None:

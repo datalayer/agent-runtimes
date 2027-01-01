@@ -597,7 +597,7 @@ async def seed(provider: SessionProvider) -> str:
     if not value:
         return ""
     _TRIED.add(provider.id)
-    from agent_runtimes.guardrails.credentials import hold
+    from agent_shield.guardrails.credentials import hold
 
     # Withheld wherever it would be shown: an answer, a tool's result, a log.
     hold(value)

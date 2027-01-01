@@ -175,8 +175,8 @@ class TestWordmark:
         )
         lines = out.getvalue().splitlines()
         # The about page has no box: its name and version come after
-        # "Work with your team in the same agent session" and a blank line.
-        at = lines.index("Work with your team in the same agent session")
+        # "Work with your team in the same agent session with a policy" and a blank line.
+        at = lines.index("Work with your team in the same agent session with a policy")
         assert lines[at + 1] == ""
         assert lines[at + 2] == f"Agent Runtimes {AGENT_VERSION}"
         assert lines[0] == "AI agents for teams"

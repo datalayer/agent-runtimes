@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any, Iterator, List
 
 import pytest
+from agent_shield.guardrails import session_use
 from agent_shield.policy import Dogwood, Limits, Policy, Threshold
 from fastapi.testclient import TestClient
 from pydantic_ai import Agent
@@ -17,7 +18,6 @@ from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 
 from agent_runtimes.agents.record import _SESSION
-from agent_runtimes.guardrails import session_use
 from agent_runtimes.guardrails.session_use import session_uses
 from agent_runtimes.guardrails.shield_budget import (
     ShieldBudgetCapability,
@@ -237,8 +237,8 @@ async def test_a_person_asked_by_the_agent_s_rules_reads_the_warning_too() -> No
         "ask", level("team", limits=calls(0, 9)), level("team", limits=calls(0, 8))
     )
 
-    async def ask(tool: str, args: dict, decision: Any, sentence: str) -> None:
-        asked.append(sentence)
+    async def ask(tool: str, args: dict, decision: Any, *said: Any) -> None:
+        asked.append(said[0])
 
     setattr(desk.rules, "_ask", ask)
     with within("s"):
@@ -249,7 +249,9 @@ async def test_a_person_asked_by_the_agent_s_rules_reads_the_warning_too() -> No
 
 
 @pytest.mark.asyncio
-async def test_two_teams_warnings_on_the_model_budget_are_each_asked_about() -> None:
+async def test_two_teams_warnings_on_the_model_budget_are_asked_about_in_one_question() -> (
+    None
+):
     def tokens(soft: int, hard: int = 10_000) -> Policy:
         return level(
             "team", limits=Limits(model_tokens=Threshold(soft=soft, hard=hard))
@@ -269,12 +271,12 @@ async def test_two_teams_warnings_on_the_model_budget_are_each_asked_about() -> 
     with within("s"):
         await agent.run("one")
         await agent.run("two")
-        assert ["of 1 " in asked[0], "of 2 " in asked[1], len(asked)] == [True, True, 2]
+        assert ["of 1 " in asked[0], "of 2 " in asked[0], len(asked)] == [True, True, 1]
         await agent.run("three")
-        assert len(asked) == 2
+        assert len(asked) == 1
         policies[:] = [tokens(3)]
         await agent.run("four")
-        assert len(asked) == 3
+        assert len(asked) == 2
         # Made again, the budget goes on from what the session spent.
         policies[:] = [tokens(1, 1)]
         again = ShieldBudgetCapability(
@@ -368,23 +370,20 @@ def test_a_native_agent_is_decided_on_the_events_still_held() -> None:
     "said", [10**400, float("inf"), float("nan"), -1, True, "1", None]
 )
 def test_dollars_a_file_says_that_are_no_amount_are_not_counted(said: Any) -> None:
-    from agent_runtimes.guardrails.session_use import _counted
-
-    assert "usd_pending" not in _counted({"usd_pending": said})
-    assert _counted({"usd_pending": 0.004}) == {"usd_pending": 0.004}
+    assert "usd_pending" not in session_use.counted_by({"": {"usd_pending": said}})[""]
+    known = session_use.counted_by({"": {"usd_pending": 0.004}})[""]
+    assert known["usd_pending"] == 0.004
 
 
 def test_runs_outside_a_session_are_forgotten_the_longest_unused_first() -> None:
-    from agent_runtimes.guardrails.session_use import SessionUses
-
-    uses = SessionUses(held=2)
+    uses = session_use.SessionUses(held=2)
     first = uses.of("a")
     uses.of("b")
     assert uses.of("a") is first
     uses.of("c")
     assert "b" not in uses and "a" in uses and "c" in uses
     assert len(uses._whole) == 2
-    kept = SessionUses()
+    kept = session_use.SessionUses()
     for name in "abc":
         kept.of(name)
     assert "a" in kept

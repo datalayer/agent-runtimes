@@ -41,20 +41,21 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from agent_runtimes.agents.record import AgentRecorder as AgentRecorderBase
-from agent_runtimes.agents.rules import (
+from agent_shield.rules import (
     ASK_FIRST,
     BEHAVIOURS,
     DEFAULT_BEHAVIOURS,
     LEAVE_TO_ME,
     READ,
-    behaviour_for,
     classes_of,
     matches,
     split_ref,
     tool_behaviours,
     tool_escalations,
 )
+
+from agent_runtimes.agents.record import AgentRecorder as AgentRecorderBase
+from agent_runtimes.agents.rules import TABLES, as_read, behaviour_for
 from agent_runtimes.specs.actions import SERVER_ACTIONS
 from agent_runtimes.types import AgentSpec
 
@@ -274,7 +275,7 @@ def _normal(target: str) -> str:
 def _decisions(spec: AgentSpec) -> List[_Decision]:
     """Every tool the agent reaches, with what its rules make of it."""
     decisions: List[_Decision] = []
-    behaviours = tool_behaviours(spec)
+    behaviours = tool_behaviours(as_read(spec), tables=TABLES)
     for connection in spec.mcp_servers:
         server = _id_of(connection.server)
         actions = SERVER_ACTIONS.get(server)
@@ -290,7 +291,7 @@ def _decisions(spec: AgentSpec) -> List[_Decision]:
             if behaviour is None or not classes:
                 continue
             decisions.append(_Decision(tool, list(classes), behaviour))
-    for tool, escalations in tool_escalations(spec).items():
+    for tool, escalations in tool_escalations(as_read(spec), tables=TABLES).items():
         for escalation in escalations:
             decisions.append(
                 _Decision(
@@ -302,7 +303,7 @@ def _decisions(spec: AgentSpec) -> List[_Decision]:
             )
     for ref in spec.backend_tools:
         tool = split_ref(ref)[1]
-        classes = classes_of(tool)
+        classes = classes_of(tool, tables=TABLES)
         if classes:
             decisions.append(_Decision(tool, classes, behaviour_for(spec, tool)))
     return decisions

@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.56",
+    "agentspecs>=0.5.59",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -95,7 +95,7 @@ dependencies = [
     # and ShieldProxy.run_turn, the turn inside the `shield.turn` span the host
     # opened. Its `cedar` extra decides a policy's rules in time: without it,
     # an agent held to such rules is refused every call.
-    "datalayer-agent-shield[cedar]>=0.2.43,<0.3",
+    "datalayer-agent-shield[cedar]>=0.2.44,<0.3",
     # `CodeExecutionOutcome.outputs` — the mime bundles the A2UI converter
     # draws from; `code_sandboxes.environments`, the models the environments
     # client is typed with; one subpackage per provider, the typed Marimo

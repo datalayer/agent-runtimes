@@ -22,6 +22,8 @@ from agent_runtimes.guardrails.tool_approvals import (
     ToolApprovalRejectedError,
     ToolApprovalTimeoutError,
     ToolsGuardrailCapability,
+    asker_now,
+    remember_asker,
 )
 from agent_runtimes.routes.tool_approvals import (
     _APPROVALS,
@@ -56,6 +58,8 @@ class _FakeManager:
         tool_name: str,
         safe_args: dict[str, str],
         tool_call_id: str | None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         self.calls.append((tool_name, safe_args, tool_call_id))
         approval_id = f"fake-approval-{tool_call_id or len(self.calls)}"
@@ -98,6 +102,9 @@ async def _reset_approvals() -> None:
 
 
 async def _put_record(record: ToolApprovalRecord) -> None:
+    """Keep an approval, asked by whoever asks in the test."""
+    config = ToolApprovalConfig(agent_id=record.agent_id)
+    remember_asker(record.uid, asker_now(config))
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
 

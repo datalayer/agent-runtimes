@@ -997,19 +997,21 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
     """The report's page is written without asking only by the tool that says
     it writes, under a rule naming it; `save_to_space` is asked whatever the
     rules say, as before."""
-    from agent_runtimes.agents.plugins import rules_for
-    from agent_runtimes.agents.rules import (
+    from agent_shield.rules import (
         ASK_FIRST,
         DO_IT,
         LEAVE_TO_ME,
         RULE_ON_TOOL,
         classes_of,
     )
+
+    from agent_runtimes.agents.plugins import rules_for
+    from agent_runtimes.agents.rules import TABLES
     from agent_runtimes.agents.saving import APPROVE_AND_SAVE, SAVE_TOOL
     from agent_runtimes.specs.catalogue import get_catalogue_agent
     from agent_runtimes.types import AgentSpec
 
-    assert classes_of("recommendations-report") == ["read", "write"]
+    assert classes_of("recommendations-report", tables=TABLES) == ["read", "write"]
     # The Steward's own rule names the tool: done alone, by that rule.
     steward = get_catalogue_agent("clouder")
     assert steward is not None

@@ -25,14 +25,12 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from agent_shield.saas import PolicyUnavailable
+from agent_shield.saas.tokens import account_of_token
 from websockets.asyncio.server import ServerConnection, serve
 
 from agent_runtimes.agents import principal
 from agent_runtimes.guardrails import managed_policies
-from agent_runtimes.guardrails.managed_policies import (
-    account_of_token,
-    runtime_policies,
-)
+from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.shield_policy import policies_in_force
 from agent_runtimes.models import models
 

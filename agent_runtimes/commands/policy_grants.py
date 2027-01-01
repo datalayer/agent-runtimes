@@ -32,8 +32,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
 
 import typer
+from agent_shield.rules import IF_ASKED, classes_of
 
-from agent_runtimes.agents.rules import IF_ASKED, classes_of
+from agent_runtimes.agents.rules import TABLES
 from agent_runtimes.commands.policy_rules import ListByDefault, targets_of
 
 #: Where IAM keeps what a person approved in advance.
@@ -85,7 +86,9 @@ def actions_to_approve(spec: Optional[Mapping[str, Any]]) -> List[str]:
             continue
         for target in targets_of(rule):
             found.update(
-                [target] if target in IN_ADVANCE_ACTIONS else classes_of(target)
+                [target]
+                if target in IN_ADVANCE_ACTIONS
+                else classes_of(target, tables=TABLES)
             )
     return [action for action in IN_ADVANCE_ACTIONS if action in found]
 

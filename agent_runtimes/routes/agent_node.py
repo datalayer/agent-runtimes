@@ -19,10 +19,9 @@ import threading
 from pathlib import Path
 from typing import Any, Literal
 
+from agent_shield.guardrails.credentials import hold
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-
-from agent_runtimes.guardrails.credentials import hold
 
 logger = logging.getLogger(__name__)
 

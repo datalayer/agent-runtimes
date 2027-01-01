@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from pydantic_ai.messages import ToolCallPart
@@ -42,6 +42,8 @@ class _FactoryFakeApprovalManager:
         tool_name: str,
         safe_args: dict[str, str],
         tool_call_id: str | None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> None:
         self.calls.append((tool_name, safe_args, tool_call_id))
 

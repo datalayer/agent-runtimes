@@ -26,6 +26,12 @@
  * @module agents/agents/checks
  */
 
+import {
+  classesOf,
+  matches,
+  splitRef,
+  toolBehaviours,
+} from '@datalayer/agent-shield';
 import { getAgentspecs } from '../../specs/agents';
 import { getFrame } from '../../specs/frames';
 import { getGate } from '../../specs/gates';
@@ -55,7 +61,7 @@ import {
   parseAgentspec,
   splitDirectives,
 } from './agentspec';
-import { classesOf, splitRef, toolBehaviours } from './rules';
+import { TABLES, asRead } from './rules';
 import { COMMAND_INPUT, COMMAND_NAME, MODE_ID } from './composer';
 import { HOST_NAME, HOST_USERS, hostToolsOf } from './hostTools';
 import { MAX_UPLOAD_MB, UPLOAD_KIND } from './uploads';
@@ -114,20 +120,6 @@ const CLASS_NAMES = new Set([
   'delete',
   'publish',
 ]);
-
-/** Whether a name matches a pattern of `*` and `?`, as the rules read it. */
-const matches = (name: string, pattern: string): boolean =>
-  new RegExp(
-    '^' +
-      Array.from(pattern, c =>
-        c === '*'
-          ? '[\\s\\S]*'
-          : c === '?'
-            ? '[\\s\\S]'
-            : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      ).join('') +
-      '$',
-  ).test(name);
 
 /** The name of a function of an agent's code (agentspecs' `CODE_NAME`). */
 const CODE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -481,7 +473,7 @@ function shapeProblems(app: AgentSpec): string[] {
     }
     for (const target of rule.appliesTo) {
       const [server, name] = splitRef(target);
-      const key = server !== undefined ? `${idOf(server)}.${name}` : target;
+      const key = server !== null ? `${idOf(server)}.${name}` : target;
       const before = seen.get(key);
       if (before !== undefined) {
         problems.push(
@@ -691,7 +683,7 @@ function referenceProblems(
     if (
       connection.access === 'write' &&
       own(MCP_SERVER_LIBRARY, idOf(connection.server)) &&
-      Object.keys(toolBehaviours({ ...app, mcpServers: [connection] }))
+      Object.keys(toolBehaviours({ ...app, mcpServers: [connection] }, TABLES))
         .length === 0
     ) {
       problems.push(
@@ -705,7 +697,7 @@ function referenceProblems(
     for (const target of rule.appliesTo) {
       if (CLASS_NAMES.has(target)) continue;
       const [server, name] = splitRef(target);
-      if (server === undefined) {
+      if (server === null) {
         if (hostTools.includes(target)) continue;
         // A tool of its own, written in its code.
         if ((app.codeTools ?? []).some(tool => tool.name === target)) continue;
@@ -743,12 +735,12 @@ function attentionNotes(app: AgentSpec): string[] {
   const normal = (target: string): string => {
     if (CLASS_NAMES.has(target)) return target;
     const [server, name] = splitRef(target);
-    return server !== undefined ? `${idOf(server)}.${name}` : name;
+    return server !== null ? `${idOf(server)}.${name}` : name;
   };
   const ruled = new Set(app.rules.flatMap(rule => rule.appliesTo.map(normal)));
   const unruled = new Map<ActionClass, string[]>();
-  for (const tool of Object.keys(toolBehaviours(app))) {
-    for (const action of classesOf(tool)) {
+  for (const tool of Object.keys(toolBehaviours(asRead(app), TABLES))) {
+    for (const action of classesOf(tool, TABLES) as ActionClass[]) {
       if (ACTIONS[action] && !ruled.has(action) && !ruled.has(tool)) {
         unruled.set(action, [...(unruled.get(action) ?? []), tool]);
       }

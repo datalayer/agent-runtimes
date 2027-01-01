@@ -28,6 +28,8 @@ from agent_shield.aarm import (
 )
 from agent_shield.policy import Policy, Rule
 from agent_shield.policy.aarm import Aarm, ContextRule, Modify, Timeouts
+from agent_shield.rules import RuleDecision
+from agent_shield.rules.bridge import SHIELD_LABEL, agent_document
 from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 from typer.testing import CliRunner
@@ -38,7 +40,6 @@ from agent_runtimes.agents.enforcement import (
     AgentRulesCapability,
 )
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.guardrails import aarm
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
 from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
@@ -65,12 +66,12 @@ class Desk:
         answer_after: float = 0.0,
         **options: Any,
     ) -> None:
-        self.asked: List[tuple[str, Decision]] = []
+        self.asked: List[tuple[str, RuleDecision]] = []
         self.recorded: List[Any] = []
         self.receipts: List[Dict[str, Any]] = []
         self.approve = approve
 
-        async def ask(tool: str, args: dict, decision: Decision) -> None:
+        async def ask(tool: str, args: dict, decision: RuleDecision) -> None:
             self.asked.append((tool, decision))
             if answer_after:
                 await asyncio.sleep(answer_after)
@@ -268,7 +269,7 @@ def deferring(seconds: int) -> Policy:
                 ContextRule(
                     name="a resolver reads mail searches",
                     decision="defer",
-                    after=[aarm.RUNTIME_LABEL],
+                    after=[SHIELD_LABEL],
                     classes=["read"],
                 )
             ],
@@ -349,8 +350,10 @@ async def test_what_an_import_claims_makes_a_decision_stricter_never_looser(
     decision: str, claim: str
 ) -> None:
     """A claimed `did:test` opens nothing; a claimed `sensitive` still closes."""
+    from agent_shield.guardrails.session_use import counted_by
+
     from agent_runtimes.agents.record import _SESSION
-    from agent_runtimes.guardrails.session_use import counted_by, session_uses
+    from agent_runtimes.guardrails.session_use import session_uses
 
     rule = ContextRule(
         name="after it", decision=decision, after=[claim], classes=["send"]
@@ -494,7 +497,7 @@ def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> Non
     outcome = mediator.evaluate(
         Action(kind="tool", action_class="read", title="look"),
         Context(workspace=""),
-        [aarm.agent_document("allow", "read", "reading")],
+        [agent_document("allow", "read", "reading")],
     )
     assert outcome.decision == "ALLOW"
     # IAM's own routes, as IAM serves them.
@@ -700,11 +703,13 @@ def test_the_gateway_and_the_signer_read_one_test_of_managed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A runtime the receipts' signer holds managed sends them to the gateway, or makes no agent."""
+    from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
+
     from agent_runtimes.guardrails import aarm_gateway
 
     monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
     monkeypatch.delenv(aarm_gateway.GATEWAY_URL_VARIABLE, raising=False)
-    with pytest.raises(aarm_gateway.ReceiptGatewayUnconfigured):
+    with pytest.raises(ReceiptGatewayUnconfigured):
         aarm_gateway.managed_gateway()
     monkeypatch.setattr(aarm, "runtime_is_managed", lambda: False)
     assert aarm_gateway.managed_gateway() is None

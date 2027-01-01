@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Tuple
 
 import jwt
 import pytest
+from agent_shield.rules import RuleDecision, signs_of
 from pydantic_ai.messages import ToolCallPart
 
 from agent_runtimes.agents import sessions
@@ -24,7 +25,7 @@ from agent_runtimes.agents.agent import app_capabilities
 from agent_runtimes.agents.callers import Caller, CallerVerifier, person_name
 from agent_runtimes.agents.enforcement import AgentRulesCapability
 from agent_runtimes.agents.record import _SESSION, AgentRecorder
-from agent_runtimes.agents.rules import Decision, signs_of
+from agent_runtimes.agents.rules import TABLES
 from agent_runtimes.agents.saving import (
     AgentSavingCapability,
     byline,
@@ -87,7 +88,7 @@ class Run:
     def __init__(self, app: AgentSpec, recorder: AgentRecorder) -> None:
         self.asked: List[Tuple[str, Dict[str, Any]]] = []
 
-        async def ask(tool: str, args: Dict[str, Any], decision: Decision) -> None:
+        async def ask(tool: str, args: Dict[str, Any], decision: RuleDecision) -> None:
             self.asked.append((tool, dict(args)))
 
         [rules] = [
@@ -116,14 +117,16 @@ def recorder_for(app: AgentSpec) -> AgentRecorder:
 
 
 def test_the_catalogue_says_which_argument_a_tool_sends_its_words_in() -> None:
-    assert signs_of("google-workspace.send_gmail_message") == "body"
-    assert signs_of("google-workspace:0.0.1.draft_gmail_message") == "body"
-    assert signs_of("google-workspace.send_message") == "message_text"
-    assert signs_of("slack.slack_post_message") == "text"
-    assert signs_of("slack.slack_reply_to_thread") == "text"
-    assert signs_of("odoo-notes.post_note") == "body"
+    assert signs_of("google-workspace.send_gmail_message", tables=TABLES) == "body"
+    assert (
+        signs_of("google-workspace:0.0.1.draft_gmail_message", tables=TABLES) == "body"
+    )
+    assert signs_of("google-workspace.send_message", tables=TABLES) == "message_text"
+    assert signs_of("slack.slack_post_message", tables=TABLES) == "text"
+    assert signs_of("slack.slack_reply_to_thread", tables=TABLES) == "text"
+    assert signs_of("odoo-notes.post_note", tables=TABLES) == "body"
     # A pattern answers as it answers for the tool's classes.
-    assert signs_of("odoo-notes.log_call") == "text"
+    assert signs_of("odoo-notes.log_call", tables=TABLES) == "text"
     # What reads, what says none, and a tool of no server sign nothing.
     for ref in (
         "google-workspace.search_gmail_messages",
@@ -133,7 +136,7 @@ def test_the_catalogue_says_which_argument_a_tool_sends_its_words_in() -> None:
         "runtime-send-mail",
         "no-such-server.post",
     ):
-        assert signs_of(ref) == "", ref
+        assert signs_of(ref, tables=TABLES) == "", ref
 
 
 def test_its_signature_is_the_byline_of_the_page_it_saves() -> None:

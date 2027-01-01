@@ -129,7 +129,7 @@ async def test_in_the_users_name_iam_is_asked_with_the_persons_acting_token(
     assert await gw.gmail_access_token(AGENT, "persons-own-token") == token
     assert iam == ["acting-token-of-the-person"]
     # Withheld wherever it would be shown.
-    assert token not in credentials.withhold(f"the header was {token}")
+    assert token not in credentials.redact(f"the header was {token}")
     # Somebody signed in who has not let it act in their name: nothing.
     with pytest.raises(gw.GmailRefused, match="have not let it act in their name"):
         await gw.gmail_access_token(AGENT, None)

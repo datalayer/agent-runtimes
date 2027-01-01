@@ -19,6 +19,8 @@ from typing import Any
 import pytest
 
 from agent_runtimes.agents.visitors import enter_visitor_run, leave_visitor_run
+from agent_runtimes.context.identities import set_request_user_jwt
+from agent_runtimes.guardrails import tool_approvals as guard
 from agent_runtimes.routes import tool_approvals
 from agent_runtimes.routes.tool_approvals import ToolApprovalRecord
 from agent_runtimes.transports.vercel_ai import _presignal_deferred_approvals
@@ -27,6 +29,8 @@ NOW = "2026-12-26T00:00:00Z"
 
 
 def _record(record_id: str, agent_id: str, status: str = "pending") -> Any:
+    """An approval, asked by whoever chats in the test."""
+    guard.remember_asker(record_id, guard.asker_of_stream(agent_id, None))
     return ToolApprovalRecord(
         uid=record_id,
         agent_id=agent_id,
@@ -87,6 +91,28 @@ def test_a_chat_with_one_agent_decides_nothing_of_anothers(
 
     assert decided == [("mine", "approved")]
     assert tool_approvals._APPROVALS["theirs"].status == "pending"
+
+
+def test_a_person_s_chat_answers_nothing_another_person_asked(
+    decided: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(guard, "_ASKED_BY", {})
+    ada = guard.asker_of_stream("agent-a", "ada")
+    for name, asker in (("hers", ada), ("his", guard.asker_of_stream("agent-a", "bo"))):
+        tool_approvals._APPROVALS[name] = _record(name, "agent-a")
+        guard._ASKED_BY[name] = asker
+    tool_approvals._APPROVALS["whose"] = _record("whose", "agent-a")
+    del guard._ASKED_BY["whose"]
+
+    async def as_ada() -> None:
+        set_request_user_jwt("ada")
+        await _presignal_deferred_approvals(
+            _approved("hers", "his", "whose"), "agent-a"
+        )
+
+    asyncio.run(as_ada())
+
+    assert decided == [("hers", "approved")]
 
 
 def test_a_rejected_call_stays_rejected_whatever_the_body_says(

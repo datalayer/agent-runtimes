@@ -22,17 +22,20 @@ from typing import Any, Dict, List
 import httpx
 import pytest
 from agent_shield.aarm import LocalSigner, ReceiptLog, default_receipts_path
+from agent_shield.saas.receipts import (
+    RECEIPTS_PATH,
+    ReceiptGatewayUnconfigured,
+    ReceiptSender,
+    cursor_path,
+    gateway_state,
+)
 from typer.testing import CliRunner
 
 from agent_runtimes.commands import aarm as aarm_command
 from agent_runtimes.guardrails import aarm, aarm_gateway
 from agent_runtimes.guardrails.aarm_gateway import (
-    RECEIPTS_PATH,
-    ReceiptGatewayUnconfigured,
-    ReceiptSender,
-    cursor_path,
     flush_receipts,
-    gateway_state,
+    post_through,
     send_receipts,
 )
 
@@ -95,7 +98,7 @@ def sender(gateway: Gateway, token: str = "runtime-token") -> ReceiptSender:
         default_receipts_path(),
         GATEWAY,
         lambda: token,
-        transport=httpx.MockTransport(gateway),
+        post=post_through(httpx.MockTransport(gateway)),
     )
 
 

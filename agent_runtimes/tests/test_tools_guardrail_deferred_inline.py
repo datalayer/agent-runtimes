@@ -16,6 +16,8 @@ from agent_runtimes.guardrails.tool_approvals import (
     _APPROVED_TOOL_GRANTS_BY_SCOPE,
     ToolApprovalConfig,
     ToolsGuardrailCapability,
+    asker_now,
+    remember_asker,
 )
 from agent_runtimes.routes.tool_approvals import (
     _APPROVALS,
@@ -38,6 +40,9 @@ async def _reset_approvals() -> None:
 
 
 async def _put_record(record: ToolApprovalRecord) -> None:
+    """Keep an approval, asked by whoever asks in the test."""
+    config = ToolApprovalConfig(agent_id=record.agent_id)
+    remember_asker(record.uid, asker_now(config))
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
 
@@ -289,7 +294,8 @@ async def test_create_approval_reuses_existing_record_for_matching_envelope() ->
                 tool_name="runtime_sensitive_echo",
                 tool_args={"text": "hello"},
                 tool_call_id="tool-create",
-            )
+            ),
+            asker_now(ToolApprovalConfig(agent_id="agent-1")),
         )
 
         assert record.uid == "approval-create-existing"

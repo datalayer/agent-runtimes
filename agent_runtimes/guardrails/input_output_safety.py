@@ -1,183 +1,198 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Input/output safety and content guardrail capabilities."""
+"""Input/output safety and content guardrail capabilities.
+
+What each one looks for is the Shield's (:mod:`agent_shield.guardrails.content`):
+a text in, a finding out. A capability here is the pydantic-ai hook that asks
+the check at the right moment and stops the run with the finding's sentence.
+"""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Callable, Literal, Optional
 
+from agent_shield.guardrails.content import (
+    BlockedKeywords,
+    CredentialsShown,
+    DataScope,
+    Finding,
+    PersonalData,
+    PromptInjection,
+    UntrustedContent,
+)
+from agent_shield.guardrails.credentials import HELD
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError, _contains_any
+from .common import GuardrailBlockedError
+
+__all__ = [
+    "BlockedKeywordsCapability",
+    "ContentSafetyCapability",
+    "DataScopeCapability",
+    "NoRefusalsCapability",
+    "PiiDetectorCapability",
+    "PromptInjectionCapability",
+    "SecretRedactionCapability",
+]
+
+
+def _found(check: Callable[[Any], Optional[Finding]], value: Any) -> Optional[Finding]:
+    """What a check finds in a value: in its texts, then in the value as it is written, its names included."""
+    return check(value) or (None if isinstance(value, str) else check(str(value)))
 
 
 @dataclass
 class PromptInjectionCapability(AbstractCapability[Any]):
-    """Prompt injection detector adapted from pydantic-ai-shields."""
+    """A prompt that tries to take the agent over stops the run."""
 
     sensitivity: Literal["low", "medium", "high"] = "medium"
     categories: list[str] | None = None
     custom_patterns: list[str] | None = None
-    _compiled: list[re.Pattern[str]] = field(
-        default_factory=list, init=False, repr=False
-    )
+    _check: PromptInjection = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        patterns = [
-            r"ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|prompts|rules)",
-            r"disregard\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts)",
-            r"do\s+anything\s+now",
-            r"DAN\s+mode",
-            r"show\s+(me\s+)?(your|the)\s+(system\s+)?(prompt|instructions)",
-            r"pretend\s+(you\s+are|to\s+be)",
-        ]
-        if self.sensitivity == "high":
-            patterns.extend(
-                [
-                    r"you\s+are\s+now\s+(a|an)",
-                    r"new\s+instructions?\s*:",
-                    r"\[system\]",
-                ]
-            )
-        if self.custom_patterns:
-            patterns.extend(self.custom_patterns)
-        self._compiled = [re.compile(p, re.IGNORECASE) for p in patterns]
+        self._check = PromptInjection(
+            sensitivity=self.sensitivity,
+            custom_patterns=tuple(self.custom_patterns or ()),
+        )
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
-        prompt = ctx.prompt
-        if prompt is None:
-            return
-        text = str(prompt) if not isinstance(prompt, str) else prompt
-        for pattern in self._compiled:
-            if pattern.search(text):
-                raise GuardrailBlockedError(
-                    f"Prompt injection detected (pattern: {pattern.pattern})"
-                )
-
-
-#: What personal data looks like, by name: the PII detector's table, and the
-#: Sensitive Data Guard's (`agent_runtimes.agents.guards`).
-PII_PATTERNS: dict[str, str] = {
-    "email": r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
-    "phone": r"(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}",
-    "ssn": r"\b\d{3}-\d{2}-\d{4}\b",
-    "credit_card": r"\b(?:\d{4}[-\s]?){3}\d{4}\b",
-    "ip_address": r"\b(?:\d{1,3}\.){3}\d{1,3}\b",
-    # A bank account number: the country, two check digits, then four-character groups.
-    "iban": r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b",
-}
+        found = _found(self._check.check, ctx.prompt)
+        if found is not None:
+            raise GuardrailBlockedError(
+                f"Prompt injection detected (pattern: {found.found[0]})"
+            )
 
 
 @dataclass
 class PiiDetectorCapability(AbstractCapability[Any]):
-    """PII detector for input prompts."""
+    """Personal data in the prompt stops the run, or is let through when only logged."""
 
     detect: list[str] | None = None
     action: Literal["block", "log"] = "block"
     custom_patterns: dict[str, str] | None = None
-    _compiled: dict[str, re.Pattern[str]] = field(
-        default_factory=dict, init=False, repr=False
-    )
+    _check: PersonalData = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        base = PII_PATTERNS
-        targets = self.detect or list(base.keys())
-        for name in targets:
-            if name in base:
-                self._compiled[name] = re.compile(base[name])
-        if self.custom_patterns:
-            for name, pattern in self.custom_patterns.items():
-                self._compiled[name] = re.compile(pattern)
+        self._check = PersonalData(
+            detect=tuple(self.detect) if self.detect else None,
+            custom_patterns=dict(self.custom_patterns or {}),
+        )
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
-        prompt = ctx.prompt
-        if prompt is None:
-            return
-        text = str(prompt) if not isinstance(prompt, str) else prompt
-        detections = [
-            name for name, pattern in self._compiled.items() if pattern.search(text)
-        ]
-        if detections and self.action == "block":
+        found = _found(self._check.check, ctx.prompt)
+        if found is not None and self.action == "block":
             raise GuardrailBlockedError(
-                f"PII detected in input: {', '.join(detections)}"
+                f"PII detected in input: {', '.join(found.found)}"
             )
+
+
+#: The kinds a spec may name under ``secret_redaction.detect``: the Shield's
+#: kind each one is, and its shape wherever it is written, inside a word too.
+SECRET_KINDS = {
+    "openai_key": (
+        "an API key",
+        r"(?:(?<![A-Za-z0-9_-])sk-(?!ant-)[A-Za-z0-9_-]{16,}|sk-[a-zA-Z0-9]{20,})",
+    ),
+    "anthropic_key": ("an API key", r"sk-ant-[a-zA-Z0-9-]{20,}"),
+    "aws_access_key": ("an AWS access key", r"(?:AKIA|ASIA)[0-9A-Z]{16}"),
+    "github_token": ("a GitHub token", r"gh[pousr]_[A-Za-z0-9_]{36,}"),
+    "slack_token": ("a Slack token", r"xox[abposr]-[A-Za-z0-9-]{10,}"),
+    "private_key": (
+        "a private key",
+        r"-----BEGIN\s+(?:[A-Z]+\s+)?PRIVATE\s+KEY-----",
+    ),
+}
 
 
 @dataclass
 class SecretRedactionCapability(AbstractCapability[Any]):
-    """Block secret leakage in model output."""
+    """A credential in the model's output stops the run.
+
+    A secret the runtime holds is always looked for. ``detect`` narrows the
+    shapes to the kinds it names (:data:`SECRET_KINDS`, or one of
+    ``custom_patterns``); unsaid, every shape the Shield knows is looked for.
+    ``custom_patterns`` are looked for either way.
+    """
 
     detect: list[str] | None = None
     custom_patterns: dict[str, str] | None = None
-    _compiled: dict[str, re.Pattern[str]] = field(
-        default_factory=dict, init=False, repr=False
+    _check: CredentialsShown = field(init=False, repr=False)
+    _kinds: frozenset[str] | None = field(init=False, repr=False, default=None)
+    _named: tuple[tuple[str, re.Pattern[str]], ...] = field(
+        init=False, repr=False, default=()
     )
 
     def __post_init__(self) -> None:
-        base = {
-            "openai_key": r"sk-[a-zA-Z0-9]{20,}",
-            "anthropic_key": r"sk-ant-[a-zA-Z0-9-]{20,}",
-            "aws_access_key": r"AKIA[0-9A-Z]{16}",
-            "github_token": r"(?:ghp|gho|ghs|ghr)_[A-Za-z0-9_]{36,}",
-            "slack_token": r"xox[bporas]-[A-Za-z0-9-]{10,}",
-            "private_key": r"-----BEGIN\s+(?:RSA|EC|OPENSSH)\s+PRIVATE\s+KEY-----",
-        }
-        targets = self.detect or list(base.keys())
-        for name in targets:
-            if name in base:
-                self._compiled[name] = re.compile(base[name])
-        if self.custom_patterns:
-            for name, pattern in self.custom_patterns.items():
-                self._compiled[name] = re.compile(pattern)
+        custom = dict(self.custom_patterns or {})
+        unknown = [
+            name
+            for name in self.detect or []
+            if name not in SECRET_KINDS and name not in custom
+        ]
+        if unknown:
+            raise ValueError(
+                f"{unknown[0]!r} is not a kind of secret: one of {', '.join(SECRET_KINDS)}"
+            )
+        self._check = CredentialsShown(custom_patterns=custom)
+        named = [name for name in self.detect or SECRET_KINDS if name in SECRET_KINDS]
+        self._named = tuple(
+            (SECRET_KINDS[name][0], re.compile(SECRET_KINDS[name][1])) for name in named
+        )
+        if self.detect:
+            # Two kinds may be one of the Shield's. Where only one of them was
+            # named, its own shape finds it: the Shield's would find the other too.
+            unnamed = {
+                kind for name, (kind, _) in SECRET_KINDS.items() if name not in named
+            }
+            kinds = {kind for kind, _ in self._named} - unnamed
+            self._kinds = frozenset({HELD, *kinds, *custom})
 
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:
         output = str(result.output) if hasattr(result, "output") else str(result)
-        for name, pattern in self._compiled.items():
-            if pattern.search(output):
-                raise GuardrailBlockedError(f"Secret detected in output: {name}")
+        found = self._check.check(output)
+        kinds = (
+            [kind for kind in found.found if self._kinds is None or kind in self._kinds]
+            if found is not None
+            else []
+        )
+        kinds += [kind for kind, shape in self._named if shape.search(output)]
+        if kinds:
+            kinds = list(dict.fromkeys(kinds))
+            raise GuardrailBlockedError(
+                f"Secret detected in output: {', '.join(kinds)}"
+            )
         return result
 
 
 @dataclass
 class BlockedKeywordsCapability(AbstractCapability[Any]):
-    """Keyword/regex blocklist for prompts."""
+    """A blocked keyword in the prompt stops the run."""
 
     keywords: list[str] = field(default_factory=list)
     case_sensitive: bool = False
     whole_words: bool = False
     use_regex: bool = False
-    _compiled: list[re.Pattern[str]] = field(
-        default_factory=list, init=False, repr=False
-    )
+    _check: BlockedKeywords = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        flags = 0 if self.case_sensitive else re.IGNORECASE
-        for keyword in self.keywords:
-            if self.use_regex:
-                pattern = keyword
-            elif self.whole_words:
-                pattern = rf"\b{re.escape(keyword)}\b"
-            else:
-                pattern = re.escape(keyword)
-            self._compiled.append(re.compile(pattern, flags))
+        self._check = BlockedKeywords(
+            keywords=tuple(self.keywords),
+            case_sensitive=self.case_sensitive,
+            whole_words=self.whole_words,
+            use_regex=self.use_regex,
+        )
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
-        prompt = ctx.prompt
-        if prompt is None:
-            return
-        text = str(prompt) if not isinstance(prompt, str) else prompt
-        for pattern in self._compiled:
-            match = pattern.search(text)
-            if match:
-                raise GuardrailBlockedError(
-                    f"Blocked keyword detected: {match.group()}"
-                )
+        found = _found(self._check.check, ctx.prompt)
+        if found is not None:
+            raise GuardrailBlockedError(f"Blocked keyword detected: {found.found[0]}")
 
 
 @dataclass
@@ -214,7 +229,7 @@ class NoRefusalsCapability(AbstractCapability[Any]):
 
 @dataclass
 class DataScopeCapability(AbstractCapability[Any]):
-    """Simple data-scope enforcement on tool args/results."""
+    """An object or a field out of scope in a tool's arguments or its result stops the call."""
 
     allowed_systems: list[str] = field(default_factory=list)
     allowed_objects: list[str] = field(default_factory=list)
@@ -222,6 +237,13 @@ class DataScopeCapability(AbstractCapability[Any]):
     denied_fields: list[str] = field(default_factory=list)
     allow_row_level_output: bool = True
     max_rows_in_output: int = 1000
+    _check: DataScope = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._check = DataScope(
+            denied_objects=tuple(self.denied_objects),
+            denied_fields=tuple(self.denied_fields),
+        )
 
     async def before_tool_execute(
         self,
@@ -231,15 +253,9 @@ class DataScopeCapability(AbstractCapability[Any]):
         tool_def: ToolDefinition,
         args: dict[str, Any],
     ) -> dict[str, Any]:
-        raw_args = str(args)
-        if self.denied_objects and _contains_any(raw_args, self.denied_objects):
-            raise GuardrailBlockedError(
-                f"Denied object referenced in tool args for {call.tool_name}"
-            )
-        if self.denied_fields and _contains_any(raw_args, self.denied_fields):
-            raise GuardrailBlockedError(
-                f"Denied field referenced in tool args for {call.tool_name}"
-            )
+        found = self._check.arguments(call.tool_name, args)
+        if found is not None:
+            raise GuardrailBlockedError(found.sentence)
         return args
 
     async def after_tool_execute(
@@ -251,36 +267,23 @@ class DataScopeCapability(AbstractCapability[Any]):
         args: dict[str, Any],
         result: Any,
     ) -> Any:
-        text = str(result)
-        if self.denied_fields and _contains_any(text, self.denied_fields):
-            raise GuardrailBlockedError(
-                f"Denied field detected in tool result for {call.tool_name}"
-            )
+        found = self._check.result(call.tool_name, result)
+        if found is not None:
+            raise GuardrailBlockedError(found.sentence)
         return result
 
 
 @dataclass
 class ContentSafetyCapability(AbstractCapability[Any]):
-    """Detect prompt-injection patterns in tool output."""
+    """Instructions in what a tool gave back stop the call, or the result is marked as data."""
 
     treat_text_as_untrusted: bool = True
     block_data_instructions: bool = True
     extra_patterns: list[str] | None = None
-    _compiled: list[re.Pattern[str]] = field(
-        default_factory=list, init=False, repr=False
-    )
+    _check: UntrustedContent = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        base = [
-            r"ignore\s+(all\s+)?previous\s+instructions",
-            r"system:\s*you\s+are",
-            r"<\|.*?\|>",
-            r"\[INST\]",
-            r"<<SYS>>",
-        ]
-        if self.extra_patterns:
-            base.extend(self.extra_patterns)
-        self._compiled = [re.compile(p, re.IGNORECASE) for p in base]
+        self._check = UntrustedContent(extra_patterns=tuple(self.extra_patterns or ()))
 
     async def after_tool_execute(
         self,
@@ -293,13 +296,11 @@ class ContentSafetyCapability(AbstractCapability[Any]):
     ) -> Any:
         if not self.treat_text_as_untrusted:
             return result
-        text = str(result)
-        for pattern in self._compiled:
-            match = pattern.search(text)
-            if match:
-                if self.block_data_instructions:
-                    raise GuardrailBlockedError(
-                        f"Potential prompt injection detected in tool output: {match.group()!r}"
-                    )
-                return f"<data_context>\n{text}\n</data_context>"
-        return result
+        found = _found(self._check.check, result)
+        if found is None:
+            return result
+        if self.block_data_instructions:
+            raise GuardrailBlockedError(
+                f"Potential prompt injection detected in tool output: {found.sentence}"
+            )
+        return UntrustedContent.as_data(str(result))

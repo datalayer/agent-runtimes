@@ -37,16 +37,14 @@ from typing import (
     Tuple,
 )
 
-from agent_runtimes.agents.rules import (
+from agent_shield.rules import (
     ASK_FIRST,
     BEHAVIOURS,
     DEFAULT_BEHAVIOURS,
     DO_IT,
     IF_ASKED,
     LEAVE_TO_ME,
-    behaviour_for,
     classes_of,
-    decision_for,
     gives,
     is_read_only,
     matches,
@@ -54,7 +52,9 @@ from agent_runtimes.agents.rules import (
     tool_behaviours,
     tool_escalations,
 )
-from agent_runtimes.agents.rules import MARKED as MARKED_BY_THE_CATALOGUE
+from agent_shield.rules import MARKED as MARKED_BY_THE_CATALOGUE
+
+from agent_runtimes.agents.rules import TABLES, as_read, behaviour_for, decision_for
 
 #: The three behaviours, in the order a person asks about them.
 GROUPS: Tuple[str, ...] = ("alone", "asks", "never")
@@ -321,7 +321,7 @@ def tool_decisions(spec: Any) -> List[ToolDecision]:
     from agent_runtimes.specs.actions import SERVER_ACTIONS
 
     found: List[ToolDecision] = []
-    behaviours = tool_behaviours(spec)
+    behaviours = tool_behaviours(as_read(spec), tables=TABLES)
     for connection in spec.mcp_servers:
         server = _id_of(connection.server)
         actions = SERVER_ACTIONS.get(server)
@@ -332,7 +332,7 @@ def tool_decisions(spec: Any) -> List[ToolDecision]:
             )
             if not left_out and classes and tool in behaviours:
                 found.append(ToolDecision(tool, tuple(classes), behaviours[tool]))
-    for tool, escalations in tool_escalations(spec).items():
+    for tool, escalations in tool_escalations(as_read(spec), tables=TABLES).items():
         for escalation in escalations:
             found.append(
                 ToolDecision(
@@ -344,7 +344,7 @@ def tool_decisions(spec: Any) -> List[ToolDecision]:
             )
     for ref in spec.backend_tools:
         tool = split_ref(ref)[1]
-        own = classes_of(tool)
+        own = classes_of(tool, tables=TABLES)
         if own:
             found.append(ToolDecision(tool, tuple(own), behaviour_for(spec, tool)))
     return found
@@ -462,7 +462,11 @@ def _reaches(name: str, given: List[str], held: int, known: bool, level: str) ->
             else f"Nobody has said yet what {name} does, so it is taken to change "
             "things: at this level it gives nothing."
         )
-    classes = {item for tool in given for item in (classes_of(tool) or ["write"])}
+    classes = {
+        item
+        for tool in given
+        for item in (classes_of(tool, tables=TABLES) or ["write"])
+    }
     verbs = [verb for item, verb in _REACH_VERBS.items() if item in classes]
     can = f"Can {listed(verbs)}." if verbs else "Gives nothing at this level."
     if not held:
@@ -492,7 +496,7 @@ def _server_line(connection: Any, spec: Any, lent: bool) -> Line:
         or any(matches(tool, pattern) for pattern in connection.only)
     ]
     alone = spec.model_copy(update={"mcp_servers": [connection]})
-    given = [tool for tool in offered if gives(alone, tool)]
+    given = [tool for tool in offered if gives(alone, tool, tables=TABLES)]
     writes = connection.access == "write"
     detail = _reaches(
         name,
@@ -526,7 +530,7 @@ def _ability_line(ref: str, spec: Any) -> Line:
     tool = _id_of(ref)
     known = BACKEND_TOOL_CATALOG.get(tool)
     name = re.sub(r"^Runtime\s+", "", known.name if known else tool)
-    classes = classes_of(tool)
+    classes = classes_of(tool, tables=TABLES)
     level = "read" if is_read_only(classes) else "write"
     return Line(
         f"connection:ability:{tool}",

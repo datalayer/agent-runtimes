@@ -279,7 +279,8 @@ def visitor_refusal(tool: str, classes: Sequence[str], behaviour: str) -> str:
     Only reading is done without an account, and only what its rules do
     without asking: nobody is there to be asked.
     """
-    from agent_runtimes.agents.rules import DO_IT, is_read_only
+    from agent_shield.rules import DO_IT, is_read_only
+
     from agent_runtimes.agents.visitors_poppy import exempts
 
     if not in_visitor_turn():

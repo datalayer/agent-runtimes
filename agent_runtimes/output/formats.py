@@ -762,7 +762,8 @@ def refused_action(message: Any) -> str:
     """
     from collections.abc import Mapping
 
-    from agent_runtimes.agents.rules import DO_IT
+    from agent_shield.rules import DO_IT
+
     from agent_runtimes.agents.visitors import visitor_refusal
 
     meta = message.get("metadata") if isinstance(message, Mapping) else None

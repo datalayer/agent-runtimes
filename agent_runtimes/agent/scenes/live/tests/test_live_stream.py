@@ -11,6 +11,7 @@ from typing import Any, Dict
 
 import httpx
 import pytest
+from agent_shield.guardrails.credentials import hold, release
 from starlette.applications import Starlette
 
 from agent_runtimes.agent.scenes.live.stream import (
@@ -19,7 +20,6 @@ from agent_runtimes.agent.scenes.live.stream import (
     LiveStream,
     live_routes,
 )
-from agent_runtimes.guardrails.credentials import hold, release
 
 
 def _stream(ring_size: int = 64) -> LiveStream:

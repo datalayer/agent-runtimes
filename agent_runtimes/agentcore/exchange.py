@@ -35,8 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 import httpx
-
-from agent_runtimes.guardrails.credentials import hold
+from agent_shield.guardrails.credentials import hold
 
 #: RFC 8693's grant.
 GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange"

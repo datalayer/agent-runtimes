@@ -67,13 +67,15 @@ Proved locally through the A2A face with the ACP SDK's fake agent: one trace id 
 
 ## The policies: three levels, from IAM
 
-The Shield decides with **three documents of one schema** (agentspecs' `policies/` kind, the `agent-shield` package's schema carried verbatim), strictest first, the first decision winning:
+The Shield decides with **three documents of one schema** (agentspecs' `policies/` kind, the `agent-shield` package's schema carried verbatim), each read alone, the strictest answer standing:
 
 1. the **organization's** (and its teams'), written in IAM as the `shield` rule of the organization's policy layer (`PUT /mcp-policies/organization/{uid}` with `{"shield": {...}}`), validated by the Shield's own model — a team's refused when it would permit more than its organization's, in the engine's sentences;
 2. the **agent's** Rules, read into the `team` scope (`guardrails/shield_policy.py`);
 3. the **session's**: the platform's default plus what a person allows or tightens while it runs.
 
 **Each level only tightens.** The organization's document, its teams', and the agent's own policy (its level, beside its Rules) are each read alone on every call, and the strictest answer holds: what one lets through never lifts what another asks about or refuses. So a tool class the agent's own policy asks first is asked first even when the organization lets it through. This holds for every tool of an agent we host: its own, the catalogue's, its MCP servers', its code, its computer and its browser. It covers the rules, the limits, the rules in time, the MCP servers and the hosts `open_page` may reach. When nobody is there to ask, such a call is refused. No call makes a request for it: the documents are the ones already held.
+
+A call that waits, for a person or for a resolver, is held to these documents and to the session's rules as they are **when the answer comes**: one written meanwhile that refuses the call wins over the yes, and its receipt says `policy`.
 
 A managed runtime pulls the organization's documents for the account at the agent's creation (`GET /mcp-policies/shield/accounts/{account_uid}` with the runtime's token; `guardrails/managed_policies.py`), keeps them until the `expires` IAM stamped (ten minutes), and is told of a change over ai-agents' `/ws` (`shield_policy_changed`, pulled at once) beside a thirty-second poll: an administrator's change reaches a running harness within seconds, a minute at most (`ACPAgent.replace_policies`). Drilled on r1: 15 seconds by the poll, 0.2 seconds by the push. Administrators write the document on the organization's *Policies* page of the landing (the *Shield rules* form, versioned; a moved version is a conflict, never an overwrite) or through IAM's route. It **fails closed**: with IAM unreachable and no unexpired copy the harness is refused at creation in a sentence naming IAM, and every further action of a running one is refused until IAM answers. A runtime with no token, or a token and no `DATALAYER_IAM_URL` — the terminal's `agent`, a test — is unmanaged, says so once, and decides with the agent's Rules and the default alone. The `harnesses` section is honoured: a harness the organization does not admit is refused, and so is a `platform` credentials rule (a runtime lends the account's own declared secret).
 

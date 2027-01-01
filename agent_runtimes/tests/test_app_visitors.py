@@ -25,6 +25,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import httpx
 import jwt
 import pytest
+from agent_shield.rules import ASK_FIRST, DO_IT
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import callers, opening, visitors
@@ -33,7 +34,6 @@ from agent_runtimes.agents.loading import load_agent
 from agent_runtimes.agents.memory import NOT_SIGNED_IN, remember_for, withheld
 from agent_runtimes.agents.own_routes import path_answered
 from agent_runtimes.agents.record import AgentRecorder
-from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
 from agent_runtimes.agents.visitors import (
     NOT_HERE,
     OTHER_AGENT,

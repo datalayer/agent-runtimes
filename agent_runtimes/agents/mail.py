@@ -47,8 +47,7 @@ from typing import (
 )
 
 import httpx
-
-from agent_runtimes.agents.rules import addresses
+from agent_shield.rules import addresses
 
 _T = TypeVar("_T")
 

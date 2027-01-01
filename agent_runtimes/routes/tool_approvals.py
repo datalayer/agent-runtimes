@@ -10,7 +10,6 @@ ai-agents approval backend.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -19,6 +18,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query, WebSocket
 from pydantic import BaseModel, Field
 
+from agent_runtimes.guardrails.approved_calls import digest_of, is_for
 from agent_runtimes.streams.pubsub import (
     publish_stream_event,
     stream_loop,
@@ -77,6 +77,9 @@ class ToolApprovalCreateRequest(BaseModel):
     tool_name: str
     tool_args: dict[str, Any] = Field(default_factory=dict)
     tool_call_id: str | None = None
+    #: The digest of the call's whole arguments, when `tool_args` holds what is
+    #: shown of them; empty, `tool_args` holds them whole.
+    arguments_digest: str = ""
 
 
 class ToolApprovalDecisionRequest(BaseModel):
@@ -103,6 +106,20 @@ class ToolApprovalRecord(BaseModel):
     execution_ref: str | None = None
     created_at: str
     updated_at: str
+    #: The digest of the call's whole arguments (`digest`): this runtime's, never sent.
+    arguments_digest: str = Field(default="", exclude=True)
+    #: When it was answered, whatever became of it since: this runtime's, never sent.
+    decided_at: str | None = Field(default=None, exclude=True)
+
+    @property
+    def answered_at(self) -> str:
+        """When it was answered: what its time is counted from."""
+        return self.decided_at or self.updated_at
+
+    @property
+    def digest(self) -> str:
+        """What the approval is bound to: the digest of the call's whole arguments."""
+        return self.arguments_digest or digest_of(self.tool_args)
 
 
 _APPROVALS: dict[str, ToolApprovalRecord] = {}
@@ -134,53 +151,6 @@ RELAY_ANSWER_SECONDS = 5.0
 # the token it was filed with, the store the waiting call reads, and its id
 # in that store.
 _DEFERRALS_FILED: dict[str, tuple[str, Any, str]] = {}
-
-
-def _normalize_tool_args_for_match(raw_args: Any) -> dict[str, str]:
-    parsed_args = raw_args
-    if isinstance(raw_args, str):
-        try:
-            parsed_args = json.loads(raw_args)
-        except Exception:
-            parsed_args = {}
-
-    if not isinstance(parsed_args, dict):
-        return {}
-
-    normalized: dict[str, str] = {}
-    for k, v in parsed_args.items():
-        try:
-            if isinstance(v, (dict, list)):
-                normalized[str(k)] = json.dumps(
-                    v,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                    default=str,
-                )[:500]
-            else:
-                normalized[str(k)] = str(v)[:500]
-        except Exception:
-            normalized[str(k)] = "<non-serializable>"
-    return normalized
-
-
-def _approval_envelope_matches(
-    record: "ToolApprovalRecord",
-    *,
-    agent_id: str | None = None,
-    tool_name: str,
-    tool_args: Any,
-    tool_call_id: str | None = None,
-) -> bool:
-    if agent_id is not None and record.agent_id != agent_id:
-        return False
-    if record.tool_name != tool_name:
-        return False
-    if tool_call_id is not None and record.tool_call_id != tool_call_id:
-        return False
-    return _normalize_tool_args_for_match(
-        record.tool_args
-    ) == _normalize_tool_args_for_match(tool_args)
 
 
 def _record_sort_timestamp(record: "ToolApprovalRecord") -> str:
@@ -562,6 +532,7 @@ async def mirror_approval_to_local(data: dict) -> ToolApprovalRecord:
         status=data.get("status", "pending"),
         created_at=data.get("created_at", now),
         updated_at=data.get("updated_at", now),
+        arguments_digest=digest_of(data.get("tool_args", {})),
     )
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
@@ -595,7 +566,12 @@ async def update_local_approval_status(
         record = _APPROVALS.get(approval_id)
         if record and record.status == "pending":
             updated = record.model_copy(
-                update={"status": status, "note": note, "updated_at": _now_iso()}
+                update={
+                    "status": status,
+                    "note": note,
+                    "updated_at": (now := _now_iso()),
+                    "decided_at": now,
+                }
             )
             _APPROVALS[approval_id] = updated
         else:
@@ -872,17 +848,44 @@ async def forward_approval_to_ai_agents(
         return None
 
 
-async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecord:
+async def _create_approval(
+    body: ToolApprovalCreateRequest, asker: tuple[str, str] | None = None
+) -> ToolApprovalRecord:
+    """
+    File an approval, or find the one this very call already has.
+
+    Parameters
+    ----------
+    body : ToolApprovalCreateRequest
+        The call to approve.
+    asker : tuple of str, optional
+        Who asks, and in which conversation (`guardrails.tool_approvals.asker_now`).
+        An approval is found again for them alone, while it stands.
+
+    Returns
+    -------
+    ToolApprovalRecord
+        The approval, pending when it is new.
+    """
+    from agent_runtimes.guardrails.tool_approvals import (
+        asked_by_and_current,
+        remember_asker,
+    )
+
+    digest = body.arguments_digest or digest_of(body.tool_args)
     if body.tool_call_id:
         async with _APPROVALS_LOCK:
             for record in _APPROVALS.values():
-                if _approval_envelope_matches(
+                if is_for(
                     record,
+                    digest,
                     agent_id=body.agent_id,
                     tool_name=body.tool_name,
-                    tool_args=body.tool_args,
                     tool_call_id=body.tool_call_id,
-                ) and record.status not in {"deleted", "executing", "consumed"}:
+                ) and (
+                    record.status not in {"deleted", "executing", "consumed"}
+                    and asked_by_and_current(record, asker)
+                ):
                     # Return an exact-envelope match so continuation turns don't
                     # create a duplicate approval for the same logical call.
                     return record
@@ -898,7 +901,10 @@ async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecor
         status="pending",
         created_at=now,
         updated_at=now,
+        arguments_digest=digest,
     )
+    if asker is not None:
+        remember_asker(record.uid, asker)
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record
     await _publish_approval_event(
@@ -948,7 +954,8 @@ async def _update_approval(
             update={
                 "status": status,
                 "note": note,
-                "updated_at": _now_iso(),
+                "updated_at": (now := _now_iso()),
+                "decided_at": now,
             }
         )
         _APPROVALS[approval_id] = updated
@@ -1038,16 +1045,12 @@ async def _mark_approval_executing(
     """Atomically reserve an approved envelope before its tool can execute."""
 
     now = _now_iso()
+    digest = digest_of(tool_args)
     async with _APPROVALS_LOCK:
         record = _APPROVALS.get(approval_id)
         if record is None:
             return None
-        if not _approval_envelope_matches(
-            record,
-            agent_id=agent_id,
-            tool_name=tool_name,
-            tool_args=tool_args,
-        ):
+        if not is_for(record, digest, agent_id=agent_id, tool_name=tool_name):
             return None
         if record.status == "executing":
             # Idempotent reservation: the same in-flight call (e.g. a second
@@ -1097,17 +1100,13 @@ async def _mark_approval_consumed(
     """
 
     now = _now_iso()
+    digest = digest_of(tool_args)
     async with _APPROVALS_LOCK:
         candidates = [
             record
             for record in _APPROVALS.values()
             if record.status == "executing"
-            and _approval_envelope_matches(
-                record,
-                agent_id=agent_id,
-                tool_name=tool_name,
-                tool_args=tool_args,
-            )
+            and is_for(record, digest, agent_id=agent_id, tool_name=tool_name)
             and (
                 tool_call_id is None
                 or record.execution_tool_call_id == tool_call_id

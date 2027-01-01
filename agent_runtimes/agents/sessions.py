@@ -1237,16 +1237,23 @@ class LiveSession:
         """A rule the person adds or tightens on this session: in force at
         once, kept with the session for a resume, gone with it.
         """
+        from agent_shield.rules.bridge import rules_policy
+        from agent_shield.rules.session import SessionRuleRefused, rule_from
+
+        from agent_runtimes.agents.rules import as_read
         from agent_runtimes.guardrails.session_rules import (
-            SessionRuleRefused,
-            rule_from,
+            above_a_session,
             session_rules,
         )
-        from agent_runtimes.guardrails.shield_policy import rules_policy
 
         try:
             rule = rule_from(data)
-            session_rules().add(self.uid, rule, application=rules_policy(self.app))
+            session_rules().add(
+                self.uid,
+                rule,
+                agent=rules_policy(as_read(self.app)),
+                above=above_a_session(),
+            )
         except SessionRuleRefused as refused:
             raise SessionRefused(422, str(refused)) from None
         except Exception as refused:  # noqa: BLE001 - IAM unreadable: nothing is tightened under nothing
@@ -1261,10 +1268,9 @@ class LiveSession:
 
     async def remove_rule(self, name: str) -> Dict[str, Any]:
         """Take a session rule back."""
-        from agent_runtimes.guardrails.session_rules import (
-            SessionRuleRefused,
-            session_rules,
-        )
+        from agent_shield.rules.session import SessionRuleRefused
+
+        from agent_runtimes.guardrails.session_rules import session_rules
 
         try:
             session_rules().remove(self.uid, name)
@@ -4867,9 +4873,9 @@ def forget_sessions() -> None:
     _RESUMING.clear()
     _SERVED.clear()
     _AGENT_CODE.clear()
-    from agent_runtimes.guardrails.session_rules import session_rules
+    from agent_runtimes.guardrails.session_rules import forget_session_rules
 
-    session_rules().clear()
+    forget_session_rules()
     from agent_runtimes.guardrails.session_use import session_uses
 
     session_uses().clear()
@@ -5289,14 +5295,20 @@ async def pause_held() -> List[str]:
 
 def apply_rules(live: "LiveSession", rules: List[Dict[str, Any]]) -> List[str]:
     """The record's rules applied to a resumed session; the names of those refused."""
-    from agent_runtimes.guardrails.session_rules import rule_from, session_rules
-    from agent_runtimes.guardrails.shield_policy import rules_policy
+    from agent_shield.rules.bridge import rules_policy
+    from agent_shield.rules.session import rule_from
+
+    from agent_runtimes.agents.rules import as_read
+    from agent_runtimes.guardrails.session_rules import above_a_session, session_rules
 
     refused: List[str] = []
     for data in rules:
         try:
             session_rules().add(
-                live.uid, rule_from(data), application=rules_policy(live.app)
+                live.uid,
+                rule_from(data),
+                agent=rules_policy(as_read(live.app)),
+                above=above_a_session(),
             )
         except Exception as wrong:  # noqa: BLE001 - said, the rest applied
             logger.warning(

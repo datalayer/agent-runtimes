@@ -1,27 +1,20 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The model budget and the spend limit, soft then hard, on every model request.
+"""The model budget and the spend limit, soft then hard, on every model request of a run.
 
-The limits are the Shield's — ``limits.model_tokens`` (the budget, in tokens)
-and ``limits.spend`` (credits, 100 a USD) of the policies in force: the
-organization's from IAM, the agent's, the session's — and the engine's
-:func:`agent_shield.policy.decide_budget` decides each request against them,
-strictest scope first. Before a model request, what the last one cost is
-taken as what this one will: within every limit it is done; past a **soft**
-threshold the person is asked once (through the runtime's tool approvals,
-the same path a Rule asks on), and a refusal ends the run in the sentence;
-past a **hard** threshold the run ends in a sentence that says what would let
-it go on — a cheaper model, a wider budget, a person's word. After the
-response, what it spent is counted: its tokens from the response's usage,
-its credits from the model's price — the model catalogue's list price
+What a session spent, whether its next request may go on and what a response
+adds are the Shield's (:class:`agent_shield.guardrails.budget.BudgetState`),
+held to ``limits.model_tokens`` and ``limits.spend`` (credits, 100 a USD) of
+every policy in force. This module is what the runtime adds: the model
+requests of a pydantic-ai run, the person asked through the runtime's tool
+approvals — the same path a Rule asks on —, a refusal that ends the run in
+its sentence, and the price of a response: the model catalogue's list price
 (agentspecs, the one ai-inference meters every call with) for a catalogue
-model, ``genai-prices`` (as pydantic-ai prices it) for any other; a model
-whose price is unknown cannot be held to a spend limit and the next request
-says so rather than spending unmeasured. A call through ai-inference is an
-OpenAI-compatible call genai-prices cannot place (such as
-``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the catalogue
-is read first.
+model, ``genai-prices`` (as pydantic-ai prices it) for any other. A call
+through ai-inference is an OpenAI-compatible call genai-prices cannot place
+(such as ``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the
+catalogue is read first.
 
 The state is per session — ``record.current_session()`` names the one the run
 belongs to on a runtime — so a session's budget is its own, and gone with it.
@@ -37,34 +30,24 @@ session spent never stays below what its runs are known to have spent.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field, replace
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, Optional, Sequence
 
-from agent_shield.policy import Context, Policy, decide_budget
+from agent_shield.guardrails.budget import MODEL_REQUEST, BudgetState
+from agent_shield.policy import Context, Decision, Policy
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 
 from agent_runtimes.guardrails.common import GuardrailBlockedError
-from agent_runtimes.guardrails.levels import soft_limit_of, state_for
-from agent_runtimes.guardrails.session_use import BudgetState, session_uses
+from agent_runtimes.guardrails.session_use import session_uses
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "BudgetState",
     "ShieldBudgetCapability",
     "ShieldBudgetExceeded",
     "catalogue_usd",
 ]
-
-#: One credit is one hundredth of a USD (100 credits a USD).
-CREDITS_PER_USD = 100
-
-#: What a model request is called in the approvals it raises.
-MODEL_REQUEST = "model_request"
-
-#: How many runs a session remembers the count of, for the reconciliation.
-RUNS_REMEMBERED = 256
 
 
 def catalogue_usd(model: Any, usage: Any) -> Optional[float]:
@@ -166,50 +149,23 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
     ) -> Any:
         session = self.session()
         state = self.state_of(session)
-        policies = list(self.policies())
-        if state.unpriced and any(p.limits.spend is not None for p in policies):
-            raise ShieldBudgetExceeded(
-                f"a model request: refused — the price of {state.unpriced} is unknown, so the spend "
-                "limit cannot be held; a priced model, or a policy without a spend limit, would let it go on"
-            )
-        context = Context(workspace="", session_id=session or None, state=state.limits)
-        # Each level alone: a stricter scope's warning never stands for a
-        # looser one's limit already reached.
-        said_of = [
-            (
-                policy,
-                decide_budget(
-                    replace(context, state=state_for(policy, state.limits)),
-                    [policy],
-                    tokens=state.last_tokens,
-                    cost=state.last_credits,
-                ),
-            )
-            for policy in policies
-        ]
-        refused_by = [each for each in said_of if each[1].verdict == "deny"][:1]
-        # Every document that warns is asked about, in one question each.
-        for policy, decision in refused_by or said_of:
+        # Decided again after each yes: a yes lifts no hard limit, and other
+        # requests of the session may have run while the person was asked.
+        while True:
+            decision = state.decide(list(self.policies()), session=session)
             if decision.verdict == "allow":
-                continue
-            crossed = soft_limit_of(policy, str(decision.rule or ""))
-            if decision.verdict == "ask" and crossed in state.limits.soft_asked:
-                # The same warning as one just said yes to.
-                continue
-            await self._held(policy, decision, context, state)
-        return request_context
+                return request_context
+            await self._held(decision, state, session)
 
-    async def _held(
-        self, policy: Policy, decision: Any, context: Context, state: BudgetState
-    ) -> None:
-        """Refuse the request past a hard limit, or ask about a soft one."""
+    async def _held(self, decision: Decision, state: BudgetState, session: str) -> None:
+        """Refuse the request past a hard limit, or ask about the soft ones it crosses, in one question."""
+        sentence = decision.sentence
         if self.said is not None:
-            decision = decision.model_copy(
-                update={
-                    "sentence": self.said(
-                        decision, context, state.last_tokens, state.last_credits
-                    )
-                }
+            context = Context(
+                workspace="", session_id=session or None, state=state.limits
+            )
+            sentence = self.said(
+                decision, context, state.last_tokens, state.last_credits
             )
         if self.record is not None:
             self.record(
@@ -218,21 +174,19 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
                     "decision": decision.verdict,
                     "limit": decision.rule,
                     "scope": decision.scope,
-                    "sentence": decision.sentence,
+                    "sentence": sentence,
                 }
             )
         if decision.verdict == "deny":
-            raise ShieldBudgetExceeded(decision.sentence)
+            raise ShieldBudgetExceeded(sentence)
         try:
-            await self._ask(decision.sentence)
+            await self._ask(sentence)
         except GuardrailBlockedError as refused:
             raise ShieldBudgetExceeded(
-                f"{decision.sentence}; the person did not allow it ({refused})"
+                f"{sentence}; the person did not allow it ({refused})"
             ) from None
-        # Asked about once the person said yes: a no holds for the next request.
-        crossed = soft_limit_of(policy, str(decision.rule or ""))
-        if crossed is not None:
-            state.limits.soft_asked.add(crossed)
+        # Once the person said yes: a no is asked about again at the next request.
+        state.said_yes(decision)
 
     async def after_model_request(
         self, ctx: RunContext[Any], *, request_context: Any, response: Any
@@ -243,24 +197,32 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
         tokens = int(getattr(usage, "input_tokens", 0) or 0) + int(
             getattr(usage, "output_tokens", 0) or 0
         )
-        credits = 0
+        usd: Optional[float] = None
         try:
             usd = catalogue_usd(getattr(ctx, "model", None), usage)
             if usd is None:
                 usd = float(response.cost().total_price)
-            state.usd_pending += usd
         except LookupError:
             # A model nobody priced: the next request says so when a spend limit holds.
-            state.unpriced = str(getattr(response, "model_name", "") or "the model")
+            usd = None
         except Exception as error:  # noqa: BLE001 - a price that cannot be read is an unpriced model
             logger.warning("The model's price could not be read: %s", error)
-            state.unpriced = str(getattr(response, "model_name", "") or "the model")
-        else:
-            whole = int(state.usd_pending * CREDITS_PER_USD)
-            if whole:
-                credits = whole
-                state.usd_pending -= whole / CREDITS_PER_USD
-        self._count(state, session, self._run_of(ctx), tokens, credits)
+            usd = None
+        credits = state.spent(
+            tokens,
+            usd=usd,
+            model=str(getattr(response, "model_name", "") or ""),
+            run=self._run_of(ctx),
+        )
+        logger.info(
+            "Shield budget: session %s spent %d tokens and %d credits on a model request; "
+            "the session's total is %d tokens, %d credits",
+            session or "-",
+            tokens,
+            credits,
+            state.limits.model_tokens,
+            state.limits.spend,
+        )
         return response
 
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:
@@ -277,24 +239,6 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
     def _run_of(ctx: RunContext[Any]) -> str:
         return str(getattr(ctx, "run_id", "") or "")
 
-    def _count(
-        self, state: BudgetState, session: str, run: str, tokens: int, credits: int
-    ) -> None:
-        state.limits.spent(tokens=tokens, cost=credits)
-        state.last_tokens = tokens
-        state.last_credits = credits
-        if run:
-            state.counted_in_run[run] = state.counted_in_run.get(run, 0) + tokens
-        logger.info(
-            "Shield budget: session %s spent %d tokens and %d credits on a model request; "
-            "the session's total is %d tokens, %d credits",
-            session or "-",
-            tokens,
-            credits,
-            state.limits.model_tokens,
-            state.limits.spend,
-        )
-
     def _reconcile(self, ctx: RunContext[Any]) -> None:
         """Count what the run spent that no whole response was counted for.
 
@@ -305,34 +249,21 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
         """
         session = self.session()
         state = self.state_of(session)
-        run = self._run_of(ctx)
         usage = getattr(ctx, "usage", None)
         known = int(getattr(usage, "input_tokens", 0) or 0) + int(
             getattr(usage, "output_tokens", 0) or 0
         )
-        counted = state.counted_in_run.get(run, 0) if run else 0
-        missing = known - counted
-        if missing <= 0:
-            return
         # Once: a run whose end is told twice (pydantic-ai 2.40 tells a left
         # stream's end to both run-end hooks) is reconciled once.
-        if run:
-            state.counted_in_run[run] = known
-            while len(state.counted_in_run) > RUNS_REMEMBERED:
-                state.counted_in_run.pop(next(iter(state.counted_in_run)))
-        logger.info(
-            "Shield budget: session %s's run ended with %d tokens no whole response was "
-            "counted for (a stream left early); counted now",
-            session or "-",
-            missing,
-        )
-        self._count(state, session, "", missing, 0)
+        missing = state.reconcile(self._run_of(ctx), known)
+        if missing:
+            logger.info(
+                "Shield budget: session %s's run ended with %d tokens no whole response was "
+                "counted for (a stream left early); counted now",
+                session or "-",
+                missing,
+            )
 
     def spent(self, session: str) -> Dict[str, int]:
         """What a session spent so far, for the panel."""
-        state = self.state_of(session)
-        return {"model_tokens": state.limits.model_tokens, "spend": state.limits.spend}
-
-
-def budget_states(capabilities: Sequence[Any]) -> List[ShieldBudgetCapability]:
-    return [item for item in capabilities if isinstance(item, ShieldBudgetCapability)]
+        return self.state_of(session).totals()

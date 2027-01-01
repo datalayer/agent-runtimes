@@ -21,7 +21,17 @@ from typing import Any, cast
 
 import pytest
 from agent_shield.aarm import ReceiptLog, default_receipts_path
-from agent_shield.policy import Action, Context, Policy, decide
+from agent_shield.guardrails.harness import (
+    SetAsideRefused,
+    not_enforced,
+    set_aside_kept,
+    set_aside_place,
+    set_aside_skills,
+    skill_named,
+)
+from agent_shield.policy import Action, Context, Policy, credentials_rule, decide
+from agent_shield.policy.model import Harnesses
+from agent_shield.saas.permissions import PermissionsUnavailable, effective_permissions
 from typer.testing import CliRunner
 
 from agent_runtimes.adapters.acp_agent import (
@@ -29,20 +39,12 @@ from agent_runtimes.adapters.acp_agent import (
     acp_harness_agent,
 )
 from agent_runtimes.guardrails.agent_permissions import (
-    PermissionsUnavailable,
     agent_permissions,
-    effective_permissions,
     use_permissions_source,
 )
 from agent_runtimes.guardrails.harness_permissions import (
-    SetAsideRefused,
     harness_permissions,
-    not_enforced,
     rules_for_harness,
-    set_aside_kept,
-    set_aside_place,
-    set_aside_skills,
-    skill_named,
 )
 from agent_runtimes.tests.test_acp_agent import (
     Approvals,
@@ -299,15 +301,16 @@ class TestGuards:
         with pytest.raises(HarnessRefused, match="cannot be held to it by the Shield"):
             build(tmp_path)
 
-    def test_the_documents_say_whose_key_runs_it_as_the_others_do(self) -> None:
+    def test_the_documents_leave_whose_key_runs_it_to_the_others(self) -> None:
         held = harness_permissions(
             an_app(skills=[]),
             effective_permissions([org(skills={"deny": ["github"]})]),
         )
-        documents = held.documents("platform")
+        documents = held.documents()
         assert [d.scope for d in documents] == ["organization"]
-        assert documents[0].harnesses.credentials == "platform"
         assert documents[0].harnesses.admit == []
+        runs_on = Policy(scope="team", harnesses=Harnesses(credentials="platform"))
+        assert credentials_rule([*documents, runs_on]) == "platform"
 
 
 class TestFailClosed:
@@ -355,9 +358,8 @@ class TestWhatIsSaid:
     def test_each_harness_asks_before_every_step_and_what_it_does_not_is_said(
         self,
     ) -> None:
+        from agent_shield.guardrails.harness import enforced_before
         from agentspecs.harnesses import get_harness
-
-        from agent_runtimes.guardrails.harness_permissions import enforced_before
 
         claude = get_harness("claude-code")
         [asked] = enforced_before(claude)
@@ -390,7 +392,7 @@ class TestWhatIsSaid:
             ),
         )
         monkeypatch.setattr(
-            "agent_runtimes.guardrails.agent_permissions.read_layers",
+            "agent_shield.saas.permissions.read_layers",
             lambda *a, **k: [
                 org(
                     skills={"deny": ["github"]},
@@ -662,7 +664,7 @@ class TestSetAside:
     def test_a_folder_is_not_moved_when_that_cannot_be_written(
         self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from agent_runtimes.guardrails import harness_permissions as module
+        from agent_shield.guardrails import harness as module
 
         a_skill(work, ".claude/skills", "github")
 
@@ -677,7 +679,7 @@ class TestSetAside:
     def test_git_that_cannot_be_told_moves_the_folder_back(
         self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from agent_runtimes.guardrails import harness_permissions as module
+        from agent_shield.guardrails import harness as module
 
         a_skill(work, ".claude/skills", "github")
 
@@ -694,10 +696,7 @@ class TestSetAside:
         self, work: Path, signing: Any
     ) -> None:
         # The runtime stopped between the manifest and the move.
-        from agent_runtimes.guardrails.harness_permissions import (
-            SetAside,
-            _write_manifest,
-        )
+        from agent_shield.guardrails.harness import SetAside, _write_manifest
 
         a_skill(work, ".claude/skills", "github")
         place = set_aside_place(work)
@@ -734,7 +733,7 @@ class TestSetAside:
     def test_a_withheld_skill_in_the_harness_s_home_is_set_aside_and_put_back(
         self, work: Path, signing: Any, tmp_path: Path
     ) -> None:
-        from agent_runtimes.guardrails import harness_permissions as module
+        from agent_shield.guardrails import harness as module
 
         home = module.harness_home()
         a_skill(home, ".claude/skills", "github")
@@ -767,7 +766,7 @@ class TestSetAside:
     def test_an_allow_list_withholds_a_skill_only_in_the_home(
         self, work: Path, signing: Any
     ) -> None:
-        from agent_runtimes.guardrails import harness_permissions as module
+        from agent_shield.guardrails import harness as module
 
         home = module.harness_home()
         a_skill(home, ".agents/skills", "scraper")
@@ -785,7 +784,7 @@ class TestSetAside:
     def test_on_a_person_s_machine_the_home_is_searched_never_moved(
         self, work: Path
     ) -> None:
-        from agent_runtimes.guardrails import harness_permissions as module
+        from agent_shield.guardrails import harness as module
 
         home = module.harness_home()
         a_skill(home, ".agents/skills", "scraper")
@@ -816,7 +815,7 @@ class TestSetAside:
             ),
         )
         monkeypatch.setattr(
-            "agent_runtimes.guardrails.agent_permissions.read_layers",
+            "agent_shield.saas.permissions.read_layers",
             lambda *a, **k: [org(skills={"deny": ["github"]})],
         )
         result = CliRunner().invoke(command.app, ["show", "--harness", "claude-code"])

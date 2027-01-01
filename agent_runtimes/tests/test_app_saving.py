@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 
 import httpx
 import pytest
+from agent_shield.rules import UNCLASSED
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -22,7 +23,6 @@ from agent_runtimes.agents.agent import app_capabilities
 from agent_runtimes.agents.enforcement import AgentRuleBlockedError, sentence_of
 from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import _SESSION, AgentRecorder
-from agent_runtimes.agents.rules import UNCLASSED
 from agent_runtimes.agents.saving import (
     APPROVE_AND_SAVE,
     DRAFT_LIMIT,

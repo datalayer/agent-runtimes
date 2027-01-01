@@ -28,25 +28,20 @@ says where, on this runtime, it finds what it needs:
   IAM on a managed runtime, the Shield's local policy file elsewhere
   (:func:`local_documents`, the file ``agent-shield run`` reads), beside the
   agent's own decision on the call as a ``session`` document
-  (:func:`agent_document`). Each only tightens, the agent's Rules and one
-  another (:mod:`agent_runtimes.guardrails.levels`).
+  (:func:`agent_shield.rules.bridge.agent_document`). Each is read alone and
+  the strictest answer stands.
 
 How the agent's decision becomes a document. Its Rules name tools
 (``server.tool``) and what a call asks of them, which a Shield Rule — on
 classes, kinds, paths and commands — cannot say; so the agent's engine says
 what the call is and what its Rules decide of it, and that decision is the
-``session`` document of the call:
+``session`` document of the call: a Rule on every class the call does.
 
-- *do it* and *ask me first* are a Rule on the call's class, which the
-  stricter documents decide before (strictest scope first);
-- *ask me first* is also a context rule of the ``aarm`` section, so that a
-  document allowing the class does not lift it: the stricter of the two
-  stands;
-- what the agent leaves to the person — by its Rules, or by what the runtime
-  knows of the call (a visitor's, nobody present, no code running) — is
-  final: the document names the class under ``authorize`` and the runtime's
-  authorizer refuses it, as the Shield's engine refuses anything an
-  authorizer denies, before any Rule.
+What the agent leaves to the person — by its Rules, or by what the runtime
+knows of the call (a visitor's, nobody present, no code running) — is final:
+the document names the classes under ``authorize`` and the runtime's
+authorizer refuses them (:func:`runtime_authorize`), as the Shield's engine
+refuses anything an authorizer denies, before any Rule.
 """
 
 from __future__ import annotations
@@ -54,7 +49,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from agent_shield.aarm import (
     AgentIdentity,
@@ -69,17 +64,12 @@ from agent_shield.aarm import (
     publish_key,
 )
 from agent_shield.aarm.receipts import shield_home, unb64
-from agent_shield.policy import ACTION_CLASSES, Policy, Rule, Subject, strictest
-from agent_shield.policy.aarm import Aarm, ContextRule
+from agent_shield.guardrails.session_use import SessionUse, SessionUses
+from agent_shield.policy import Policy, Subject
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
+from agent_shield.rules.bridge import SHIELD_LABEL
 
-from agent_runtimes.guardrails.session_use import (
-    OUTSIDE_HELD,
-    SessionUse,
-    SessionUses,
-    decided_on_claims,
-    session_uses,
-)
+from agent_runtimes.guardrails.session_use import OUTSIDE_HELD, session_uses
 
 logger = logging.getLogger(__name__)
 
@@ -88,16 +78,10 @@ logger = logging.getLogger(__name__)
 #: ``DATALAYER_IAM_URL`` and a person's own machine with a key of its own.
 SIGNING_URL_VARIABLE = "AGENT_RUNTIMES_AARM_SIGNING_URL"
 
-#: The label every session of this runtime carries from its start, so that the
-#: context rule of the agent's own document applies from the first call.
-RUNTIME_LABEL = "runtime:agent-runtimes"
-
 #: Who refuses what the agent leaves to the person, as a receipt names the authorizer.
 AGENT_RULES = "agent-rules"
 #: Who refuses what the runtime knows not to run (a visitor's, nobody present…).
 AGENT_RUNTIMES = "agent-runtimes"
-
-_VERDICT_CONTEXT = {"ask": "step_up", "deny": "deny"}
 
 
 class ReceiptSigningUnavailable(RuntimeError):
@@ -118,7 +102,7 @@ def receipt_tenant(agentspec_uid: str, credential: str) -> str:
     """
     if agentspec_uid.strip():
         return agentspec_uid.strip()
-    from agent_runtimes.guardrails.managed_policies import account_of_token
+    from agent_shield.saas.tokens import account_of_token
 
     account = account_of_token(credential) if credential else ""
     if not account:
@@ -426,72 +410,10 @@ class SessionMediators:
             deferrals=self._deferrals(),
             telemetry_labels=self._labels,
         )
-        mediator.context.labels = use.labels
-        decided_on_claims(mediator, use)
-        mediator.carry(RUNTIME_LABEL)
+        use.share(mediator.context)
+        mediator.carry(SHIELD_LABEL)
         use.mediator = (self, mediator)
         return mediator
-
-
-def shield_class(classes: Sequence[str], *, runs_code: bool = False) -> str:
-    """The Shield's class of a call, from what the agent's engine says it does.
-
-    Code is ``execute``. Otherwise the strictest of its classes the Shield
-    knows; a call of no class the Shield knows (unclassed, or ``publish``
-    alone) is a ``write``, as the Shield classes an unknown kind: it fails
-    closed.
-    """
-    if runs_code:
-        return "execute"
-    known = [item for item in classes if item in ACTION_CLASSES]
-    return strictest(known) or "write"
-
-
-def agent_document(
-    verdict: str, action_class: str, rule: str, *, final: bool = False
-) -> Policy:
-    """The agent's decision on one call as a ``session`` document (see the module).
-
-    Parameters
-    ----------
-    verdict : str
-        ``allow``, ``ask`` or ``deny``: what the agent's Rules — tightened by
-        the session's rules — decide of the call.
-    action_class : str
-        The call's class (:func:`shield_class`).
-    rule : str
-        The agent's rule that decided, or a name for its default.
-    final : bool
-        A refusal no document lifts: the class is named under ``authorize``,
-        which the runtime's authorizer refuses (:func:`runtime_authorize`).
-    """
-    name = rule or "the agent's rules"
-    context = (
-        [
-            ContextRule(
-                name=name,
-                decision=_VERDICT_CONTEXT[verdict],
-                after=[RUNTIME_LABEL],
-                classes=[action_class],
-                reason="the agent's rules",
-            )
-        ]
-        if verdict in _VERDICT_CONTEXT and not final
-        else []
-    )
-    return Policy(
-        scope="session",
-        rules=[
-            Rule(
-                name=name,
-                decision=verdict,
-                classes=[action_class],
-                reason="the agent's rules",
-            )
-        ],
-        authorize=[action_class] if final else [],
-        aarm=Aarm(context=context) if context else None,
-    )
 
 
 def runtime_authorize(
@@ -610,7 +532,6 @@ def forget_processes_keys() -> None:
 __all__ = [
     "AGENT_RULES",
     "AGENT_RUNTIMES",
-    "RUNTIME_LABEL",
     "SIGNING_URL_VARIABLE",
     "IAM_KEY_PATH",
     "IAM_SIGN_PATH",
@@ -618,8 +539,6 @@ __all__ = [
     "ReceiptSigningUnavailable",
     "RuntimeReceiptLog",
     "SessionMediators",
-    "SessionUse",
-    "agent_document",
     "check_local_policy",
     "forget_processes_keys",
     "local_documents",
@@ -632,6 +551,5 @@ __all__ = [
     "runtime_authorize",
     "runtime_is_managed",
     "session_receipts",
-    "shield_class",
     "signing_url",
 ]

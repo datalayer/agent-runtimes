@@ -13,7 +13,9 @@ stream's controls switch for everybody: they are kept on the session
 (`conversation_switches`), where the agent's MCP and skills guardrails read
 them through ``streams.pubsub``'s accessors.
 
-Only what the runtime offers is switched (`offered_of`): an MCP server that
+What a switch is, and what it may say, are the Shield's
+(:mod:`agent_shield.rules.switches`). Only what the runtime offers is
+switched (`offered_of`): an MCP server that
 runs here and the tools it lists, a skill that is active. Anything else is
 refused in a sentence (`SwitchRefused`), and nothing is half-switched.
 Codemode is the agent's, made with its agent: no conversation
@@ -25,173 +27,24 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 from uuid import uuid4
 from weakref import WeakValueDictionary
 
-#: The kinds of switch, as a page sends them.
-SWITCH_KINDS = (
-    "server",
-    "tool",
-    "tool_approval",
-    "skill",
-    "skills",
-    "skill_approval",
-    "codemode",
-)
+from agent_shield.rules.switches import ConversationSwitches as SwitchesOfAConversation
+from agent_shield.rules.switches import Offered, SwitchRefused, enabled_tools
 
 
-class SwitchRefused(Exception):
-    """A switch the runtime does not take, with its status and its sentence."""
+@dataclass
+class ConversationSwitches(SwitchesOfAConversation):
+    """What one conversation switched, and what tells it from any other."""
 
-    def __init__(self, status: int, reason: str) -> None:
-        super().__init__(reason)
-        self.status = status
-        self.reason = reason
-
-
-@dataclass(frozen=True)
-class Offered:
-    """What a conversation may switch: the running servers with their tools, the active skills."""
-
-    servers: Mapping[str, FrozenSet[str]] = field(default_factory=dict)
-    skills: FrozenSet[str] = frozenset()
+    key: str = field(default_factory=lambda: uuid4().hex, repr=False, compare=False)
+    """What tells this conversation from any other while its session is held: never sent."""
 
 
 def _bare(ref: Any) -> str:
     return str(ref or "").split(":", 1)[0].strip()
-
-
-def _flag(said: Mapping[str, Any], name: str, kind: str) -> bool:
-    value = said.get(name)
-    if not isinstance(value, bool):
-        article = "An" if kind[0] in "aeiou" else "A"
-        raise SwitchRefused(422, f"{article} {kind} switch says {name}, true or false.")
-    return value
-
-
-def _named(said: Mapping[str, Any], name: str, kind: str) -> str:
-    value = _bare(said.get(name))
-    if not value:
-        article = "An" if kind[0] in "aeiou" else "A"
-        raise SwitchRefused(422, f"{article} {kind} switch names its {name}.")
-    return value
-
-
-@dataclass
-class ConversationSwitches:
-    """What one conversation switched: only what it switched, the rest as the agent has it."""
-
-    mcp_tools: Dict[str, Set[str]] = field(default_factory=dict)
-    """The tools on, by server, for the servers it switched."""
-    mcp_approved: Dict[str, Set[str]] = field(default_factory=dict)
-    """The tools approved, by server, for the servers whose approvals it switched."""
-    mcp_asked: Dict[str, Set[str]] = field(default_factory=dict)
-    """The tools it said must ask, by server: over the read-only default."""
-    skills: Dict[str, bool] = field(default_factory=dict)
-    skills_approved: Dict[str, bool] = field(default_factory=dict)
-    key: str = field(default_factory=lambda: uuid4().hex, repr=False, compare=False)
-    """What tells this conversation from any other while its session is held: never sent."""
-
-    def as_dict(self) -> Dict[str, Any]:
-        """What a page is answered: the switches, in lists."""
-        return {
-            "mcp_tools": {k: sorted(v) for k, v in self.mcp_tools.items()},
-            "mcp_approved": {k: sorted(v) for k, v in self.mcp_approved.items()},
-            "mcp_asked": {k: sorted(v) for k, v in self.mcp_asked.items() if v},
-            "skills": dict(self.skills),
-            "skills_approved": dict(self.skills_approved),
-        }
-
-    def _server(self, offered: Offered, server: str) -> FrozenSet[str]:
-        tools = offered.servers.get(server)
-        if tools is None:
-            raise SwitchRefused(
-                422,
-                f"{server} is not running on this runtime: there is nothing of it to switch.",
-            )
-        return tools
-
-    def _tool(self, offered: Offered, server: str, tool: str) -> None:
-        if tool not in self._server(offered, server):
-            raise SwitchRefused(422, f"{server} has no tool {tool}.")
-
-    @staticmethod
-    def _skill(offered: Offered, skill: str) -> None:
-        if skill not in offered.skills:
-            raise SwitchRefused(422, f"{skill} is not a skill this runtime offers.")
-
-    def switch(self, said: Mapping[str, Any], offered: Offered) -> None:
-        """Take one switch, checked whole before anything changes.
-
-        Raises
-        ------
-        SwitchRefused
-            For what the runtime does not offer, or a switch that is not one.
-        """
-        kind = said.get("kind") if isinstance(said, Mapping) else None
-        if kind not in SWITCH_KINDS:
-            raise SwitchRefused(422, f"A switch is one of {', '.join(SWITCH_KINDS)}.")
-        if kind == "codemode":
-            raise SwitchRefused(
-                422,
-                "Codemode is the agent's: this runtime does not switch it "
-                "for one conversation.",
-            )
-        if kind == "server":
-            server = _named(said, "server", kind)
-            tools = self._server(offered, server)
-            enabled = _flag(said, "enabled", kind)
-            self.mcp_tools[server] = set(tools) if enabled else set()
-            self._approvals_follow(server)
-        elif kind == "tool":
-            server = _named(said, "server", kind)
-            tool = _named(said, "tool", kind)
-            self._tool(offered, server, tool)
-            enabled = _flag(said, "enabled", kind)
-            on = set(self.mcp_tools.get(server, offered.servers[server]))
-            if enabled:
-                on.add(tool)
-            else:
-                on.discard(tool)
-            self.mcp_tools[server] = on
-            self._approvals_follow(server)
-        elif kind == "tool_approval":
-            server = _named(said, "server", kind)
-            tool = _named(said, "tool", kind)
-            self._tool(offered, server, tool)
-            approved = _flag(said, "approved", kind)
-            approved_here = self.mcp_approved.setdefault(server, set())
-            asked_here = self.mcp_asked.setdefault(server, set())
-            if approved:
-                approved_here.add(tool)
-                asked_here.discard(tool)
-            else:
-                approved_here.discard(tool)
-                asked_here.add(tool)
-        elif kind == "skill":
-            skill = _named(said, "skill", kind)
-            self._skill(offered, skill)
-            self.skills[skill] = _flag(said, "enabled", kind)
-        elif kind == "skills":
-            named = said.get("skills")
-            if not isinstance(named, list) or not named:
-                raise SwitchRefused(422, "A skills switch names its skills.")
-            ids = [_bare(each) for each in named]
-            for skill in ids:
-                self._skill(offered, skill)
-            enabled = _flag(said, "enabled", kind)
-            for skill in ids:
-                self.skills[skill] = enabled
-        else:
-            skill = _named(said, "skill", kind)
-            self._skill(offered, skill)
-            self.skills_approved[skill] = _flag(said, "approved", kind)
-
-    def _approvals_follow(self, server: str) -> None:
-        """A tool switched off is no longer approved."""
-        if server in self.mcp_approved:
-            self.mcp_approved[server] &= self.mcp_tools.get(server, set())
 
 
 def _equipment_of(agent_id: str) -> Optional[Dict[str, Any]]:
@@ -332,16 +185,7 @@ def enabled_tools_in_force(
     agent_id: Optional[str], by_server: Dict[str, List[str]]
 ) -> Dict[str, List[str]]:
     """An agent's tools on by server, as the conversation under way switched them."""
-    switched = in_force(agent_id)
-    if switched is None:
-        return by_server
-    result = dict(by_server)
-    for server, tools in switched.mcp_tools.items():
-        if tools:
-            result[server] = sorted(tools)
-        else:
-            result.pop(server, None)
-    return result
+    return enabled_tools(in_force(agent_id), by_server)
 
 
 def approved_tools_in_force(

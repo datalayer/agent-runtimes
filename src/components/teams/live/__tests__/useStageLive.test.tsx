@@ -37,6 +37,7 @@ function drivenSource() {
   let handlers: StageEventHandlers | null = null;
   const source: StageLiveSource = {
     key: 'test',
+    replay: false,
     snapshot: async () => {
       asked.snapshots += 1;
       return fixture.snapshot;
