@@ -784,7 +784,7 @@ organizations an agent or a session is *shared with* add no level: they are its
 `/policy` in a chat, the same line in `agent sessions join`, and
 `agent permissions policy <agent>` say what the agent's **Policy** page in the
 Studio says (Govern, *Policy*), in its words and its order, and change what
-that page lets the agent's owner change.
+that page lets you change.
 
 #### Read it
 
@@ -863,12 +863,22 @@ https://datalayer.ai/agents/shields
 /policy all to show more details
 ```
 
-- **Somebody who does not own the agent** sees what applies, and is told
+- **Somebody the agent is shared with** sees what applies, and is told
   *Only the owner of Accountant changes its policy. You see what applies.*
+  Shared with them to **update**, they change its rules and its permissions
+  too: see [who changes what](#who-changes-what).
 - **A level you may not read** (another person's own) is said *Not shown: it
   applies too, and only its owner reads it.*
 - **Something that could not be read** is said under its title, with why; the
-  rest is still drawn.
+  rest is still drawn. One part asked alone is refused with why, and so is a
+  change that needs it. When your teams could not be read, no tool is decided:
+  their levels narrow the tools too.
+- **A tool marked to ask first** in the catalogue (`runtime-sensitive-echo`,
+  the ones that post for you) is under *Asks you first*, with why. A rule on
+  reading or sending does not lift the mark; a rule that names the tool does
+  (`agent permissions rules set <tool> allow <agent>`), and what you approved in
+  advance is not asked again. Where nobody is there to ask (a schedule, a
+  channel), it is refused.
 - **An agent that runs on this machine alone** has no policy on Datalayer:
   `/policy` says so.
 
@@ -884,7 +894,7 @@ since it was approved is asked about (`platform (definitionChanged)`) until
 
 #### Change it
 
-Its owner alone. Each change is said first, before and after, with when it is
+Each change is said first, before and after, with when it is
 in force; then you are asked, and Enter answers no. `--yes` answers with the
 command, which `agent --prompt` and `agent sessions join` need.
 
@@ -920,10 +930,24 @@ The policy of Accountant alone, saved on its own: in force on its next request.
   force, and the command says so.
 - A change is saved over the version it read. When somebody saved another one
   meanwhile, nothing is written and you are told to read it again.
+- *Only these tools* is off while its list is empty: the gateway reads an empty
+  list as no list. So the last tool of the list cannot be taken out: allow
+  another first, or turn it off.
 - A level above is tightened, never loosened: a tool asked first above cannot
   be allowed here, and the company is the one above, or none.
 
 On the command line: `agent permissions policy <agent> limit spend 300 500`.
+
+#### Who changes what
+
+The page and the command offer each person what Datalayer takes from them.
+
+| | Its owner | Shared with to update | Shared with to view or execute |
+| --- | --- | --- | --- |
+| Its rules | Yes | Yes | Read |
+| A permission taken away | Yes | Yes, but a connection its owner lends | Read |
+| Its own policy (tools, company, Shield, limits, hosts, servers, native agents) | Yes | Read | Read |
+| What is approved in advance | Their own | Their own | Their own |
 
 #### The page and the command, side by side
 
@@ -1007,7 +1031,7 @@ sensitive-data-guard: required at the organization level 01HZX5V3E8ACME000000000
 | Verb | What it does |
 | --- | --- |
 | `agent permissions show [--agent <uid>] [--harness <id>] [--json]` | The skills withheld and the guards required or disabled, each with the level that said it; with `--agent`, for that agent, with the Shield's documents in force for it. |
-| `agent permissions policy <agent> [<part or change>] [--session <address>] [--yes] [--json]` | What governs one agent, and what its owner changes of it, as above. |
+| `agent permissions policy <agent> [<part or change>] [--session <address>] [--yes] [--json]` | What governs one agent, and what you may change of it, as above. |
 | `agent permissions tools [--json]` | Every gateway tool you reach, with today's decision for you and the level that decided. |
 | `agent permissions tools --agent <uid> [--server <name>] [--all] [--json]` | The gateway's tools as decided for that agent, a table a server: those allowed or asked about, those not offered counted; `--all` lists them too. |
 | `agent permissions tools --level <level> [--org\|--team\|--agent <uid>] [--json]` | One level's own words, not the decision in force. |
@@ -1084,7 +1108,7 @@ $ agent permissions rules set delete deny 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
 - **It needs a deployment to take effect.** A saved rule is the agent's next
   version. What is deployed, an always-on agent included, keeps the version it
   has until `agent specs deploy <agent>`; the command says so each time.
-- **Its owner changes them.** Anybody else is told so in Datalayer's sentence
+- **Its owner changes them**, and whoever it is shared with to update. Anybody else is told so in Datalayer's sentence
   (exit 1).
 - **What always stays with a person.** A purchase is never `allow` or
   `if-asked`, and a tool that changes a password, a key or a sign-in is only
@@ -1197,7 +1221,7 @@ not; who is connected now is the runtime's to say.
 | `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
 | `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
 | `/channels` | The channels this session is part of (a Slack or a Discord channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
-| `/policy`, `/policy <part>`, `/policy all` | The policy in force for this agent, as its Policy page in the Studio says it, and as `agent permissions policy` draws it. Its owner changes it with `/policy <change>`: see [Policy](#policy-what-governs-an-agent). In a session, `/policy rules` and `/policy all` add the rules of this session: those added to it, and the policies in force above them. |
+| `/policy`, `/policy <part>`, `/policy all` | The policy in force for this agent, as its Policy page in the Studio says it, and as `agent permissions policy` draws it. It is changed with `/policy <change>`: see [Policy](#policy-what-governs-an-agent). In a session, `/policy rules` and `/policy all` add the rules of this session: those added to it, and the policies in force above them. |
 
 ```text
 > /collaborators

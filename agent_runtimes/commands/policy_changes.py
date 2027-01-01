@@ -1,11 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``/policy`` changes, as the Studio's Policy page lets its owner change it.
+"""What ``/policy`` changes, as the Studio's Policy page does.
 
 One grammar and one function a change, for ``/policy <change>`` in a chat, the
 same line typed in ``agent sessions join``, ``agent permissions policy <agent>
 <change>`` and ``agent permissions set --level agent``:
+
+Who changes what is what the servers accept: the draft (permissions and rules)
+from the agent's owner and whoever its sharing lets update it, but a connection
+its owner lends, taken back by them alone; the agent's own policy from its
+owner; an approval in advance from whoever it is asked of.
 
 - **Permissions**: take a line away, one level at a time;
 - **its own policy**, the agent's level, which only tightens those above it:
@@ -30,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from agent_runtimes.agents.store import UPDATERS
 from agent_runtimes.commands import policy_model as model
 from agent_runtimes.commands.policy_view import (
     DECISION_WORDS,
@@ -46,6 +52,7 @@ from agent_runtimes.commands.policy_view import (
     read_only_says,
     readers,
     studio_policy_url,
+    updater_says,
 )
 
 #: Each change, under the section of the page it is on: what is typed, and what it does.
@@ -267,7 +274,8 @@ def draw_help(out: Any, ask: str = IN_A_CHAT, agent_uid: str = "") -> None:
         out,
         [
             (
-                "Its owner alone changes it. Each change is shown, before and after, and "
+                "Its owner changes all of it; whoever they let update the agent changes its "
+                "rules and its permissions. What you approve in advance is yours. Each change is shown, before and after, and "
                 "asked first (--yes answers).",
                 "dim",
             )
@@ -352,7 +360,12 @@ def _own_level(
         agent["uid"] = str(agent.get("uid") or uid)
         name = str(agent.get("name") or uid)
         if agent.get("access") != "owner":
-            raise PolicyRefused(read_only_says(name))
+            # IAM takes an agent's own level from its owner alone.
+            raise PolicyRefused(
+                updater_says(name)
+                if agent.get("access") in UPDATERS
+                else read_only_says(name)
+            )
         over = (
             [
                 pool.submit(read_level, read.layer, level)
@@ -878,20 +891,20 @@ def _spec_change(
     edit: Callable[[Dict[str, Any], Any], Dict[str, Any]],
     says: Callable[[Any], str],
 ) -> Change:
-    """A change of the agent's draft, by its owner alone, said once it is worked out."""
+    """A change of the agent's draft, by its owner or an updater, said once it is worked out."""
     from agent_runtimes.commands.policy_rules import (
         RulesRefused,
         saved_words,
         spec_change,
     )
 
-    def owned(spec: Dict[str, Any], item: Any) -> Dict[str, Any]:
-        if not item.owned:
+    def updated(spec: Dict[str, Any], item: Any) -> Dict[str, Any]:
+        if not item.updates:
             raise PolicyRefused(read_only_says(item.name))
         return edit(spec, item)
 
     try:
-        planned_change = spec_change(_store(), uid, owned)
+        planned_change = spec_change(_store(), uid, updated)
     except RulesRefused as refused:
         raise PolicyRefused(str(refused)) from None
     if planned_change.after == planned_change.before:
@@ -931,6 +944,10 @@ def _remove(uid: str, words: Sequence[str], read: Readers) -> Change:
                 f"It has no permission {number}: `{IN_A_CHAT} permissions` numbers them."
             )
         found.append(lines[number - 1])
+        if found[0].lent and not item.owned:
+            raise PolicyRefused(
+                f"“{found[0].says}”: its owner lends it this connection, and takes it back alone."
+            )
         try:
             return model.without_line(spec, found[0], with_rule_at, with_new_rule)
         except (model.NothingToRemove, RulesRefused) as refused:
@@ -962,7 +979,7 @@ def _rule(uid: str, words: Sequence[str], read: Readers) -> Change:
     if not numbered and target not in RULE_ACTIONS:
         raise PolicyRefused(
             f"A rule is one of its own by its number, or on {', '.join(RULE_ACTIONS)}, "
-            f"not {plain[0]!r}. One on a tool: `agent permissions rules set <server.tool>`."
+            f"not {plain[0]!r}. One on a tool: `agent permissions rules set <tool>`."
         )
 
     def at_number(rules: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1140,7 +1157,7 @@ def planned(
     Raises
     ------
     PolicyRefused
-        It is not its owner's to change, it loosens a level above, it changes
+        It is not theirs to change, it loosens a level above, it changes
         nothing, or it is not said whole.
     """
     return _PLANS[words[0]](agent_uid, words[1:], read or readers())

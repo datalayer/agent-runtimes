@@ -216,6 +216,7 @@ def test_what_always_stays_with_a_person_is_never_done_alone():
 def test_what_a_rule_is_on_is_an_action_or_a_tool():
     assert policy_rules.checked_target("Send") == "send"
     assert policy_rules.checked_target("gmail.send_message") == "gmail.send_message"
+    assert policy_rules.checked_target("runtime-send-mail") == "runtime-send-mail"
     with pytest.raises(RulesRefused, match="not 'everything'"):
         policy_rules.checked_target("everything")
 

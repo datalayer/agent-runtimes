@@ -16,6 +16,9 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **A soft limit is asked about until a person says yes.** A call refused, or that nobody answered, no longer counts as asked: the next call, or the next model request, asks again.
 - **The hosts a policy lists hold its browser where private addresses are allowed too** (`AGENT_RUNTIMES_BROWSER_PRIVATE=allow`), for a redirect and a link as for the address asked for.
 - **A native agent is lent the MCP servers a level names by pattern** (`google-*`), whatever their case.
+- **Somebody an agent is shared with to update changes its rules and its permissions**, in `/policy` and with `agent permissions`, as on its Policy page. Its own policy, and a connection its owner lends it, stay its owner's; what is approved in advance is each person's own. Each refusal says so.
+- **A tool the catalogue marks to ask first asks first on every agent**: Sensitive Echo, and the ones that send, post, comment or like for you. A rule on reading or sending does not lift the mark; a rule that names the tool does (`agent permissions rules set <tool> allow <agent>`, which now takes a tool of the catalogue), and what you approved in advance is not asked again. Where nobody is there to ask, it is refused. `/policy` lists it under *Asks you first*, with why.
+- **An empty list of tools in a policy restricts nothing**, as the MCP gateway reads it, and a part `/policy all` could not read is said under its title, beside the others.
 
 ## 1.14.43
 

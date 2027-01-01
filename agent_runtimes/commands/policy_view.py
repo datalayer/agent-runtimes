@@ -43,6 +43,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from agent_runtimes.agents.store import UPDATERS
 from agent_runtimes.commands import policy_model as model
 
 #: Why a level is in an agent's chain.
@@ -896,6 +897,14 @@ def read_only_says(name: str) -> str:
     return f"Only the owner of {name} changes its policy. You see what applies."
 
 
+def updater_says(name: str) -> str:
+    """What somebody its sharing lets update an agent is told of its policy."""
+    return (
+        f"You may update {name}: its rules and its permissions are yours to change too. "
+        "Its own policy, and what its owner lends it, are its owner's."
+    )
+
+
 def _link(out: Any, url: str) -> None:
     """Draw a link on a line of its own, never cut: a terminal opens it whole."""
     out.print(url, style="dim", markup=False, highlight=False, soft_wrap=True)
@@ -1078,7 +1087,7 @@ def _draw_permissions(out: Any, view: Mapping[str, Any], ask: str, whole: bool) 
         out, model.PERMISSIONS_TITLE, f"Every permission, line by line ({len(lines)})"
     )
     for line in lines:
-        number = f"{line['number']:>3}" if line["removes"] else "  ·"
+        number = f"{line['number']:>3}" if may_remove(view, line) else "  ·"
         _text(out, [(f"{number}  ", "dim"), (line["says"], "bold")], 0, 5)
         detail = str(line["detail"])
         tools = list(line["through"])
@@ -1104,7 +1113,7 @@ def _draw_permissions(out: Any, view: Mapping[str, Any], ask: str, whole: bool) 
         )
     if "spaces" in view["unread"]:
         _not_read(out, "The names of its Spaces", view["unread"]["spaces"])
-    if _owns(view):
+    if _updates(view):
         _say(out, f"  Take one away: {ask} remove <number>", "dim")
     _text(
         out,
@@ -1234,7 +1243,7 @@ def _draw_rules(out: Any, view: Mapping[str, Any], ask: str, whole: bool) -> Non
     from agent_runtimes.commands.policy_grants import actions_to_approve, draw_approvals
 
     draw_rules(out, view["rules"])
-    if _owns(view):
+    if _updates(view):
         _say(out, f"  Change one: {ask} rule <number or action> <what it does>", "dim")
     _text(out, [(model.STRICTEST, "dim")], 2)
     _say(out)
@@ -1414,6 +1423,31 @@ def _owns(view: Mapping[str, Any]) -> bool:
     return bool(view["agent"]["access"] == "owner")
 
 
+def _updates(view: Mapping[str, Any]) -> bool:
+    """Whether the person changes its rules and its permissions: its owner, or an updater."""
+    return view["agent"]["access"] in UPDATERS
+
+
+def may_remove(view: Mapping[str, Any], line: Mapping[str, Any]) -> bool:
+    """Whether the person may take a permission away: an updater, but for what its owner lends.
+
+    Parameters
+    ----------
+    view : Mapping
+        What :func:`policy_of` read.
+    line : Mapping
+        One of its ``permissions``.
+
+    Returns
+    -------
+    bool
+        As the Operator answers the save.
+    """
+    return bool(
+        line["removes"] and _updates(view) and (_owns(view) or not line["lent"])
+    )
+
+
 def draw_policy(
     out: Any,
     view: Mapping[str, Any],
@@ -1472,9 +1506,11 @@ def _draw_foot(out: Any, view: Mapping[str, Any], ask: str, glance: bool) -> Non
     from agent_runtimes.agent.paused import SITE
 
     _say(out)
-    if not _owns(view):
+    if not _updates(view):
         _text(out, [(read_only_says(view["agent"]["name"]), "")])
     else:
+        if not _owns(view):
+            _text(out, [(updater_says(view["agent"]["name"]), "")])
         _say(out, f"Change it: {ask} help, or in the Studio:")
         _link(out, studio_policy_url(view["agent"]["uid"]))
         if glance:
@@ -1861,7 +1897,7 @@ SESSION_LINES: Dict[str, str] = {
     "/policy": (
         "the policy in force: what the agent does alone, asks first and never does, what "
         "it reaches, who decided (`/policy <part>` and `/policy all` say more; "
-        "`/policy help` says how its owner changes it)"
+        "`/policy help` says how it is changed)"
     ),
 }
 
@@ -2003,6 +2039,8 @@ __all__ = [
     "read_collaborators",
     "read_level",
     "read_only_says",
+    "updater_says",
+    "may_remove",
     "readers",
     "session_command",
     "studio_policy_url",

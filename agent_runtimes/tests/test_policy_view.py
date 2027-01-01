@@ -442,6 +442,26 @@ def test_somebody_who_does_not_own_it_sees_what_applies_and_changes_nothing() ->
     assert "Take one away" not in permissions
 
 
+def test_who_may_update_it_is_offered_what_the_servers_take_from_them() -> None:
+    spec = {
+        **SPEC,
+        "mcp_servers": [
+            {"server": "odoo:0.0.1", "access": "read", "as": "user", "lent": True},
+            "google-workspace:0.0.1",
+        ],
+    }
+    view = policy_of(
+        AGENT, part="all", read=stubs({**ORG_AGENT, "access": "update"}, spec=spec)
+    )
+    said = plain(draw_policy, view, whole=True)
+    assert "You may update Accountant: its rules and its permissions are yours" in said
+    assert "Take one away" in said and "Change one" in said and "Change it:" in said
+    # Numbered is what may be removed: not the connection its owner lends.
+    assert "  ·  Reads each person’s own Odoo" in said
+    assert "  2  Reads your Google Workspace" in said
+    assert "Only the owner of" not in said
+
+
 def test_a_persons_agent_is_run_as_its_owner_to_whoever_it_is_shared_with() -> None:
     agent = {
         "uid": AGENT,

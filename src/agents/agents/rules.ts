@@ -24,7 +24,9 @@
  * 4. a tool nobody classed is left to the person;
  * 5. otherwise each of its classes is decided by the rule on that class — or,
  *    with no rule, reading is done and anything that acts waits for a person —
- *    and the most restricted wins.
+ *    and the most restricted wins;
+ * 6. a tool of the catalogue marked to ask first (`approval: 'manual'`) that
+ *    no rule names is asked about first where step 5 says *do it*.
  *
  * The same decision is written in Python, in `agentspecs.apps.behaviour_for`
  * and in `agent_runtimes.agents.rules`. `AGENT_BEHAVIOURS`, generated from
@@ -37,6 +39,7 @@
  */
 
 import { SERVER_ACTIONS, BACKEND_TOOL_ACTIONS } from '../../specs/actions';
+import { BACKEND_TOOL_CATALOG } from '../../specs/backendTools';
 import type {
   ActionClass,
   ActionConditionSpec,
@@ -350,6 +353,19 @@ export interface BehaviourOptions {
   classes?: ActionClass[];
 }
 
+let markedTools: Set<string> | undefined;
+
+/** Whether the catalogue marks one of its tools to ask first (`approval: 'manual'`). */
+export function isMarked(tool: string): boolean {
+  const [server, name] = splitRef(tool);
+  markedTools ??= new Set(
+    Object.values(BACKEND_TOOL_CATALOG)
+      .filter(spec => spec.approval === 'manual')
+      .map(spec => idOf(spec.id)),
+  );
+  return server === undefined && markedTools.has(name);
+}
+
 /**
  * What an agent does when its agent calls a tool.
  *
@@ -401,7 +417,10 @@ export function behaviourFor(
   if (ownClasses.length === 0 && besides.length === 0) {
     return 'leave_to_me';
   }
-  return strictest(byClasses(app, [...ownClasses, ...besides]));
+  const found = strictest(byClasses(app, [...ownClasses, ...besides]));
+  return found === 'do_it' && !options.classes && isMarked(tool)
+    ? 'ask_first'
+    : found;
 }
 
 /**

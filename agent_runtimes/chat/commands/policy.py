@@ -12,7 +12,7 @@ tools, skills, guards), ``/policy tools <server>`` narrows the tools, and
 in a session, the rules of this session, as its runtime answers them
 (``…/sessions/{uid}/rules``).
 
-``/policy <change>`` changes what that page lets the agent's owner change
+``/policy <change>`` changes what that page changes
 (:mod:`agent_runtimes.commands.policy_changes`; ``/policy help`` lists them):
 it says what changes, before and after, then asks, *no* being the answer Enter
 gives; ``--yes`` answers with the command.
@@ -40,7 +40,7 @@ ALIASES: list[str] = []
 DESCRIPTION = (
     "The policy in force: what the agent does alone, asks you first and never does, what "
     "it reaches, who decided; `/policy <part>` or `/policy all` says more, `/policy help` "
-    "how its owner changes it"
+    "how it is changed"
 )
 SHORTCUT = None
 GROUP = "Agents"
@@ -214,7 +214,7 @@ async def _change(tux: "CliTux", asked: "Asked", argv: str) -> None:
 
 
 async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
-    """Draw the policy in force for this chat's agent, or change it as its owner."""
+    """Draw the policy in force for this chat's agent, or change it."""
     from agent_runtimes.commands.policy_changes import asked_of, draw_help
     from agent_runtimes.commands.policy_view import PolicyRefused
 

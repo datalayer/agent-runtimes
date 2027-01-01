@@ -80,6 +80,7 @@ def _words_of_the_page() -> List[str]:
         policy_model.BY_DEFAULT,
         policy_model.ALWAYS_TITLE,
         policy_model.ALWAYS_INTRO,
+        policy_model.MARKED,
         policy_model.HIDDEN_SAYS,
         policy_model.HIDDEN_TOO,
         policy_model.NOTHING_YET,
@@ -106,6 +107,7 @@ def _words_of_the_page() -> List[str]:
         policy_model.NO_POLICY.split(". ")[0],
         policy_model.KEPT_OWN,
         policy_view.read_only_says("{name}"),
+        policy_view.updater_says("{name}"),
     ]
     return [
         *shared,

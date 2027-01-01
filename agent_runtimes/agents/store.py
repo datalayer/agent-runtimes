@@ -36,6 +36,10 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+#: Who changes an agent's draft: its owner, and whoever its sharing lets update it.
+UPDATERS = ("owner", "update")
+
+
 @dataclass(frozen=True)
 class AgentItem:
     uid: str
@@ -48,8 +52,18 @@ class AgentItem:
     cut: int = 0
     #: The hash the platform answers its draft with: what a save names as the one it read.
     said: str = ""
-    #: Whether the caller owns it: who changes it.
-    owned: bool = False
+    #: What its sharing lets the caller do: ``owner``, ``update``, ``execute`` or ``view``.
+    access: str = ""
+
+    @property
+    def owned(self) -> bool:
+        """Whether the caller owns it."""
+        return self.access == "owner"
+
+    @property
+    def updates(self) -> bool:
+        """Whether the caller changes its draft, as the Operator accepts it."""
+        return self.access in UPDATERS
 
 
 class AgentStore(Deployments):
@@ -74,7 +88,7 @@ class AgentStore(Deployments):
             model=model if isinstance(model, dict) else {},
             cut=app.cut,
             said=str(body.get("hash") or ""),
-            owned=app.view.get("access") == "owner",
+            access=str(app.view.get("access") or ""),
         )
 
     def save(self, uid: str, model: dict[str, Any], expected: str = "") -> None:

@@ -46,6 +46,7 @@ from agent_runtimes.agents.rules import (
     LEAVE_TO_ME,
     behaviour_for,
     classes_of,
+    decision_for,
     gives,
     is_read_only,
     matches,
@@ -53,6 +54,7 @@ from agent_runtimes.agents.rules import (
     tool_behaviours,
     tool_escalations,
 )
+from agent_runtimes.agents.rules import MARKED as MARKED_BY_THE_CATALOGUE
 
 #: The three behaviours, in the order a person asks about them.
 GROUPS: Tuple[str, ...] = ("alone", "asks", "never")
@@ -110,6 +112,7 @@ ACTION_WORDS: Dict[str, str] = {
 
 IN_ADVANCE = "only what you approved in advance"
 ALWAYS = "whatever its rules say"
+MARKED = "marked to ask first, and no rule names it"
 OWN_POLICY = "its own policy"
 HIDDEN_TOO = "A level you cannot read applies too: it may only tighten this."
 DOES_TITLE = "What it does"
@@ -395,6 +398,10 @@ class Line:
     removes: str = ""
     #: The tools an action goes through, when it is about one.
     through: Tuple[str, ...] = ()
+    #: How it is said of one tool the catalogue marks to ask first, when the mark decides.
+    marked: str = ""
+    #: Whether removing it takes back a connection its owner lends: its owner's alone.
+    lent: bool = False
 
 
 #: The actions it may take beside reading, in the order a person asks about them.
@@ -472,7 +479,7 @@ def server_name(server: str) -> str:
     return re.sub(r"\s+MCP$", "", known.name if known else server)
 
 
-def _server_line(connection: Any, spec: Any) -> Line:
+def _server_line(connection: Any, spec: Any, lent: bool) -> Line:
     from agent_runtimes.specs.actions import SERVER_ACTIONS
 
     server = _id_of(connection.server)
@@ -500,10 +507,20 @@ def _server_line(connection: Any, spec: Any) -> Line:
         f"Reads and writes in {whose} {name}" if writes else f"Reads {whose} {name}",
         detail,
         f"It will only read {name}." if writes else f"It stops reaching {name}.",
+        lent=lent and not writes,
     )
 
 
-def _ability_line(ref: str) -> Line:
+def _lent(document: Mapping[str, Any]) -> Set[str]:
+    """The servers whose connection its owner lends, read as the Operator reads them."""
+    return {
+        _id_of(str(entry.get("server") or ""))
+        for entry in document.get("mcp_servers") or []
+        if isinstance(entry, Mapping) and entry.get("lent") not in (None, False)
+    }
+
+
+def _ability_line(ref: str, spec: Any) -> Line:
     from agent_runtimes.specs.backend_tools import BACKEND_TOOL_CATALOG
 
     tool = _id_of(ref)
@@ -516,6 +533,9 @@ def _ability_line(ref: str) -> Line:
         f"Uses {name}",
         _reaches(name, [tool], 0, bool(classes), level),
         f"It stops using {name}.",
+        marked=f"Use {name}"
+        if decision_for(spec, tool).because == MARKED_BY_THE_CATALOGUE
+        else "",
     )
 
 
@@ -675,9 +695,14 @@ def permission_lines(
     def named(domain: str) -> str:
         return names.get(domain, domain)
 
+    lent = _lent(document)
+
     lines = [
-        *(_server_line(connection, spec) for connection in spec.mcp_servers),
-        *(_ability_line(ref) for ref in spec.backend_tools),
+        *(
+            _server_line(connection, spec, _id_of(connection.server) in lent)
+            for connection in spec.mcp_servers
+        ),
+        *(_ability_line(ref, spec) for ref in spec.backend_tools),
         *(_pap_line(one, named) for one in _block(document, "pap", "connections")),
         *(_pact_line(one, named) for one in _block(document, "pact", "connections")),
         *(_merchant_line(one) for one in _block(document, "commerce", "merchants")),
@@ -1426,6 +1451,9 @@ def behaviours_of(
     for (group, note), verbs in kinds.items():
         phrase = f"{listed(verbs, 'or')} anything{' else' if groups[group] else ''}"
         add(group, phrase[0].upper() + phrase[1:], note, phrase=phrase)
+    for line in lines:
+        if line.marked:
+            add("asks", line.marked, MARKED)
     for level in levels:
         rules = level.get("rules")
         if rules is None:

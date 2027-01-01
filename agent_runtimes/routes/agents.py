@@ -346,8 +346,9 @@ def _catalogue_tools_deferred(approvals_disabled: bool, running_app: Any) -> boo
     """Whether a catalogue tool marked for approval is deferred to the
     websocket approval flow (its run's output takes ``DeferredToolRequests``).
 
-    Never for the agent an agent extends: its Rules decide every tool call, and
-    *Ask me first* asks the person through the tool-approvals service before
+    Never for the agent an agent extends: its Rules decide every tool call, the
+    mark among them (`agents.rules`: a marked tool no rule names is asked about
+    first, and refused where nobody is there to ask), and *Ask me first* asks the person through the tool-approvals service before
     the call runs (`agents.enforcement`). Deferred, the call would end its run
     with pydantic-ai's error instead, since the agent an agent extends takes no
     ``DeferredToolRequests``.

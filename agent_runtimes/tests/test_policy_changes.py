@@ -502,7 +502,7 @@ def test_a_rule_or_a_permission_of_somebody_elses_agent_is_refused(
         policy_rules,
         "_agent_store",
         lambda: SimpleNamespace(
-            item=lambda uid: replace(read(uid), owned=False), save=store.save
+            item=lambda uid: replace(read(uid), access="execute"), save=store.save
         ),
     )
     for words in ("rule send deny", "remove 1"):
@@ -511,6 +511,46 @@ def test_a_rule_or_a_permission_of_somebody_elses_agent_is_refused(
         ):
             desk(words)
     assert platform.saves == []
+
+
+def test_who_may_update_it_changes_its_rules_and_permissions_but_not_what_is_lent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lent = (
+        "mcp_servers:\n"
+        "  - {server: 'odoo:0.0.1', access: write, as: user, lent: true}\n"
+        "  - google-workspace:0.0.1\n"
+    )
+    kept = Platform(SOURCE + lent)
+    kept.objects[DESK]["access"] = "update"
+    monkeypatch.setattr(policy_rules, "_agent_store", lambda: store_of(kept))
+    monkeypatch.setattr(policy_rules, "problems_of", ready)
+    monkeypatch.setattr(policy_rules, "_your_handle", lambda: "ann")
+    desk("rule send deny").save()
+    desk("rule send unset").save()
+    # Read only is as lent as it was: the Operator takes it. Taken back, it is not.
+    desk("remove 1").save()
+    servers = kept.draft()["spec"]["mcp_servers"]
+    assert (servers[0]["access"], servers[0]["lent"]) == ("read", True)
+    with pytest.raises(PolicyRefused, match="its owner lends it this connection"):
+        desk("remove 1")
+    desk("remove 2").save()
+    assert len(kept.draft()["spec"]["mcp_servers"]) == 1
+    # Its owner takes it back.
+    kept.objects[DESK]["access"] = "owner"
+    desk("remove 1").save()
+    assert not kept.draft()["spec"].get("mcp_servers")
+
+
+@pytest.mark.parametrize("words", ["tool send_gmail ask", "only on", "company 3"])
+def test_who_may_update_it_leaves_its_own_policy_to_its_owner(
+    words: str, written: List[Any]
+) -> None:
+    assert refused(words, reading(access="update")) == (
+        "You may update Accountant: its rules and its permissions are yours to change "
+        "too. Its own policy, and what its owner lends it, are its owner's."
+    )
+    assert written == []
 
 
 # --- approved in advance ---------------------------------------------------------------

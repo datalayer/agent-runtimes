@@ -33,6 +33,7 @@ import {
   conditionHolds,
   gives,
   isComparable,
+  isMarked,
   isPattern,
   isReadOnly,
   matchesPattern,
@@ -253,6 +254,22 @@ describe('what a rule decides', () => {
     expect(behaviourFor(ruled, 'google-workspace.draft_gmail_message')).toBe(
       'ask_first',
     );
+  });
+
+  it('asks first for a tool the catalogue marks, unless a rule names it', () => {
+    const echo = 'runtime-sensitive-echo';
+    expect(isMarked(`${echo}:0.0.1`)).toBe(true);
+    expect(isMarked('runtime-echo')).toBe(false);
+    // A server's tool of the same name is not the catalogue's.
+    expect(isMarked(`google-workspace.${echo}`)).toBe(false);
+    expect(behaviourFor(app(), 'runtime-echo')).toBe('do_it');
+    expect(behaviourFor(app(), echo)).toBe('ask_first');
+    const reads = rule(['read'], 'do_it');
+    expect(behaviourFor(app({ rules: [reads] }), echo)).toBe('ask_first');
+    const refuses = rule(['read'], 'leave_to_me');
+    expect(behaviourFor(app({ rules: [refuses] }), echo)).toBe('leave_to_me');
+    const named = rule([echo], 'do_it');
+    expect(behaviourFor(app({ rules: [reads, named] }), echo)).toBe('do_it');
   });
 
   it('decides on what the tool is asked, and on the worst when nobody says', () => {

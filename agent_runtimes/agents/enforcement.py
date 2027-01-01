@@ -159,6 +159,7 @@ from agent_runtimes.agents.rules import (
     DO_IT,
     IF_ASKED,
     LEAVE_TO_ME,
+    MARKED,
     RULE_ON_TOOL,
     SESSION_RULE,
     UNCLASSED,
@@ -259,6 +260,12 @@ UNATTENDED = "unattended"
 UNATTENDED_SENTENCE = (
     "Nobody is here: in work it does on its own it only reads, unless one of "
     "its rules says otherwise. `{tool}` can {does}, and no rule of its own covers it."
+)
+
+#: The same, of a tool the catalogue marks to ask first.
+MARKED_SENTENCE = (
+    "Nobody is here to ask: `{tool}` is marked to ask first, and no rule of its own "
+    "names it."
 )
 
 #: A test of the agent, which changes nothing outside its own computer.
@@ -1520,9 +1527,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         # What it sends says who wrote it: signed before it is
         # asked, so that the person approves what goes out, as it goes out.
         args = self.signed(call.tool_name, args, decision)
-        if decision.behaviour == IF_ASKED and self.granted is not None:
+        if self.granted is not None and (
+            decision.behaviour == IF_ASKED or decision.because == MARKED
+        ):
             # *Do it if I asked* rests on what the person approved in advance,
-            # never on a reading of the conversation.
+            # never on a reading of the conversation. What the catalogue marks
+            # to ask first is not asked again either, once approved.
             approved = await self.granted(call.tool_name, args, decision)
             if approved is not None:
                 enforced = replace(enforced, approved=approved)
@@ -2155,20 +2165,23 @@ def _unruled(enforced: "Enforced", tool_name: str) -> Optional[Decision]:
     """The first part of a call that acts and that no rule of its own covers,
     or None: what background work does not do. Its own computer —
     its shell, its files — is its own, so is what it says in its agent team
-    (`TEAM_TOOL`), and code is decided by the tools it names.
+    (`TEAM_TOOL`), and code is decided by the tools it names. A tool the
+    catalogue marks to ask first is not done either, whatever it does.
     """
     if on_its_computer(tool_name) and not enforced.parts:
         return None
     for decision in enforced.parts or (enforced.decision,):
         if decision.because == TEAM_TOOL:
             continue
-        if _acts(decision) and not decision.rule:
+        if decision.because == MARKED or (_acts(decision) and not decision.rule):
             return decision
     return None
 
 
 def unattended_sentence(decision: Decision) -> str:
     """Why background work did not do something, in a sentence."""
+    if decision.because == MARKED:
+        return MARKED_SENTENCE.format(tool=decision.tool)
     does = " and ".join(decision.classes) or "act"
     return UNATTENDED_SENTENCE.format(tool=decision.tool, does=does)
 
