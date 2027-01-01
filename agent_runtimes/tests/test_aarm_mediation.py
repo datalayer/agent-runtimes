@@ -368,7 +368,9 @@ async def test_what_an_import_claims_makes_a_decision_stricter_never_looser(
     before = _SESSION.set("imported")
     try:
         await desk.call(SEARCH, {"query": "x"})
-        use = desk.capability.mediators.use_of("imported")
+        mediators = desk.capability.mediators
+        assert mediators is not None
+        use = mediators.use_of("imported")
         use.take(counted_by({"": {"labels": [claim]}})[""])
         mediator = desk.mediator("imported")
         assert claim not in mediator.context.labels

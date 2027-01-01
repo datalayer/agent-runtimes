@@ -206,7 +206,12 @@ def _counted(value: Any) -> Dict[str, Any]:
         if type(value.get(name)) is int and value[name] > 0
     }
     pending = value.get("usd_pending")
-    if type(pending) in (int, float) and math.isfinite(pending) and pending > 0:
+    if (
+        isinstance(pending, (int, float))
+        and not isinstance(pending, bool)
+        and math.isfinite(pending)
+        and pending > 0
+    ):
         found["usd_pending"] = pending
     did = {
         label
@@ -272,7 +277,7 @@ def decided_on_claims(mediator: Mediator, use: SessionUse) -> None:
             context.labels = labels
         return said if _STRICTNESS[said.answer] > _STRICTNESS[proven.answer] else proven
 
-    mediator._answered = stricter  # type: ignore[method-assign]
+    mediator._answered = stricter
 
 
 _USES = SessionUses()

@@ -1203,12 +1203,15 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
         A request naming one is refused before its run (`ceiling.narrow_request`);
         one that reached the run another way stops it here, in the same
-        sentence, before the provider is asked: never dropped in silence.
+        sentence, before the provider is asked: never dropped in silence. The
+        policies in force are read again too: one that changed during the run
+        holds from its next request.
         """
         from agent_runtimes.agents.ceiling import (
             NATIVE_PERMISSIONS,
             ceiling_of_spec,
             native_refusal,
+            policy_refusal,
         )
 
         parameters = getattr(request_context, "model_request_parameters", None)
@@ -1222,7 +1225,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if reaching:
             ceiling = ceiling_of_spec(self.agent_id or self.app.id, self.app)
             for tool in reaching:
-                refused = native_refusal(ceiling, str(tool.kind))
+                kind = str(tool.kind)
+                refused = native_refusal(ceiling, kind) or await asyncio.to_thread(
+                    policy_refusal, kind
+                )
                 if refused:
                     raise AgentRuleBlockedError(
                         Decision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),

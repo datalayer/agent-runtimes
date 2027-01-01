@@ -570,6 +570,25 @@ def test_a_native_tool_is_not_offered_where_a_level_counts_the_calls(
     assert "the team policy limits the calls of a session" in refused
 
 
+@pytest.mark.parametrize("change", ["deny", "ask"])
+@pytest.mark.asyncio
+async def test_a_level_changed_during_a_run_holds_from_its_next_request(
+    monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    documents = [level("organization", "allow")]
+    monkeypatch.setattr(aarm, "managed_documents", lambda: documents)
+    rules = Desk().rules
+    request = SimpleNamespace(
+        model_request_parameters=SimpleNamespace(
+            native_tools=[SimpleNamespace(kind="web_search")]
+        )
+    )
+    assert await rules.before_model_request(None, request) is request
+    documents.append(level("session", change))
+    with pytest.raises(AgentRuleBlockedError, match="not offered"):
+        await rules.before_model_request(None, request)
+
+
 # --- a native agent --------------------------------------------------------------------
 
 
