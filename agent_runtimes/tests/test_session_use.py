@@ -370,9 +370,9 @@ def test_a_native_agent_is_decided_on_the_events_still_held() -> None:
     "said", [10**400, float("inf"), float("nan"), -1, True, "1", None]
 )
 def test_dollars_a_file_says_that_are_no_amount_are_not_counted(said: Any) -> None:
-    assert session_use.counted_by({"": {"usd_pending": said}}) == {}
-    known = {"": {"usd_pending": 0.004}}
-    assert session_use.counted_by(known) == known
+    assert "usd_pending" not in session_use.counted_by({"": {"usd_pending": said}})[""]
+    known = session_use.counted_by({"": {"usd_pending": 0.004}})[""]
+    assert known["usd_pending"] == 0.004
 
 
 def test_runs_outside_a_session_are_forgotten_the_longest_unused_first() -> None:

@@ -778,8 +778,8 @@ class SessionsCapability(AbstractCapability[Any]):
         details.pop("held_by", None)
         from agent_shield.guardrails.session_use import counted_by
 
-        if used := counted_by(details.pop("used", None)):
-            details["used"] = used
+        # Whatever the file says of it, what the session did is not known up to now.
+        details["used"] = counted_by(details.pop("used", None))
         kept_mode(details.get("mode"), self.address_of(uid))
         if await self.store.read_record(uid) is not None:
             if not replace:
