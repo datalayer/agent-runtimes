@@ -323,14 +323,16 @@ def policy_refusal(kind: str) -> Optional[str]:
     """Why the Shield's documents in force here refuse a native tool, or ``None``.
 
     The provider runs it, so its calls never reach the runtime: it is
-    offered only when no document denies its class. A policy that cannot be
+    offered only when no document denies its class or asks first about it. A policy that cannot be
     read refuses it (fail closed).
     """
     from agent_shield.policy import Action, Context, decide
     from agent_shield.policy.files import PolicyRefused
+    from agent_shield.policy.model import Limits
     from agent_shield.saas import PolicyUnavailable
 
     from agent_runtimes.guardrails.aarm import managed_documents
+    from agent_runtimes.guardrails.levels import SAYS_NOTHING
 
     words = _NATIVE_WORDS.get(kind, kind.replace("_", " "))
     acp_kind, action_class = NATIVE_CLASSES.get(kind, ("other", "write"))
@@ -338,19 +340,37 @@ def policy_refusal(kind: str) -> Optional[str]:
         documents = managed_documents()
     except (PolicyUnavailable, PolicyRefused) as unreadable:
         return f"{words.capitalize()} is not offered: {unreadable}. Nothing ran."
-    decision = decide(
-        Action(
-            kind=acp_kind,
-            action_class=action_class,
-            title=f"`{kind}`",
-            tool=f"native___{kind}",
-        ),
-        Context(workspace=os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or ""),
-        documents,
+    action = Action(
+        kind=acp_kind,
+        action_class=action_class,
+        title=f"`{kind}`",
+        tool=f"native___{kind}",
     )
-    if decision.verdict != "deny":
-        return None
-    return f"{words.capitalize()} is not offered: {decision.sentence}. Nothing ran."
+    context = Context(workspace=os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or "")
+    decision = decide(action, context, documents)
+    if decision.verdict == "deny":
+        return f"{words.capitalize()} is not offered: {decision.sentence}. Nothing ran."
+    # Each level alone: one that asks first cannot ask here, the provider runs
+    # it unseen, and one that lists hosts cannot hold a fetch of it to them.
+    for policy in documents:
+        rules = policy.model_copy(
+            update={
+                "rules": [*policy.rules, SAYS_NOTHING],
+                "limits": Limits(),
+                "authorize": [],
+                "dogwood": None,
+            }
+        )
+        said = decide(action, context, [rules])
+        if said.verdict != "allow":
+            return f"{words.capitalize()} is not offered: {said.sentence}. Nothing ran."
+        if kind == "web_fetch" and policy.network.fetch:
+            return (
+                f"{words.capitalize()} is not offered: the {policy.scope} policy lists "
+                "the hosts a fetch may reach, and the model's provider runs this one. "
+                "Nothing ran."
+            )
+    return None
 
 
 # --- the MCP tools turned on ------------------------------------------------------

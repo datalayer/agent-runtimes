@@ -24,10 +24,12 @@ says where, on this runtime, it finds what it needs:
   (:mod:`agent_runtimes.guardrails.aarm_gateway`);
 - **the deferrals**: a directory of files (``~/.agent-shield/deferrals``),
   which ``agent conformance aarm resolve`` resolves from outside the session;
-- **the documents**: the organization's and the teams' from IAM on a managed
-  runtime, the Shield's local policy file elsewhere (:func:`local_documents`,
-  the file ``agent-shield run`` reads), beside the agent's own decision on
-  the call as a ``session`` document (:func:`agent_document`).
+- **the documents**: the organization's, the teams' and the agent's own from
+  IAM on a managed runtime, the Shield's local policy file elsewhere
+  (:func:`local_documents`, the file ``agent-shield run`` reads), beside the
+  agent's own decision on the call as a ``session`` document
+  (:func:`agent_document`). Each only tightens, the agent's Rules and one
+  another (:mod:`agent_runtimes.guardrails.levels`).
 
 How the agent's decision becomes a document. Its Rules name tools
 (``server.tool``) and what a call asks of them, which a Shield Rule — on
@@ -52,6 +54,7 @@ from __future__ import annotations
 import logging
 import os
 from collections import OrderedDict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -71,6 +74,8 @@ from agent_shield.aarm.receipts import shield_home, unb64
 from agent_shield.policy import ACTION_CLASSES, Policy, Rule, Subject, strictest
 from agent_shield.policy.aarm import Aarm, ContextRule
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
+from agent_shield.policy.decide import LimitState
+from agent_shield.policy.temporal import EventLog
 
 logger = logging.getLogger(__name__)
 
@@ -375,8 +380,16 @@ def session_receipts(
     ]
 
 
+@dataclass
+class SessionUse:
+    """What one session did so far: what the documents' limits and temporal policies read."""
+
+    limits: LimitState = field(default_factory=LimitState)
+    history: EventLog = field(default_factory=EventLog)
+
+
 class SessionMediators:
-    """The mediator of each session of one agent, made at its first call."""
+    """The mediator of each session of one agent, made at its first call, and what the session did."""
 
     def __init__(
         self,
@@ -393,6 +406,11 @@ class SessionMediators:
         self._deferrals = deferrals
         self._labels = dict(telemetry_labels or {"host": "agent-runtimes"})
         self._held: "OrderedDict[str, Mediator]" = OrderedDict()
+        self._use: Dict[str, SessionUse] = {}
+
+    def use_of(self, session: str) -> SessionUse:
+        """What the session did so far, for as long as its mediator is held."""
+        return self._use.setdefault(session, SessionUse())
 
     def of(self, session: str, requester: Optional[Subject] = None) -> Mediator:
         held = self._held.get(session)
@@ -411,11 +429,13 @@ class SessionMediators:
         mediator.carry(RUNTIME_LABEL)
         self._held[session] = mediator
         while len(self._held) > SESSIONS_HELD:
-            self._held.popitem(last=False)
+            gone, _ = self._held.popitem(last=False)
+            self._use.pop(gone, None)
         return mediator
 
     def forget(self, session: str) -> None:
         self._held.pop(session, None)
+        self._use.pop(session, None)
 
 
 def shield_class(classes: Sequence[str], *, runs_code: bool = False) -> str:
@@ -507,8 +527,8 @@ def runtime_authorize(
 def managed_documents() -> List[Policy]:
     """The documents in force on this runtime, beside the agent's own decision on a call.
 
-    Managed (a Datalayer runtime): the organization's and the teams'
-    documents — the same read as a native agent's sessions
+    Managed (a Datalayer runtime): the organization's, the teams' and the
+    agent's own documents (the last of scope ``session``) — the same read as a native agent's sessions
     (``policies_in_force``): IAM's documents, pulled or kept until they
     expire, the poll keeping them fresh; ``PolicyUnavailable`` with none
     readable. Unmanaged (a laptop): the Shield's local policy file, as
@@ -522,7 +542,7 @@ def managed_documents() -> List[Policy]:
     if not policies.is_managed:
         return local_documents()
     policies.ensure_watching()
-    return [document for document in documents if document.scope != "session"]
+    return list(documents)
 
 
 _LOCAL: Dict[str, Any] = {}
@@ -603,6 +623,7 @@ __all__ = [
     "ReceiptSigningUnavailable",
     "RuntimeReceiptLog",
     "SessionMediators",
+    "SessionUse",
     "agent_document",
     "check_local_policy",
     "forget_processes_keys",

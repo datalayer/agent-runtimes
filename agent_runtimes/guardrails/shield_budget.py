@@ -182,11 +182,19 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
                 "limit cannot be held; a priced model, or a policy without a spend limit, would let it go on"
             )
         context = Context(workspace="", session_id=session or None, state=state.limits)
-        decision = decide_budget(
-            context,
-            policies,
-            tokens=state.last_tokens,
-            cost=state.last_credits,
+        # Each level alone: a stricter scope's warning never stands for a
+        # looser one's limit already reached.
+        decision = max(
+            (
+                decide_budget(
+                    context,
+                    held,
+                    tokens=state.last_tokens,
+                    cost=state.last_credits,
+                )
+                for held in ([[policy] for policy in policies] or [[]])
+            ),
+            key=lambda said: ("allow", "ask", "deny").index(said.verdict),
         )
         if decision.verdict == "allow":
             return request_context

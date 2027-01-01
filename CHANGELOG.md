@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.44
+
+- **Every level of an agent's policy is enforced on every tool call, and each only tightens.** The agent's own policy was shown as in force and not read: a class it asks first now asks, whatever the organization allows. The same for a team's word under a looser organization's, and for the limits, the rules in time, the MCP servers and the hosts of each level. Where nobody can be asked, the call is refused. It needs agent-shield 0.2.43.
+
 ## 1.14.43
 
 - **`/policy` says what the agent's Policy page in the Studio says**, in the same words and the same order: a summary, what the agent does alone, asks you first and never does, what it reaches, each level of the policy in force, its rules. One part is `/policy permissions`, `levels`, `rules`, `tools`, `skills` or `guards`; `/policy all` leaves nothing out. Only what is asked for is read, at once.

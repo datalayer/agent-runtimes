@@ -205,6 +205,28 @@ def private_allowed() -> bool:
     return os.environ.get(PRIVATE_ENV, "").strip().lower() == "allow"
 
 
+def policy_refusal_of(url: str) -> str:
+    """Why a level of the policy in force does not let its browser open a page, or ``""``.
+
+    Each level that lists hosts (``network.fetch``) is held to its own. A
+    policy that cannot be read opens nothing.
+    """
+    from agent_shield.policy.files import PolicyRefused
+    from agent_shield.saas import PolicyUnavailable
+
+    from agent_runtimes.guardrails.aarm import managed_documents
+    from agent_runtimes.guardrails.levels import host_refusal
+
+    try:
+        documents = managed_documents()
+    except (PolicyUnavailable, PolicyRefused) as unreadable:
+        return str(unreadable)
+    return next(
+        (said for policy in documents if (said := host_refusal("a page", url, policy))),
+        "",
+    )
+
+
 async def refusal_of(
     url: str, *, private: bool = False, resolve: Optional[Resolver] = None
 ) -> str:
@@ -484,6 +506,10 @@ class ChromiumBrowser:
         url = str(params.get("request", {}).get("url", ""))
         try:
             refused = await self._refusal(url) if url.startswith("http") else ""
+            if not refused and params.get("resourceType") == "Document":
+                # A page opened, by its address, a link or a redirect; what
+                # the page loads for itself is not one.
+                refused = policy_refusal_of(url)
             if refused or not url.startswith(("http", "data:", "blob:")):
                 logger.info("Its browser did not reach %s: %s", url, refused)
                 await self._connection.send(

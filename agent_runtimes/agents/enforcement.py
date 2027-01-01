@@ -94,6 +94,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from typing import (
     Any,
     Awaitable,
@@ -109,7 +110,10 @@ from typing import (
 )
 
 from agent_shield.aarm import DEFER, STEP_UP, ExecutionRefused, Mediator, Outcome
-from agent_shield.policy import Action, Context
+from agent_shield.policy import ACTION_CLASSES, Action, Context
+from agent_shield.policy import Decision as ShieldDecision
+from agent_shield.policy.cedar import call_from_request
+from agent_shield.policy.decide import request_for
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import SkipToolExecution
@@ -167,6 +171,7 @@ from agent_runtimes.agents.rules import (
     matches,
     rule_on_tool,
     signs_of,
+    split_ref,
 )
 from agent_runtimes.agents.saving import (
     APPROVE_AND_SAVE,
@@ -190,6 +195,7 @@ from agent_runtimes.guardrails.aarm import (
     shield_class,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.levels import Floor, held_to, said_by_the_floor
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -765,8 +771,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
     of no agent spec IAM signs for (`guardrails.aarm.receipt_agent_id`)."""
 
     documents: Optional[Callable[[], List[Any]]] = None
-    """The organization's and the teams' documents in force; IAM's on a
-    managed runtime, none elsewhere, when unsaid (`managed_documents`)."""
+    """The documents in force, one a level: the organization's, the teams' and
+    the agent's own; IAM's on a managed runtime, the local policy file's
+    elsewhere, when unsaid (`managed_documents`). Each only tightens."""
 
     receipted: Optional[Callable[[Dict[str, Any]], None]] = None
     """Told of every receipt the mediator writes: the session's record."""
@@ -1573,9 +1580,17 @@ class AgentRulesCapability(AbstractCapability[Any]):
         *,
         refusal: Optional[str] = None,
         by: str = AGENT_RULES,
-    ) -> Tuple[Mediator, Action, Context, List[Any], Optional[Mapping[str, Any]]]:
+    ) -> Tuple[
+        Mediator,
+        Action,
+        Context,
+        List[Any],
+        Optional[Mapping[str, Any]],
+        Optional[Floor],
+    ]:
         """What the mediator is asked: the session's mediator, the call as an
-        action, its context, the documents in force, the tool's annotations.
+        action, its context, the documents in force, the tool's annotations,
+        and what the agent's rules and each document, alone, hold it to.
         """
         session = _session_of(ctx)
         subject = self.subject() if self.subject is not None else None
@@ -1588,13 +1603,22 @@ class AgentRulesCapability(AbstractCapability[Any]):
         is_mcp = self.server_of(tool_def) is not None or (
             tool_name not in CODE_TOOLS and self._is_mcp_tool(tool_name)
         )
+        # The server and the tool as the decision names them: a gateway's
+        # toolset lists its tools bare, and `call_tool` names the one it calls.
+        server, bare = (
+            split_ref(decision.tool)
+            if is_mcp or tool_name == "call_tool"
+            else (None, tool_name)
+        )
+        named = tool_name.replace("__", "___", 1) if is_mcp else tool_name
         action = Action(
             kind="mcp" if is_mcp else "tool",
             action_class=action_class,
             title=f"`{tool_name}`",
-            tool=tool_name.replace("__", "___", 1) if is_mcp else tool_name,
+            tool=f"{server}___{bare}" if server else named,
             input=dict(args),
             resource=_resource_of(tool_name),
+            bytes=_written_by(tool_name, args),
         )
         documents = list(
             self.documents() if self.documents is not None else managed_documents()
@@ -1608,13 +1632,38 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 final=refusal is not None,
             ),
         ]
+        use = self._mediators().use_of(session)
         context = Context(
             workspace=os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or "",
             session_id=session or None,
             subject=subject,
             authorize=runtime_authorize(refusal, by, self.authorize),
+            state=use.limits,
+            history=use.history,
+            now=datetime.now(timezone.utc),
         )
-        return mediator, action, context, policies, _annotations_of(tool_def)
+        floor = None
+        if refusal is None:
+            # A refusal is final already: nothing holds it to more.
+            floor = held_to(
+                mediator,
+                action,
+                context,
+                documents,
+                classes=(
+                    None
+                    if tool_name in CODE_TOOLS
+                    else [item for item in decision.classes if item in ACTION_CLASSES]
+                ),
+                server=None if server == TEAMS_SERVER_ID else server,
+                url=_address_of(tool_name, args),
+                at_least=(
+                    Floor("step_up", sentence_of(decision))
+                    if verdict == "ask"
+                    else None
+                ),
+            )
+        return mediator, action, context, policies, _annotations_of(tool_def), floor
 
     def _receipted(self, outcome: Outcome) -> None:
         if self.receipted is not None and outcome.receipt is not None:
@@ -1633,7 +1682,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         — no document lifts it — and receipted; the refusal to raise.
         """
         try:
-            mediator, action, context, policies, annotations = self._put(
+            mediator, action, context, policies, annotations, _ = self._put(
                 ctx,
                 call,
                 tool_def,
@@ -1685,19 +1734,42 @@ class AgentRulesCapability(AbstractCapability[Any]):
         decision = enforced.decision
         tool_name = call.tool_name
         try:
-            mediator, action, context, policies, annotations = self._put(
+            mediator, action, context, policies, annotations, floor = self._put(
                 ctx, call, tool_def, args, decision, verdict
             )
             outcome = mediator.evaluate(
-                action, context, policies, annotations=annotations
+                action,
+                context,
+                policies,
+                annotations=annotations,
+                floor=floor.answer if floor is not None else None,
             )
+            if floor is not None and said_by_the_floor(outcome, floor):
+                outcome = replace(outcome, sentence=floor.sentence)
             self._receipted(outcome)
+            use = self._mediators().use_of(_session_of(ctx))
+            use.history.decided(
+                call.tool_call_id,
+                call_from_request(request_for(outcome.action, context)),
+                allowed=outcome.verdict != "deny",
+                at=datetime.now(timezone.utc),
+            )
         except Exception as error:  # noqa: BLE001 - nothing runs undecided
             raise _undecided(decision, tool_name, error) from error
         if self.record is not None:
             self.record(self._as_decided(enforced, verdict, outcome))
         try:
+            if outcome.waits and verdict != "ask":
+                # A document asks, and nobody is there to be asked: refused
+                # now, as what the agent's own rules ask about is.
+                self._nobody_to_ask(mediator, outcome, decision, context, policies)
             if outcome.decision == STEP_UP:
+                if outcome.base.decided_by == "limit" and outcome.base.scope:
+                    use.limits.soft_asked.add(
+                        (outcome.base.scope, outcome.base.rule or "")
+                    )
+                if floor is not None:
+                    use.limits.soft_asked.update(floor.soft_limits)
                 asking = decision
                 sentence = sentence_of(decision)
                 if verdict != "ask":
@@ -1725,9 +1797,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     outcome.sentence,
                 )
             mediator.check_execution(outcome, outcome.action)
+            use.limits.count(outcome.action, _GOES_ON)
         except (GuardrailBlockedError, SkipToolExecution, ModelRetry):
+            use.history.refused(call.tool_call_id, datetime.now(timezone.utc))
             raise
         except ExecutionRefused as error:
+            use.history.refused(call.tool_call_id, datetime.now(timezone.utc))
             raise AgentRuleBlockedError(
                 replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD), str(error)
             ) from error
@@ -1740,6 +1815,38 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if outcome.modifications and outcome.action.input is not None:
             return dict(outcome.action.input)
         return args
+
+    def _nobody_to_ask(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        decision: Decision,
+        context: Context,
+        policies: List[Any],
+    ) -> None:
+        """Refuse what a document asks about in the turn of a visitor or of a
+        session's channel: no approval is addressed to anybody for them.
+        """
+        from agent_runtimes.sessions.channels import FROM_A_CHANNEL, channel_refusal
+
+        visitor = visitor_refusal(decision.tool, decision.classes, ASK_FIRST)
+        said = visitor or channel_refusal(decision.tool, ASK_FIRST)
+        if not said:
+            return
+        if outcome.decision == STEP_UP:
+            self._receipted(
+                mediator.step_up_resolved(
+                    outcome, None, by=AGENT_RUNTIMES, context=context, policies=policies
+                )
+            )
+        raise AgentRuleBlockedError(
+            replace(
+                decision,
+                behaviour=LEAVE_TO_ME,
+                because=SIGNED_OUT if visitor else FROM_A_CHANNEL,
+            ),
+            said,
+        )
 
     async def _step_up(
         self,
@@ -1888,7 +1995,34 @@ class AgentRulesCapability(AbstractCapability[Any]):
         held = self._outcomes.pop(call.tool_call_id, None)
         if held is not None:
             held[0].completed(held[1], result)
+            self._ended(ctx, call, ok=True, output=result)
         return result
+
+    async def on_tool_execute_error(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        error: Exception,
+    ) -> Any:
+        """A call that failed ended in an error, for the rules in time."""
+        if self._outcomes.pop(call.tool_call_id, None) is not None:
+            self._ended(ctx, call, ok=False)
+        raise error
+
+    def _ended(
+        self,
+        ctx: Optional[RunContext[Any]],
+        call: ToolCallPart,
+        *,
+        ok: bool,
+        output: Any = None,
+    ) -> None:
+        self._mediators().use_of(_session_of(ctx)).history.ended(
+            call.tool_call_id, datetime.now(timezone.utc), ok=ok, output=output
+        )
 
     async def wrap_tool_execute(
         self,
@@ -1974,6 +2108,24 @@ def _resource_of(tool_name: str) -> Optional[str]:
 
     found = lent_tool_class(tool_name)
     return found[1] if found is not None else None
+
+
+def _address_of(tool_name: str, args: Mapping[str, Any]) -> Optional[str]:
+    """The address a call of its browser opens, which the documents' hosts are read for."""
+    if tool_name != "open_page":
+        return None
+    return str(args.get("url") or "") or None
+
+
+def _written_by(tool_name: str, args: Mapping[str, Any]) -> Optional[int]:
+    """The bytes a call writes among the files of its computer, for the documents' limits."""
+    if tool_name != "write_computer_file":
+        return None
+    return len(str(args.get("content") or "").encode("utf-8"))
+
+
+#: What the limits count: a call that goes on.
+_GOES_ON = ShieldDecision(verdict="allow", decided_by="rule", counted=True, sentence="")
 
 
 def _approved_with_its_code(decision: Decision) -> bool:

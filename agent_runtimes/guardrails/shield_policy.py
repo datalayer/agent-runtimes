@@ -387,7 +387,10 @@ def harness_refusal(policies: Sequence[Policy], harness_id: str) -> Optional[str
     """
     from agent_runtimes.adapters.harness_inference import on_datalayer
 
-    refused = admits(policies, harness_id)
+    # Every level that lists any: a looser one admits fewer, never more.
+    refused = next(
+        (said for policy in policies if (said := admits([policy], harness_id))), None
+    )
     if refused is not None:
         return f"The harness {harness_id!r} is refused: {refused}."
     rule = credentials_rule(policies)
