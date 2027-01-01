@@ -917,6 +917,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
         if self.ask is not None:
             await self.ask(tool_name, args, sentence)
             return
+        from agent_runtimes.guardrails.approved_calls import shown
         from agent_runtimes.guardrails.tool_approvals import (
             ToolApprovalConfig,
             ToolApprovalManager,
@@ -926,13 +927,12 @@ class AgentChecksCapability(AbstractCapability[Any]):
             await self.notify(tool_name, sentence)
         config = ToolApprovalConfig.from_env()
         config.agent_id = self.agent_id or config.agent_id
+        # Whose, and why: a Gate asks as a rule does.
+        marks = _marks_of(self.checks.app.id, self.agentspec_uid, sentence)
         await ToolApprovalManager(config).request_and_wait(
             tool_name=tool_name,
-            tool_args={
-                **{key: str(value)[:500] for key, value in args.items()},
-                # Whose, and why: a Gate asks as a rule does.
-                **_marks_of(self.checks.app.id, self.agentspec_uid, sentence),
-            },
+            tool_args={**shown(args), **marks},
+            arguments={**args, **marks},
         )
 
     async def wrap_run_event_stream(

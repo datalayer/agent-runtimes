@@ -491,6 +491,7 @@ async def _wrap_streaming_body_with_approvals(
     """
     import json as json_mod
 
+    from ..guardrails.approved_calls import digest_of, is_for
     from ..guardrails.tool_approvals import (
         _agent_scope_key,
         has_tool_grant_for_scope,
@@ -499,7 +500,6 @@ async def _wrap_streaming_body_with_approvals(
         _APPROVALS,
         _APPROVALS_LOCK,
         ToolApprovalCreateRequest,
-        _approval_envelope_matches,
         _create_approval,
         mirror_approval_to_local,
         register_approval_credentials,
@@ -633,6 +633,7 @@ async def _wrap_streaming_body_with_approvals(
                         normalized_tool_args = (
                             tool_args if isinstance(tool_args, dict) else {}
                         )
+                        digest = digest_of(normalized_tool_args)
 
                         # Chat-scoped reuse: once this exact tool+args was
                         # approved earlier in the chat, later identical calls
@@ -646,7 +647,8 @@ async def _wrap_streaming_body_with_approvals(
                         already_approved_in_chat = has_tool_grant_for_scope(
                             _agent_scope_key(agent_id),
                             tool_name,
-                            normalized_tool_args,
+                            digest,
+                            user_jwt_token,
                         )
                         if not already_approved_in_chat:
                             async with _APPROVALS_LOCK:
@@ -657,11 +659,11 @@ async def _wrap_streaming_body_with_approvals(
                                         "consumed",
                                     ):
                                         continue
-                                    if _approval_envelope_matches(
+                                    if is_for(
                                         candidate,
+                                        digest,
                                         agent_id=agent_id,
                                         tool_name=tool_name,
-                                        tool_args=normalized_tool_args,
                                     ):
                                         already_approved_in_chat = True
                                         break
@@ -697,11 +699,11 @@ async def _wrap_streaming_body_with_approvals(
                             for candidate in _APPROVALS.values():
                                 if candidate.status != "approved":
                                     continue
-                                if not _approval_envelope_matches(
+                                if not is_for(
                                     candidate,
+                                    digest,
                                     agent_id=agent_id,
                                     tool_name=tool_name,
-                                    tool_args=normalized_tool_args,
                                 ):
                                     continue
                                 age: float | None = None

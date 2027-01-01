@@ -56,6 +56,8 @@ class _FakeManager:
         tool_name: str,
         safe_args: dict[str, str],
         tool_call_id: str | None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         self.calls.append((tool_name, safe_args, tool_call_id))
         approval_id = f"fake-approval-{tool_call_id or len(self.calls)}"

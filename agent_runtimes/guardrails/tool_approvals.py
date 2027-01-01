@@ -23,24 +23,28 @@ import logging
 import os
 import re
 import tempfile
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from agent_shield.approvals import STANDING_SECONDS
 from pydantic_ai import DeferredToolRequests, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import DeferredToolResults, ToolDefinition, ToolDenied
 
+from .approved_calls import digest_of, is_for, shown
 from .common import GuardrailBlockedError
 
 logger = logging.getLogger(__name__)
 
-# Cross-turn in-process grants so an approval for a tool can be reused within
-# the same chat scope even if capability instances are recreated per request.
-_APPROVED_TOOL_GRANTS_BY_SCOPE: dict[str, set[str]] = {}
+#: The calls a person approved, by chat: each by its key (`_grant_key`), with
+#: when. Held here so that one is reused in its chat even when the capability is
+#: made again for each request, until `STANDING_SECONDS` have passed.
+_APPROVED_TOOL_GRANTS_BY_SCOPE: dict[str, dict[str, float]] = {}
 
 #: Who asked each approval the manager filed, and in which conversation, by its
 #: local id: the digest of the token their request carried (``""`` for none)
@@ -80,21 +84,25 @@ def _agent_scope_key(agent_id: str | None) -> str:
     return f"agent:{agent_id or 'default-agent'}"
 
 
-def _grant_envelope_key(tool_name: str, tool_args: Any) -> str:
-    """Canonical grant key for a tool call: normalized name + normalized args.
+def _request_token(config_token: str | None) -> str | None:
+    """The token of the request under way, else the one the runtime was given."""
+    try:
+        from ..context.identities import get_request_user_jwt
 
-    Args-sensitive on purpose: approving ``echo(text=hello)`` must NOT grant
-    ``echo(text=danger)`` — different arguments are a different action and must
-    be re-approved.
-    """
-    norm_name = tool_name.strip().lower().replace("-", "_")
-    norm_args = _normalize_tool_args_for_match(tool_args or {})
-    args_repr = json_mod.dumps(norm_args, sort_keys=True, separators=(",", ":"))
-    return f"{norm_name}|{args_repr}"
+        return get_request_user_jwt() or config_token
+    except Exception:
+        return config_token
 
 
-def has_tool_grant_for_scope(scope_key: str, tool_name: str, tool_args: Any) -> bool:
-    """Return True if this exact tool+args was already approved in ``scope_key``.
+def _grant_key(tool_name: str, digest: str, token: str | None) -> str:
+    """What a grant is for: who asked, the tool, and the digest of the whole arguments."""
+    return f"{_asker_of(token)}|{tool_name.strip().lower().replace('-', '_')}|{digest}"
+
+
+def has_tool_grant_for_scope(
+    scope_key: str, tool_name: str, digest: str, token: str | None
+) -> bool:
+    """Whether this very call was already approved in ``scope_key``, for who asks now.
 
     Shared with the streaming approval wrapper so it can suppress duplicate
     approval banners / remote (ai-agents) records for already-granted calls.
@@ -102,7 +110,8 @@ def has_tool_grant_for_scope(scope_key: str, tool_name: str, tool_args: Any) -> 
     granted = _APPROVED_TOOL_GRANTS_BY_SCOPE.get(scope_key)
     if not granted:
         return False
-    return _grant_envelope_key(tool_name, tool_args) in granted
+    since = granted.get(_grant_key(tool_name, digest, token))
+    return since is not None and time.monotonic() - since < STANDING_SECONDS
 
 
 _HOOK_DECISION_ALIASES = {
@@ -234,39 +243,6 @@ def _normalize_hook_tool_filter(raw: Any) -> list[str] | None:
     return None
 
 
-def _normalize_tool_args_for_match(raw_args: Any) -> dict[str, str]:
-    """Normalize tool arguments into a stable dict[str, str] shape.
-
-    Deferred tool call args can arrive as a dict or as a JSON string depending
-    on transport/protocol framing. This helper keeps matching logic resilient.
-    """
-    parsed_args = raw_args
-    if isinstance(raw_args, str):
-        try:
-            parsed_args = json_mod.loads(raw_args)
-        except Exception:
-            parsed_args = {}
-
-    if not isinstance(parsed_args, dict):
-        return {}
-
-    normalized: dict[str, str] = {}
-    for k, v in parsed_args.items():
-        try:
-            if isinstance(v, (dict, list)):
-                normalized[str(k)] = json_mod.dumps(
-                    v,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                    default=str,
-                )[:500]
-            else:
-                normalized[str(k)] = str(v)[:500]
-        except Exception:
-            normalized[str(k)] = "<non-serializable>"
-    return normalized
-
-
 def _asked_by_person(agent_id: str | None, tool_name: str) -> bool:
     """Whether the person said this tool must ask (the tool menu): no reuse of an earlier approval."""
     try:
@@ -276,29 +252,6 @@ def _asked_by_person(agent_id: str | None, tool_name: str) -> bool:
     except Exception:
         # Fail safe: when it cannot be read, nothing earlier is reused.
         return True
-
-
-def _approval_envelope_matches(
-    approval: Any,
-    *,
-    agent_id: str | None = None,
-    tool_name: str,
-    tool_args: Any,
-    tool_call_id: str | None = None,
-) -> bool:
-    """Tell whether an approval covers this agent, tool and arguments."""
-    if agent_id is not None and getattr(approval, "agent_id", None) != agent_id:
-        return False
-    if getattr(approval, "tool_name", None) != tool_name:
-        return False
-    if (
-        tool_call_id is not None
-        and getattr(approval, "tool_call_id", None) != tool_call_id
-    ):
-        return False
-    return _normalize_tool_args_for_match(
-        getattr(approval, "tool_args", {})
-    ) == _normalize_tool_args_for_match(tool_args)
 
 
 def _parse_timeout_hms(value: Any, *, default: float) -> float:
@@ -494,6 +447,16 @@ class ToolApprovalExecutionReservationError(GuardrailBlockedError):
         )
 
 
+def asker_now(config: ToolApprovalConfig) -> tuple[str, str]:
+    """Who asks an approval now, and in which conversation (`_ASKED_BY`)."""
+    from agent_runtimes.agents.switches import conversation_in_force
+
+    return (
+        _asker_of(_request_token(config.user_jwt_token)),
+        conversation_in_force(config.agent_id),
+    )
+
+
 # ============================================================================
 # Approval Manager
 # ============================================================================
@@ -540,8 +503,13 @@ class ToolApprovalManager:
         tool_name: str,
         tool_args: dict[str, Any],
         tool_call_id: str | None = None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Create a local approval record and block until a decision arrives.
+
+        ``tool_args`` is what the person is shown. Where that is cut,
+        ``arguments`` is the call's whole: what the approval is bound to.
 
         The decision is delivered by ``signal_approval_event`` which is called
         from the WebSocket stream loop when a ``tool_approval_decision`` message
@@ -573,19 +541,9 @@ class ToolApprovalManager:
         # ToolApprovalManager via ToolApprovalConfig.from_env() and would otherwise
         # have no token — still forward approvals to the ai-agents backend so the
         # SaaS UI sees them.
-        try:
-            from ..context.identities import get_request_user_jwt
-
-            request_jwt = get_request_user_jwt()
-        except Exception:
-            request_jwt = None
-        effective_user_jwt = request_jwt or self.config.user_jwt_token
-        from agent_runtimes.agents.switches import conversation_in_force
-
-        asker = (
-            _asker_of(effective_user_jwt),
-            conversation_in_force(self.config.agent_id),
-        )
+        effective_user_jwt = _request_token(self.config.user_jwt_token)
+        digest = digest_of(tool_args if arguments is None else arguments)
+        asker = asker_now(self.config)
         async with _APPROVALS_LOCK:
             for approval in _APPROVALS.values():
                 if approval.status != "approved":
@@ -596,11 +554,11 @@ class ToolApprovalManager:
                 # the same call is asked again.
                 if _ASKED_BY.get(approval.uid, ("", "")) != asker:
                     continue
-                if not _approval_envelope_matches(
+                if not is_for(
                     approval,
+                    digest,
                     agent_id=self.config.agent_id,
                     tool_name=tool_name,
-                    tool_args=tool_args,
                 ):
                     continue
                 if tool_call_id and approval.tool_call_id == tool_call_id:
@@ -654,6 +612,7 @@ class ToolApprovalManager:
             tool_name=tool_name,
             tool_args=tool_args,
             tool_call_id=tool_call_id,
+            arguments_digest=digest,
         )
         record = await _create_approval(req)
         approval_id = record.uid
@@ -751,13 +710,14 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
     _decision_by_tool_call: dict[str, dict[str, Any]] = field(
         default_factory=dict, init=False, repr=False
     )
-    _approved_tools_by_scope: dict[str, set[str]] = field(
-        default_factory=dict, init=False, repr=False
-    )
     _sudo_gateway: Any = field(default=None, init=False, repr=False)
     _sudo_lock: asyncio.Lock = field(
         default_factory=asyncio.Lock, init=False, repr=False
     )
+
+    def _asker(self) -> tuple[str, str]:
+        """Who asks now, and in which conversation (`_ASKED_BY`)."""
+        return asker_now(self.config)
 
     def _approval_scope_key(self, ctx: RunContext[Any]) -> str:
         """Derive a stable scope key for chat-local approval reuse."""
@@ -768,19 +728,18 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         agent_id = self.config.agent_id or "default-agent"
         return f"agent:{agent_id}"
 
-    def _has_tool_grant(
-        self, *, scope_key: str, tool_name: str, tool_args: Any
-    ) -> bool:
+    def _has_tool_grant(self, *, scope_key: str, tool_name: str, digest: str) -> bool:
         """Tell whether the scope already holds a grant for this call."""
-        return has_tool_grant_for_scope(scope_key, tool_name, tool_args)
+        return has_tool_grant_for_scope(
+            scope_key, tool_name, digest, _request_token(self.config.user_jwt_token)
+        )
 
     def _remember_tool_grant(
-        self, *, scope_key: str, tool_name: str, tool_args: Any
+        self, *, scope_key: str, tool_name: str, digest: str
     ) -> None:
         """Remember a grant for this call in the scope."""
-        key = _grant_envelope_key(tool_name, tool_args)
-        self._approved_tools_by_scope.setdefault(scope_key, set()).add(key)
-        _APPROVED_TOOL_GRANTS_BY_SCOPE.setdefault(scope_key, set()).add(key)
+        key = _grant_key(tool_name, digest, _request_token(self.config.user_jwt_token))
+        _APPROVED_TOOL_GRANTS_BY_SCOPE.setdefault(scope_key, {})[key] = time.monotonic()
 
     def __post_init__(self) -> None:
         """Check the configured hooks."""
@@ -1116,7 +1075,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         *,
         approval_id: str,
         tool_name: str,
-        safe_args: dict[str, str],
+        arguments: dict[str, Any],
         tool_call_id: str | None,
         request_payload: dict[str, Any],
     ) -> None:
@@ -1128,7 +1087,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 approval_id,
                 agent_id=self.config.agent_id,
                 tool_name=tool_name,
-                tool_args=safe_args,
+                tool_args=arguments,
                 execution_tool_call_id=tool_call_id,
             )
         except Exception as exc:
@@ -1209,6 +1168,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         now = datetime.now(timezone.utc)
         recent_window_seconds = 120.0
         approval_scope_key = self._approval_scope_key(ctx)
+        asker = self._asker()
 
         from agent_runtimes.routes.tool_approvals import (
             _APPROVALS,
@@ -1223,14 +1183,14 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 continue
 
             call_tool_id = getattr(call, "tool_call_id", None)
-            call_safe_args = _normalize_tool_args_for_match(getattr(call, "args", {}))
+            digest = digest_of(getattr(call, "args", {}))
 
             # Chat-scoped reuse: once this exact tool+args was approved by a
             # human in this chat, auto-approve later identical calls.
             if call_tool_id and self._has_tool_grant(
                 scope_key=approval_scope_key,
                 tool_name=call.tool_name,
-                tool_args=call_safe_args,
+                digest=digest,
             ):
                 logger.info(
                     "[tool-approval] Reusing chat grant for deferred tool='%s' "
@@ -1253,11 +1213,11 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         continue
                     if approval.tool_name != call.tool_name:
                         continue
-                    if not _approval_envelope_matches(
+                    if not is_for(
                         approval,
+                        digest,
                         agent_id=self.config.agent_id,
                         tool_name=call.tool_name,
-                        tool_args=call_safe_args,
                         tool_call_id=call_tool_id,
                     ):
                         continue
@@ -1269,11 +1229,14 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 for approval in records:
                     if approval.status not in {"approved", "rejected"}:
                         continue
-                    if not _approval_envelope_matches(
+                    if _ASKED_BY.get(approval.uid, asker) != asker:
+                        # Asked by another person, or in another conversation.
+                        continue
+                    if not is_for(
                         approval,
+                        digest,
                         agent_id=self.config.agent_id,
                         tool_name=call.tool_name,
-                        tool_args=call_safe_args,
                     ):
                         continue
                     try:
@@ -1300,7 +1263,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 self._remember_tool_grant(
                     scope_key=approval_scope_key,
                     tool_name=call.tool_name,
-                    tool_args=call_safe_args,
+                    digest=digest,
                 )
             elif matched.status == "rejected":
                 approvals[call_tool_id] = ToolDenied(
@@ -1333,7 +1296,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         #
         # In some continuation paths, pydantic-ai can re-emit the same logical
         # approval turn with a different tool_call_id. To avoid duplicate prompts,
-        # we also allow a narrow fallback: same tool_name + same safe_args that
+        # we also allow a narrow fallback: same tool and whole arguments that
         # was approved very recently.
         tool_call_id = getattr(call, "tool_call_id", None)
         from agent_runtimes.routes.tool_approvals import (
@@ -1341,7 +1304,8 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             _APPROVALS_LOCK,
         )
 
-        safe_args = _normalize_tool_args_for_match(args)
+        safe_args = shown(args)
+        digest = digest_of(args)
         approval_scope_key = self._approval_scope_key(ctx)
 
         auth_request = self._build_authorization_request(
@@ -1376,7 +1340,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             self._remember_tool_grant(
                 scope_key=approval_scope_key,
                 tool_name=call.tool_name,
-                tool_args=safe_args,
+                digest=digest,
             )
             self._remember_decision(
                 tool_call_id=getattr(call, "tool_call_id", None),
@@ -1401,7 +1365,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         if self._has_tool_grant(
             scope_key=approval_scope_key,
             tool_name=call.tool_name,
-            tool_args=safe_args,
+            digest=digest,
         ):
             logger.info(
                 "[tool-approval] Reusing chat grant for tool='%s' scope=%s "
@@ -1421,6 +1385,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         recent_window_seconds = 120.0
         now = datetime.now(timezone.utc)
         approval_to_execute: str | None = None
+        asker = self._asker()
 
         logger.info(
             "[tool-approval] before_tool_execute entered tool='%s' "
@@ -1448,11 +1413,11 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                     continue
 
                 if tool_call_id and approval.tool_call_id == tool_call_id:
-                    envelope_matches = _approval_envelope_matches(
+                    envelope_matches = is_for(
                         approval,
+                        digest,
                         agent_id=self.config.agent_id,
                         tool_name=call.tool_name,
-                        tool_args=safe_args,
                         tool_call_id=tool_call_id,
                     )
                     if not envelope_matches:
@@ -1490,16 +1455,19 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
 
                 if approval.status != "approved":
                     continue
+                if _ASKED_BY.get(approval.uid, asker) != asker:
+                    # Asked by another person, or in another conversation.
+                    continue
 
                 # Fallback dedupe for continuation turns where tool_call_id is
                 # regenerated by the framework. Match by tool_name + normalized
                 # args + recent time window so approvals stay bound to the
                 # approved call envelope.
-                if not _approval_envelope_matches(
+                if not is_for(
                     approval,
+                    digest,
                     agent_id=self.config.agent_id,
                     tool_name=call.tool_name,
-                    tool_args=safe_args,
                 ):
                     continue
 
@@ -1540,14 +1508,14 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             await self._reserve_approval_for_execution(
                 approval_id=approval_to_execute,
                 tool_name=call.tool_name,
-                safe_args=safe_args,
+                arguments=args,
                 tool_call_id=tool_call_id,
                 request_payload=auth_request,
             )
             self._remember_tool_grant(
                 scope_key=approval_scope_key,
                 tool_name=call.tool_name,
-                tool_args=safe_args,
+                digest=digest,
             )
             return args
 
@@ -1561,6 +1529,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             call.tool_name,
             safe_args,
             tool_call_id,
+            arguments=args,
         )
 
         approval_id = (
@@ -1571,14 +1540,14 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         await self._reserve_approval_for_execution(
             approval_id=approval_id,
             tool_name=call.tool_name,
-            safe_args=safe_args,
+            arguments=args,
             tool_call_id=tool_call_id,
             request_payload=auth_request,
         )
         self._remember_tool_grant(
             scope_key=approval_scope_key,
             tool_name=call.tool_name,
-            tool_args=safe_args,
+            digest=digest,
         )
 
         self._log_decision(
@@ -1617,7 +1586,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             else self._build_authorization_request(
                 ctx=ctx,
                 call=call,
-                args=_normalize_tool_args_for_match(args),
+                args=shown(args),
             )
         )
 
@@ -1642,7 +1611,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 consumed = await _mark_approval_consumed(
                     agent_id=self.config.agent_id,
                     tool_name=call.tool_name,
-                    tool_args=_normalize_tool_args_for_match(args),
+                    tool_args=args,
                     tool_call_id=tool_call_id,
                     execution_status="success",
                     execution_ref=execution_ref,
@@ -1687,7 +1656,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             else self._build_authorization_request(
                 ctx=ctx,
                 call=call,
-                args=_normalize_tool_args_for_match(args),
+                args=shown(args),
             )
         )
 
@@ -1713,7 +1682,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 consumed = await _mark_approval_consumed(
                     agent_id=self.config.agent_id,
                     tool_name=call.tool_name,
-                    tool_args=_normalize_tool_args_for_match(args),
+                    tool_args=args,
                     tool_call_id=tool_call_id,
                     execution_status="error",
                     execution_ref=execution_ref,

@@ -67,11 +67,11 @@ async def wrap_agui_stream_with_approvals(
     ai-agents backend when a JWT is available).  All non-matching chunks pass
     through unchanged.
     """
+    from ..guardrails.approved_calls import digest_of, is_for
     from ..routes.tool_approvals import (
         _APPROVALS,
         _APPROVALS_LOCK,
         ToolApprovalCreateRequest,
-        _approval_envelope_matches,
         _create_approval,
         mirror_approval_to_local,
         register_approval_credentials,
@@ -169,6 +169,7 @@ async def wrap_agui_stream_with_approvals(
             except Exception:
                 parsed_args = {}
         normalized_tool_args = parsed_args if isinstance(parsed_args, dict) else {}
+        digest = digest_of(normalized_tool_args)
 
         # Root-cause guard: skip creating a duplicate pending record when this
         # tool/args envelope was already approved very recently.
@@ -179,11 +180,11 @@ async def wrap_agui_stream_with_approvals(
             for candidate in _APPROVALS.values():
                 if candidate.status != "approved":
                     continue
-                if not _approval_envelope_matches(
+                if not is_for(
                     candidate,
+                    digest,
                     agent_id=agent_id,
                     tool_name=tool_name,
-                    tool_args=normalized_tool_args,
                 ):
                     continue
                 age: float | None = None

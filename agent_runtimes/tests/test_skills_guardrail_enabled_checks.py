@@ -242,7 +242,11 @@ async def test_a_skill_approval_stands_for_that_skill_in_that_conversation(
 
     class _Manager:
         async def request_and_wait(
-            self, tool_name: str, tool_args: dict[str, object]
+            self,
+            tool_name: str,
+            tool_args: dict[str, object],
+            *,
+            arguments: dict[str, object] | None = None,
         ) -> dict[str, str]:
             asked.append((tool_name, str(tool_args.get(switches.STANDS, ""))))
             return {"status": "approved", "uid": "a-1", "tool_name": tool_name}
@@ -291,7 +295,11 @@ async def test_approved_switched_off_in_the_menu_ends_a_skills_standing_approval
 
     class _Manager:
         async def request_and_wait(
-            self, tool_name: str, tool_args: dict[str, object]
+            self,
+            tool_name: str,
+            tool_args: dict[str, object],
+            *,
+            arguments: dict[str, object] | None = None,
         ) -> dict[str, str]:
             asked.append(tool_name)
             return {"status": "approved", "uid": "a-1", "tool_name": tool_name}

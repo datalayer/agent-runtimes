@@ -1320,12 +1320,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
         # other call's arguments, cut.
         whole = tool_name == SAVE_TOOL or "send" in decision.classes
         limit = DRAFT_LIMIT if whole else 500
+        marks = approval_marks(self.app.id, self.agentspec_uid, said)
         await manager.request_and_wait(
             tool_name=tool_name,
             tool_args={
                 **{key: str(value)[:limit] for key, value in args.items()},
-                **approval_marks(self.app.id, self.agentspec_uid, said),
+                **marks,
             },
+            arguments={**args, **marks},
         )
 
     async def before_tool_execute(

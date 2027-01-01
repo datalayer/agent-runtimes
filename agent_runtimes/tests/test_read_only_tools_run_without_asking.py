@@ -63,7 +63,12 @@ class _Manager:
         self.stands: List[str] = []
 
     async def request_and_wait(
-        self, tool_name: str, tool_args: Dict[str, Any], tool_call_id: Any = None
+        self,
+        tool_name: str,
+        tool_args: Dict[str, Any],
+        tool_call_id: Any = None,
+        *,
+        arguments: Dict[str, Any] | None = None,
     ) -> Dict[str, str]:
         del tool_call_id
         self.asked.append(tool_name)

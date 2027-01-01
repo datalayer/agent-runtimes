@@ -23,6 +23,8 @@ class _ApprovalManager:
         tool_name: str,
         tool_args: dict[str, Any],
         tool_call_id: str | None = None,
+        *,
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         del tool_call_id
         self.calls.append((tool_name, tool_args))
