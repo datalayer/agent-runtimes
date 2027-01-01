@@ -35,6 +35,7 @@ from agent_shield.policy.decide import LimitState
 from agent_shield.policy.temporal import EventLog
 
 __all__ = [
+    "OUTSIDE_HELD",
     "SESSIONS_HELD",
     "BudgetState",
     "SessionUse",
@@ -47,6 +48,8 @@ __all__ = [
 #: How many sessions keep their events and their mediator: the latest used.
 #: More than a runtime holds open (``routes.agentspecs.SESSIONS_HELD``).
 SESSIONS_HELD = 1024
+#: How many runs outside a session an agent counts: nothing says when one ends.
+OUTSIDE_HELD = 4096
 
 #: The labels the Shield itself gives for what a session did, beside
 #: ``BUILT_IN_LABELS``. A host's own can open something (``confirmed:<what>``).
@@ -147,9 +150,19 @@ class SessionUse:
 
 
 class SessionUses:
-    """What every session did, by session then by agent."""
+    """What every session did, by session then by agent.
 
-    def __init__(self) -> None:
+    Parameters
+    ----------
+    held : int, optional
+        How many sessions are known at most: past it, the one used the
+        longest ago is forgotten. For what nothing tells the end of, as a run
+        outside a session. Without it each is known until it is forgotten by
+        name.
+    """
+
+    def __init__(self, held: Optional[int] = None) -> None:
+        self._held = held
         self._uses: Dict[str, Dict[str, SessionUse]] = {}
         #: Those with their events, the latest used last.
         self._whole: "OrderedDict[Tuple[str, str], SessionUse]" = OrderedDict()
@@ -161,6 +174,11 @@ class SessionUses:
     def of(self, session: str, agent: str = "") -> SessionUse:
         """What an agent did in a session so far."""
         agents = self._uses.setdefault(session, {})
+        if self._held is not None:
+            # The latest used last.
+            self._uses[session] = self._uses.pop(session)
+            while len(self._uses) > self._held:
+                self.forget(next(iter(self._uses)))
         use = agents.get(agent)
         if use is None:
             use = agents[agent] = SessionUse()

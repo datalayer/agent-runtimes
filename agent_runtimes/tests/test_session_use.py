@@ -372,3 +372,19 @@ def test_dollars_a_file_says_that_are_no_amount_are_not_counted(said: Any) -> No
 
     assert "usd_pending" not in _counted({"usd_pending": said})
     assert _counted({"usd_pending": 0.004}) == {"usd_pending": 0.004}
+
+
+def test_runs_outside_a_session_are_forgotten_the_longest_unused_first() -> None:
+    from agent_runtimes.guardrails.session_use import SessionUses
+
+    uses = SessionUses(held=2)
+    first = uses.of("a")
+    uses.of("b")
+    assert uses.of("a") is first
+    uses.of("c")
+    assert "b" not in uses and "a" in uses and "c" in uses
+    assert len(uses._whole) == 2
+    kept = SessionUses()
+    for name in "abc":
+        kept.of(name)
+    assert "a" in kept

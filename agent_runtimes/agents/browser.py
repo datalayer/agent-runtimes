@@ -515,7 +515,8 @@ class ChromiumBrowser:
             if not refused and params.get("resourceType") == "Document":
                 # A page opened, by its address, a link or a redirect; what
                 # the page loads for itself is not one.
-                refused = policy_refusal_of(url)
+                # Off the loop: the policies in force may be read again of IAM.
+                refused = await asyncio.to_thread(policy_refusal_of, url)
             if refused or not (
                 self._private or url.startswith(("http", "data:", "blob:"))
             ):
