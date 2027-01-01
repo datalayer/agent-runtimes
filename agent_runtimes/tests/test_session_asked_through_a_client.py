@@ -55,8 +55,12 @@ THROUGH = {
 
 
 class AskVerifier:
-    """A token ``ask:<person>`` is that person's question through Claude Code; any other token is
-    the person it names."""
+    """
+    Says who a token stands for.
+
+    ``ask:<person>`` is that person's question through Claude Code; any other
+    token is the person it names.
+    """
 
     def __init__(self) -> None:
         self.deployment = DEPLOYMENT

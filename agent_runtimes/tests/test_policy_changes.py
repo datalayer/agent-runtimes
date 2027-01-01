@@ -232,7 +232,7 @@ def test_its_company_is_the_one_above_or_none(written: List[Any]) -> None:
 
 
 def test_the_shields_document_keeps_what_is_not_changed(written: List[Any]) -> None:
-    own = {
+    own: Dict[str, Any] = {
         "shield": {
             "scope": "session",
             "authorize": ["buy"],
