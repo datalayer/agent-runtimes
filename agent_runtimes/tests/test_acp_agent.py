@@ -1511,6 +1511,44 @@ class TestSkillsLentInTheHarnessFormat:
         rows = [r for r in agent.audit.rows if r.get("decision") == "deny"]
         assert any("lent files are read-only" == r.get("rule") for r in rows)
 
+    @pytest.mark.asyncio
+    async def test_a_call_of_several_files_writes_none_of_them(
+        self, workspace: Path
+    ) -> None:
+        from types import SimpleNamespace
+
+        from agent_shield.policy import Action
+
+        harness = reading_skills()
+        lent = write_lent_files(workspace, harness, an_app())
+        agent = an_agent(workspace, harness=harness, lent_files=lent)
+        try:
+            for kind, acts, refused in (
+                ("edit", "write", True),
+                ("other", "write", True),
+                ("delete", "delete", True),
+                ("read", "read", False),
+            ):
+                action = Action(
+                    kind=kind,
+                    title="t",
+                    path="notes.md",
+                    inside=True,
+                    **{"class": acts},
+                )
+                session = SimpleNamespace(
+                    paths_of=lambda key: {"notes.md": True, "CLAUDE.md": True}
+                )
+                if refused:
+                    decision = agent.decide(session, action, key="1:a")
+                    assert decision.rule == "lent files are read-only"
+                else:
+                    # Reading them is not refused here: the policies decide it.
+                    with pytest.raises(AttributeError):
+                        agent.decide(session, action, key="1:a")
+        finally:
+            await agent.cleanup()
+
     def test_harness_agent_writes_them_before_the_start(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

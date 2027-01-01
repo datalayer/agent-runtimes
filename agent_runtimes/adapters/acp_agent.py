@@ -2018,18 +2018,24 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 action = action.model_copy(
                     update={"path": placed.shown, "inside": placed.inside}
                 )
-        if (
-            action.kind in ("fs_write", "edit", "delete", "move")
-            and action.path
-            and self.pinned_workspace is not None
-            and self.lent_files.protects(
-                self.pinned_workspace.place(action.path).resolved
-            )
-        ):
+        # A call may name several files, and is decided on one: none of them may be a lent one.
+        named = dict.fromkeys([action.path, *session.paths_of(key)])
+        written = next(
+            (
+                path
+                for path in named
+                if path
+                and action.action_class in ("write", "delete")
+                and self.pinned_workspace is not None
+                and self.lent_files.protects(self.pinned_workspace.place(path).resolved)
+            ),
+            None,
+        )
+        if written is not None:
             return Decision(
                 verdict="deny",
                 sentence=(
-                    f"{action.title}: leave it to me — {action.path} was written by "
+                    f"{action.title}: leave it to me — {written} was written by "
                     "Datalayer from the agent (its skills and its instructions) "
                     "and is read-only to the agent; a skill of your own goes in a "
                     "folder of its own."
