@@ -673,3 +673,43 @@ def test_two_agents_of_one_name_are_told_apart() -> None:
     titles = [row.text for row in rows]
     assert any("Assistant ·VBR4J" in title for title in titles)
     assert any("Assistant ·CJW2V" in title for title in titles)
+
+
+def test_the_tree_stays_on_the_screen_once_a_line_is_picked() -> None:
+    """Enter leaves every line drawn, the pointer on the one picked, and the
+    question as it was asked."""
+    import io
+
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output.vt100 import Vt100_Output
+
+    from agent_runtimes.agent.start_lists import TreeRow, tree_question
+
+    rows = [
+        TreeRow("agent", "", (("", "Books"),)),
+        TreeRow("session", "session:one", (("", "├─ January bills"),)),
+        TreeRow("session", "session:two", (("", "└─ Credit notes"),)),
+    ]
+
+    class Screen(io.StringIO):
+        def fileno(self) -> int:
+            raise io.UnsupportedOperation("fileno")
+
+    from prompt_toolkit.data_structures import Size
+
+    screen = Screen()
+    with create_pipe_input() as keys:
+        question = tree_question("Which one?", rows, "session:one")
+        application = question.application
+        application.input = keys
+        application.output = Vt100_Output(screen, lambda: Size(rows=24, columns=80))
+        application.renderer.output = application.output
+        keys.send_text("\x1b[B\r")
+        assert application.run() == "session:two"
+        last = application.layout.container.get_children()[1]
+        assert last.filter()
+        drawn = "".join(piece for _, piece, *_ in last.content.content.text())
+    assert "January bills" in drawn and "Books" in drawn
+    assert "» " in drawn.splitlines()[2] and "Credit notes" in drawn.splitlines()[2]
+    # The picked line is not written a second time after the question.
+    assert screen.getvalue().count("Credit notes") <= 2

@@ -824,7 +824,8 @@ def tree_question(question: str, rows: Sequence[TreeRow], default: str) -> Any:
 
     A line that is picked is a choice drawn from its pieces; one that is not
     is a disabled choice, which the arrow keys pass over, its ``- `` mark
-    hidden so every line starts at one column.
+    hidden so every line starts at one column. Once a line is picked the tree
+    stays on the screen, the line marked (`_kept_on_screen`).
     """
     import questionary
 
@@ -836,12 +837,46 @@ def tree_question(question: str, rows: Sequence[TreeRow], default: str) -> Any:
         )
         for index, row in enumerate(rows)
     ]
-    return questionary.select(
-        question,
-        choices=choices,
-        default=default,
-        style=questionary.Style(TREE_STYLE),
+    return _kept_on_screen(
+        questionary.select(
+            question,
+            choices=choices,
+            default=default,
+            style=questionary.Style(TREE_STYLE),
+        )
     )
+
+
+def _kept_on_screen(question: Any) -> Any:
+    """The question, its list left on the screen once a line is picked.
+
+    questionary removes the list with the answer and writes the line picked
+    after the question: here the list stays as it was, its pointer on the
+    line picked, and the question stays as it was asked.
+    """
+    from prompt_toolkit.filters import Always
+    from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
+    from prompt_toolkit.layout.containers import ConditionalContainer, Window
+    from questionary.prompts.common import InquirerControl
+
+    application = question.application
+    listed = next(
+        part
+        for part in application.layout.container.get_children()
+        if isinstance(part, ConditionalContainer)
+        and isinstance(part.content, Window)
+        and isinstance(part.content.content, InquirerControl)
+    )
+    listed.filter = Always()
+    lines = listed.content.content
+    enter = KeyBindings()
+
+    @enter.add("enter", eager=True)
+    def _(event: Any) -> None:
+        event.app.exit(result=lines.get_pointed_at().value)
+
+    application.key_bindings = merge_key_bindings([application.key_bindings, enter])
+    return question
 
 
 def _ask_tree(question: str, rows: Sequence[TreeRow], default: str) -> Optional[str]:

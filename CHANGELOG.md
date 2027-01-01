@@ -13,6 +13,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **A new session asks its name**: from the picker, with `agent --connect`, `agent connect` and `/sessions new` (`/sessions new <name>` gives it). Enter leaves it unnamed.
 - **`/end` ends the session** on Datalayer for good, as `agent sessions end` does, and leaves the chat; its conversation is kept read only.
 - **`/pause` and `/end` always ask first**, and Enter answers no. With `agent --prompt`, where nobody can answer, say `/pause --yes` or `/end --yes`.
+- **The tree `agent` opens with stays on the screen once you pick a line**, the line marked, where it was replaced by one line of text.
 - The Sessions page is at `https://datalayer.ai/agents/sessions`.
 
 ## 1.14.40
