@@ -115,7 +115,7 @@ def test_an_invite_is_one_call_and_its_configs_are_paste_ready(ai_agents: Any) -
         "Codex (~/.codex/config.toml)": f'[mcp_servers.datalayer_teams]\nurl = "{url}"'
     }
     assert direct_configs("claude-code") == {
-        "Claude Code": f"claude mcp add --scope user --transport http datalayer-teams {url}"
+        "Claude Code": f"claude mcp add --scope user --transport http datalayer-teams '{url}'"
     }
     assert json.loads(direct_configs("copilot")["VS Code (.vscode/mcp.json)"]) == {
         "servers": {"datalayer-teams": {"type": "http", "url": url}}

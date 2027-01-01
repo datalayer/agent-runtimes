@@ -234,7 +234,7 @@ describe('SessionInvites', () => {
     expect(
       document.querySelector('[data-session-invite-config]')?.textContent,
     ).toBe(
-      'claude mcp add --scope user --transport http datalayer-teams https://mcp.example/mcp?only=teams',
+      "claude mcp add --scope user --transport http datalayer-teams 'https://mcp.example/mcp?only=teams'",
     );
     expect(
       document.querySelector('[data-session-invite-runner]')?.textContent,

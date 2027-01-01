@@ -272,7 +272,7 @@ export function inviteConfig(
     case 'claude-code':
       return {
         title: 'Claude Code',
-        text: `claude mcp add --scope user --transport http ${name} ${url}`,
+        text: `claude mcp add --scope user --transport http ${name} '${url}'`,
       };
     case 'codex':
       return {
