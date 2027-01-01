@@ -12,7 +12,9 @@ left to them — whatever form the call takes: a tool by its runtime name,
 from typing import Any
 
 import pytest
+from agent_shield.policy import Rule
 from agent_shield.rules import RuleDecision, classes_of, gives
+from agent_shield.rules.session import SessionRules
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -494,14 +496,12 @@ async def test_a_rule_a_person_adds_to_the_session_wins_over_a_team_tool(
     from agent_runtimes.guardrails import session_rules
 
     monkeypatch.setattr(record, "current_session", lambda: "S-1")
-    monkeypatch.setattr(
-        session_rules,
-        "tightened",
-        lambda session, classes, behaviour: (
-            ("ask_first", "Ask before every write")
-            if session == "S-1" and "write" in classes
-            else (behaviour, None)
-        ),
+    monkeypatch.setattr(session_rules, "_RULES", SessionRules())
+    session_rules.session_rules().add(
+        "S-1",
+        Rule(name="Ask before every write", decision="ask", classes=["write"]),
+        agent=None,
+        above=[],
     )
     harness = Harness(TRIAGE)
     await harness.call("team_reply", TEAM_SAID, toolset=TEAMS_SERVER_ID)

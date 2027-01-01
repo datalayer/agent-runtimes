@@ -26,7 +26,7 @@ from agentspecs.harnesses import admission_id, organization_harness
 from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
 from agent_runtimes.adapters.base import AgentContext
 from agent_runtimes.guardrails import managed_policies
-from agent_runtimes.guardrails.session_rules import session_rules
+from agent_runtimes.guardrails.session_rules import forget_session_rules
 from agent_runtimes.tests.test_acp_agent import FAKE, Approvals, Recorder
 from agent_runtimes.tests.test_shield_policies import FakeIam, served
 
@@ -108,7 +108,7 @@ def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeIam]:
     managed_policies.use_source(fake)
     yield fake
     managed_policies.use_source(None)
-    session_rules().clear()
+    forget_session_rules()
 
 
 #: The agent spec the agent serves, whose key IAM signs its receipts with.

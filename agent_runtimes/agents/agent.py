@@ -275,10 +275,11 @@ def app_capabilities(
     # IAM, the agent's Rules, the session's; read at every request.
     from types import SimpleNamespace
 
+    from agent_shield.rules.bridge import VERDICT_BEHAVIOUR
+
     from agent_runtimes.agents.record import current_session
     from agent_runtimes.guardrails.shield_budget import ShieldBudgetCapability
     from agent_runtimes.guardrails.shield_policy import (
-        VERDICT_BEHAVIOUR,
         deployment_said,
         deployment_spend_limit,
         policies_in_force,

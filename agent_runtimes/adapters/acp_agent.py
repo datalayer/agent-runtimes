@@ -92,6 +92,8 @@ from agent_shield.policy import (
     Rule,
 )
 from agent_shield.register import EXECUTABLES
+from agent_shield.rules.bridge import VERDICT_BEHAVIOUR
+from agent_shield.saas import PolicyUnavailable
 from agent_shield.tracing import observe, trace_headers, turn_span
 
 from agent_runtimes._version import __version__
@@ -110,8 +112,6 @@ from agent_runtimes.guardrails.session_rules import session_rules
 from agent_runtimes.guardrails.session_use import SessionUse, session_uses
 from agent_runtimes.guardrails.shield_authorizer import companies_of
 from agent_runtimes.guardrails.shield_policy import (
-    VERDICT_BEHAVIOUR,
-    PolicyUnavailable,
     harness_refusal,
     policies_in_force,
     policies_of,
@@ -1141,7 +1141,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
 
         self._stop_listening = policies.listen(changed, self.refuse_all)
 
-    def _rules_from(self, runtime_session: str) -> Callable[[], list[Rule]]:
+    def _rules_from(self, runtime_session: str) -> Callable[[], Sequence[Rule]]:
         """The rules a person added to the runtime's session, read at every decision."""
         return lambda: session_rules().of(runtime_session)
 

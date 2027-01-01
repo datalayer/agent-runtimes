@@ -22,6 +22,7 @@ from typing import Any, List, Tuple, cast
 
 import pytest
 from agent_shield.policy import KIND_CLASS, Context, class_of, decide
+from agent_shield.rules.bridge import rules_policy
 
 from agent_runtimes.adapters.acp_agent import (
     WORKSPACE_VARIABLE,
@@ -44,7 +45,7 @@ from agent_runtimes.adapters.harness_skills import (
     skill_specs_of,
     write_lent_files,
 )
-from agent_runtimes.guardrails.shield_policy import policies_of, rules_policy
+from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalRejectedError
 from agent_runtimes.types import (
     AgentRuleSpec,
@@ -931,7 +932,8 @@ class TestCommandsByTheRules:
         ) == [
             ("allow", "Read the repository: a command that only reads"),
             ("allow", "Read the repository: a command that only reads"),
-            ("allow", "Read the repository: a command that only reads"),
+            # git may run what the repository's own configuration names.
+            ("deny", "Change a file: any other command"),
             ("allow", "Read the repository: a command that only reads"),
             ("deny", "Change a file: any other command"),
             ("deny", "Change a file"),

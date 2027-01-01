@@ -32,6 +32,7 @@ from agent_shield.policy import (
     default_policy,
 )
 from agent_shield.rules import SESSION_RULE
+from agent_shield.rules.session import SessionRuleRefused, SessionRules, tightened
 from agent_shield.saas import (
     SOCKET_EVENT,
     PolicyUnavailable,
@@ -53,10 +54,8 @@ from agent_runtimes.agents.record import _SESSION
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import (
-    SessionRuleRefused,
-    SessionRules,
+    forget_session_rules,
     session_rules,
-    tightened,
 )
 from agent_runtimes.guardrails.shield_budget import (
     ShieldBudgetCapability,
@@ -127,7 +126,7 @@ def managed() -> Iterator[FakeIam]:
     yield iam
     managed_policies.use_source(None)
     runtime_policies().poll_seconds = 30.0
-    session_rules().clear()
+    forget_session_rules()
 
 
 @pytest.fixture
@@ -136,7 +135,7 @@ def unmanaged(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     managed_policies.use_source(None)
     yield
-    session_rules().clear()
+    forget_session_rules()
 
 
 def act(kind: str, **fields: Any) -> Action:
@@ -513,7 +512,7 @@ class TestSessionRules:
         rules.add(
             "s",
             Rule(name="no sends", decision="deny", classes=["send"]),
-            application=None,
+            agent=None,
             above=above,
         )
         # The agent lets commands run; the organization's document, above it, asks.
@@ -525,7 +524,7 @@ class TestSessionRules:
             rules.add(
                 "s",
                 Rule(name="run freely", decision="allow", classes=["execute"]),
-                application=permissive,
+                agent=permissive,
                 above=above,
             )
         assert str(refused.value).startswith(
@@ -535,16 +534,16 @@ class TestSessionRules:
         rules.add(
             "s",
             Rule(name="no sends", decision="ask", classes=["send"]),
-            application=None,
+            agent=None,
             above=above,
         )
         assert [(r.name, r.decision) for r in rules.of("s")] == [("no sends", "ask")]
         rules.remove("s", "no sends")
         with pytest.raises(SessionRuleRefused, match="no rule named 'nope'"):
             rules.remove("s", "nope")
-        rules.add("s", Rule(name="x", decision="deny"), application=None, above=above)
+        rules.add("s", Rule(name="x", decision="deny"), agent=None, above=above)
         rules.forget("s")
-        assert rules.of("s") == []
+        assert rules.of("s") == ()
 
     def test_a_pydantic_ai_calls_behaviour_is_the_strictest_of_the_apps_and_the_sessions(
         self, unmanaged: None
@@ -552,20 +551,30 @@ class TestSessionRules:
         session_rules().add(
             "s1",
             Rule(name="never write", decision="deny", classes=["write"]),
-            application=None,
+            agent=None,
             above=[],
         )
         session_rules().add(
             "s1",
             Rule(name="ask to read", decision="ask", classes=["read"]),
-            application=None,
+            agent=None,
             above=[],
         )
-        assert tightened("s1", ["write"], "do_it") == ("leave_to_me", "never write")
-        assert tightened("s1", ["read"], "do_it") == ("ask_first", "ask to read")
-        assert tightened("s1", ["read"], "leave_to_me") == ("leave_to_me", None)
-        assert tightened("", ["write"], "do_it") == ("do_it", None)
-        assert tightened("s2", ["write"], "do_it") == ("do_it", None)
+        rules = session_rules()
+        assert tightened(rules.of("s1"), ["write"], "do_it") == (
+            "leave_to_me",
+            "never write",
+        )
+        assert tightened(rules.of("s1"), ["read"], "do_it") == (
+            "ask_first",
+            "ask to read",
+        )
+        assert tightened(rules.of("s1"), ["read"], "leave_to_me") == (
+            "leave_to_me",
+            None,
+        )
+        assert tightened(rules.of(""), ["write"], "do_it") == ("do_it", None)
+        assert tightened(rules.of("s2"), ["write"], "do_it") == ("do_it", None)
         app = load_agent(ASSISTANT)
         token = _SESSION.set("s1")
         try:
@@ -601,7 +610,7 @@ class TestSessionRules:
             session_rules().add(
                 "run-1",
                 Rule(name="no reads", decision="deny", classes=["read"]),
-                application=None,
+                agent=None,
                 above=[],
             )
             decision = agent.decide(state, act("read", path="a.py", inside=True))
@@ -669,7 +678,7 @@ class TestTheApplicationsRulesAreACeiling:
             rules.add(
                 "s",
                 Rule(name="delete freely", decision="allow", classes=["delete"]),
-                application=self.APP_RULES,
+                agent=self.APP_RULES,
                 above=[],
             )
         assert str(refused.value) == (
@@ -678,7 +687,7 @@ class TestTheApplicationsRulesAreACeiling:
             "'Delete files' says leave it to me; a session rule may only tighten the "
             "agent's Rules."
         )
-        assert rules.of("s") == [], "nothing was added"
+        assert rules.of("s") == (), "nothing was added"
 
     def test_asking_where_the_application_refuses_is_a_loosening_too(self) -> None:
         with pytest.raises(
@@ -687,7 +696,7 @@ class TestTheApplicationsRulesAreACeiling:
             SessionRules().add(
                 "s",
                 Rule(name="ask to delete", decision="ask", kinds=["delete"]),
-                application=self.APP_RULES,
+                agent=self.APP_RULES,
                 above=[],
             )
         with pytest.raises(
@@ -696,7 +705,7 @@ class TestTheApplicationsRulesAreACeiling:
             SessionRules().add(
                 "s",
                 Rule(name="run freely", decision="allow", classes=["execute"]),
-                application=self.APP_RULES,
+                agent=self.APP_RULES,
                 above=[],
             )
 
@@ -709,7 +718,7 @@ class TestTheApplicationsRulesAreACeiling:
             rules.add(
                 "s",
                 Rule(name="send freely", decision="allow", classes=["send"]),
-                application=self.APP_RULES,
+                agent=self.APP_RULES,
                 above=[],
             )
         assert str(refused.value) == (
@@ -723,7 +732,7 @@ class TestTheApplicationsRulesAreACeiling:
             rules.add(
                 "s",
                 Rule(name="anything", decision="allow"),
-                application=self.APP_RULES,
+                agent=self.APP_RULES,
                 above=[],
             )
         assert "on send, of which" in str(everything.value) and "on read" not in str(
@@ -737,26 +746,26 @@ class TestTheApplicationsRulesAreACeiling:
             rules.add(
                 "s",
                 Rule(name="run freely", decision="allow", kinds=["execute"]),
-                application=None,
+                agent=None,
                 above=[],
             )
         # Reading is the default's *do it*: allowed, as is asking on what asks already.
         rules.add(
             "s",
             Rule(name="read freely", decision="allow", classes=["read"]),
-            application=None,
+            agent=None,
             above=[],
         )
         rules.add(
             "s",
             Rule(name="ask to send", decision="ask", classes=["send"]),
-            application=self.APP_RULES,
+            agent=self.APP_RULES,
             above=[],
         )
         rules.add(
             "s",
             Rule(name="never buy", decision="deny", classes=["buy"]),
-            application=None,
+            agent=None,
             above=[],
         )
         assert [r.name for r in rules.of("s")] == [
@@ -772,20 +781,20 @@ class TestTheApplicationsRulesAreACeiling:
             Rule(
                 name="no rm", decision="deny", classes=["execute"], commands=[r"^rm\b"]
             ),
-            application=self.APP_RULES,
+            agent=self.APP_RULES,
             above=[],
         )
         rules.add(
             "s",
             Rule(name="ask before writing", decision="ask", classes=["write"]),
-            application=self.APP_RULES,
+            agent=self.APP_RULES,
             above=[],
         )
         # A class the agent's Rules do not name is the agent's default to tighten, not a loosening of a rule.
         rules.add(
             "s",
             Rule(name="read freely", decision="allow", classes=["read"]),
-            application=self.APP_RULES,
+            agent=self.APP_RULES,
             above=[],
         )
         assert [r.name for r in rules.of("s")] == [
@@ -833,7 +842,7 @@ class TestTheApplicationsRulesAreACeiling:
             "the session rule 'delete freely' says do it where the agent's rule "
             "'Delete files' says leave it to me"
         )
-        assert session_rules().of(uid("session-0002")) == []
+        assert session_rules().of(uid("session-0002")) == ()
 
 
 class TestTheSessionRulesRoutes:
@@ -903,7 +912,7 @@ class TestTheSessionRulesRoutes:
             ).status_code
             == 200
         )
-        assert session_rules().of(uid("session-0001")) == [], "gone with the session"
+        assert session_rules().of(uid("session-0001")) == (), "gone with the session"
 
 
 # --- The budget, soft then hard -------------------------------------------------------

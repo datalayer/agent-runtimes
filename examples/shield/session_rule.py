@@ -8,7 +8,7 @@ A person adds a rule to a session while it runs; it holds from the next
 action, for that session only, and only ever tightens. This script runs the
 runtime's harness agent (``ACPAgent``) on the fake agent and does what the
 session rules route does — ``POST /api/v1/agents/sessions/{uid}/rules`` calls
-``session_rules().add(uid, rule_from(body), agent=rules_policy(app))``
+``session_rules().add(uid, rule_from(body), agent=…, above=…)``
 — between two turns (this example's agent has no Rules of its own):
 
 1. ``read README.md`` — reading inside the workspace: *do it*.
@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 from agent_shield.policy import Policy, Rule
+from agent_shield.rules.session import SessionRuleRefused, rule_from
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -43,11 +44,7 @@ from fake_harness import FAKE_COMMAND, a_workspace, fake_harness  # noqa: E402
 
 from agent_runtimes.adapters.acp_agent import ACPAgent  # noqa: E402
 from agent_runtimes.adapters.base import AgentContext  # noqa: E402
-from agent_runtimes.guardrails.session_rules import (  # noqa: E402
-    SessionRuleRefused,
-    rule_from,
-    session_rules,
-)
+from agent_runtimes.guardrails.session_rules import session_rules  # noqa: E402
 from agent_runtimes.guardrails.shield_policy import policies_of  # noqa: E402
 
 SESSION = "session-0001"
@@ -92,7 +89,7 @@ async def main() -> int:
         await turn(agent, "read README.md")
 
         rule = {"name": "no reads", "decision": "deny", "classes": ["read"]}
-        session_rules().add(SESSION, rule_from(rule), application=None)
+        session_rules().add(SESSION, rule_from(rule), agent=None, above=[])
         in_force = agent.rules_in_force_of(SESSION) or {}
         names = [item["name"] for item in in_force.get("session_rules", [])]
         print(f"\nAdded      {rule} -> the session's rules: {names}")
@@ -112,7 +109,7 @@ async def main() -> int:
                 rule_from(
                     {"name": "run freely", "decision": "allow", "classes": ["execute"]}
                 ),
-                application=permissive,
+                agent=permissive,
                 above=[ORGANIZATION],
             )
         except SessionRuleRefused as refused:
@@ -128,7 +125,7 @@ async def main() -> int:
                 rule_from(
                     {"name": "send freely", "decision": "allow", "classes": ["send"]}
                 ),
-                application=None,
+                agent=None,
                 above=[ORGANIZATION],
             )
         except SessionRuleRefused as refused:

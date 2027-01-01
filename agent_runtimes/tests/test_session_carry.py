@@ -66,7 +66,7 @@ def test_the_default_policy_says_what_a_swap_carries_and_drops(
     monkeypatch: Any,
 ) -> None:
     session = Fake()
-    from agent_runtimes.guardrails.session_rules import Rule
+    from agent_shield.policy import Rule
 
     rules = session_rules()
     rules._rules[session.uid] = [
@@ -84,7 +84,7 @@ def test_the_default_policy_says_what_a_swap_carries_and_drops(
             },
         )
     finally:
-        rules.clear()
+        rules.forget(session.uid)
     assert isinstance(carried, Carried)
     assert carried.carried == {
         "turns": 4,

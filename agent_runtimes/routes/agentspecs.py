@@ -3985,13 +3985,12 @@ async def swap_agent(
     dropped, the organization's policy pulled for the new harness before its
     first turn, fail closed; ``swapped`` in the record.
     """
+    from agent_shield.saas import PolicyUnavailable
+
     from agent_runtimes.adapters.acp_agent import HarnessRefused
     from agent_runtimes.agents.session_carry import carry_policy
     from agent_runtimes.agents.sessions import SessionRefused, rebind, run_hooks
-    from agent_runtimes.guardrails.shield_policy import (
-        PolicyUnavailable,
-        policies_in_force,
-    )
+    from agent_runtimes.guardrails.shield_policy import policies_in_force
 
     live, bearer = await _held(agent_uid, session_uid, request)
     try:

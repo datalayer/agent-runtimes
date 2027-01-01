@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 from agent_shield import tracing
+from agent_shield.rules.bridge import VERDICT_BEHAVIOUR
 from opentelemetry import trace as otel_trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -28,7 +29,6 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from agent_runtimes.adapters.acp_agent import RecordAudit
 from agent_runtimes.agents.record import INCLUDED_BY
-from agent_runtimes.guardrails.shield_policy import VERDICT_BEHAVIOUR
 from agent_runtimes.mcp import lent_stdio
 from agent_runtimes.monitoring.otel import TraceContextMiddleware
 

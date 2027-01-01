@@ -132,6 +132,7 @@ from agent_shield.rules import (
     signs_of,
     split_ref,
 )
+from agent_shield.rules.session import tightened
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import SkipToolExecution, ToolRetryError
@@ -914,11 +915,13 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     def _tightened(self, enforced: Enforced) -> Enforced:
         from agent_runtimes.agents.record import current_session
-        from agent_runtimes.guardrails.session_rules import tightened
+        from agent_runtimes.guardrails.session_rules import session_rules
 
         decision = enforced.decision
         behaviour, by = tightened(
-            current_session(), decision.classes, decision.behaviour
+            session_rules().of(current_session()),
+            decision.classes,
+            decision.behaviour,
         )
         if by is None:
             return enforced

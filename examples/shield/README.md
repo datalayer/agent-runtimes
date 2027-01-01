@@ -146,7 +146,7 @@ The edit was done without asking, the push was asked and refused.
 
 `session_rule.py` runs the runtime's harness agent (`ACPAgent`) and does what
 `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/rules` does — `session_rules().add(uid,
-rule_from(body))` — between two turns: the rule _no reads_ holds from the
+rule_from(body), agent=…, above=…)` — between two turns: the rule _no reads_ holds from the
 next action; a rule that would allow commands freely is refused because the
 organization's rules ask first (on Datalayer, read from IAM; given here as a
 document); taken back (`DELETE …/rules/no reads`), reading is done again.
