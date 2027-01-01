@@ -1023,7 +1023,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 id=receipt_agent_id(
                     agentspec_uid, held or credential, local=agent_id, managed=True
                 ),
-                role="coding-agent",
+                role="native-agent",
             )
             receipts = receipt_log()
         ShieldProxy.__init__(
@@ -1930,9 +1930,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """
         if self.permissions_reader is None:
             return []
+        from agent_shield.guardrails.harness import SetAsideRefused
         from agent_shield.saas.permissions import PermissionsUnavailable
-
-        from agent_runtimes.guardrails.harness_permissions import SetAsideRefused
 
         try:
             # On a managed runtime, a withheld skill's folder back in the
@@ -2109,10 +2108,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
             and action.path is None
             and self.pinned_workspace is not None
         ):
-            from agent_runtimes.guardrails.harness_permissions import (
-                SKILL_DIRS,
-                skill_named,
-            )
+            from agent_shield.guardrails.harness import SKILL_DIRS, skill_named
 
             skill = skill_named(action, held.withheld)
             if skill is not None:
@@ -3110,15 +3106,13 @@ def acp_harness_agent(
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
     # agent's Rules, the platform's default; the harness admitted by them.
+    from agent_shield.guardrails.harness import SetAsideRefused
     from agent_shield.saas.permissions import PermissionsUnavailable
     from agent_shield.saas.receipts import ReceiptGatewayUnconfigured
 
     from agent_runtimes.guardrails.aarm_gateway import managed_gateway, send_receipts
     from agent_runtimes.guardrails.agent_permissions import agent_permissions
-    from agent_runtimes.guardrails.harness_permissions import (
-        SetAsideRefused,
-        rules_for_harness,
-    )
+    from agent_runtimes.guardrails.harness_permissions import rules_for_harness
 
     try:
         policies = lending_the_fewest(

@@ -72,13 +72,11 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
     """What applies to an agent on a native agent harness, through the Shield's proxy.
 
     Its skills and guards rules become documents of the policy the proxy
-    enforces (:mod:`agent_runtimes.guardrails.harness_permissions`); what
+    enforces (:mod:`agent_shield.guardrails.harness`); what
     the harness runs without asking is said, read from its spec.
     """
     from agent_shield.aarm.receipts import shield_home
-    from agentspecs.harnesses import get_harness
-
-    from agent_runtimes.guardrails.harness_permissions import (
+    from agent_shield.guardrails.harness import (
         GUARD_DOCUMENTS,
         GUARD_FORMS,
         GUARD_RULES,
@@ -89,6 +87,7 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
         not_enforced,
         set_aside_kept,
     )
+    from agentspecs.harnesses import get_harness
 
     harness = get_harness(harness_id)
     if harness is None:
