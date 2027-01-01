@@ -22,7 +22,8 @@ agent's rules decided the call, the ``decision`` the rules took, ``do_it``,
 ``ask_first``, ``if_asked`` or ``leave_to_me``, why in ``because``, and the
 ``command`` a code tool was to run).
 
-Sent with the caller's bearer when the turn has one; else with the token
+Sent with the caller's bearer when the turn has one, but for the ask token of a
+question through a client (`sessions.asked`), which is no sign-in; else with the token
 the runtime acts on the platform with (`record.token_for`), else the
 runtime's own; always beside the proof that this runtime was launched for
 its deployment (`principal.runtime_proof_header`, the
@@ -205,7 +206,11 @@ def _destination(
         principal_address,
         runtime_proof_header,
     )
+    from agent_runtimes.sessions.asked import is_ask_token
 
+    if is_ask_token(bearer):
+        # No sign-in, and the turn may outlive it: the event is the agent's side's.
+        bearer = ""
     url = ai_agents_url()
     headers = {"Authorization": f"Bearer {_token(bearer, deployment_uid)}"}
     # The proof beside any bearer: the event is the agent's side's, which

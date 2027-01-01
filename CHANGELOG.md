@@ -9,6 +9,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## 1.14.44
 
+- **A session opened with `ask_agent` is kept on Datalayer as its person's own**, as one opened with `agent ask`: it is listed, read, renamed, paused, resumed and ended like any other, and its messages say *through Claude Code*. It was kept on the agent's runtime alone. Its events and its counts reach Datalayer however long the turn lasts.
+- **`ask_agent` reaches its person's own sessions, and no other**: the agent's owner, and somebody a session is shared with, go on with another person's session signed in, never through a client. It is answered as a session that does not exist.
 - **Every level of an agent's policy is enforced on every tool call, and each only tightens.** The agent's own policy was shown as in force and not read: a class it asks first now asks, whatever the organization allows. The same for a team's word under a looser organization's, and for the limits, the rules in time, the MCP servers and the hosts of each level. Where nobody can be asked, the call is refused. It needs agent-shield 0.2.43.
 
 ## 1.14.43

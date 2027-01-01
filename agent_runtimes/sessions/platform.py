@@ -16,7 +16,11 @@ opened as themselves, with the **runtime's proof** of its deployment
 session that came **through the deployment** (`THROUGH_THE_DEPLOYMENT`) — the
 deployment's principal's (a schedule, an event, another agent) or a host's (a
 channel: Slack, Discord, WhatsApp, whose token no service takes for a
-person's) — which is the deployment's owner's. A local runtime, or a runtime
+person's) — which is the deployment's owner's. A question a person asked
+through a client (`sessions.asked`) goes with **both**: its ask token is no
+sign-in, and says whose the session is; the proof says it is this runtime, for
+that deployment. The platform takes the two together for an opening and a
+resume, so the session is the person's own. A local runtime, or a runtime
 with no Runtimes URL, does nothing here.
 
 - **Opened** (`open_on_platform`): ``POST …/sessions`` with what the
@@ -93,6 +97,9 @@ PERSON = "person"
 #: principal, and a host (a channel's installation, for its linked person).
 THROUGH_THE_DEPLOYMENT = ("principal", "host")
 
+#: What the runtime says of a person's session by its proof alone.
+COUNTS = frozenset({"turns", "usage", "active"})
+
 #: A transport standing in for the network (a test); ``None`` for httpx's own.
 _TRANSPORT: Optional[Any] = None
 
@@ -159,12 +166,22 @@ def credentials_of(
     """
     if not on_platform():
         return {}
+    from agent_runtimes.agents.principal import runtime_proof_for_sessions
+    from agent_runtimes.sessions.asked import is_ask_token
+
     kind = getattr(caller, "kind", "")
+    if kind == PERSON and is_ask_token(bearer):
+        proof = runtime_proof_for_sessions(deployment_uid, runtimes_url())
+        if not proof:
+            logger.warning(
+                "A question asked through a client is not told to the platform: this runtime holds no proof of the deployment %s.",
+                deployment_uid or "(none)",
+            )
+            return {}
+        return {**_headers(bearer), **proof}
     if kind == PERSON:
         return _headers(bearer) if bearer else {}
     if kind in THROUGH_THE_DEPLOYMENT:
-        from agent_runtimes.agents.principal import runtime_proof_for_sessions
-
         return runtime_proof_for_sessions(deployment_uid, runtimes_url())
     return {}
 
@@ -509,10 +526,17 @@ def report(live: Any, bearer: str, **changes: Any) -> None:
     """Report a change of a session — paused, resumed — in a task of its
     own, fire-and-forget: the session goes on at once. A person's goes with
     the bearer given, one that came through the deployment with the runtime's
-    proof (`credentials_of_session`). Nothing is sent
+    proof (`credentials_of_session`). A person's counts, in a turn asked
+    through a client, go with the proof alone: the turn may outlive its ask
+    token, and counts are the runtime's to say. Nothing is sent
     when the session is nobody's account's on the platform.
     """
-    report_with(live.uid, credentials_of_session(live, bearer), **changes)
+    from agent_runtimes.sessions.asked import is_ask_token
+
+    credentials = credentials_of_session(live, bearer)
+    if credentials and is_ask_token(bearer) and set(changes) <= COUNTS:
+        credentials.pop("Authorization", None)
+    report_with(live.uid, credentials, **changes)
 
 
 def report_with(
