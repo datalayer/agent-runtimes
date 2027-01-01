@@ -45,6 +45,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 logger = logging.getLogger(__name__)
@@ -319,12 +320,31 @@ def native_refusal(ceiling: Optional[Ceiling], kind: str) -> Optional[str]:
     )
 
 
+def _held_in_context(policy: Any, action_class: str, tool: str) -> Optional[str]:
+    """The rule of a document that may hold, or change, such a call by what the session did, or ``None``.
+
+    Whatever the session did so far: a tool once offered would not be stopped
+    when the session comes to carry what the rule waits for.
+    """
+    section = policy.aarm
+    if section is None:
+        return None
+    holding = [rule for rule in section.context if rule.decision != "allow"]
+    for row in (*holding, *section.modify):
+        if row.classes and action_class not in row.classes:
+            continue
+        if not row.tools or any(fnmatchcase(tool, pattern) for pattern in row.tools):
+            return str(row.name)
+    return None
+
+
 def policy_refusal(kind: str) -> Optional[str]:
     """Why the Shield's documents in force here refuse a native tool, or ``None``.
 
     The provider runs it, so its calls never reach the runtime: it is
-    offered only when no document denies its class, asks first about it, or
-    limits how many calls a session makes: nothing here would count it. A
+    offered only when no document denies its class, asks first about it,
+    holds it after something the session did, or limits how many calls a
+    session makes: nothing here would count it. A
     policy that cannot be read refuses it (fail closed).
     """
     from agent_shield.policy import Action, Context, decide
@@ -365,6 +385,13 @@ def policy_refusal(kind: str) -> Optional[str]:
         said = decide(action, context, [rules])
         if said.verdict != "allow":
             return f"{words.capitalize()} is not offered: {said.sentence}. Nothing ran."
+        held = _held_in_context(policy, action_class, f"native___{kind}")
+        if held:
+            return (
+                f"{words.capitalize()} is not offered: the {policy.scope} policy's rule "
+                f"{held!r} reads what the session did before such a call, and the "
+                "model's provider runs this one unseen. Nothing ran."
+            )
         if policy.limits.tool_calls is not None:
             return (
                 f"{words.capitalize()} is not offered: the {policy.scope} policy limits "

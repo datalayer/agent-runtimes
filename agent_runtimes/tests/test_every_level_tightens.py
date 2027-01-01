@@ -31,7 +31,7 @@ from agent_shield.policy import (
     Threshold,
     default_policy,
 )
-from agent_shield.policy.aarm import Aarm, ContextRule
+from agent_shield.policy.aarm import Aarm, ContextRule, Modify
 from agent_shield.policy.model import Mcp, Network
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
@@ -61,6 +61,7 @@ ECHO = "runtime-echo"
 SEARCH = "google-workspace__search_gmail_messages"
 VERDICTS = ("allow", "ask", "deny")
 SCOPES = ("organization", "team", "session")
+HOLD = ContextRule(name="hold", decision="step_up", after=["sensitive"])
 BEHAVIOUR = {"allow": "do_it", "ask": "ask_first", "deny": "leave_to_me"}
 
 
@@ -568,6 +569,27 @@ def test_a_native_tool_is_not_offered_where_a_level_counts_the_calls(
     monkeypatch.setattr(aarm, "managed_documents", lambda: documents)
     refused = policy_refusal("web_search") or ""
     assert "the team policy limits the calls of a session" in refused
+
+
+@pytest.mark.parametrize(
+    ("section", "said"),
+    [
+        (Aarm(context=[HOLD]), "rule 'hold'"),
+        (Aarm(context=[HOLD.model_copy(update={"tools": ["native___web_*"]})]), "hold"),
+        (Aarm(context=[HOLD.model_copy(update={"classes": ["send"]})]), ""),
+        (Aarm(context=[HOLD.model_copy(update={"decision": "allow"})]), ""),
+        (Aarm(modify=[Modify(name="clean", redact=True)]), "rule 'clean'"),
+    ],
+)
+def test_a_native_tool_is_not_offered_where_a_level_holds_it_by_what_the_session_did(
+    monkeypatch: pytest.MonkeyPatch, section: Aarm, said: str
+) -> None:
+    from agent_runtimes.agents.ceiling import policy_refusal
+
+    documents = [level("organization", "allow"), level("team", aarm=section)]
+    monkeypatch.setattr(aarm, "managed_documents", lambda: documents)
+    refused = policy_refusal("web_search")
+    assert said in (refused or "") if said else refused is None
 
 
 @pytest.mark.parametrize("change", ["deny", "ask"])
