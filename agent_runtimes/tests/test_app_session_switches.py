@@ -369,7 +369,7 @@ def test_its_switches_are_in_force_for_its_turns(
         seen.append(found.as_dict() if found else None)
         return said(messages)
 
-    model.said = said_with_switches
+    model.said = said_with_switches  # type: ignore[method-assign]
     _opened(local, "thread-0001", "ada")
     assert (
         local.put(
