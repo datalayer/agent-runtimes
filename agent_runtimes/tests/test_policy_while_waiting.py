@@ -58,6 +58,23 @@ def asked_while(desk: Desk, meanwhile: Any) -> None:
     setattr(desk.rules, "_ask", ask)
 
 
+def deferring() -> Policy:
+    return level(
+        "organization",
+        aarm=Aarm(
+            context=[
+                ContextRule(
+                    name="a resolver reads it",
+                    decision="defer",
+                    after=[SHIELD_LABEL],
+                    classes=["read"],
+                )
+            ],
+            timeouts=Timeouts(defer_seconds=60),
+        ),
+    )
+
+
 def resolutions(desk: Desk) -> List[tuple]:
     return [
         (said["outcome"], said["by"], said["method"], said.get("allowed_by"))
@@ -142,22 +159,19 @@ async def test_a_rule_in_time_reads_what_the_session_did_meanwhile() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_person_s_yes_is_not_a_resolver_s() -> None:
+    documents: List[Policy] = [level("organization", "allow")]
+    desk = Desk("ask")
+    desk.rules.documents = lambda: list(documents)
+    asked_while(desk, lambda: documents.append(deferring()))
+    with pytest.raises(AgentRuleBlockedError, match="a resolver has to look at it"):
+        await desk.call()
+    assert resolutions(desk) == [("deny", "shield", "policy", "person")]
+
+
+@pytest.mark.asyncio
 async def test_a_document_written_while_a_resolver_is_waited_for_wins() -> None:
-    defers = level(
-        "organization",
-        aarm=Aarm(
-            context=[
-                ContextRule(
-                    name="a resolver reads it",
-                    decision="defer",
-                    after=[SHIELD_LABEL],
-                    classes=["read"],
-                )
-            ],
-            timeouts=Timeouts(defer_seconds=60),
-        ),
-    )
-    documents = [defers]
+    documents = [deferring()]
     desk = Desk("allow")
     desk.rules.documents = lambda: list(documents)
 
