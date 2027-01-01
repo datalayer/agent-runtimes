@@ -134,7 +134,7 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
         """What a session's model requests spent: kept for as long as it lasts (`session_use`)."""
         from agent_runtimes.agents.record import current_session
 
-        if session and session == current_session():
+        if session and (session == current_session() or session in session_uses()):
             return session_uses().of(session, self.agent_id or "").model
         return self.states.setdefault(session, BudgetState())
 

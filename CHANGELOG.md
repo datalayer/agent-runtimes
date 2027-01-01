@@ -15,6 +15,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **A policy's rules in time are decided on every install**: they need `cedarpy`, which now comes with agent-runtimes. Without it every call of an agent held to such rules was refused.
 - **A soft limit is asked about until a person says yes.** A call refused, or that nobody answered, no longer counts as asked: the next call, or the next model request, asks again.
 - **What a session used of its limits is counted for as long as it lasts**: it started again from nothing once 512 other sessions had run, when its agent was made again, and when it was paused and resumed. A session carries it when it is paused, and goes on from it. Its rules in time refuse what they can no longer read back to, with why, until their window has passed. A session that ends leaves nothing.
+- **A session imported from a file brings its counts, and never a yes**: an export is its person's to write, so the warnings they said yes to and the labels of its context are not taken from it, as its rules are not. A session Datalayer resumes keeps them.
 - **Each policy's warning is asked about for itself**: a yes to one team's warning silenced another team's. One whose threshold changes asks again.
 - **The hosts a policy lists hold its browser where private addresses are allowed too** (`AGENT_RUNTIMES_BROWSER_PRIVATE=allow`), for a redirect and a link as for the address asked for.
 - **A native agent is lent the MCP servers a level names by pattern** (`google-*`), whatever their case.

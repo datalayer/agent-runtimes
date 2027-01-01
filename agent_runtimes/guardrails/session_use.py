@@ -37,6 +37,7 @@ __all__ = [
     "BudgetState",
     "SessionUse",
     "SessionUses",
+    "counted_by",
     "session_uses",
 ]
 
@@ -180,6 +181,37 @@ class SessionUses:
         """Give a session resumed what it carried; ``agent`` is its own agent here."""
         for name, value in carried.items():
             self.of(session, name or agent).take(value)
+
+
+def _counted(value: Any) -> Dict[str, Any]:
+    if not isinstance(value, Mapping):
+        return {}
+    found: Dict[str, Any] = {
+        name: value[name]
+        for name in (*_COUNTERS, "last_tokens", "last_credits")
+        if type(value.get(name)) is int and value[name] > 0
+    }
+    try:
+        until = datetime.fromisoformat(str(value.get("until") or ""))
+    except ValueError:
+        return found
+    if until.tzinfo is not None:
+        found["until"] = until.isoformat()
+    return found
+
+
+def counted_by(carried: Any) -> Dict[str, Any]:
+    """What a session carried, of an export a person gives: its counters alone.
+
+    A person writes what they like in an export. Counters, and the moment of
+    the latest event, only hold the session to more. The yeses and the labels
+    could let a call through that nobody allowed: they are not taken, and the
+    person is asked again.
+    """
+    if not isinstance(carried, Mapping):
+        return {}
+    found = {str(agent): _counted(value) for agent, value in carried.items()}
+    return {agent: value for agent, value in found.items() if value}
 
 
 _USES = SessionUses()

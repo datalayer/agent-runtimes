@@ -405,7 +405,7 @@ class SessionMediators:
         """What the session did so far with this agent, for as long as it lasts (`session_use`)."""
         from agent_runtimes.agents.record import current_session
 
-        if session and session == current_session():
+        if session and (session == current_session() or session in session_uses()):
             return session_uses().of(session, self._agent_id)
         return self._outside.of(session)
 

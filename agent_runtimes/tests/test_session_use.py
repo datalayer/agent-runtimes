@@ -195,6 +195,18 @@ def test_what_is_carried_never_lowers_what_is_known_here() -> None:
     assert (limits.tool_calls, limits.bytes_written) == (9, 6)
 
 
+def test_what_a_session_spent_is_read_from_outside_it() -> None:
+    budget = ShieldBudgetCapability(
+        session=lambda: "s", policies=lambda: [], agent_id="a"
+    )
+    with within("s"):
+        budget.state_of("s").limits.model_tokens = 40
+    assert budget.spent("s") == {"model_tokens": 40, "spend": 0}
+    # One never met leaves nothing behind for being read.
+    assert budget.spent("t") == {"model_tokens": 0, "spend": 0}
+    assert "t" not in session_uses()
+
+
 # --- each document warns for itself ------------------------------------------------------
 
 
