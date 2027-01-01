@@ -859,3 +859,43 @@ def test_connect_lets_nothing_act_without_a_yes(
     assert result.exit_code == 0, result.output
     assert platform.acting == [] and "goes without odoo:0.0.1" in result.output
     assert len(chatted) == 1
+
+
+def test_the_table_cuts_an_address_short_and_opens_the_whole_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+
+    from rich.console import Console
+
+    from agent_runtimes.commands import agent_list
+
+    address = "https://pharmaciens-bayart-hensies.agent.datalayer.ai"
+    row = {
+        "uid": "01MB7S0MDJZKR0T692C2HT84KD",
+        "name": "Books",
+        "phase": "waiting",
+        "access": "owner",
+        "engine": "datalayer",
+        "billed_to": "jo (user)",
+        "address": address,
+        "shared_with": "private",
+        "reason": "It has spent its credits for today.",
+    }
+    for terminal in (True, False):
+        out = io.StringIO()
+        monkeypatch.setattr(
+            agent_list,
+            "console",
+            Console(file=out, force_terminal=terminal, width=160),
+        )
+        agent_list.print_rows([row])
+        text = out.getvalue()
+        table, _, after = text.rpartition("\u256f")
+        # The reason is under the table, never in a column it would squeeze.
+        assert "It has spent" in after and "It has spent" not in table
+        if terminal:
+            assert "pharmaciens-bayart-hens\u2026" in table
+            assert f";{address}\x1b" in table
+        else:
+            assert address in table and "\x1b" not in text
