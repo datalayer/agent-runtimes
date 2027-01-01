@@ -139,6 +139,8 @@ def _prompt(cloud_runtime: str = "") -> Any:
         cloud_runtime=cloud_runtime or None,
         running=True,
         _agui_client=None,
+        scripted=False,
+        last_error="",
         session=AgentSession(
             server_url="http://runtime",
             agent_id=AGENT,
@@ -245,8 +247,79 @@ def test_pause_is_one_of_the_prompts_commands() -> None:
 
 def test_pause_with_no_message_yet_says_so(wired: TestClient) -> None:
     tux = _prompt()
-    [said] = _run(pause, tux)
+    [said] = _run(pause, tux, "--yes")
     assert said.startswith("Nothing to pause: this conversation has no message yet.")
+    assert tux.running is True
+
+
+def test_pause_and_end_ask_first_and_enter_declines(
+    wired: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import questionary
+
+    from agent_runtimes.chat.commands import end
+
+    asked: List[Any] = []
+
+    def confirm(question: str, default: bool) -> Any:
+        asked.append((question, default))
+
+        async def no() -> bool:
+            return False
+
+        return SimpleNamespace(ask_async=no)
+
+    monkeypatch.setattr(questionary, "confirm", confirm)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+    tux = _prompt(cloud_runtime="runtime-1")
+    _say(wired, tux, "One")
+    address = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
+    assert _run(pause, tux) == ["Not paused."]
+    assert _run(end, tux) == ["Not ended."]
+    assert [default for _, default in asked] == [False, False]
+    assert all(address in question for question, _ in asked)
+    assert tux.running is True
+
+
+def test_pause_and_end_do_nothing_where_nobody_can_answer(wired: TestClient) -> None:
+    from agent_runtimes.chat.commands import end
+
+    tux = _prompt(cloud_runtime="runtime-1")
+    _say(wired, tux, "One")
+    tux.scripted = True
+    for command in (pause, end):
+        [said] = _run(command, tux)
+        assert f"`/{command.NAME} --yes` says it" in said and tux.last_error == said
+    assert tux.running is True
+
+
+def test_end_ends_the_session_and_the_prompt_and_its_runtime_runs_on(
+    wired: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_runtimes.chat.commands import end
+    from agent_runtimes.commands import sessions as command
+
+    ended: List[str] = []
+    monkeypatch.setattr(
+        command, "end_session", lambda address, token: ended.append(address) or "Ended."
+    )
+    monkeypatch.setattr(command, "_token", lambda: "ada")
+    tux = _prompt(cloud_runtime="runtime-1")
+    assert _run(end, tux) == [end.NOTHING_TO_END]
+    _say(wired, tux, "One")
+    address = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
+    assert _run(end, tux, "--yes") == ["Ended."]
+    assert ended == [address] and tux.running is False
+    assert launch._SESSION_PAUSED == {"runtime-1"}
+    launch._SESSION_PAUSED.clear()
+
+
+def test_end_on_this_machine_says_what_to_use(wired: TestClient) -> None:
+    from agent_runtimes.chat.commands import end
+
+    tux = _prompt()
+    _say(wired, tux, "One")
+    assert _run(end, tux, "--yes") == [end.ON_THIS_MACHINE]
     assert tux.running is True
 
 
@@ -266,7 +339,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     assert managed.startswith("On this machine: kept here until you delete it")
     assert line.startswith(f"❯ 1  {address}  local  open    team mode  {SPEC}  2 turns")
 
-    said = _run(pause, tux)
+    said = _run(pause, tux, "--yes")
     assert said == [
         f"Paused {address} ({SPEC}, 2 turns, local): its conversation is kept.",
         "Its memory was given 4 messages of the conversation.",
@@ -333,7 +406,7 @@ def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
     tux = _prompt(cloud_runtime="runtime-1")
     _say(wired, tux, "One")
     address = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
-    said = _run(pause, tux)
+    said = _run(pause, tux, "--yes")
     assert said[-2] == (
         f"Resume it: `agent --resume` lists it; or `agent --resume {address}`; "
         f"or `agent -a {SPEC}`, then `/resume {address}`."
@@ -341,7 +414,7 @@ def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
     # Kept by the platform while it is paused: where it is on the web.
     assert (
         said[-1]
-        == "On the web: https://datalayer.ai/agent-server/sessions, under Paused sessions."
+        == "On the web: https://datalayer.ai/agents/sessions, under Paused sessions."
     )
     # A session's pause is never its agent's: the runtime runs on.
     assert launch._SESSION_PAUSED == {"runtime-1"} and launch._SESSION_MOVED == set()
@@ -473,7 +546,7 @@ def test_sessions_with_a_number_or_an_address_switches_the_prompt(
     tux = _prompt()
     _say(wired, tux, "My name is Ada.")
     first = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
-    _run(pause, tux)
+    _run(pause, tux, "--yes")
 
     # A new prompt of the agent, on a session of its own.
     sessions._SESSIONS.clear()

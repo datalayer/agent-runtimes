@@ -59,7 +59,7 @@ def test_a_shared_agent_is_reached_on_the_runtime_its_owner_runs_it_on(
 ) -> None:
     asked = ai_agents({"session": {"opens": True}, "runtime": {"url": RUNTIME + "/"}})
 
-    assert sessions.shared_agent_base("t", AGENT) == RUNTIME
+    assert sessions.shared_agent_base("t", AGENT) == (RUNTIME, "desk")
     assert len(asked) == 2
     # A session opened there names the deployment, which the runtime tells its owner alone.
     place = sessions.runtime_place(RUNTIME, AGENT, "t")
@@ -71,7 +71,7 @@ def test_an_agent_not_shared_with_the_caller_is_none_and_costs_one_read(
 ) -> None:
     asked = ai_agents({})
 
-    assert sessions.shared_agent_base("t", "01NOBODYS") == ""
+    assert sessions.shared_agent_base("t", "01NOBODYS") == ("", "")
     assert len(asked) == 1
 
 

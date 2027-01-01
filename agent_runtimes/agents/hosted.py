@@ -378,6 +378,8 @@ class AtAddress:
     owner: bool
     #: Its agent spec, when the answer carries it: a visitor's does.
     spec: Optional[Mapping[str, Any]] = None
+    #: The runtime it is always-on on, when the answer says it.
+    runtime_uid: str = ""
 
     @property
     def url(self) -> str:
@@ -425,6 +427,7 @@ def at_address(http: httpx.Client, ai_agents_url: str, slug: str) -> AtAddress:
         version=int(found.get("version") or 1),
         owner=not body.get("visitor"),
         spec=body.get("spec") if isinstance(body.get("spec"), dict) else None,
+        runtime_uid=str((found.get("always_on_record") or {}).get("runtime_uid") or ""),
     )
 
 

@@ -16,7 +16,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from .sessions_shared import ask, current_address, current_uid
+from reactor.slash import CommandArgSpec
+
+from .sessions_shared import (
+    ask,
+    confirmed,
+    current_address,
+    current_uid,
+    leave_prompt,
+)
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -24,10 +32,12 @@ if TYPE_CHECKING:
 NAME = "pause"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "Pause this session and leave: its conversation is kept, /resume goes on with it"
+    "Pause this session and leave (asks first): its conversation is kept, /resume "
+    "goes on with it"
 )
 SHORTCUT = None
 GROUP = "Sessions"
+ARGS = (CommandArgSpec(name="--yes", description="Do not ask"),)
 
 NOTHING_TO_PAUSE = (
     "Nothing to pause: this conversation has no message yet. `/sessions` lists "
@@ -71,6 +81,15 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     if not uid:
         tux.console.print(NOTHING_TO_PAUSE, markup=False)
         return None
+    if not await confirmed(
+        tux,
+        "pause",
+        argv,
+        f"Pause this session ({current_address(tux) or uid}) and leave? "
+        "Its conversation is kept, and it can be resumed.",
+        "Not paused.",
+    ):
+        return None
     try:
         paused = ask(tux, "POST", f"/{uid}/stop").json()
     except (RuntimeError, OSError) as refused:
@@ -98,9 +117,5 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         from agent_runtimes.agent.launch import session_paused
 
         session_paused(str(runtime))
-    client = getattr(tux, "_agui_client", None)
-    if client is not None:
-        await client.disconnect()
-        tux._agui_client = None
-    tux.running = False
+    await leave_prompt(tux)
     return None

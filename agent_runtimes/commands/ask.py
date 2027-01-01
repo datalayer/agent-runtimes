@@ -16,7 +16,7 @@ question `agent connect` asks.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 import typer
 
@@ -49,9 +49,6 @@ _IN_MY_NAME = typer.Option(
     "(ended in Settings, In your name, or with `agent permissions in-my-name end`).",
 )
 
-#: What ends a conversation in `agent connect`.
-LEAVING = ("quit", "exit", "q")
-
 
 def _http(client: Any) -> Any:
     """The client the platform's services are asked with, as the caller."""
@@ -64,7 +61,7 @@ def _http(client: Any) -> Any:
 
 
 def _opened(
-    address: str, token: Optional[str], iam_url: Optional[str]
+    address: str, token: Optional[str], iam_url: Optional[str], base: str = ""
 ) -> Tuple[Any, Any, AtAddress, Any]:
     """The agent at an address (its URL or its slug) and the place its sessions are, as the caller."""
     from agent_runtimes.sessions.places import RuntimePlace
@@ -79,7 +76,7 @@ def _opened(
     http = _http(client)
     agent = at_address(http, client.urls.ai_agents_url, slug)
     place = RuntimePlace(
-        base=agent.url,
+        base=base or agent.url,
         agent_uid=agent.agent_uid,
         headers=_bearer(client),
         client=_clients["runtime"],
@@ -231,7 +228,7 @@ def ask(
     _print_turn(said)
 
 
-def _print_turn(said: Dict[str, Any], *, ends: bool = True) -> None:
+def _print_turn(said: Dict[str, Any]) -> None:
     """The answer, and what the turn waits on or failed with."""
     if said["answer"]:
         console.print(said["answer"], markup=False, highlight=False)
@@ -239,20 +236,35 @@ def _print_turn(said: Dict[str, Any], *, ends: bool = True) -> None:
         _say(said["failure_cause"])
     elif said["status"] == "failed":
         cause = said["failure_cause"] or "The turn failed."
-        if ends:
-            _refuse(cause)
-        _say(cause)
+        _refuse(cause)
 
 
-def converse(address: str, token: Optional[str] = None) -> None:
-    """Hold a conversation with the agent at an address: `agent connect` on one."""
+def converse(
+    address: str,
+    token: Optional[str] = None,
+    *,
+    base: str = "",
+    prompts: Sequence[str] = (),
+    name: Optional[str] = None,
+    output: Optional[str] = None,
+) -> int:
+    """Chat with the deployed agent at an address (its URL or its slug), in a
+    new session of the caller's: `agent connect`, `agent --connect <agent>` and
+    *New session* in the picker. The exit code.
+
+    ``base`` is where the agent is reached when it is not at its address: the
+    runtime its owner runs it on, as ai-agents says it to whoever may talk to it.
+    """
     import httpx
 
+    from agent_runtimes.chat.always_on import chat
+    from agent_runtimes.sessions.refused import SessionsRefused
+
     try:
-        client, http, agent, place = _opened(address, token, None)
+        client, http, agent, place = _opened(address, token, None, base)
         missing = _needs_their_name(client, http, agent)
         if missing:
-            if typer.confirm(
+            if not prompts and typer.confirm(
                 f"{agent.name} reaches {', '.join(missing)} in your name. "
                 "Let it act in your name, for 90 days?",
                 default=False,
@@ -260,27 +272,17 @@ def converse(address: str, token: Optional[str] = None) -> None:
                 let_act(http, client.urls.iam_url, agent)
             else:
                 _say(_without(agent.name, missing))
+        return chat(
+            place,
+            agent_name=agent.name,
+            token=_bearer(client)["Authorization"].removeprefix("Bearer "),
+            runtime_uid=agent.runtime_uid,
+            prompts=prompts,
+            name=name,
+            output=output,
+        )
+    except SessionsRefused as refused:
+        _refuse(refused.reason)
     except (HostedRefused, httpx.HTTPError, ValueError) as refused:
         _refuse(refused)
-        return
-    _say(f"Connected to {agent.name} at {agent.url}. quit, or Ctrl-D, leaves.")
-    session = ""
-    while True:
-        try:
-            line = input("You: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            break
-        if line.lower() in LEAVING:
-            break
-        if not line:
-            continue
-        try:
-            said = _turn(place, line, session, "", 600.0)
-        except HostedRefused as refused:
-            # The conversation stays: the next line may be taken.
-            _say(str(refused))
-            continue
-        session = said["session_uid"]
-        _print_turn(said, ends=False)
-    if session:
-        _say(f'Go on: agent ask {agent.slug} "<question>" --session {session}')
+    return 1

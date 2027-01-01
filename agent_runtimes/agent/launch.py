@@ -712,6 +712,11 @@ class CloudLaunch:
         return self.relay.url
 
     @property
+    def ingress_base(self) -> str:
+        """Where its own routes are, as its relay reaches them."""
+        return self.relay.target
+
+    @property
     def label(self) -> str:
         """Where the session's agent runs, in words, its name leading: for
         `/status` and the banner (the uid when its agent's name is not known).
@@ -2222,6 +2227,13 @@ def session_moved(runtime_name: str) -> None:
 _SESSION_PAUSED: set[str] = set()
 
 
+def session_ended(runtime_name: str) -> None:
+    """Have a runtime left running as its prompt ends, its session ended from
+    the prompt: nothing goes on with that session.
+    """
+    _SESSION_PAUSED.add(runtime_name)
+
+
 def session_paused(runtime_name: str) -> None:
     """Have a runtime left running as its prompt ends, its session paused
     from the prompt: `agent runtimes pause` is the agent's own pause.
@@ -2251,6 +2263,18 @@ _OPEN_SESSIONS: dict[str, str] = {}
 def session_open(runtime_name: str, uid: str) -> None:
     """Note the session a runtime's prompt is in."""
     _OPEN_SESSIONS[runtime_name] = uid
+
+
+def session_left(runtime_name: str) -> tuple[str, bool]:
+    """The session a runtime's prompt was in as it ended, ``""`` for none, and
+    whether the prompt paused, ended or transferred it; asked once.
+    """
+    gone = runtime_name in _SESSION_PAUSED or runtime_name in _SESSION_MOVED
+    left = _LEFT_SESSIONS.pop(runtime_name, "")
+    opened = _OPEN_SESSIONS.pop(runtime_name, "")
+    _SESSION_PAUSED.discard(runtime_name)
+    _SESSION_MOVED.discard(runtime_name)
+    return left or opened, gone
 
 
 def leave_session(runtime_name: str, uid: str) -> None:
@@ -2373,9 +2397,9 @@ def finish_cloud(
         say(
             left_running_said(
                 launch,
+                # The paused session's own command is said with its pause.
                 f"The {launch.said} {launch.named} runs on with its other sessions, "
                 f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}.",
-                session,
             )
         )
         return

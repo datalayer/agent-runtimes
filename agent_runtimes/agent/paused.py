@@ -239,7 +239,7 @@ SITE = "https://datalayer.ai"
 
 #: Where a person's sessions on Datalayer are listed on the web: the Sessions
 #: page of Agent Server.
-WEB_SESSIONS = f"{SITE}/agent-server/sessions"
+WEB_SESSIONS = f"{SITE}/agents/sessions"
 
 DEPLOYMENT_WHY_NOT = (
     "a session of somebody else's deployment: a terminal starts a runtime for a "

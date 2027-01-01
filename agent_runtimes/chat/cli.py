@@ -987,43 +987,71 @@ def _session_runtime(row: Any) -> str:
 @dataclass(frozen=True)
 class AgentNamed:
     """The agent `--connect <agent-ulid>` names, for a new session on it:
-    started on this machine (``agent_id``), or reached on the runtime that
-    runs it on Datalayer (``runtime``).
+    started on this machine (``agent_id``), reached on the runtime that runs
+    it on Datalayer (``runtime``), or deployed (``slug``), the caller's or
+    shared with them: chatted with as itself (`commands.ask.converse`), never
+    as the agent its runtime started with.
     """
 
     agent_uid: str
     agent_id: Optional[str] = None
     runtime: str = ""
-    #: Where an agent shared with the caller is reached (its runtime's
-    #: address, as ai-agents names it): a session is opened there and joined.
-    shared: str = ""
+    slug: str = ""
+    #: Where a deployed agent shared with the caller is reached: its runtime's
+    #: address, as ai-agents names it. At its own address unsaid.
+    base: str = ""
 
 
-def _join_shared_agent(named: AgentNamed, prompts: Sequence[str]) -> None:
-    """Open a session of the caller's on an agent shared with them and join
-    it: what `agent --connect <agent-ulid>` does for an agent that is not
-    theirs. Every refusal is one sentence and the exit.
+def _named_session(launch: Any) -> Optional[str]:
+    """Ask the name of the new session on a running agent, and open it under
+    that name: its ULID. ``None`` when it is given none: the first message
+    opens it.
     """
-    from agent_runtimes.commands import sessions
+    from agent_runtimes.commands.sessions import SessionsRefused, _run, runtime_place
 
+    from .always_on import ask_session_name
+
+    name = ask_session_name()
+    if not name or not launch.agent_uid:
+        return None
     try:
-        opened = sessions._run(
-            sessions.runtime_place(
-                named.shared, named.agent_uid, sessions._token()
-            ).open()
+        opened = _run(
+            runtime_place(
+                launch.ingress_base, launch.agent_uid, launch.relay.token
+            ).open(name=name)
         )
-    except sessions.SessionsRefused as refused:
+    except SessionsRefused as refused:
         print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+        launch.relay.stop()
         raise typer.Exit(1) from None
-    address = str(opened.get("address") or "")
-    print(f"Opened {address} on the agent shared with you.", file=sys.stderr)
-    sessions.join(
-        address=address,
-        say=list(prompts),
-        in_my_name=False,
-        agent="",
-        server=named.shared,
-    )
+    return str(opened.get("session_uid") or opened.get("uid") or "") or None
+
+
+def _chat_deployed(
+    address: str,
+    *,
+    base: str = "",
+    prompts: Sequence[str] = (),
+    output: Optional[str] = None,
+    welcomed: bool = False,
+) -> NoReturn:
+    """Chat with a deployed agent in a new session, under the welcome (drawn
+    here unless the `agent` this one goes on from drew it), and exit."""
+    from agent_runtimes.commands.ask import converse
+
+    from .welcome import stop_waiting
+
+    stop_waiting()
+    if not prompts and not welcomed:
+        from .tux import CliTux
+
+        CliTux(
+            agent_url="http://127.0.0.1:0/api/v1/ag-ui/chat/",
+            server_url="http://127.0.0.1:0",
+            agent_id=DEFAULT_RUNTIME_AGENT_NAME,
+            output=output,
+        ).show_welcome()
+    raise typer.Exit(converse(address, base=base, prompts=prompts, output=output))
 
 
 def _agent_named(uid: str) -> AgentNamed:
@@ -1035,7 +1063,7 @@ def _agent_named(uid: str) -> AgentNamed:
     brought back with one of its sessions (`--resume`), which the refusal
     names. Every refusal is one sentence and the exit.
     """
-    from agent_runtimes.commands.sessions import _token, every_session
+    from agent_runtimes.commands.sessions import _token, deployed_slug, every_session
     from agent_runtimes.sessions.agents import local_agent_uids
 
     wanted = uid.strip().upper()
@@ -1043,6 +1071,9 @@ def _agent_named(uid: str) -> AgentNamed:
         if agent_uid.upper() == wanted:
             return AgentNamed(agent_uid=wanted, agent_id=spec_id)
     token = _token()
+    slug = deployed_slug(token, wanted) if token else ""
+    if slug:
+        return AgentNamed(agent_uid=wanted, slug=slug)
     rows = (
         [
             row
@@ -1085,12 +1116,12 @@ def _agent_named(uid: str) -> AgentNamed:
     if token:
         # Somebody else's, shared with the caller: reached where its owner runs it.
         try:
-            shared = shared_agent_base(token, wanted)
+            base, slug = shared_agent_base(token, wanted)
         except SessionsRefused as refused:
             print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
             raise typer.Exit(1) from None
-        if shared:
-            return AgentNamed(agent_uid=wanted, shared=shared)
+        if slug:
+            return AgentNamed(agent_uid=wanted, slug=slug, base=base)
     print(
         f"{GREEN_DARK}[ERROR]{RESET} There is no agent {wanted} on this machine"
         + (
@@ -2173,12 +2204,16 @@ def main_callback(
     if go_on == "connect" and resume is not None and ":" not in resume:
         # An agent's ULID alone: a new session on it, where it runs.
         named_agent = _agent_named(resume)
-        if named_agent.shared:
-            # An agent shared with the caller: a session of theirs is opened on
-            # it where its owner runs it, and joined as `agent sessions join`
-            # joins it (each --prompt posted in turn; in a terminal, asked for).
-            _join_shared_agent(named_agent, prompts or [])
-            raise typer.Exit(0)
+        if named_agent.slug:
+            # A deployed agent, the caller's or shared with them: a session of
+            # theirs is opened on it, and chatted in here.
+            _chat_deployed(
+                named_agent.slug,
+                base=named_agent.base,
+                prompts=prompts or [],
+                output=output,
+                welcomed=welcomed,
+            )
         resume, agent_resumed = None, named_agent.agent_uid
         if named_agent.runtime:
             runtime, cloud, local = named_agent.runtime, True, False
@@ -2416,6 +2451,8 @@ def main_callback(
                 resume_uid = cloud_launch.session
             if agent_resumed:
                 cloud_launch.agent_uid = agent_resumed
+            if cloud_launch.attached and resume_uid is None and not query:
+                resume_uid = _named_session(cloud_launch)
             # A runtime gone back to may not say its agentspec: its agent is `default`.
             agent_id = cloud_launch.agent_spec_id or agent_id or CLOUD_AGENT_NAME
     if cloud_launch is None and agent_id is None:
@@ -2845,10 +2882,7 @@ def connect(
             raise typer.BadParameter(
                 "An agent's address is asked over AG-UI: drop --transport."
             )
-        from agent_runtimes.commands.ask import converse
-
-        converse(url)
-        return
+        _chat_deployed(url, welcomed=welcomed)
     on_datalayer = runtime_of_url(url)
     if on_datalayer is not None:
         if transport != Transport.ag_ui:

@@ -74,6 +74,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "sessions",
             "pause",
             "resume",
+            "end",
             "transfer",
             "swap",
             # This session's information, its title, whom it is shared with.
@@ -188,6 +189,7 @@ def build_registry(
         context,
         datalayer,
         decisions,
+        end,
         exit,
         export,
         help,
@@ -253,6 +255,7 @@ def build_registry(
         share,
         pause,
         resume,
+        end,
         transfer,
         swap,
         history,
