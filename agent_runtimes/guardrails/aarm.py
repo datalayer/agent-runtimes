@@ -53,8 +53,6 @@ from __future__ import annotations
 
 import logging
 import os
-from collections import OrderedDict
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -74,8 +72,12 @@ from agent_shield.aarm.receipts import shield_home, unb64
 from agent_shield.policy import ACTION_CLASSES, Policy, Rule, Subject, strictest
 from agent_shield.policy.aarm import Aarm, ContextRule
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
-from agent_shield.policy.decide import LimitState
-from agent_shield.policy.temporal import EventLog
+
+from agent_runtimes.guardrails.session_use import (
+    SessionUse,
+    SessionUses,
+    session_uses,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -92,9 +94,6 @@ RUNTIME_LABEL = "runtime:agent-runtimes"
 AGENT_RULES = "agent-rules"
 #: Who refuses what the runtime knows not to run (a visitor's, nobody present…).
 AGENT_RUNTIMES = "agent-runtimes"
-
-#: How many sessions' mediators a process holds; the oldest goes first.
-SESSIONS_HELD = 512
 
 _VERDICT_CONTEXT = {"ask": "step_up", "deny": "deny"}
 
@@ -380,14 +379,6 @@ def session_receipts(
     ]
 
 
-@dataclass
-class SessionUse:
-    """What one session did so far: what the documents' limits and temporal policies read."""
-
-    limits: LimitState = field(default_factory=LimitState)
-    history: EventLog = field(default_factory=EventLog)
-
-
 class SessionMediators:
     """The mediator of each session of one agent, made at its first call, and what the session did."""
 
@@ -399,23 +390,30 @@ class SessionMediators:
         receipts: Callable[[], ReceiptLog] = receipt_log,
         deferrals: Callable[[], Any] = FileDeferrals,
         telemetry_labels: Optional[Mapping[str, Any]] = None,
+        agent_id: str = "",
     ) -> None:
         self.agent = agent
+        self._agent_id = agent_id
         self._signer = signer
         self._receipts = receipts
         self._deferrals = deferrals
         self._labels = dict(telemetry_labels or {"host": "agent-runtimes"})
-        self._held: "OrderedDict[str, Mediator]" = OrderedDict()
-        self._use: Dict[str, SessionUse] = {}
+        #: Of the runs outside a session, by conversation: this agent's own.
+        self._outside = SessionUses()
 
     def use_of(self, session: str) -> SessionUse:
-        """What the session did so far, for as long as its mediator is held."""
-        return self._use.setdefault(session, SessionUse())
+        """What the session did so far with this agent, for as long as it lasts (`session_use`)."""
+        from agent_runtimes.agents.record import current_session
+
+        if session and session == current_session():
+            return session_uses().of(session, self._agent_id)
+        return self._outside.of(session)
 
     def of(self, session: str, requester: Optional[Subject] = None) -> Mediator:
-        held = self._held.get(session)
-        if held is not None:
-            self._held.move_to_end(session)
+        """The mediator of a session, whose context keeps the session's labels."""
+        use = self.use_of(session)
+        if use.mediator is not None and use.mediator[0] is self:
+            held: Mediator = use.mediator[1]
             return held
         mediator = Mediator(
             signer=self._signer(),
@@ -426,16 +424,10 @@ class SessionMediators:
             deferrals=self._deferrals(),
             telemetry_labels=self._labels,
         )
+        mediator.context.labels = use.labels
         mediator.carry(RUNTIME_LABEL)
-        self._held[session] = mediator
-        while len(self._held) > SESSIONS_HELD:
-            gone, _ = self._held.popitem(last=False)
-            self._use.pop(gone, None)
+        use.mediator = (self, mediator)
         return mediator
-
-    def forget(self, session: str) -> None:
-        self._held.pop(session, None)
-        self._use.pop(session, None)
 
 
 def shield_class(classes: Sequence[str], *, runs_code: bool = False) -> str:

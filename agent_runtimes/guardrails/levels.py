@@ -31,14 +31,17 @@ Nothing here asks IAM anything: the documents are those the runtime holds.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, List, Mapping, Optional, Sequence, Set, Tuple
 
 from agent_shield.aarm import Mediator
 from agent_shield.policy import (
+    LIMIT_NAMES,
+    SCOPES_STRICTEST_FIRST,
     Action,
     Context,
+    LimitState,
     Policy,
     Rule,
     decide,
@@ -57,6 +60,10 @@ __all__ = [
     "levels_of",
     "said_by_the_floor",
     "soft_limits_crossed",
+    "soft_limit_of",
+    "state_for",
+    "told_of_limits",
+    "warnings_apart",
 ]
 
 #: How strict each answer is, as the mediator names them.
@@ -78,7 +85,10 @@ class Floor:
     """Why, as a person reads it."""
 
     soft_limits: Tuple[Tuple[str, str], ...] = ()
-    """The soft limits crossed, each asked about once (``LimitState.soft_asked``)."""
+    """The soft limits crossed, each asked about until a yes (``LimitState.soft_asked``)."""
+
+    warnings: Tuple[str, ...] = ()
+    """What is said of each of them."""
 
 
 def _alone(policy: Policy) -> Policy:
@@ -95,6 +105,50 @@ def _alone(policy: Policy) -> Policy:
     )
 
 
+def soft_limit_of(policy: Policy, name: str) -> Optional[Tuple[str, str]]:
+    """What a yes to one soft limit of a document is kept under, or ``None`` with no such limit.
+
+    The Shield's documents do not say whose they are: a document is known by
+    its scope and its two thresholds, so that one whose threshold changes asks
+    again. Two documents of a scope with the same thresholds are crossed by
+    the same call, as they read the same counters: one question is about both.
+    """
+    threshold = getattr(policy.limits, name, None)
+    if threshold is None:
+        return None
+    return f"{policy.scope}:{threshold.soft}:{threshold.hard}", name
+
+
+def _said_yes_to(policy: Policy, state: LimitState) -> Set[Tuple[str, str]]:
+    """The soft limits of one document a person said yes to, as the Shield's engine names them."""
+    return {
+        (policy.scope, name)
+        for name in LIMIT_NAMES
+        if soft_limit_of(policy, name) in state.soft_asked
+    }
+
+
+def state_for(policy: Policy, state: LimitState) -> LimitState:
+    """What the session used, as one document reads it: the shared counters, and the yeses to it alone."""
+    return replace(state, soft_asked=_said_yes_to(policy, state))
+
+
+_EVERY_SOFT_LIMIT = {
+    (str(scope), name) for scope in SCOPES_STRICTEST_FIRST for name in LIMIT_NAMES
+}
+
+
+def warnings_apart(context: Context) -> Context:
+    """The context the documents are decided in together: no soft limit is asked about there.
+
+    The engine knows a yes by scope alone. What is asked is each document's,
+    in the floor (``held_to``); a hard limit refuses here too.
+    """
+    return replace(
+        context, state=replace(context.state, soft_asked=set(_EVERY_SOFT_LIMIT))
+    )
+
+
 def _of_limits(action: Action, context: Context, policy: Policy) -> Optional[Any]:
     if policy.limits == Limits():
         return None
@@ -103,7 +157,7 @@ def _of_limits(action: Action, context: Context, policy: Policy) -> Optional[Any
         Context(
             workspace=context.workspace,
             session_id=context.session_id,
-            state=context.state,
+            state=state_for(policy, context.state),
         ),
         [Policy(scope=policy.scope, rules=[SAYS_NOTHING], limits=policy.limits)],
     )
@@ -181,6 +235,7 @@ def held_to(
         (at_least.answer, at_least.sentence) if at_least is not None else ("allow", "")
     )
     soft: List[Tuple[str, str]] = []
+    warnings: List[str] = []
 
     def hold(to: str, why: str) -> None:
         nonlocal answer, sentence
@@ -196,26 +251,38 @@ def held_to(
         limit = _of_limits(action, context, policy)
         if limit is not None:
             hold(_OF_VERDICT[limit.verdict], limit.sentence)
-            if limit.verdict == "ask":
-                soft.append((limit.scope, limit.rule))
+            crossed = soft_limit_of(policy, limit.rule) if limit.rule else None
+            if limit.verdict == "ask" and crossed is not None and crossed not in soft:
+                soft.append(crossed)
+                warnings.append(limit.sentence)
         if policy.rules or (policy.aarm is not None and policy.aarm.context):
             said = mediator.would(action, context, [_alone(policy)], classes=classes)
             hold(said.answer, said.sentence)
     if answer == "allow":
         return None
-    return Floor(answer, sentence, tuple(soft))
+    return Floor(answer, sentence, tuple(soft), tuple(warnings))
+
+
+def told_of_limits(sentence: str, floor: Optional[Floor]) -> str:
+    """What a person is asked, naming every soft limit their yes is a yes to."""
+    missing = [
+        said for said in (floor.warnings if floor else ()) if said not in sentence
+    ]
+    return ". ".join([sentence, *missing]) if missing else sentence
 
 
 def soft_limits_crossed(
     action: Action, context: Context, documents: Sequence[Policy]
 ) -> Tuple[Tuple[str, str], ...]:
     """The soft limits a call crosses that nobody was asked about yet, whichever level sets them."""
-    said = (_of_limits(action, context, policy) for policy in documents)
-    return tuple(
-        (limit.scope, limit.rule)
-        for limit in said
-        if limit is not None and limit.verdict == "ask"
-    )
+    found: List[Tuple[str, str]] = []
+    for policy in documents:
+        limit = _of_limits(action, context, policy)
+        if limit is not None and limit.verdict == "ask" and limit.rule:
+            crossed = soft_limit_of(policy, limit.rule)
+            if crossed is not None and crossed not in found:
+                found.append(crossed)
+    return tuple(found)
 
 
 def said_by_the_floor(outcome: Any, floor: Optional[Floor]) -> bool:
@@ -248,8 +315,13 @@ def is_platform_default(policy: Policy) -> bool:
 
 
 def levels_of(policies: Sequence[Policy], rules: Sequence[Rule] = ()) -> List[Policy]:
-    """The documents that only tighten: every one but the platform's default, and a person's rules for the session."""
-    found = [policy for policy in policies if not is_platform_default(policy)]
+    """The documents that only tighten: a person's rules for the session, and every document but the platform's default, of which its limits alone."""
+    found = [
+        Policy(scope=policy.scope, limits=policy.limits)
+        if is_platform_default(policy)
+        else policy
+        for policy in policies
+    ]
     if rules:
         found.append(Policy.model_construct(scope="session", rules=list(rules)))
     return found

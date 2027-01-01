@@ -102,9 +102,12 @@ from agent_runtimes.guardrails.levels import (
     levels_of,
     said_by_the_floor,
     soft_limits_crossed,
+    told_of_limits,
+    warnings_apart,
 )
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import session_rules
+from agent_runtimes.guardrails.session_use import SessionUse, session_uses
 from agent_runtimes.guardrails.shield_authorizer import companies_of
 from agent_runtimes.guardrails.shield_policy import (
     VERDICT_BEHAVIOUR,
@@ -1151,6 +1154,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         so it stays a document of its own here, before the default.
         """
         session.rules_from = self._rules_from(runtime_session)
+        # What the runtime's session did, whichever session of the harness it
+        # did it in: one opened in place of another goes on from it.
+        use = self._use_of(runtime_session)
+        session.state, session.history = use.limits, use.history
+        if session.mediator is not None:
+            session.mediator.context.labels = use.labels
 
         def in_force() -> list[Policy]:
             rules = session.all_session_rules()
@@ -1162,6 +1171,26 @@ class ACPAgent(BaseAgent, ShieldProxy):
             ]
 
         session.policies_in_force = in_force
+
+    def _use_of(self, runtime_session: str) -> SessionUse:
+        """What this agent did in a session of the runtime."""
+        return session_uses().of(runtime_session, self.agent_id)
+
+    async def forget_session(self, runtime_session: str) -> None:
+        """Let go of the harness's session for a session of the runtime that ended."""
+        acp_session = self._acp_of.pop(runtime_session, None)
+        if acp_session is None:
+            return
+        for held in (
+            self._runtime_of,
+            self._lent_authority,
+            self._since,
+            self._queues,
+        ):
+            held.pop(acp_session, None)
+        session = self.sessions.pop(acp_session, None)
+        if session is not None and session.terminals is not None:
+            await session.terminals.release_all()
 
     def _outcome(
         self, session: SessionState, action: Action, context: Context, key: str | None
@@ -1178,6 +1207,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
             return cached
         if session.mediator is None:
             return super()._outcome(session, action, context, key)
+        runtime_session = self._runtime_of.get(session.session_id)
+        if runtime_session:
+            # The one still held, and among the latest used.
+            session.history = self._use_of(runtime_session).history
         floor = held_to(
             session.mediator,
             action,
@@ -1187,13 +1220,15 @@ class ACPAgent(BaseAgent, ShieldProxy):
         )
         outcome = session.mediator.evaluate(
             action,
-            context,
+            warnings_apart(context),
             session.policies_in_force(),
             can_modify=False,
             floor=floor.answer if floor is not None else None,
         )
         if floor is not None and said_by_the_floor(outcome, floor):
             outcome = replace(outcome, sentence=floor.sentence)
+        if outcome.waits:
+            outcome = replace(outcome, sentence=told_of_limits(outcome.sentence, floor))
         if key is not None:
             session.outcomes[key] = outcome
         return outcome
@@ -2105,12 +2140,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 rule="lent files are read-only",
                 decided_by="rule",
             )
-        # Deciding asks nobody: a soft limit is asked about once the person
-        # said yes (`ask_person`), not when a call is only found to cross it.
-        asked = set(session.state.soft_asked)
-        decision = ShieldProxy.decide(self, session, action, key=key)
-        session.state.soft_asked.intersection_update(asked)
-        return decision
+        return ShieldProxy.decide(self, session, action, key=key)
 
     # -- MCP lent ----------------------------------------------------------------
 

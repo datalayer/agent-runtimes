@@ -529,13 +529,14 @@ def test_a_native_agent_is_held_to_every_level_too(own: str, rules: str) -> None
     from agent_runtimes.adapters.acp_agent import ACPAgent
 
     session = SimpleNamespace(
+        session_id="s",
         policies=[level("session", own), level("team", rules), PlatformDefault.made()],
         outcomes={},
-        state=SimpleNamespace(soft_asked=set()),
         mediator=Mediator(signer=LocalSigner(), agent=AgentIdentity(id="a")),
         all_session_rules=lambda: [Rule(name="mine", decision="allow")],
     )
     agent = ACPAgent.__new__(ACPAgent)
+    agent._agent_id, agent._runtime_of = "native", {"s": "01SESSION"}
     agent._governed(session, "01SESSION")
     # The agent's own policy stays beside the platform's default.
     assert len(session.policies_in_force()) == 3
@@ -564,6 +565,7 @@ def native(*policies: Policy, mine: Sequence[Rule] = ()) -> Any:
     )
     session.mediator = Mediator(signer=LocalSigner(), agent=AgentIdentity(id="a"))
     agent = ACPAgent.__new__(ACPAgent)
+    agent._agent_id, agent._runtime_of = f"native-{id(agent)}", {"s": "01SESSION"}
     agent._governed(session, "01SESSION")
     session.rules_from = lambda: list(mine)
     return agent, session

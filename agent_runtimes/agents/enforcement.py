@@ -196,7 +196,13 @@ from agent_runtimes.guardrails.aarm import (
     shield_class,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError
-from agent_runtimes.guardrails.levels import Floor, held_to, said_by_the_floor
+from agent_runtimes.guardrails.levels import (
+    Floor,
+    held_to,
+    said_by_the_floor,
+    told_of_limits,
+    warnings_apart,
+)
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -1576,6 +1582,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     privileges=tuple(sorted(classes_needed(self.app))),
                 ),
                 signer=lambda: receipt_signer(credential, agentspec_uid=agentspec_uid),
+                agent_id=self.agent_id or "",
             )
         return self.mediators
 
@@ -1653,6 +1660,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             now=datetime.now(timezone.utc),
         )
         floor = None
+        decided_in = warnings_apart(context)
         if refusal is None:
             # A refusal is final already: nothing holds it to more.
             floor = held_to(
@@ -1673,7 +1681,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     else None
                 ),
             )
-        return mediator, action, context, policies, _annotations_of(tool_def), floor
+        return mediator, action, decided_in, policies, _annotations_of(tool_def), floor
 
     def _receipted(self, outcome: Outcome) -> None:
         if self.receipted is not None and outcome.receipt is not None:
@@ -1775,8 +1783,6 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 self._nobody_to_ask(mediator, outcome, decision, context, policies)
             if outcome.decision == STEP_UP:
                 crossed = set(floor.soft_limits) if floor is not None else set()
-                if outcome.base.decided_by == "limit" and outcome.base.scope:
-                    crossed.add((outcome.base.scope, outcome.base.rule or ""))
                 asking = decision
                 sentence = sentence_of(decision)
                 if verdict != "ask":
@@ -1784,6 +1790,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     # context asks the person first.
                     asking = replace(decision, behaviour=ASK_FIRST, because=SHIELD)
                     sentence = outcome.sentence
+                sentence = told_of_limits(sentence, floor)
                 outcome = await self._step_up(
                     mediator,
                     outcome,

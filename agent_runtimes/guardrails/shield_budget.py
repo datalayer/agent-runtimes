@@ -37,14 +37,16 @@ session spent never stays below what its runs are known to have spent.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
-from agent_shield.policy import Context, LimitState, Policy, decide_budget
+from agent_shield.policy import Context, Policy, decide_budget
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 
 from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.levels import soft_limit_of, state_for
+from agent_runtimes.guardrails.session_use import BudgetState, session_uses
 
 logger = logging.getLogger(__name__)
 
@@ -96,22 +98,6 @@ class ShieldBudgetExceeded(GuardrailBlockedError):
     """A model request the limits refuse, or a person refused: the run ends with the sentence."""
 
 
-@dataclass
-class BudgetState:
-    """What one session's model requests spent, and what the last one cost."""
-
-    limits: LimitState = field(default_factory=LimitState)
-    last_tokens: int = 0
-    last_credits: int = 0
-    #: USD not yet counted as a whole credit.
-    usd_pending: float = 0.0
-    #: The model whose price is unknown, when one was met; "" otherwise.
-    unpriced: str = ""
-    #: What each run of the session counted so far, by run id: reconciled
-    #: against the run's own usage when it ends.
-    counted_in_run: Dict[str, int] = field(default_factory=dict)
-
-
 Ask = Callable[[str], Awaitable[None]]
 
 
@@ -145,6 +131,11 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
     # -- the state -----------------------------------------------------------------------
 
     def state_of(self, session: str) -> BudgetState:
+        """What a session's model requests spent: kept for as long as it lasts (`session_use`)."""
+        from agent_runtimes.agents.record import current_session
+
+        if session and session == current_session():
+            return session_uses().of(session, self.agent_id or "").model
         return self.states.setdefault(session, BudgetState())
 
     def forget(self, session: str) -> None:
@@ -184,20 +175,34 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
         context = Context(workspace="", session_id=session or None, state=state.limits)
         # Each level alone: a stricter scope's warning never stands for a
         # looser one's limit already reached.
-        decision = max(
+        said_of = [
             (
+                policy,
                 decide_budget(
-                    context,
-                    held,
+                    replace(context, state=state_for(policy, state.limits)),
+                    [policy],
                     tokens=state.last_tokens,
                     cost=state.last_credits,
-                )
-                for held in ([[policy] for policy in policies] or [[]])
-            ),
-            key=lambda said: ("allow", "ask", "deny").index(said.verdict),
-        )
-        if decision.verdict == "allow":
-            return request_context
+                ),
+            )
+            for policy in policies
+        ]
+        refused_by = [each for each in said_of if each[1].verdict == "deny"][:1]
+        # Every document that warns is asked about, in one question each.
+        for policy, decision in refused_by or said_of:
+            if decision.verdict == "allow":
+                continue
+            crossed = soft_limit_of(policy, str(decision.rule or ""))
+            if decision.verdict == "ask" and crossed in state.limits.soft_asked:
+                # The same warning as one just said yes to.
+                continue
+            await self._held(policy, decision, context, state)
+        return request_context
+
+    async def _held(
+        self, policy: Policy, decision: Any, context: Context, state: BudgetState
+    ) -> None:
+        """Refuse the request past a hard limit, or ask about a soft one."""
         if self.said is not None:
             decision = decision.model_copy(
                 update={
@@ -225,9 +230,9 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
                 f"{decision.sentence}; the person did not allow it ({refused})"
             ) from None
         # Asked about once the person said yes: a no holds for the next request.
-        if decision.scope and decision.rule:
-            state.limits.soft_asked.add((decision.scope, decision.rule))
-        return request_context
+        crossed = soft_limit_of(policy, str(decision.rule or ""))
+        if crossed is not None:
+            state.limits.soft_asked.add(crossed)
 
     async def after_model_request(
         self, ctx: RunContext[Any], *, request_context: Any, response: Any

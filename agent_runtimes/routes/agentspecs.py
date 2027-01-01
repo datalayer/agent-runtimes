@@ -3549,9 +3549,16 @@ async def delete_session(
             session_uid, credentials, _ended_by(authorized.caller)
         )
     try:
-        return await sessions.delete(session_uid, scope=scope_for(authorized.caller))
+        exported = await sessions.delete(
+            session_uid, scope=scope_for(authorized.caller)
+        )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
+    # Paused here, or let go of: what it used of its limits goes with it.
+    from agent_runtimes.guardrails.session_use import session_uses
+
+    session_uses().forget(session_uid)
+    return exported
 
 
 class ForkRequest(BaseModel):
