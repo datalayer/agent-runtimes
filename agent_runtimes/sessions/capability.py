@@ -396,6 +396,12 @@ class SessionsCapability(AbstractCapability[Any]):
             and not ctx.partial_output
         ):
             turn.whole = True
+            call = output_context.tool_call
+            turn.given_by = (
+                frozenset()
+                if call is None
+                else frozenset((*ctx.output_tools, call.tool_name, call.tool_call_id))
+            )
         return output
 
     async def after_run(self, ctx: Any, *, result: Any) -> Any:

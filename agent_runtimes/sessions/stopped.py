@@ -98,6 +98,9 @@ class Stopped:
     """The messages a check stopped, as it read them."""
     unsaid: bool = False
     """Whether what it was answering is not to be said."""
+    given_by: frozenset[str] = dataclasses.field(default=frozenset(), repr=False)
+    """The tools an answer is given by, and the call that gave it, when a
+    call did: its response may hold finished calls besides."""
 
     def __post_init__(self) -> None:
         """Every sentence saved or said of a stopped turn is one of these:
@@ -436,7 +439,8 @@ def _closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessag
             None,
         )
         if at is not None:
-            del messages[len(messages) - 1 - at :]
+            last_said = len(messages) - 1 - at
+            messages[last_said:] = _without_answer(messages[last_said:], stopped)
     last = messages[-1] if messages else None
     if isinstance(last, ModelResponse):
         if last.state == "interrupted":
@@ -493,6 +497,43 @@ def _closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessag
     return [*messages, stopped_message(stopped)]
 
 
+def _without_answer(
+    messages: Sequence[ModelMessage], stopped: Stopped
+) -> List[ModelMessage]:
+    """What is left of a response that gave an answer a check stopped, and of
+    what follows it: the calls it finished besides, with their results.
+    """
+    if not stopped.given_by:
+        return []
+    response, *after = messages
+    answered = {
+        part.tool_call_id
+        for message in after
+        for part in message.parts
+        if isinstance(part, (ToolReturnPart, RetryPromptPart))
+    }
+    calls = {
+        part.tool_call_id: part
+        for part in response.parts
+        if isinstance(part, ToolCallPart)
+        and part.tool_call_id in answered
+        and stopped.given_by.isdisjoint((part.tool_name, part.tool_call_id))
+    }
+    if not calls:
+        return []
+    left = [dataclasses.replace(response, parts=list(calls.values()))]
+    for message in after:
+        results = [
+            part
+            for part in message.parts
+            if isinstance(part, (ToolReturnPart, RetryPromptPart))
+            and part.tool_call_id in calls
+        ]
+        if results:
+            left.append(dataclasses.replace(message, parts=results))
+    return left
+
+
 def _arguments(part: ToolCallPart) -> Any:
     try:
         return part.args_as_dict()
@@ -545,6 +586,8 @@ class TurnKept:
     """What its stream said so far (`cut_answer`), for a caller that reads it."""
     whole: bool = False
     """Whether its run has its answer whole, the last of its conversation."""
+    given_by: frozenset[str] = frozenset()
+    """What gave that answer, when a tool did (`Stopped.given_by`)."""
     kept: Optional[KeptTurn] = None
     """What may be kept of it, once it stopped: what its record is given."""
 
@@ -567,6 +610,8 @@ class TurnKept:
         stopped = (
             stopped_of(self.error) if self.error is not None else stopped_of_words(said)
         )
+        if self.whole and stopped.unsaid and self.given_by:
+            stopped = dataclasses.replace(stopped, given_by=self.given_by)
         turn = turn_of(
             self.captured.conversation, asked=self.asked, asked_id=self.asked_id
         )

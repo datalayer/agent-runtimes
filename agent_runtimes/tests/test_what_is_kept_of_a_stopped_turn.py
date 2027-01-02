@@ -619,6 +619,34 @@ def test_a_structured_answer_a_check_stopped_is_not_kept() -> None:
     assert [words_of(m) for m in kept.turn] == [FIRST, "no"]
 
 
+def test_what_a_blocked_answer_came_with_is_kept() -> None:
+    """The calls finished in the response that gave it, and nothing it says."""
+    given_by = frozenset({"final_result", "other_result", "c1"})
+    turn = [
+        ASKED,
+        _said(
+            TextPart(BLOCKED_ANSWER),
+            ToolCallPart("look", {"at": "note"}, "c0"),
+            ToolCallPart("final_result", {"text": BLOCKED_ANSWER}, "c1"),
+            ToolCallPart("other_result", {"text": BLOCKED_ANSWER}, "c2"),
+            ToolCallPart("late", {}, "c3"),
+        ),
+        ModelRequest(
+            parts=[
+                ToolReturnPart("final_result", "Done.", "c1"),
+                ToolReturnPart("other_result", "Not used.", "c2"),
+                ToolReturnPart("look", "a note", "c0"),
+            ]
+        ),
+    ]
+    kept = what_is_kept(Stopped("no", unsaid=True, given_by=given_by), turn)
+    assert BLOCKED_ANSWER not in str(kept.messages)
+    _, called, answered, why = kept.turn
+    assert [part.tool_call_id for part in called.parts] == ["c0"]
+    assert [part.content for part in answered.parts] == ["a note"]
+    assert words_of(why) == "no"
+
+
 def test_a_session_is_named_once_its_question_was_read() -> None:
     sentence = _said("no", metadata={STOPPED_KEY: "failed"})
     withheld = what_is_kept(Stopped("no", withheld=True), [ASKED]).turn[0]
@@ -659,22 +687,28 @@ def test_a_withheld_question_leaves_the_results_it_came_with() -> None:
 
 
 @pytest.mark.parametrize("way", ["capability", "session", "chat"])
-@pytest.mark.parametrize("cause", ["whole", "cut"])
+@pytest.mark.parametrize("cause", ["whole", "beside", "cut"])
 @pytest.mark.asyncio
 async def test_an_answer_given_by_a_tool_is_left_out_and_work_done_is_not(
     played: Played, way: str, cause: str
 ) -> None:
-    """Stopped whole, it is in the run's conversation; cut, it is not yet."""
+    """Stopped whole, it is in the run's conversation, alone or beside the
+    call it came with; cut, it is not yet.
+    """
 
     async def model(
         messages: List[ModelMessage], info: AgentInfo
     ) -> AsyncIterator[Any]:
         done = sum(isinstance(m, ModelResponse) for m in messages)
-        if done == 0:
-            yield {0: DeltaToolCall("look", "{}", tool_call_id="c1")}
+        name = info.output_tools[0].name
+        args = json.dumps({"response": BLOCKED_ANSWER})
+        looks = DeltaToolCall("look", "{}", tool_call_id="c1")
+        if cause == "beside":
+            yield {0: looks}
+            yield {1: DeltaToolCall(name, args, tool_call_id="c2")}
+        elif done == 0:
+            yield {0: looks}
         elif cause == "whole":
-            name = info.output_tools[0].name
-            args = json.dumps({"response": BLOCKED_ANSWER})
             yield {0: DeltaToolCall(name, args, tool_call_id="c2")}
         else:
             raise OutputBlockedError("no")
@@ -682,13 +716,14 @@ async def test_an_answer_given_by_a_tool_is_left_out_and_work_done_is_not(
     async def whole(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
         parts: List[Any] = []
         async for calls in model(messages, info):
-            one = calls[0]
+            one = next(iter(calls.values()))
             parts.append(ToolCallPart(one.name, one.json_args, one.tool_call_id))
         return ModelResponse(parts=parts)
 
     played.agent = Agent(
         FunctionModel(whole, stream_function=model),
         output_type=ToolOutput(str, name="give"),
+        end_strategy="exhaustive",
         capabilities=[
             played.sessions,
             OutputGuardCapability(guard=lambda text: BLOCKED_ANSWER not in text),
