@@ -14,12 +14,29 @@ the history is never read again. A turn that goes on after an approval, or
 with what the page's tools answered, brings nothing new. What the platform
 writes itself in a message (`written_by_platform`) is not a person's, and is
 left out.
+
+Two kinds of text may have been checked, or not: the question of a turn that
+stopped (something else may have stopped it first), and what was said in
+another session and is copied in this turn (`copied_here`). Each check knows
+what it let through (`InputCheckCapability`), and reads the others.
 """
 
 from __future__ import annotations
 
 import contextvars
-from typing import Any, List, Optional, Sequence, Tuple
+import hashlib
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
@@ -35,21 +52,39 @@ from pydantic_ai.messages import (
     VideoUrl,
 )
 
-from .common import InputBlockedError, RefusedError
+from .common import STOPPED_KEY, WITHHELD, InputBlockedError, RefusedError
 
 __all__ = [
     "CONTINUE_APPROVED",
     "InputCheckCapability",
+    "PlatformPrompt",
     "check_steered",
+    "copied_here",
     "new_messages",
     "new_text",
     "text_of_message",
     "written_by_platform",
 ]
 
+
+class PlatformPrompt(str):
+    """A prompt the platform writes, no person's words: known by its type,
+    which nothing a client sends can have, and never by what it says.
+    """
+
+
 #: What a run is asked when it goes on after an approval and its transport
-#: needs a prompt: nobody's words.
-CONTINUE_APPROVED = "Continue with the approved tool results."
+#: needs a prompt.
+CONTINUE_APPROVED = PlatformPrompt("Continue with the approved tool results.")
+
+#: How many of the messages it let through a check remembers.
+PASSED_KEPT = 4096
+
+#: Said when it is not the question that was blocked.
+EARLIER = (
+    "An earlier message was left out of the session, and this one was not answered: "
+    "ask again. {why}"
+)
 
 #: The media types, besides ``text/*``, of an attachment that is text.
 _TEXT_TYPES = ("json", "xml", "yaml", "csv", "javascript", "toml", "sql")
@@ -69,6 +104,35 @@ def written_by_platform(*texts: str) -> None:
         checked. Kept for the rest of the current task and those it starts.
     """
     _PLATFORM.set(tuple(text for text in texts if text))
+
+
+class _Copied(NamedTuple):
+    """What was said in another session and is copied in this turn."""
+
+    texts: Tuple[str, ...]
+    leave_out: Callable[[Sequence[str]], Awaitable[None]]
+
+
+_COPIED: contextvars.ContextVar[Optional[_Copied]] = contextvars.ContextVar(
+    "agent_runtimes_copied_here", default=None
+)
+
+
+def copied_here(
+    texts: Sequence[str], leave_out: Callable[[Sequence[str]], Awaitable[None]]
+) -> None:
+    """Say what people wrote in another session that this turn's message repeats.
+
+    Parameters
+    ----------
+    texts : sequence of str
+        Each message, as its session has it: one a check let through already
+        is not read again.
+    leave_out : callable
+        Given the ones a check blocks, to leave them out of their session:
+        they stop this turn, and no later one.
+    """
+    _COPIED.set(_Copied(tuple(texts), leave_out))
 
 
 def _text_of_item(item: Any) -> str:
@@ -120,6 +184,53 @@ def text_of_message(message: Any) -> str:
     )
 
 
+class _Given(NamedTuple):
+    """A message given to the model: as it is, and what a check reads of it."""
+
+    message: str
+    text: str
+
+
+def _given(messages: Sequence[str]) -> List[_Given]:
+    """What a check reads of each message: not what the platform wrote in it."""
+    platform = _PLATFORM.get()
+    given = []
+    for message in messages:
+        text = message
+        for written in platform:
+            text = text.replace(written, "\n", 1)
+        if text.strip() and text != WITHHELD:
+            given.append(_Given(message, text))
+    return given
+
+
+def _unanswered(ctx: RunContext[Any]) -> Tuple[List[_Given], List[_Given]]:
+    """What no answer follows, oldest first: the messages of this turn, and
+    the questions of the turns that stopped right before it.
+    """
+    new: List[str] = []
+    stopped: List[str] = []
+    found = new
+    # In a turn that stopped: what it did is between its question and its end.
+    within = False
+    for message in reversed(getattr(ctx, "messages", None) or []):
+        if isinstance(message, ModelResponse):
+            if (message.metadata or {}).get(STOPPED_KEY):
+                within, found = True, stopped
+            elif not within:
+                break
+            continue
+        text = text_of_message(message)
+        if text:
+            within = False
+            found.append(text)
+    new.reverse()
+    stopped.reverse()
+    if not isinstance(ctx.prompt, PlatformPrompt):
+        new.append(_text_of(ctx.prompt))
+    return _given(new), _given(stopped)
+
+
 def new_messages(ctx: RunContext[Any]) -> List[str]:
     """Say what the model is given for the first time in a run, before it starts.
 
@@ -134,21 +245,7 @@ def new_messages(ctx: RunContext[Any]) -> List[str]:
         The text of each message no answer follows yet, oldest first: empty
         for a turn that only goes on.
     """
-    texts: List[str] = []
-    for message in reversed(getattr(ctx, "messages", None) or []):
-        if isinstance(message, ModelResponse):
-            break
-        texts.append(text_of_message(message))
-    texts.reverse()
-    texts.append(_text_of(ctx.prompt))
-    platform = _PLATFORM.get()
-    found = []
-    for text in texts:
-        for written in platform:
-            text = text.replace(written, "\n", 1)
-        if text.strip() and text != CONTINUE_APPROVED:
-            found.append(text)
-    return found
+    return [given.text for given in _unanswered(ctx)[0]]
 
 
 def new_text(ctx: RunContext[Any]) -> str:
@@ -157,6 +254,13 @@ def new_text(ctx: RunContext[Any]) -> str:
     return messages[-1] if messages else ""
 
 
+def _digest(message: str) -> bytes:
+    return hashlib.blake2b(
+        message.encode("utf-8", errors="replace"), digest_size=16
+    ).digest()
+
+
+@dataclass
 class InputCheckCapability(AbstractCapability[Any]):
     """A check of what a person asks, before any model reads it.
 
@@ -164,32 +268,55 @@ class InputCheckCapability(AbstractCapability[Any]):
     to it once, however it reached the agent.
     """
 
+    _let_through: Dict[bytes, None] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    """The digests of the last messages it let through, never their words."""
+
     async def why_blocked(self, text: str) -> Optional[str]:
         """Say in one sentence why a text is stopped, or ``None``."""
         raise NotImplementedError
 
-    async def check(self, texts: Sequence[str]) -> None:
-        """Stop the run when one of the texts is blocked.
-
-        Parameters
-        ----------
-        texts : sequence of str
-            What to check.
+    async def before_run(self, ctx: RunContext[Any]) -> None:
+        """Check what is new in this turn, and what it repeats that this check
+        did not let through yet.
 
         Raises
         ------
         InputBlockedError
-            With the sentence of the last one blocked, and every one of them.
+            With why, and every message blocked.
         """
-        blocked = [
-            (text, why) for text in texts if (why := await self.why_blocked(text))
+        new, stopped = _unanswered(ctx)
+        copied = _COPIED.get()
+        repeated = [
+            given
+            for given in (*_given(copied.texts if copied else ()), *stopped)
+            if _digest(given.message) not in self._let_through
         ]
-        if blocked:
-            raise InputBlockedError(blocked[-1][1], [text for text, _ in blocked])
+        blocked: Dict[int, str] = {}
+        for at, given in enumerate((*repeated, *new)):
+            why = await self.why_blocked(given.text)
+            if why:
+                blocked[at] = why
+            else:
+                self._passed(given.message)
+        if not blocked:
+            return
+        messages = [given.message for given in (*repeated, *new)]
+        found = [messages[at] for at in blocked]
+        if copied is not None and any(text in copied.texts for text in found):
+            await copied.leave_out([text for text in found if text in copied.texts])
+        asked = bool(new) and len(messages) - 1 in blocked
+        why = blocked[max(blocked)]
+        raise InputBlockedError(
+            why if asked else EARLIER.format(why=why), found, asked=asked
+        )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        """Check what is new in this turn."""
-        await self.check(new_messages(ctx))
+    def _passed(self, message: str) -> None:
+        """Remember a message it let through, the oldest forgotten."""
+        self._let_through[_digest(message)] = None
+        while len(self._let_through) > PASSED_KEPT:
+            self._let_through.pop(next(iter(self._let_through)))
 
     def input_checks(self) -> List["InputCheckCapability"]:
         """Say the checks a text given during the run is put to."""
@@ -218,9 +345,9 @@ async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> None:
             lambda one: checks.extend(getattr(one, "input_checks", lambda: [])())
         )
     for check in checks:
-        try:
-            await check.check(texts)
-        except InputBlockedError as blocked:
-            raise RefusedError(
-                f"What was steered into this turn was not given to the model: {blocked}"
-            ) from None
+        for text in texts:
+            why = await check.why_blocked(text)
+            if why:
+                raise RefusedError(
+                    f"What was steered into this turn was not given to the model: {why}"
+                )

@@ -23,7 +23,14 @@ from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 from ..context.identities import IdentityContextManager
 from ..guardrails.common import GuardrailBlockedError
 from ..guardrails.credentials import redact
-from ..sessions.stopped import CANCELLED, WITHHELD, Progress, Stopped, stopped_of
+from ..sessions.stopped import (
+    CANCELLED,
+    STOPPED_KEY,
+    WITHHELD,
+    Progress,
+    Stopped,
+    stopped_of,
+)
 from .base import BaseTransport
 
 if TYPE_CHECKING:
@@ -1293,6 +1300,7 @@ class A2AWorker(_FastA2AWorker):
                     redact(str(stopped_by) or type(stopped_by).__name__),
                     done=done,
                     withheld=why.withheld,
+                    texts=why.texts,
                 )
             raise
         except BaseException as stopped_by:
@@ -1413,7 +1421,16 @@ class A2AWorker(_FastA2AWorker):
         """
         if why.withheld:
             asked = {**asked, "parts": [Part(text=WITHHELD)]}
+        if why.texts:
+            history = [
+                {**message, "parts": [Part(text=WITHHELD)]}
+                if message.get("role") == "user"
+                and a2a_message_text(message) in why.texts
+                else message
+                for message in history
+            ]
         said = _agent_message(context_id, Part(text=why.sentence))
+        said["metadata"] = {STOPPED_KEY: why.kind}
         said["parts"] = [Part(text=words) for words in (*done, why.sentence)]
         await self.storage.update_context(context_id, [*history, asked, said])
 
@@ -1427,6 +1444,11 @@ class A2AWorker(_FastA2AWorker):
             {
                 "role": "user" if message.get("role") == "user" else "assistant",
                 "content": a2a_message_text(message),
+                **(
+                    {STOPPED_KEY: stopped}
+                    if (stopped := (message.get("metadata") or {}).get(STOPPED_KEY))
+                    else {}
+                ),
             }
             for message in history
             if isinstance(message, dict)

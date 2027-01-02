@@ -30,7 +30,7 @@ from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
-from ..guardrails.common import GuardrailBlockedError
+from ..guardrails.common import STOPPED_KEY, GuardrailBlockedError
 from ..guardrails.model_budget import reached, usage_limits_for
 from ..guardrails.new_input import CONTINUE_APPROVED
 from ..guardrails.tool_approvals import (
@@ -100,7 +100,15 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
         if role == "user":
             messages.append(ModelRequest(parts=[UserPromptPart(content=content)]))
         elif role in _AGENT_ROLES:
-            messages.append(ModelResponse(parts=[TextPart(content=content)]))
+            stopped = message.get(STOPPED_KEY)
+            messages.append(
+                ModelResponse(
+                    parts=[TextPart(content=content)],
+                    # How a turn that stopped ends: its question may not
+                    # have been checked (`guardrails.new_input`).
+                    metadata={STOPPED_KEY: stopped} if stopped else None,
+                )
+            )
         elif role == "system":
             messages.append(ModelRequest(parts=[SystemPromptPart(content=content)]))
         else:

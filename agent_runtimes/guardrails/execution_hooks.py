@@ -88,11 +88,17 @@ class AsyncGuardrailCapability(AbstractCapability[Any]):
             else []
         )
 
+    async def before_run(self, ctx: RunContext[Any]) -> None:
+        """Check before the model, inside the run: what stops it is heard by
+        what keeps the turn, in whatever order the two are given.
+        """
+        if self.guard is not None and self.timing == "blocking":
+            await self.guard.before_run(ctx)
+
     async def wrap_run(self, ctx: RunContext[Any], *, handler: Any) -> Any:
         if self.guard is None:
             return await handler()
         if self.timing == "blocking":
-            await self.guard.before_run(ctx)
             return await handler()
 
         # As the turn starts: its messages grow while the check runs.

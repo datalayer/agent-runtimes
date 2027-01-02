@@ -93,6 +93,7 @@ from agent_runtimes.agents.session_kinds import (
     agentspec_uid_of_runtime_agent,
     session_kind,
 )
+from agent_runtimes.guardrails.common import WITHHELD, InputBlockedError
 from agent_runtimes.guardrails.credentials import redact, redacted
 from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.displays import mcp_server_of
@@ -1496,6 +1497,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         summary: str,
         payload: Dict[str, Any],
         answered: Optional[str] = None,
+        withheld: bool = False,
     ) -> None:
         """Add the run's last entries and send its session, once.
 
@@ -1510,7 +1512,8 @@ class AgentRecordCapability(AbstractCapability[Any]):
             return
         _SESSION.set(session)
         if answered is not None and self.recorder.kept("turn"):
-            self.recorder.turned(self._asked(ctx), answered, spoken)
+            asked = WITHHELD if withheld else self._asked(ctx)
+            self.recorder.turned(asked, answered, None if withheld else spoken)
         self.recorder.ended(status, summary, payload)
         await self.recorder.flush(session)
 
@@ -1587,7 +1590,22 @@ class AgentRecordCapability(AbstractCapability[Any]):
         )
         return result
 
+    async def wrap_run(self, ctx: RunContext[Any], *, handler: Any) -> Any:
+        try:
+            return await handler()
+        except Exception as error:
+            # A check that stops a run before it starts reaches no
+            # `on_run_error`: its session would read *In progress* for ever.
+            # A run already closed is not closed twice.
+            await self._stopped(ctx, error)
+            raise
+
     async def on_run_error(self, ctx: RunContext[Any], *, error: BaseException) -> Any:
+        await self._stopped(ctx, error)
+        raise error
+
+    async def _stopped(self, ctx: RunContext[Any], error: BaseException) -> None:
+        """Keep how a run stopped."""
         # A run a rule or a check stopped is recorded too: that is when it
         # matters — its turn with it, so a session whose only turn was
         # refused has a turn to list and resume from.
@@ -1597,8 +1615,9 @@ class AgentRecordCapability(AbstractCapability[Any]):
             f"Stopped: {_short(error, 300)}",
             {"error": type(error).__name__},
             answered=f"Stopped: {error}",
+            # What a check kept from the model is not kept in the record either.
+            withheld=isinstance(error, InputBlockedError) and error.asked,
         )
-        raise error
 
 
 __all__ = [

@@ -39,6 +39,8 @@ from pydantic_ai.messages import (
 )
 
 from agent_runtimes.guardrails.common import (
+    STOPPED_KEY,
+    WITHHELD,
     GuardrailBlockedError,
     InputBlockedError,
     OutputBlockedError,
@@ -60,18 +62,14 @@ __all__ = [
     "stopped_message",
     "stopped_of",
     "withheld_from",
-    "withhold_waiting",
+    "withhold",
 ]
 
-#: The metadata key of the sentence a stopped turn ends with, and its values.
-STOPPED_KEY = "stopped"
+#: How a turn stopped, under `STOPPED_KEY` in its sentence's metadata.
 FAILED, CANCELLED = "failed", "cancelled"
 
 #: The result of a call the turn stopped before.
 NO_RESULT = "No result: the turn stopped before this call gave one."
-#: What was asked, when a check of the input is what stopped the turn: no
-#: later turn gives the model what the check kept from it.
-WITHHELD = "[A message not kept: a check of the input stopped it.]"
 #: The sentence of a turn that was stopped, interrupted or left.
 WAS_CANCELLED = "The turn was stopped before it was answered."
 
@@ -116,7 +114,7 @@ def stopped_of(error: BaseException) -> Stopped:
         return Stopped(
             said,
             REFUSED if isinstance(error, RefusedError) else FAILED,
-            withheld=isinstance(error, InputBlockedError),
+            withheld=isinstance(error, InputBlockedError) and error.asked,
             texts=getattr(error, "texts", ()),
             unsaid=isinstance(error, OutputBlockedError),
         )
@@ -191,31 +189,28 @@ def withheld_from(message: ModelRequest) -> ModelRequest:
     return dataclasses.replace(message, parts=[UserPromptPart(WITHHELD)])
 
 
-def withhold_waiting(messages: List[ModelMessage], stopped: Stopped) -> bool:
-    """Leave out of a conversation the messages that waited for this turn and
-    that a check stopped: one kept for other agents alone is given to the
-    model with the next question.
+def withhold(messages: List[ModelMessage], texts: Sequence[str]) -> bool:
+    """Leave out of a conversation the messages a check stopped, and no other.
 
     Parameters
     ----------
     messages : list of ModelMessage
-        What the session holds before the turn, changed in place.
-    stopped : Stopped
-        Why the turn stopped.
+        What the session holds, changed in place.
+    texts : sequence of str
+        The messages stopped, as the check was given them (`Stopped.texts`).
 
     Returns
     -------
     bool
         Whether one was left out.
     """
+    if not texts:
+        return False
     from agent_runtimes.guardrails.new_input import text_of_message
 
     changed = False
-    for at in reversed(range(len(messages))):
-        message = messages[at]
-        if not isinstance(message, ModelRequest):
-            break
-        if text_of_message(message) in stopped.texts:
+    for at, message in enumerate(messages):
+        if isinstance(message, ModelRequest) and text_of_message(message) in texts:
             messages[at] = withheld_from(message)
             changed = True
     return changed
@@ -265,8 +260,9 @@ def closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessage
         elif not any(isinstance(part, ToolCallPart) for part in last.parts):
             if stopped.kind == CANCELLED:
                 return messages
-            # Its answer, stopped by what reads an answer: it is not said.
-            messages.pop()
+            if stopped.unsaid:
+                # Its answer, stopped by what reads an answer: it is not said.
+                messages.pop()
     answered = {
         part.tool_call_id
         for message in messages

@@ -1054,7 +1054,9 @@ async def _handle_prompt(
     if model:
         context_metadata["model"] = model
     from ..context.delegation import delegated_budget, refusal_meta
+    from ..guardrails.common import GuardrailBlockedError
     from ..guardrails.model_budget import ModelBudgetReached, acp_stop_reason
+    from ..sessions.stopped import WITHHELD, stopped_of
 
     # The model budget the delegation set on this turn, in the schema's `_meta`:
     # the adapter applies it as the run's usage limits.
@@ -1129,7 +1131,7 @@ async def _handle_prompt(
     session = await sessions.load_session(session_id)
     # Kept before it runs: a runtime that stops mid-turn still replays what
     # was asked on `session/load`.
-    await sessions.append_turn(session_id, "user", prompt)
+    asked_at = await sessions.append_turn(session_id, "user", prompt)
     session_agent_id = session.agent_id if session else None
     # What the turn spends, counted from here: answered with the turn, so the
     # control plane knows what its attempt cost, and kept in the metrics.
@@ -1216,6 +1218,8 @@ async def _handle_prompt(
                         stop_reason = acp_stop_reason(event_data.limit)
                         budget_meta = refusal_meta(event_data)
                         break
+                    if isinstance(event_data, GuardrailBlockedError):
+                        raise event_data
                     if event_type == "error":
                         # A failed turn is the prompt's error, not an update
                         # the schema does not have.
@@ -1366,6 +1370,9 @@ async def _handle_prompt(
 
     except Exception as e:
         logger.error(f"Agent prompt error: {e}")
+        if stopped_of(e).withheld:
+            # A check of the input stopped it: its words are not kept.
+            await sessions.replace_turn(session_id, asked_at, "user", WITHHELD)
         await _send_error(
             websocket,
             message.id,

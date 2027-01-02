@@ -67,6 +67,7 @@ from pydantic_ai.messages import (
 
 from ..adapters.base import AgentContext, BaseAgent, StreamEvent
 from ..guardrails.common import GuardrailBlockedError
+from ..guardrails.credentials import redact
 from ..sessions.refused import REFUSED
 from ..sessions.stopped import WITHHELD, Stopped, stopped_of
 
@@ -260,6 +261,22 @@ async def agui_events(
             agent=str(getattr(agent, "spec_id", "") or ""),
         )
 
+    async def stopped_on(error: Any) -> RunErrorEvent:
+        """Keep the turn as what stopped it says, and the event that says it:
+        one the agent raised, or one it streamed.
+        """
+        if isinstance(error, GuardrailBlockedError):
+            stopped = stopped_of(error)
+        elif isinstance(error, BaseException):
+            stopped = Stopped(redact(f"The agent failed: {error}"))
+        else:
+            stopped = Stopped(str(error))
+        await keep_turn(stopped)
+        return RunErrorEvent(
+            message=stopped.sentence,
+            code=REFUSED if stopped.kind == REFUSED else None,
+        )
+
     context = AgentContext(
         session_id=thread_id,
         conversation_history=history,
@@ -360,17 +377,9 @@ async def agui_events(
                     yield item
                 # A turn the agent stopped is a turn too: asked, and
                 # answered with the sentence it stopped on.
-                stopped = (
-                    stopped_of(event.data)
-                    if isinstance(event.data, GuardrailBlockedError)
-                    else Stopped(str(event.data))
-                )
-                await keep_turn(stopped)
+                told = await stopped_on(event.data)
                 finished = True
-                yield RunErrorEvent(
-                    message=stopped.sentence,
-                    code=REFUSED if stopped.kind == REFUSED else None,
-                )
+                yield told
             else:
                 logger.debug("no AG-UI event for the stream event %r", event.type)
     except Exception as error:  # noqa: BLE001 - said to the client, never swallowed
@@ -378,8 +387,7 @@ async def agui_events(
             finished = True
             for item in close_text():
                 yield item
-            await keep_turn(Stopped(f"The agent failed: {error}"))
-            yield RunErrorEvent(message=f"The agent failed: {error}")
+            yield await stopped_on(error)
         else:
             raise
     if not finished:

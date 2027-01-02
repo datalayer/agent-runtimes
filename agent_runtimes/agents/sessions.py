@@ -199,7 +199,7 @@ from agent_runtimes.sessions.stopped import (
     stopped_message,
     stopped_of,
     withheld_from,
-    withhold_waiting,
+    withhold,
 )
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
@@ -1574,8 +1574,8 @@ class LiveSession:
         """
         if self.host is None or self.turns <= turns_before:
             return
+        withhold(self.history.messages, stopped.texts)
         if stopped.withheld:
-            withhold_waiting(self.history.messages, stopped)
             self._withhold_asked()
         self.history.messages.append(stopped_message(stopped))
         self._unsaved = True
@@ -1591,6 +1591,14 @@ class LiveSession:
                 messages[at] = withheld_from(asked)
                 self._unsaved = True
                 return
+
+    async def leave_out(self, texts: Sequence[str]) -> None:
+        """Leave out of the conversation the messages a check of this agent
+        stopped where they were copied; one whose turn runs is checked in it.
+        """
+        if self.turn == "idle" and withhold(self.history.messages, texts):
+            self._unsaved = True
+            await self._sync()
 
     def _unsaid(self, message_id: str) -> None:
         """A message taken away from the conversation."""

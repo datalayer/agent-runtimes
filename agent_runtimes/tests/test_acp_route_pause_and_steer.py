@@ -31,6 +31,8 @@ from agent_runtimes.context.delegation import (
     spent_of,
     take_steers,
 )
+from agent_runtimes.guardrails.common import WITHHELD, InputBlockedError
+from agent_runtimes.protocol_state import acp as acp_sessions
 from agent_runtimes.protocol_state import store as state_store
 from agent_runtimes.protocol_state.store import SqliteProtocolStateStore
 from agent_runtimes.routes.acp import AgentInfo, register_agent
@@ -274,3 +276,34 @@ def test_a_checkpoint_this_runtime_does_not_keep_is_refused(client: TestClient) 
         and "ckpt_nowhere" in answered["error"]["message"]
     )
     assert agent.histories == []
+
+
+class RefusingAgent(GatedAgent):
+    """An agent whose check of the input stops the turn, raised or as an event."""
+
+    def __init__(self, raised: bool) -> None:
+        super().__init__()
+        self.raised = raised
+
+    async def stream(
+        self, prompt: str, context: AgentContext
+    ) -> AsyncIterator[StreamEvent]:
+        error = InputBlockedError("Your message was not sent.", (prompt,))
+        if self.raised:
+            raise error
+        yield StreamEvent(type="error", data=error)
+
+
+@pytest.mark.parametrize("raised", [True, False])
+def test_a_prompt_a_check_blocked_is_not_kept_in_its_words(
+    client: TestClient, raised: bool
+) -> None:
+    with session(client, f"refusing-{raised}", RefusingAgent(raised)) as (
+        wire,
+        session_id,
+        _,
+    ):
+        _, answered = wire.request("session/prompt", _prompt(session_id, "my secret"))
+        kept = asyncio.run(acp_sessions.turns(session_id))
+    assert "Your message was not sent." in answered["error"]["message"]
+    assert [turn["text"] for turn in kept] == [WITHHELD]

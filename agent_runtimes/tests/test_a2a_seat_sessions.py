@@ -18,6 +18,7 @@ refused in a sentence.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator
 
 import jwt
@@ -309,9 +310,11 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         turn = "running"
         recorder = Recorder()
         said: list[str] = []
+        history = SimpleNamespace(messages=[])
 
         def _said_by_agent(self, message_id: str, text: str) -> None:
             self.said.append(text)
+            self.history.messages.append(SimpleNamespace(metadata={}))
 
         async def _sync(self) -> None:
             pass
@@ -332,4 +335,6 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         ("ended", "stopped"),
         ("flush", "s1"),
     ]
+    # Its last message says the turn stopped, for the checks of the next task.
+    assert [m.metadata for m in live.history.messages] == [{}, {"stopped": "failed"}]
     assert live.turn == "idle" and "s1" in str(meta)

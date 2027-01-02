@@ -80,7 +80,7 @@ from agent_runtimes.sessions.stopped import (
     Stopped,
     TurnKept,
     turn_of,
-    withhold_waiting,
+    withhold,
 )
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
@@ -642,7 +642,7 @@ class SessionsCapability(AbstractCapability[Any]):
             )
             if not added:
                 return
-            withhold_waiting(kept.messages, stopped)
+            withhold(kept.messages, stopped.texts)
             kept.messages.extend(added)
             if conversation is not None and conversation.revision == kept.revision:
                 kept.usage = conversation.usage

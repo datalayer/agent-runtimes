@@ -332,7 +332,7 @@ def _head(turn: TeamTurn) -> str:
     )
 
 
-def _said_there(agent_id: str, turn: TeamTurn) -> str:
+def _said_there(agent_id: str, turn: TeamTurn) -> Tuple[str, List[str], Any]:
     """
     Say what was last said in the session a turn was told from, to its own agent.
 
@@ -345,23 +345,30 @@ def _said_there(agent_id: str, turn: TeamTurn) -> str:
 
     Returns
     -------
-    str
+    tuple
         The session's latest messages, bounded (`envelope.context_lines`),
-        from memory; ``""`` when this runtime does not hold the session as
-        one of this agent's.
+        from memory; those of them the agent did not write, each as the
+        session has it; and the session. ``("", [], None)`` when this runtime
+        does not hold the session as one of this agent's.
     """
+    from agent_teams.mentions.contract import CONTEXT_MESSAGES
     from agent_teams.mentions.envelope import context_lines
 
-    from ..agents.sessions import session_of
-    from .team_host import host
+    from ..agents.sessions import _words_of, session_of
+    from ..guardrails.new_input import text_of_message
+    from .authors import asks
+    from .mentioned import context_of
 
     live = session_of(turn.session.partition(":")[2])
     if live is None or live.agent_id != agent_id:
-        return ""
-    lines = context_lines(host().context_of(live))
+        return "", [], None
+    lines = context_lines(context_of(live))
     if not lines:
-        return ""
-    return "\n".join(["What was last said in this session, which is yours:", *lines])
+        return "", [], None
+    said = [message for message in live.messages if _words_of(message)]
+    people = [text_of_message(m) for m in said[-CONTEXT_MESSAGES:] if asks(m)]
+    there = "What was last said in this session, which is yours:"
+    return "\n".join([there, *lines]), people, live
 
 
 def prompt_of(turn: TeamTurn) -> str:
@@ -746,7 +753,7 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     from ..agents.callers import Caller
     from ..agents.external_turns import held
     from ..agents.sessions import SessionRefused, session_app, session_of
-    from ..guardrails.new_input import written_by_platform
+    from ..guardrails.new_input import copied_here, written_by_platform
     from ..mcp.datalayer_gateway import in_team_turn
     from ..routes.agentspecs import (
         SessionMessageRequest,
@@ -798,12 +805,20 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     if twice:
         return taken()
     runs_on = {"kind": RELAYED, "address": mention.session}
-    there = "" if whole else _said_there(agent_id, turn)
+    there: str = ""
+    people: List[str] = []
+    their: Any = None
+    if not whole:
+        there, people, their = _said_there(agent_id, turn)
     text = prompt_of(turn.model_copy(update={"context": there}) if there else turn)
-    # No person wrote the turn's facts, and what was said in the agent's own
-    # session was checked there: the message is checked, and, in session mode,
-    # what the agent has not read.
+    # No person wrote the turn's facts. What is copied from the agent's own
+    # session is its answers, and what people and other agents wrote, each
+    # checked once: one kept for other agents alone was read by no check yet.
+    # In session mode the context is what the agent has not read: it is
+    # checked with the message.
     written_by_platform(_head(turn), _context(there))
+    if their is not None:
+        copied_here(people, their.leave_out)
     # The team tools are the agent's for this turn, whatever it selected.
     in_team_turn(True)
     try:

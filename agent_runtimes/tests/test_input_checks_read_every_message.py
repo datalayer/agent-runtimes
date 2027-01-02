@@ -36,7 +36,12 @@ from agent_runtimes.context.delegation import (
     deliver_steer,
     open_steering,
 )
-from agent_runtimes.guardrails.common import InputBlockedError, RefusedError
+from agent_runtimes.guardrails.common import (
+    STOPPED_KEY,
+    InputBlockedError,
+    OutputBlockedError,
+    RefusedError,
+)
 from agent_runtimes.guardrails.execution_hooks import (
     AsyncGuardrailCapability,
     InputGuardCapability,
@@ -45,13 +50,22 @@ from agent_runtimes.guardrails.input_output_safety import (
     BlockedKeywordsCapability,
     PiiDetectorCapability,
 )
+from agent_runtimes.guardrails.new_input import CONTINUE_APPROVED, EARLIER
 from agent_runtimes.routes.agui import register_agui_agent
 from agent_runtimes.routes.vercel_ai import (
     register_vercel_agent,
     unregister_vercel_agent,
 )
-from agent_runtimes.sessions import sessions_of
-from agent_runtimes.sessions.stopped import WITHHELD
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    forget_sessions,
+    new_sessions,
+    sessions_of,
+)
+from agent_runtimes.sessions.stopped import WITHHELD, closed, stopped_of
+from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - the fixture
+    _agent as _a2a_agent,
+)
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - the fixture
     _message,
     _run,
@@ -72,7 +86,7 @@ from agent_runtimes.tests.test_session_channels import (  # noqa: F401 - fixture
     slack,
 )
 from agent_runtimes.tests.test_session_owner_reads import owned  # noqa: F401 - fixture
-from agent_runtimes.tests.test_stopped_turns_are_kept import _place, _words
+from agent_runtimes.tests.test_stopped_turns_are_kept import _context, _place, _words
 from agent_runtimes.tests.test_team_turns import (  # noqa: F401 - fixtures
     Ring,
     Team,
@@ -276,9 +290,11 @@ def test_a_message_kept_for_other_agents_is_checked_before_a_model_reads_it(
 
     asyncio.run(wait())
     stopped = asyncio.run(place.say(now, session_uid=session))
-    assert stopped["failure_cause"] == BLOCKED
-    # Only what was blocked is taken from what waited.
-    assert (earlier in _words(_kept(session))) is (earlier != BAD)
+    told = EARLIER.format(why=BLOCKED) if earlier == BAD else BLOCKED
+    assert stopped["failure_cause"] == told
+    # Only what was blocked is left out: not the question, nor what waited.
+    kept = _words(_kept(session))
+    assert "hello" in kept and WITHHELD in kept
     again = asyncio.run(place.say("And now?", session_uid=session))
     assert again["status"] == "completed"
     assert BAD not in str(_kept(session))
@@ -505,3 +521,259 @@ async def test_an_image_is_not_read_as_text() -> None:
     text = BinaryContent(data=b"write to ada@example.org", media_type="text/plain")
     with pytest.raises(InputBlockedError, match="PII detected in input: email"):
         await agent.run(["Look", text])
+
+
+def _agent_of(*capabilities: Any) -> Any:
+    """An agent with these capabilities, and its model."""
+    model = Said()
+    return (
+        Agent(
+            FunctionModel(model, stream_function=model.stream),
+            capabilities=list(capabilities),
+        ),
+        model,
+    )
+
+
+@pytest.mark.parametrize("way", ["prompt", "session", "a2a"])
+def test_a_person_who_types_what_the_platform_resumes_with_is_checked(
+    way: str,
+    checked: Checked,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """A continuation is known by who wrote it, never by its words."""
+    words = str(CONTINUE_APPROVED)
+    assert type(words) is str
+    if way == "session":
+        asyncio.run(_place(remote).say(words))
+        seen = [text.split("\n")[0] for text in checked.seen.texts]
+    else:
+        guard = Seen()
+        agent, _ = _agent_of(InputGuardCapability(guard=guard))
+        if way == "prompt":
+            asyncio.run(agent.run(words))
+        else:
+            adapter = PydanticAIAdapter(agent, agent_id=AGENT)
+            asyncio.run(adapter.run(words, AgentContext(session_id="s")))
+        seen = guard.texts
+    assert seen == [words]
+
+
+@pytest.mark.asyncio
+async def test_what_stopped_before_it_was_checked_is_checked_at_the_next_turn() -> None:
+    """A budget, a service that is down: the check had not read the question."""
+    guard = Seen()
+    check = InputGuardCapability(guard=guard)
+    agent, model = _agent_of(check)
+    ended = ModelResponse(
+        parts=[TextPart("Stopped.")], metadata={STOPPED_KEY: "failed"}
+    )
+    history = [
+        ModelRequest(parts=[UserPromptPart("Hi")]),
+        ModelResponse(parts=[TextPart("Hello")]),
+        ModelRequest(parts=[UserPromptPart(BAD)]),
+        ended,
+    ]
+    with pytest.raises(InputBlockedError) as stopped:
+        await agent.run("And now?", message_history=history)
+    assert (stopped.value.texts, stopped.value.asked) == ((BAD,), False)
+    # Once it let a stopped turn's question through, it does not read it again.
+    history[2] = ModelRequest(parts=[UserPromptPart("Fine")])
+    guard.texts.clear()
+    for text in ("One", "Two"):
+        await agent.run(text, message_history=history)
+    assert guard.texts == ["Fine", "One", "Two"]
+    assert BAD not in str(model.prompts)
+
+
+@pytest.mark.asyncio
+async def test_a_task_whose_check_failed_is_checked_by_the_next_one(
+    state: Any,  # noqa: F811 - the fixture
+) -> None:
+    down = [True]
+
+    def guard(text: str) -> bool:
+        if down[0]:
+            raise RuntimeError("the guard is down")
+        return "forbidden" not in text
+
+    agent, model = _agent_of(InputGuardCapability(guard=guard))
+    adapter = PydanticAIAdapter(agent, agent_id=AGENT)
+    await _run(state, adapter, _message(BAD))
+    down[0] = False
+    await _run(state, adapter, _message("And now?"))
+    kept = [p["text"] for m in await _context(state) for p in m["parts"]]
+    assert model.prompts == [] and BAD not in str(kept)
+    # What was not blocked is kept as it was said.
+    assert WITHHELD in kept and "And now?" in kept
+    await _run(state, adapter, _message("Once more"))
+    assert len(model.prompts) == 1
+
+
+@pytest.mark.parametrize("first", [True, False])
+@pytest.mark.asyncio
+async def test_a_blocking_check_is_heard_in_whatever_order_it_is_given(
+    first: bool,
+) -> None:
+    sessions = new_sessions(AGENT, "app-1", store=MemoryConversationStore())
+    check = AsyncGuardrailCapability(
+        guard=BlockedKeywordsCapability(["forbidden"]), timing="blocking"
+    )
+    agent, model = _agent_of(*([check, sessions] if first else [sessions, check]))
+    opened = await sessions.open(scope="ada")
+    try:
+        with pytest.raises(InputBlockedError):
+            await sessions.run(opened.address, BAD, agent=agent)
+        kept = list((await sessions.conversation(opened.address)).messages)
+    finally:
+        forget_sessions(AGENT)
+    assert _words(kept) == [WITHHELD, BLOCKED] and model.prompts == []
+
+
+def _post_for_others(live: Any, text: str) -> None:
+    """A person's message for another agent alone, kept in the session."""
+    from agent_runtimes.sessions.authors import posting_as
+
+    with posting_as({"kind": "person", "uid": "bob", "name": "Bob"}):
+        live._said_by_person(f"@researcher {text}", for_others=True)
+
+
+def test_what_a_turn_copies_from_the_agents_session_is_checked_once(
+    checked: Checked,
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,  # noqa: F811 - the fixture
+    team: Team,  # noqa: F811 - the fixture
+) -> None:
+    place = _place(remote)
+    session = asyncio.run(place.say("Hello"))["session_uid"]
+    live = held_sessions.session_of(session)
+    assert live is not None
+    checked.seen.texts.clear()
+
+    def tell(name: str, text: str) -> None:
+        told = _tell(remote, ring, name, text, session=live.address)
+        assert told.status_code == 202, told.text
+
+    def read() -> List[str]:
+        return [text.strip().split("\n\nTone: ")[0] for text in checked.seen.texts]
+
+    # What was read in the session is not read again, nor is what the agent said.
+    tell("m-1", "one")
+    team.replies(1)
+    assert read() == ["one"]
+    # What was kept for another agent was read by nobody: read, once.
+    _post_for_others(live, "look at this")
+    tell("m-2", "two")
+    team.replies(2)
+    tell("m-3", "three")
+    team.replies(3)
+    assert ["look at this" in text for text in read()] == [False, True, False, False]
+    assert read()[-2:] == ["two", "three"]
+    # One that is blocked stops the turn, and is left out of the session.
+    _post_for_others(live, "the forbidden word")
+    asked = len(checked.model.prompts)
+    tell("m-4", "four")
+    assert BLOCKED in team.replies(4)[3]["text"]
+    assert len(checked.model.prompts) == asked
+    assert "forbidden" not in str(live.messages)
+    tell("m-5", "five")
+    assert team.replies(5)[4]["text"].startswith("Heard")
+    assert "forbidden" not in str(checked.model.prompts)
+
+
+@pytest.mark.parametrize("raised", [True, False])
+@pytest.mark.asyncio
+async def test_a_harness_turn_is_kept_alike_raised_or_streamed(raised: bool) -> None:
+    from pydantic_ai.conversation import Conversation
+
+    from agent_runtimes.adapters.base import StreamEvent
+    from agent_runtimes.transports.agui_stream import KeptConversation, agui_events
+
+    async def kept_on(error: Exception) -> Any:
+        async def script(prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(type="text", data="So far")
+            if raised:
+                raise error
+            yield StreamEvent(type="error", data=error)
+
+        store = MemoryConversationStore()
+        session = uid("harness-alike")
+        await store.save(Conversation(conversation_id=session), scope="ada")
+        kept = await KeptConversation.of((store, "ada"), session)
+        body = {"threadId": session, "messages": [{"role": "user", "content": "Go"}]}
+        events = [e async for e in agui_events(_a2a_agent(script), body, kept=kept)]
+        loaded = await store.load(session, scope="ada")
+        assert loaded is not None
+        last: Any = events[-1]
+        return _words(loaded.messages), last.message, last.code
+
+    assert await kept_on(InputBlockedError("no")) == ([WITHHELD, "no"], "no", None)
+    assert await kept_on(OutputBlockedError("no")) == (["Go", "no"], "no", None)
+    assert await kept_on(RefusedError("not today")) == (
+        ["Go", "So far", "not today"],
+        "not today",
+        "refused",
+    )
+
+
+def test_only_a_check_of_the_answer_takes_it_away() -> None:
+    answered = [
+        ModelRequest(parts=[UserPromptPart("Go")]),
+        ModelResponse(parts=[TextPart("Done.")]),
+    ]
+
+    def kept(error: BaseException) -> List[str]:
+        return _words(closed(answered, stopped_of(error)))
+
+    down = "The turn failed: the store is down"
+    assert kept(RuntimeError("the store is down")) == ["Go", "Done.", down]
+    assert kept(RefusedError("not today")) == ["Go", "Done.", "not today"]
+    assert kept(OutputBlockedError("a secret in it")) == ["Go", "a secret in it"]
+
+
+@pytest.mark.asyncio
+async def test_a_seat_keeps_the_question_that_was_not_blocked() -> None:
+    from agent_runtimes.agents import Agent as App
+    from agent_runtimes.agents.callers import Caller
+    from agent_runtimes.orchestration.seat_sessions import SeatRun
+
+    spec = App(id=AGENT, extends="assistant").spec
+    new_sessions(AGENT, spec.id, store=MemoryConversationStore())
+    try:
+        live = await held_sessions.new_session(
+            agent_id=AGENT,
+            app=spec,
+            instance={},
+            opened_by=Caller(kind="person", uid="ada"),
+            acts_as={"kind": "person", "uid": "ada"},
+            uid=uid("seat-earlier"),
+        )
+        for asked, texts in ((BAD, ()), ("Hello", (BAD,))):
+            live._said_by_person(asked)
+            seat = SeatRun(live, "team", "coder", "exec_1", asked=asked, opened=True)
+            await seat.failed("stopped", texts=texts)
+        live._said_by_person("And now?")
+        given = seat.history()
+    finally:
+        forget_sessions(AGENT)
+        held_sessions.forget_sessions()
+    assert [one["content"] for one in given] == [
+        WITHHELD,
+        "stopped",
+        "Hello",
+        "stopped",
+    ]
+    assert [one.get(STOPPED_KEY) for one in given] == [None, "failed"] * 2
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_question_is_not_kept_in_the_agents_record() -> None:
+    from agent_runtimes.tests.test_apps_record import app, recorded
+
+    agent, sent = recorded(app(["conversations"]), "done")
+    with pytest.raises(InputBlockedError):
+        await agent.run(BAD, capabilities=[BlockedKeywordsCapability(["forbidden"])])
+    [turn] = [entry for entry in sent[0]["entries"] if entry["kind"] == "turn"]
+    assert turn["payload"]["asked"] == WITHHELD and BAD not in str(sent)
+    # Its session ended: it does not read "In progress" for ever.
+    assert sent[0]["entries"][-1]["payload"]["status"] == "stopped"

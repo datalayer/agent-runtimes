@@ -7,6 +7,12 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
+#: The metadata key of the sentence a stopped turn ends with.
+STOPPED_KEY = "stopped"
+#: What was asked, when a check of the input is what stopped the turn: no
+#: later turn gives the model what the check kept from it.
+WITHHELD = "[A message not kept: a check of the input stopped it.]"
+
 
 class GuardrailBlockedError(RuntimeError):
     """Raised when a capability guardrail blocks execution."""
@@ -22,12 +28,17 @@ class RefusedError(GuardrailBlockedError):
 class InputBlockedError(GuardrailBlockedError):
     """What was asked was stopped by a check, before any model read it.
 
-    ``texts`` are the messages it stopped: none of them is kept.
+    ``texts`` are the messages it stopped: none of them is kept. ``asked``
+    says whether the turn's own question is one: it may be an earlier message
+    the model was to read with it.
     """
 
-    def __init__(self, sentence: str = "", texts: Sequence[str] = ()) -> None:
+    def __init__(
+        self, sentence: str = "", texts: Sequence[str] = (), *, asked: bool = True
+    ) -> None:
         super().__init__(sentence)
         self.texts = tuple(texts)
+        self.asked = asked
 
 
 class OutputBlockedError(GuardrailBlockedError):

@@ -56,6 +56,7 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
     history: ``{role, content, agent?}``, its words only.
     """
     from ..agents.sessions import _id_of, _spoken_turns
+    from ..guardrails.common import STOPPED_KEY
 
     agents = {
         _id_of(message): str(
@@ -68,6 +69,9 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
         [m for m in messages if _spoken_turns([m])], _spoken_turns(messages)
     ):
         item: Dict[str, Any] = dict(turn)
+        stopped = (getattr(message, "metadata", None) or {}).get(STOPPED_KEY)
+        if stopped:
+            item[STOPPED_KEY] = stopped
         agent = agents.get(_id_of(message), "")
         if agent:
             item["agent"] = agent
@@ -159,26 +163,36 @@ class SeatRun:
         return self.meta()
 
     async def failed(
-        self, reason: str, *, done: Sequence[str] = (), withheld: bool = False
+        self,
+        reason: str,
+        *,
+        done: Sequence[str] = (),
+        withheld: bool = False,
+        texts: Sequence[str] = (),
     ) -> Dict[str, Any]:
         """The turn stopped: said in the session and on the record, sent.
 
         ``done`` is what it said and did before, for its next task to read;
         ``withheld``, that a check stopped what was asked, which is then left
-        out of the conversation.
+        out of the conversation, as is each earlier message it stopped
+        (``texts``).
         """
         from ..agents.record import _short
         from ..agents.sessions import _new_id
+        from ..guardrails.common import STOPPED_KEY, WITHHELD
+        from ..sessions.stopped import FAILED, withhold
 
         # What it was asked is never left with no answer.
+        withhold(self.live.history.messages, texts)
         if withheld:
             self.live._withhold_asked()
         for words in (*done, reason):
             self.live._said_by_agent(_new_id(), words)
+        self.live.history.messages[-1].metadata[STOPPED_KEY] = FAILED
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
         # only turn was refused is still a session of one turn.
-        recorder.turned(self.asked, f"Stopped: {reason}")
+        recorder.turned(WITHHELD if withheld else self.asked, f"Stopped: {reason}")
         recorder.ended(
             "stopped", f"Stopped: {_short(reason, 300)}", {"error": _short(reason, 300)}
         )
