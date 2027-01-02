@@ -68,7 +68,7 @@ from pydantic_ai.messages import (
 )
 
 from ..adapters.base import AgentContext, BaseAgent, StreamEvent
-from ..guardrails.common import IMPORTED_KEY, GuardrailBlockedError
+from ..guardrails.common import IMPORTED_KEY, WITHHELD_KEY, GuardrailBlockedError
 from ..sessions.refused import REFUSED
 from ..sessions.stopped import (
     STOPPED_KEY,
@@ -173,9 +173,11 @@ class KeptConversation:
                     if isinstance(part, UserPromptPart)
                 )
                 if any(isinstance(part, UserPromptPart) for part in message.parts):
-                    turn = {"role": "user", "content": asked}
+                    turn: dict[str, Any] = {"role": "user", "content": asked}
                     if metadata.get("agent"):
                         turn["agent"] = str(metadata["agent"])
+                    if metadata.get(WITHHELD_KEY):
+                        turn[WITHHELD_KEY] = True
                     turns.append(turn)
             elif isinstance(message, ModelResponse) and not metadata.get("shows"):
                 said = "".join(

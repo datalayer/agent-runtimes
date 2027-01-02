@@ -59,7 +59,7 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
     history: ``{role, content, agent?}``, its words only.
     """
     from ..agents.sessions import _id_of, _spoken_turns
-    from ..guardrails.common import STOPPED_KEY
+    from ..guardrails.common import IMPORTED_KEY, STOPPED_KEY, WITHHELD_KEY
 
     agents = {
         _id_of(message): str(
@@ -72,9 +72,10 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
         [m for m in messages if _spoken_turns([m])], _spoken_turns(messages)
     ):
         item: Dict[str, Any] = dict(turn)
-        stopped = (getattr(message, "metadata", None) or {}).get(STOPPED_KEY)
-        if stopped:
-            item[STOPPED_KEY] = stopped
+        for key in (STOPPED_KEY, IMPORTED_KEY, WITHHELD_KEY):
+            mark = (getattr(message, "metadata", None) or {}).get(key)
+            if mark:
+                item[key] = mark
         agent = agents.get(_id_of(message), "")
         if agent:
             item["agent"] = agent

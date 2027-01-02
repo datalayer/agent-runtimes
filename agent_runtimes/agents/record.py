@@ -1635,9 +1635,11 @@ class AgentRecordCapability(AbstractCapability[Any]):
 
     async def _stopped(self, ctx: RunContext[Any], error: BaseException) -> None:
         """Keep how a run stopped: one whose answer was given, and that no
-        check of the answer stopped, answered.
+        check stopped, answered.
         """
-        if self._key(ctx) in self._given and not stopped_of(error).unsaid:
+        stopped = stopped_of(error)
+        checked = stopped.unsaid or stopped.withheld or stopped.texts
+        if self._key(ctx) in self._given and not checked:
             self._send(ctx, "answered")
             return
         # A run a rule or a check stopped is recorded too: that is when it
@@ -1649,7 +1651,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
             f"Stopped: {_short(error, 300)}",
             {"error": type(error).__name__},
             answered=f"Stopped: {error}",
-            stopped=stopped_of(error),
+            stopped=stopped,
         )
 
 

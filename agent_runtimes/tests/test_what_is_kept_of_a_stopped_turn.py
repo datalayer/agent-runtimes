@@ -18,7 +18,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List
 from uuid import uuid4
 
 import pytest
-from pydantic_ai import Agent
+from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import (
@@ -31,7 +31,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
 from agent_runtimes.agents import sessions as held_sessions
@@ -58,6 +58,7 @@ from agent_runtimes.sessions import (
 from agent_runtimes.sessions.stopped import (
     CANCELLED,
     NO_RESULT,
+    Progress,
     Stopped,
     question_to_name,
     stopped_of,
@@ -620,7 +621,8 @@ def test_a_structured_answer_a_check_stopped_is_not_kept() -> None:
 
 def test_a_session_is_named_once_its_question_was_read() -> None:
     sentence = _said("no", metadata={STOPPED_KEY: "failed"})
-    withheld = ModelRequest(parts=[UserPromptPart(WITHHELD)])
+    withheld = what_is_kept(Stopped("no", withheld=True), [ASKED]).turn[0]
+    typed = ModelRequest(parts=[UserPromptPart(WITHHELD)])
     after = ModelRequest(parts=[UserPromptPart(NEXT)])
     assert question_to_name([]) is None
     assert question_to_name([ASKED]) is None
@@ -629,6 +631,167 @@ def test_a_session_is_named_once_its_question_was_read() -> None:
     assert question_to_name(imported([ASKED, _said("Fine")])) is None
     assert question_to_name([ASKED, sentence, after, _said("Fine")]) is ASKED
     assert question_to_name([withheld, sentence, after, _said("Fine")]) is after
+    # Known by its mark: a person may type the same words.
+    assert question_to_name([typed, _said("Fine")]) is typed
+
+
+def test_a_withheld_question_leaves_the_results_it_came_with() -> None:
+    """Each call of the turns before it has its result still."""
+    called = _said(ToolCallPart("read", {}, "c1"))
+    result = ToolReturnPart("read", "a note", "c1")
+    question = UserPromptPart(BLOCKED_QUESTION)
+    blocked = stopped_of(InputBlockedError("no", (BLOCKED_QUESTION,)))
+    earlier = stopped_of(InputBlockedError("no", (BLOCKED_QUESTION,), asked=False))
+    together = ModelRequest(parts=[result, question], metadata={"id": "q"})
+    apart = [ModelRequest(parts=[result]), ModelRequest(parts=[question])]
+    for kept in (
+        what_is_kept(blocked, [together], [called]),
+        what_is_kept(blocked, apart, [called]),
+        what_is_kept(earlier, [ASKED], [called, together]),
+    ):
+        parts = [part for message in kept.messages[1:] for part in message.parts]
+        assert parts[0] is result and BLOCKED_QUESTION not in str(kept)
+        assert WITHHELD in str(kept) and NO_RESULT not in str(kept)
+    assert what_is_kept(blocked, [together]).turn[0].metadata == {
+        "id": "q",
+        "withheld": True,
+    }
+
+
+@pytest.mark.parametrize("way", ["capability", "session", "chat"])
+@pytest.mark.parametrize("cause", ["whole", "cut"])
+@pytest.mark.asyncio
+async def test_an_answer_given_by_a_tool_is_left_out_and_work_done_is_not(
+    played: Played, way: str, cause: str
+) -> None:
+    """Stopped whole, it is in the run's conversation; cut, it is not yet."""
+
+    async def model(
+        messages: List[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[Any]:
+        done = sum(isinstance(m, ModelResponse) for m in messages)
+        if done == 0:
+            yield {0: DeltaToolCall("look", "{}", tool_call_id="c1")}
+        elif cause == "whole":
+            name = info.output_tools[0].name
+            args = json.dumps({"response": BLOCKED_ANSWER})
+            yield {0: DeltaToolCall(name, args, tool_call_id="c2")}
+        else:
+            raise OutputBlockedError("no")
+
+    async def whole(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
+        parts: List[Any] = []
+        async for calls in model(messages, info):
+            one = calls[0]
+            parts.append(ToolCallPart(one.name, one.json_args, one.tool_call_id))
+        return ModelResponse(parts=parts)
+
+    played.agent = Agent(
+        FunctionModel(whole, stream_function=model),
+        output_type=ToolOutput(str, name="give"),
+        capabilities=[
+            played.sessions,
+            OutputGuardCapability(guard=lambda text: BLOCKED_ANSWER not in text),
+        ],
+    )
+
+    @played.agent.tool_plain
+    def look() -> str:
+        return "a note"
+
+    played.adapter = PydanticAIAdapter(played.agent, agent_id=AGENT)
+    register_agui_agent(AGENT, AGUITransport(played.adapter, agent_id=AGENT))
+    route: Any = {
+        "capability": OfTheCapability,
+        "session": OfASession,
+        "chat": OfAChat,
+    }[way](played)
+    if way == "capability":
+        await played.sessions.open(scope="ada", session_uid=uid("kept"))
+        with suppress(Exception):
+            await played.sessions.run(uid("kept"), FIRST, agent=played.agent)
+    else:
+        await route.ask(FIRST)
+    saved = await route.saved()
+    assert "pralines" not in saved, saved
+    assert "a note" in saved and FIRST in saved
+
+
+@pytest.mark.parametrize("ends", ["raised", "cancelled"])
+@pytest.mark.asyncio
+async def test_a_chat_whose_run_raises_is_recorded_as_it_is_kept(
+    played: Played, ends: str
+) -> None:
+    route = OfAChat(played)
+    live = await route.open()
+    started = asyncio.Event()
+
+    async def body() -> AsyncIterator[str]:
+        started.set()
+        if ends == "raised":
+            raise InputBlockedError("no", (BLOCKED_QUESTION,))
+        await asyncio.Event().wait()
+        yield ""  # pragma: no cover - a stream
+
+    asked = BLOCKED_QUESTION if ends == "raised" else FIRST
+    turn = live.chat_turn(asked, "")
+
+    async def read() -> None:
+        async for _ in turn.stream(body()):
+            pass
+
+    reading = asyncio.ensure_future(read())
+    await asyncio.wait_for(started.wait(), 5)
+    if ends == "cancelled":
+        reading.cancel()
+    with suppress(InputBlockedError, asyncio.CancelledError):
+        await reading
+    with suppress(asyncio.CancelledError):
+        await turn._run
+    assert turn.kept is not None
+    assert turn.kept.asked == (WITHHELD if ends == "raised" else FIRST)
+    saved = await route.saved()
+    assert BLOCKED_QUESTION not in saved and turn.kept.asked in saved
+
+
+@pytest.mark.asyncio
+async def test_a_seat_whose_worker_is_cancelled_keeps_what_was_done(
+    played: Played,
+    state: Any,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    route = OfASeat(played, state, monkeypatch)
+    working = asyncio.ensure_future(route.ask(CAUSES["cancel"]))
+    await asyncio.wait_for(played.hangs.wait(), 10)
+    await asyncio.sleep(0.05)
+    working.cancel()
+    with suppress(asyncio.CancelledError):
+        await working
+    assert SO_FAR in await route.session.saved()
+
+
+@pytest.mark.parametrize(
+    "result,said",
+    [
+        (0, "answered: 0"),
+        (False, "answered: False"),
+        ([], "answered: []"),
+        ({}, "answered: {}"),
+        (None, "answered: nothing"),
+        ("", "answered: nothing"),
+    ],
+)
+def test_a_result_is_said_as_it_is(result: Any, said: str) -> None:
+    progress = Progress()
+    progress.called({"id": "c1", "name": "count"})
+    progress.answered({"id": "c1", "result": result})
+    assert words_of(progress.messages()[0]) == f"`count` {said}"
+
+
+def test_a_call_that_failed_without_words_is_said_failed() -> None:
+    progress = Progress()
+    progress.answered({"id": "c1", "name": "count", "result": None, "error": ""})
+    assert "failed" in words_of(progress.messages()[0])
 
 
 @pytest.mark.asyncio
@@ -686,7 +849,6 @@ async def test_a_harness_turn_that_stops_keeps_the_calls_that_ended(
 
 def test_a_session_cancelled_under_a_harness_keeps_the_calls_that_ended() -> None:
     from agent_runtimes.agents.sessions import _follow
-    from agent_runtimes.sessions.stopped import Progress
 
     progress = Progress()
     call = {"id": "c1", "name": "write_file", "arguments": {"path": "a.txt"}}

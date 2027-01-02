@@ -9,7 +9,12 @@ from dataclasses import replace
 from typing import Any, List, Sequence
 
 from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
-from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    UserPromptPart,
+)
 
 #: The metadata key of the sentence a stopped turn ends with.
 STOPPED_KEY = "stopped"
@@ -19,6 +24,9 @@ IMPORTED_KEY = "imported"
 #: What was asked, when a check of the input is what stopped the turn: no
 #: later turn gives the model what the check kept from it.
 WITHHELD = "[A message not kept: a check of the input stopped it.]"
+#: The metadata key of a message kept as `WITHHELD`: set here as it is kept,
+#: and never taken from a client.
+WITHHELD_KEY = "withheld"
 
 
 def imported(messages: Sequence[ModelMessage]) -> List[ModelMessage]:
@@ -34,14 +42,29 @@ def imported(messages: Sequence[ModelMessage]) -> List[ModelMessage]:
     Returns
     -------
     list of ModelMessage
-        The messages, each answer marked.
+        The messages, each answer marked, and no question taken as withheld.
     """
-    return [
-        replace(message, metadata={**(message.metadata or {}), IMPORTED_KEY: True})
-        if isinstance(message, ModelResponse)
-        else message
-        for message in messages
-    ]
+    given: List[ModelMessage] = []
+    for message in messages:
+        metadata = dict(message.metadata or {})
+        if isinstance(message, ModelResponse):
+            message = replace(message, metadata={**metadata, IMPORTED_KEY: True})
+        elif metadata.pop(WITHHELD_KEY, None) is not None:
+            message = replace(message, metadata=metadata or None)
+        given.append(message)
+    return given
+
+
+def is_withheld(message: Any) -> bool:
+    """Say whether a message is one a check stopped, kept as `WITHHELD`: as it
+    was marked here, and not by what it says, which a person may type.
+    """
+    return (
+        isinstance(message, ModelRequest)
+        and bool((message.metadata or {}).get(WITHHELD_KEY))
+        and [p.content for p in message.parts if isinstance(p, UserPromptPart)]
+        == [WITHHELD]
+    )
 
 
 def is_answer(message: Any) -> bool:

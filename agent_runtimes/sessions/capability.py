@@ -353,6 +353,10 @@ class SessionsCapability(AbstractCapability[Any]):
         ModelRequestContext
             The request, itself when the turn tells nothing.
         """
+        turn = _KEEPING.get()
+        if turn is not None:
+            # It goes on: an answer it had was not its last.
+            turn.whole = False
         told = _TEAM_TOLD.get()
         if not told:
             return request_context
@@ -378,6 +382,21 @@ class SessionsCapability(AbstractCapability[Any]):
         except BaseException as error:
             turn.error = error
             raise
+
+    async def after_output_process(
+        self, ctx: Any, *, output_context: Any, output: Any
+    ) -> Any:
+        """Tell the turn being kept that its run has its answer: a check of it
+        that stops it stops what the conversation ends with, a tool's or words.
+        """
+        turn = _KEEPING.get()
+        if (
+            turn is not None
+            and ctx.conversation_id == turn.session_uid
+            and not ctx.partial_output
+        ):
+            turn.whole = True
+        return output
 
     async def after_run(self, ctx: Any, *, result: Any) -> Any:
         """Save a run's conversation when it is a session of this agent that

@@ -42,11 +42,13 @@ from pydantic_ai.messages import (
 from agent_runtimes.guardrails.common import (
     STOPPED_KEY,
     WITHHELD,
+    WITHHELD_KEY,
     GuardrailBlockedError,
     InputBlockedError,
     OutputBlockedError,
     RefusedError,
     is_answer,
+    is_withheld,
 )
 from agent_runtimes.sessions.refused import REFUSED
 
@@ -174,13 +176,16 @@ class Progress:
         """Keep a call that ended, with its result."""
         self._saying = False
         call = self._calls.pop(str(result.get("id") or ""), {})
+        error, given_back = result.get("error"), result.get("result")
         name = str(call.get("name") or result.get("name") or "a tool")
         args = _shown(call.get("arguments"))
         given = f" with {json.dumps(args, default=str)}" if args else ""
         ended = (
-            f"failed: {result['error']}"
-            if result.get("error")
-            else f"answered: {result.get('result') or 'nothing'}"
+            f"failed: {error}"
+            if error is not None
+            else "answered: nothing"
+            if given_back is None or given_back == ""
+            else f"answered: {given_back}"
         )
         from agent_runtimes.guardrails.credentials import redact
 
@@ -312,7 +317,10 @@ def what_is_kept(
     """
     question = _asked_in(turn)
     if stopped.withheld:
+        # What comes before the question is the results it goes on from.
+        before = turn[: turn.index(question)] if question is not None else ()
         added = [
+            *_without(before, stopped.texts),
             *([_withheld(question)] if question is not None else []),
             stopped_message(stopped),
         ]
@@ -355,7 +363,7 @@ def question_to_name(messages: Sequence[ModelMessage]) -> Optional[ModelRequest]
     first = None
     for message in messages:
         if first is None:
-            if _asked_in([message]) and words_of(message) not in ("", WITHHELD):
+            if _asked_in([message]) and words_of(message) and not is_withheld(message):
                 first = message
         elif is_answer(message):
             return first
@@ -363,8 +371,16 @@ def question_to_name(messages: Sequence[ModelMessage]) -> Optional[ModelRequest]
 
 
 def _withheld(message: ModelRequest) -> ModelRequest:
-    """A person's message a check of the input stopped, its words left out."""
-    return dataclasses.replace(message, parts=[UserPromptPart(WITHHELD)])
+    """A person's message a check of the input stopped, its words left out:
+    the results of calls it carries, and the rest, stay.
+    """
+    at = next(i for i, p in enumerate(message.parts) if isinstance(p, UserPromptPart))
+    others = [p for p in message.parts[at:] if not isinstance(p, UserPromptPart)]
+    return dataclasses.replace(
+        message,
+        parts=[*message.parts[:at], UserPromptPart(WITHHELD), *others],
+        metadata={**(message.metadata or {}), WITHHELD_KEY: True},
+    )
 
 
 def _without(
@@ -529,6 +545,8 @@ class TurnKept:
     settled: bool = False
     streamed: Callable[[], Sequence[ModelMessage]] = tuple
     """What its stream said so far (`cut_answer`), for a caller that reads it."""
+    whole: bool = False
+    """Whether its run has its answer whole, the last of its conversation."""
     kept: Optional[KeptTurn] = None
     """What may be kept of it, once it stopped: what its record is given."""
 
@@ -558,9 +576,10 @@ class TurnKept:
         if not any(isinstance(message, ModelResponse) for message in turn):
             # A run with no conversation of its own, or not yet in it.
             turn += streamed
-        elif isinstance(turn[-1], ModelRequest):
-            # Cancelled before the answer it was giving is in it.
-            turn += streamed[-1:]
+        elif isinstance(turn[-1], ModelRequest) and not self.whole:
+            # Stopped before the answer it was giving is in it: what its
+            # stream said of it, else an answer that had said nothing.
+            turn += streamed[-1:] or cut_answer([], cut=False)
         self.kept = what_is_kept(stopped, turn)
         try:
             await self.sessions.keep_stopped(

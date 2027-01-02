@@ -30,7 +30,12 @@ from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
-from ..guardrails.common import IMPORTED_KEY, STOPPED_KEY, GuardrailBlockedError
+from ..guardrails.common import (
+    IMPORTED_KEY,
+    STOPPED_KEY,
+    WITHHELD_KEY,
+    GuardrailBlockedError,
+)
 from ..guardrails.model_budget import reached, usage_limits_for
 from ..guardrails.new_input import CONTINUE_APPROVED
 from ..guardrails.tool_approvals import (
@@ -99,7 +104,14 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
         if not isinstance(content, str):
             raise ValueError(f"A conversation message carries no text: {message!r}")
         if role == "user":
-            messages.append(ModelRequest(parts=[UserPromptPart(content=content)]))
+            messages.append(
+                ModelRequest(
+                    parts=[UserPromptPart(content=content)],
+                    metadata={WITHHELD_KEY: True}
+                    if message.get(WITHHELD_KEY)
+                    else None,
+                )
+            )
         elif role in _AGENT_ROLES:
             # How a turn that stopped ends, or an answer a client says was
             # given: what it follows may not have been checked

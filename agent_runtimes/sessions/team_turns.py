@@ -355,6 +355,7 @@ def _said_there(agent_id: str, turn: TeamTurn) -> Tuple[str, List[str], Any]:
     from agent_teams.mentions.envelope import context_lines
 
     from ..agents.sessions import _words_of, session_of
+    from ..guardrails.common import is_withheld
     from ..guardrails.new_input import text_of_message
     from .authors import asks
     from .mentioned import context_of
@@ -366,7 +367,11 @@ def _said_there(agent_id: str, turn: TeamTurn) -> Tuple[str, List[str], Any]:
     if not lines:
         return "", [], None
     said = [message for message in live.messages if _words_of(message)]
-    people = [text_of_message(m) for m in said[-CONTEXT_MESSAGES:] if asks(m)]
+    people = [
+        text_of_message(m)
+        for m in said[-CONTEXT_MESSAGES:]
+        if asks(m) and not is_withheld(m)
+    ]
     there = "What was last said in this session, which is yours:"
     return "\n".join([there, *lines]), people, live
 

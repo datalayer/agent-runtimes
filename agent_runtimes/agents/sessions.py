@@ -199,6 +199,7 @@ from agent_runtimes.sessions.stopped import (
     KeptTurn,
     Progress,
     Stopped,
+    TurnKept,
     cut_answer,
     question_to_name,
     stopped_of,
@@ -4379,7 +4380,7 @@ def _follow(progress: Progress, event: Mapping[str, Any]) -> None:
             ended = json.loads(str(content))
         except ValueError:
             ended = None
-        if not isinstance(ended, dict) or "result" not in ended:
+        if not isinstance(ended, dict) or not {"result", "error"} & ended.keys():
             ended = {"result": content}
         progress.answered({**ended, "id": event.get("toolCallId")})
 
@@ -4430,11 +4431,18 @@ class ChatTurn:
     #: Whether its message was for other agents alone (`LiveSession._for_others`):
     #: the adapter was not run, and no turn of the agent's is recorded.
     for_others: bool = field(default=False, init=False)
-    #: What was kept of it when it stopped: what its record is given.
-    kept: Optional[KeptTurn] = field(default=None, init=False)
+    #: Its run, kept if it stops (`SessionsCapability.keeping`).
+    _keeping: Optional[TurnKept] = field(default=None, init=False, repr=False)
     _ended: bool = field(default=False, init=False, repr=False)
     #: The task the adapter's run is read in (`stream`), while it runs.
     _run: Optional["asyncio.Task[None]"] = field(default=None, init=False, repr=False)
+
+    @property
+    def kept(self) -> Optional[KeptTurn]:
+        """What was kept of it when it stopped: what its record is given. Read
+        once its run is over, however it ended.
+        """
+        return self._keeping.kept if self._keeping is not None else None
 
     @property
     def conversation(self) -> Tuple[Any, str, str]:
@@ -4530,6 +4538,7 @@ class ChatTurn:
                     async with self.live.sessions.keeping(
                         uid, scope=scope, asked=self.asked
                     ) as turn:
+                        self._keeping = turn
                         try:
                             async for chunk in body:
                                 if not failed:
@@ -4541,7 +4550,6 @@ class ChatTurn:
                         finally:
                             # The run is over before its turn is kept.
                             await _closed(body)
-                            self.kept = turn.kept
             except asyncio.CancelledError:
                 cancelled = True
             except Exception as error:  # noqa: BLE001 - said in the turn's event, raised to the response as it was

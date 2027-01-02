@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
 from ..context.identities import IdentityContextManager
-from ..guardrails.common import GuardrailBlockedError
+from ..guardrails.common import WITHHELD_KEY, GuardrailBlockedError
 from ..guardrails.credentials import redact
 from ..sessions.stopped import (
     CANCELLED,
@@ -1023,6 +1023,11 @@ class A2AWorker(_FastA2AWorker):
 
         history: A2AContext = list(await self.storage.load_context(context_id) or [])
         incoming = params["message"]
+        said_of_it = incoming.get("metadata")
+        if isinstance(said_of_it, dict) and WITHHELD_KEY in said_of_it:
+            # Said by this runtime alone, of a message it kept.
+            said_of_it = {k: v for k, v in said_of_it.items() if k != WITHHELD_KEY}
+            incoming = {**incoming, "metadata": said_of_it}
         # The request, and what this run may give besides words: the agent
         # is told of a format only when its caller accepts it.
         prompt = a2a_message_text(incoming) + outputs_instructions(outputs)
@@ -1303,7 +1308,10 @@ class A2AWorker(_FastA2AWorker):
         except BaseException as stopped_by:
             if seat is not None:
                 sentence = redact(str(stopped_by) or type(stopped_by).__name__)
-                await seat.failed(replace(stopped_of(stopped_by), sentence=sentence))
+                await seat.failed(
+                    replace(stopped_of(stopped_by), sentence=sentence),
+                    progress.messages(),
+                )
             raise
         finally:
             close_steering(task_id)
@@ -1335,7 +1343,9 @@ class A2AWorker(_FastA2AWorker):
                 kept = merged_meta(
                     paused_meta(checkpoint.id),
                     spent_meta(turn.settle()),
-                    await seat.failed(Stopped("Paused.", CANCELLED))
+                    await seat.failed(
+                        Stopped("Paused.", CANCELLED), progress.messages()
+                    )
                     if seat is not None
                     else None,
                 )
@@ -1426,7 +1436,14 @@ class A2AWorker(_FastA2AWorker):
         *history, asked = [
             message
             if one is before
-            else {**message, "parts": [Part(text=words_of(one))]}
+            else {
+                **message,
+                "parts": [Part(text=words_of(one))],
+                "metadata": {
+                    **(message.get("metadata") or {}),
+                    WITHHELD_KEY: True,
+                },
+            }
             for message, before, one in zip(
                 [*history, asked], given, [*kept.earlier, kept.turn[0]]
             )
@@ -1446,11 +1463,11 @@ class A2AWorker(_FastA2AWorker):
             {
                 "role": "user" if message.get("role") == "user" else "assistant",
                 "content": a2a_message_text(message),
-                **(
-                    {STOPPED_KEY: stopped}
-                    if (stopped := (message.get("metadata") or {}).get(STOPPED_KEY))
-                    else {}
-                ),
+                **{
+                    key: mark
+                    for key in (STOPPED_KEY, WITHHELD_KEY)
+                    if (mark := (message.get("metadata") or {}).get(key))
+                },
             }
             for message in history
             if isinstance(message, dict)

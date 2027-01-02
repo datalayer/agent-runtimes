@@ -59,9 +59,9 @@ from pydantic_ai.messages import (
 from .common import (
     IMPORTED_KEY,
     STOPPED_KEY,
-    WITHHELD,
     InputBlockedError,
     RefusedError,
+    is_withheld,
 )
 
 __all__ = [
@@ -213,7 +213,7 @@ def _given(messages: Sequence[str]) -> List[_Given]:
         text = message
         for written in platform:
             text = text.replace(written, "\n", 1)
-        if text.strip() and text != WITHHELD:
+        if text.strip():
             given.append(_Given(message, text))
     return given
 
@@ -241,7 +241,8 @@ def _unanswered(ctx: RunContext[Any]) -> Tuple[List[_Given], List[_Given]]:
         text = text_of_message(message)
         if text:
             within = False
-            found.append(text)
+            if not is_withheld(message):
+                found.append(text)
     new.reverse()
     unread.reverse()
     if not isinstance(ctx.prompt, PlatformPrompt):
