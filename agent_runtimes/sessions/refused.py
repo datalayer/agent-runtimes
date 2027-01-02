@@ -11,7 +11,11 @@ name again) and Pydantic AI with it.
 
 from __future__ import annotations
 
-__all__ = ["SessionsRefused"]
+__all__ = ["REFUSED", "SessionsRefused"]
+
+#: How a turn ended on something a person, a rule, or nobody answering in time
+#: refused is said: the ``code`` of its ``RUN_ERROR``, and its status.
+REFUSED = "refused"
 
 
 class SessionsRefused(Exception):

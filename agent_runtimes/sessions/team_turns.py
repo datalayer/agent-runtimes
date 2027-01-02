@@ -515,7 +515,9 @@ def _done(live: Any, mark: int, request_id: str) -> Tuple[List[Dict[str, str]], 
             if isinstance(part, ToolCallPart):
                 called[part.tool_call_id] = (part.tool_name, part)
             elif isinstance(part, ToolReturnPart):
-                ended[part.tool_call_id] = "done"
+                ended[part.tool_call_id] = (
+                    "done" if part.outcome == "success" else "failed"
+                )
             elif isinstance(part, RetryPromptPart) and part.tool_name:
                 ended[part.tool_call_id] = "failed"
     lines: List[Dict[str, str]] = []

@@ -66,7 +66,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
 
 # What a credential is, and what it becomes in what is shown, are the
 # runtime's: the secrets it holds by their value, then what looks
@@ -437,7 +437,7 @@ async def asked_and_answered(
         answered(tool, under, "approved", "")
 
 
-class AgentCheckBlockedError(GuardrailBlockedError):
+class AgentCheckBlockedError(RefusedError):
     """What an agent's checks stopped, in a sentence."""
 
 

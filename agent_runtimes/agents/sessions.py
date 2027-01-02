@@ -171,6 +171,7 @@ from agent_runtimes.agents.uploads import (
     seen_whole,
 )
 from agent_runtimes.context.identities import get_request_user_jwt
+from agent_runtimes.guardrails.common import RefusedError
 from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.sessions import (
     SessionInfo,
@@ -192,6 +193,7 @@ from agent_runtimes.sessions.authors import (
 )
 from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.sessions.presence import AWAY_KEY, PRESENCE_KEY, SessionPresence
+from agent_runtimes.sessions.stopped import Stopped, stopped_message, stopped_of
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
 from agent_runtimes.voice import heard as heard_input
@@ -1551,6 +1553,15 @@ class LiveSession:
             self.history.messages.append(said)
         self._unsaved = True
 
+    def _say_why_it_stopped(self, stopped: Stopped, turns_before: int) -> None:
+        """The agent's side of a turn its code ran that stopped: why, in the
+        conversation. An agent's run is kept with it already (`forward`).
+        """
+        if self.host is None or self.turns <= turns_before:
+            return
+        self.history.messages.append(stopped_message(stopped))
+        self._unsaved = True
+
     def _unsaid(self, message_id: str) -> None:
         """A message taken away from the conversation."""
         self.history.messages = [
@@ -2055,7 +2066,14 @@ class LiveSession:
                 raise
             except (SessionRefused, InvalidAnswer) as refused:
                 failed = redact(str(refused))
+                self._say_why_it_stopped(Stopped(failed), turns_before)
                 self.emit(RunErrorEvent(message=failed))
+            except RefusedError as refused:
+                # A call its code's agent made: refused, and not done.
+                stopped = stopped_of(refused)
+                failed = stopped.sentence
+                self._say_why_it_stopped(stopped, turns_before)
+                self.emit(RunErrorEvent(message=failed, code=stopped.kind))
             except Exception as error:  # noqa: BLE001 - said on the stream
                 # Said, and logged, with any credential in it withheld.
                 logger.error(
@@ -2064,6 +2082,7 @@ class LiveSession:
                     redact("".join(traceback.format_exception(error))),
                 )
                 failed = f"The turn failed: {redact(str(error))}"
+                self._say_why_it_stopped(Stopped(failed), turns_before)
                 self.emit(RunErrorEvent(message=failed))
             finally:
                 self._question = None
@@ -3929,18 +3948,17 @@ class LiveSession:
         # carrying what the page's tools answered names nobody.
         messages = body.get("messages") or []
         last = messages[-1] if messages else None
+        asked, asked_id = "", ""
         if isinstance(last, Mapping) and last.get("role") == "user":
-            asked = _text_of(last.get("content"))
-            if await self._for_others(
-                asked, str(last.get("id") or ""), asyncio.current_task()
-            ):
+            asked, asked_id = _text_of(last.get("content")), str(last.get("id") or "")
+            if await self._for_others(asked, asked_id, asyncio.current_task()):
                 from ag_ui.core import RunFinishedEvent, RunStartedEvent
 
                 # Kept as the adapter would have kept it, saved and told to
                 # everybody as the turn ends (`_start_turn`).
-                self._said_by_person(asked, str(last.get("id") or ""), for_others=True)
+                self._said_by_person(asked, asked_id, for_others=True)
                 self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
-                self._say_for_others(str(last.get("id") or ""))
+                self._say_for_others(asked_id)
                 self.emit(RunFinishedEvent(thread_id=self.uid, run_id=self._run_id))
                 return None
         else:
@@ -3988,12 +4006,12 @@ class LiveSession:
         status = 0
         refused: List[bytes] = []
         buffer = ""
-        finished = False
+        stopped_on = ""
         answers: Dict[str, List[str]] = {}
 
         async def send(message: Mapping[str, Any]) -> None:
             """Stream what the agent answers, and keep its text."""
-            nonlocal status, buffer, finished
+            nonlocal status, buffer, stopped_on
             if message["type"] == "http.response.start":
                 status = int(message["status"])
                 return
@@ -4006,8 +4024,14 @@ class LiveSession:
             if not chunk:
                 return
             text = chunk.decode("utf-8", errors="replace")
-            self._emit(text)
             events, buffer = _sse_events(buffer + text)
+            for event in events:
+                if event.get("type") == "RUN_ERROR" and not stopped_on:
+                    # Kept before it is told: a client that reads the run
+                    # stopped may go, and the turn is in the session.
+                    stopped_on = redact(str(event.get("message") or ""))
+                    await turn.keep(stopped_on)
+            self._emit(text)
             for event in events:
                 # A call of a tool of the page: its answer, sent back, is
                 # this turn's.
@@ -4019,15 +4043,12 @@ class LiveSession:
                         str(event.get("delta") or "")
                     )
                 elif event.get("type") == "RUN_FINISHED":
-                    finished = True
+                    turn.answered()
 
         def answered() -> str:
-            """What it answered, in words."""
-            return "\n\n".join(
-                text
-                for text in ("".join(pieces) for pieces in answers.values())
-                if text
-            )
+            """What it answered, in words, and why it stopped when it did."""
+            said = ["".join(pieces) for pieces in answers.values()]
+            return "\n\n".join(text for text in (*said, stopped_on) if text)
 
         # The adapter saves the run to the session's conversation: once it
         # has, `history` is stale until the turn ends and loads it again.
@@ -4046,21 +4067,28 @@ class LiveSession:
         ):
             # A client that has the whole answer stops reading, which cancels
             # the turn while its agent's run winds up: the store has the
-            # answer once the run has saved it.
-            await app(scope, receive, send)
-        if status >= 300:
-            said = b"".join(refused).decode("utf-8", errors="replace")[:500]
-            # Its sentence, when it answered one (``{"detail": ...}``).
-            try:
-                detail = json.loads(said).get("detail")
-            except (ValueError, AttributeError):
-                detail = None
-            if isinstance(detail, str) and detail:
-                said = detail
-            raise SessionRefused(
-                status, f"The agent refused the turn ({status}): {said}"
-            )
+            # answer once the run has saved it. A run that stops before its
+            # answer is kept with why (`SessionsCapability.keeping`).
+            async with self.sessions.keeping(
+                self.uid, scope=self.scope, asked=asked, asked_id=asked_id
+            ) as turn:
+                await app(scope, receive, send)
+                if status >= 300:
+                    raise self._run_refused(status, refused)
         return answered()
+
+    @staticmethod
+    def _run_refused(status: int, refused: Sequence[bytes]) -> SessionRefused:
+        """What the agent's transport answered in place of a run, in its sentence."""
+        said = b"".join(refused).decode("utf-8", errors="replace")[:500]
+        # Its sentence, when it answered one (``{"detail": ...}``).
+        try:
+            detail = json.loads(said).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if isinstance(detail, str) and detail:
+            said = detail
+        return SessionRefused(status, f"The agent refused the turn ({status}): {said}")
 
     def run_agui(
         self, body: Dict[str, Any], *, agent_props: Mapping[str, Any], bearer: str
@@ -4417,9 +4445,21 @@ class ChatTurn:
                     for chunk in _empty_chat_stream(_new_id()):
                         await said.put(chunk)
                 else:
-                    async for chunk in body:
-                        failed = failed or _stream_error(chunk)
-                        await said.put(chunk)
+                    store, scope, uid = self.conversation
+                    async with self.live.sessions.keeping(
+                        uid, scope=scope, asked=self.asked
+                    ) as turn:
+                        try:
+                            async for chunk in body:
+                                if not failed:
+                                    failed = _stream_error(chunk)
+                                    if failed:
+                                        await turn.keep(failed)
+                                await said.put(chunk)
+                            turn.answered()
+                        finally:
+                            # The run is over before its turn is kept.
+                            await _closed(body)
             except asyncio.CancelledError:
                 cancelled = True
             except Exception as error:  # noqa: BLE001 - said in the turn's event, raised to the response as it was

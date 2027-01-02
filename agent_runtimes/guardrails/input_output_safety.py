@@ -29,7 +29,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError
+from .common import GuardrailBlockedError, InputBlockedError
 
 __all__ = [
     "BlockedKeywordsCapability",
@@ -65,7 +65,7 @@ class PromptInjectionCapability(AbstractCapability[Any]):
     async def before_run(self, ctx: RunContext[Any]) -> None:
         found = _found(self._check.check, ctx.prompt)
         if found is not None:
-            raise GuardrailBlockedError(
+            raise InputBlockedError(
                 f"Prompt injection detected (pattern: {found.found[0]})"
             )
 
@@ -88,9 +88,7 @@ class PiiDetectorCapability(AbstractCapability[Any]):
     async def before_run(self, ctx: RunContext[Any]) -> None:
         found = _found(self._check.check, ctx.prompt)
         if found is not None and self.action == "block":
-            raise GuardrailBlockedError(
-                f"PII detected in input: {', '.join(found.found)}"
-            )
+            raise InputBlockedError(f"PII detected in input: {', '.join(found.found)}")
 
 
 #: The kinds a spec may name under ``secret_redaction.detect``: the Shield's
@@ -192,7 +190,7 @@ class BlockedKeywordsCapability(AbstractCapability[Any]):
     async def before_run(self, ctx: RunContext[Any]) -> None:
         found = _found(self._check.check, ctx.prompt)
         if found is not None:
-            raise GuardrailBlockedError(f"Blocked keyword detected: {found.found[0]}")
+            raise InputBlockedError(f"Blocked keyword detected: {found.found[0]}")
 
 
 @dataclass

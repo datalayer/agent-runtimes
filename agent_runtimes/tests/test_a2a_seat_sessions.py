@@ -308,6 +308,10 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         uid = "s1"
         turn = "running"
         recorder = Recorder()
+        said: list[str] = []
+
+        def _said_by_agent(self, message_id: str, text: str) -> None:
+            self.said.append(text)
 
         async def _sync(self) -> None:
             pass
@@ -322,6 +326,7 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         opened=True,
     )
     meta = await seat.failed("refused by the Shield")
+    assert live.said == ["refused by the Shield"]
     assert live.recorder.rows == [
         ("turn", ("run the tests", "Stopped: refused by the Shield")),
         ("ended", "stopped"),

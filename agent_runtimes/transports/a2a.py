@@ -21,7 +21,9 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
 from ..context.identities import IdentityContextManager
+from ..guardrails.common import RefusedError
 from ..guardrails.credentials import redact
+from ..sessions.stopped import stopped_of
 from .base import BaseTransport
 
 if TYPE_CHECKING:
@@ -697,6 +699,7 @@ class A2AApprovals:
         from ..guardrails.tool_approvals import (
             ToolApprovalRejectedError,
             ToolApprovalTimeoutError,
+            unanswered,
         )
 
         self.options = [
@@ -759,9 +762,7 @@ class A2AApprovals:
         try:
             option_id = await asyncio.wait_for(self.answer, self.timeout)
         except asyncio.TimeoutError:
-            raise ToolApprovalTimeoutError(
-                f"{tool_name}: no answer on task {self.task_id} within {int(self.timeout)} s"
-            ) from None
+            raise ToolApprovalTimeoutError(unanswered(tool_name)) from None
         finally:
             self.worker.waiting.pop(self.task_id, None)
             self.answer = None
@@ -917,7 +918,14 @@ class A2AWorker(_FastA2AWorker):
 
             await self.storage.update_task(task_id, state="failed")
             message = _agent_message(
-                context_id, Part(text=redact(f"{type(exc).__name__}: {exc}"))
+                context_id,
+                Part(
+                    text=redact(
+                        str(exc)
+                        if isinstance(exc, RefusedError)
+                        else f"{type(exc).__name__}: {exc}"
+                    )
+                ),
             )
             # Which limit of the budget the delegation set stopped the run,
             # where the delegation put the budget, and what it spent.
@@ -1267,7 +1275,18 @@ class A2AWorker(_FastA2AWorker):
 
                     if isinstance(event.data, ModelBudgetReached):
                         raise ModelBudgetExceeded(event.data)
+                    if isinstance(event.data, RefusedError):
+                        raise event.data
                     raise RuntimeError(str(event.data))
+        except Exception as stopped_by:
+            # What was asked stays in its context, with why it stopped: the
+            # caller's next message goes on from there.
+            await self.keep_stopped(
+                context_id, history, incoming, stopped_of(stopped_by).sentence
+            )
+            if seat is not None:
+                await seat.failed(redact(str(stopped_by) or type(stopped_by).__name__))
+            raise
         except BaseException as stopped_by:
             if seat is not None:
                 await seat.failed(redact(str(stopped_by) or type(stopped_by).__name__))
@@ -1317,6 +1336,7 @@ class A2AWorker(_FastA2AWorker):
 
         if canceled:
             logger.info("A2A task %s for agent %s stopped", task_id, self.agent.name)
+            await self.keep_stopped(context_id, history, incoming, STOPPED)
             await self.storage.update_task(task_id, state="canceled")
             halted = _agent_message(context_id, Part(text=STOPPED))
             spent = merged_meta(
@@ -1369,6 +1389,13 @@ class A2AWorker(_FastA2AWorker):
             finished["metadata"] = spent
         await self.publish_status(task_id, context_id, "completed", finished)
         await self.broker.event_bus.close(task_id)
+
+    async def keep_stopped(
+        self, context_id: str, history: list[Any], asked: Any, why: str
+    ) -> None:
+        """Keep a task that stopped before its answer in its context: what was asked, and why."""
+        said = _agent_message(context_id, Part(text=why))
+        await self.storage.update_context(context_id, [*history, asked, said])
 
     async def cancel_task(self, params: "TaskIdParams") -> None:
         logger.info("A2A cancel requested for task %s", params.get("id"))

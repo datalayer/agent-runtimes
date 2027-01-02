@@ -13,7 +13,7 @@ from typing import Any, Literal
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 
-from .common import GuardrailBlockedError
+from .common import GuardrailBlockedError, InputBlockedError
 
 
 @dataclass
@@ -33,7 +33,7 @@ class InputGuardCapability(AbstractCapability[Any]):
         if inspect.isawaitable(safe):
             safe = await safe
         if not safe:
-            raise GuardrailBlockedError("Input blocked by guard function")
+            raise InputBlockedError("Input blocked by guard function")
 
 
 @dataclass

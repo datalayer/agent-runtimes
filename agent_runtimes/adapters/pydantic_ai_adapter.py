@@ -30,6 +30,7 @@ from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
+from ..guardrails.common import RefusedError
 from ..guardrails.model_budget import reached, usage_limits_for
 from ..guardrails.tool_approvals import (
     ToolApprovalConfig,
@@ -1193,6 +1194,9 @@ class PydanticAIAdapter(BaseAgent):
             # Stopped by the budget the delegation set: said as such, so the
             # transport can tell its caller which limit it was.
             yield StreamEvent(type="error", data=reached(e))
+        except RefusedError as refused:
+            # Its sentence, said as a refusal by the transport.
+            yield StreamEvent(type="error", data=refused)
         except Exception as e:
             yield StreamEvent(type="error", data=str(e))
         finally:

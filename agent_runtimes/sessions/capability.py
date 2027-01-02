@@ -22,6 +22,10 @@ and the capability saves the run's conversation as the run ends
 whose adapter holds the history — says so (`saving_elsewhere`), and the hook
 leaves it to them.
 
+A turn that stops before its answer (a call refused, a model that fails) is
+kept too: `keeping` wraps the run, and saves what was asked, what was done and
+why it stopped (`agent_runtimes.sessions.stopped`).
+
 A save that lost a race, or a session opened twice, is Pydantic AI's
 `ConversationConflict`, surfaced as a `SessionsRefused` (409) in a sentence.
 
@@ -37,10 +41,11 @@ import contextlib
 import contextvars
 import dataclasses
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
+from typing import Any, AsyncIterator, Dict, Iterator, List, Mapping, Optional, Sequence
 
 from agent_teams.mentions.contract import MODES, mode_of
 from pydantic import TypeAdapter
+from pydantic_ai.agent import capture_run_conversation
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import (
@@ -70,6 +75,7 @@ from agent_runtimes.sessions.addresses import (
     ulid_of,
 )
 from agent_runtimes.sessions.refused import SessionsRefused
+from agent_runtimes.sessions.stopped import _KEEPING, Stopped, TurnKept, turn_of
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
 _USAGE = TypeAdapter(RunUsage)
@@ -355,6 +361,17 @@ class SessionsCapability(AbstractCapability[Any]):
             ),
         )
 
+    async def wrap_run(self, ctx: Any, *, handler: Any) -> Any:
+        """Tell the turn being kept (`keeping`) what its run raised."""
+        turn = _KEEPING.get()
+        if turn is None or ctx.conversation_id != turn.session_uid:
+            return await handler()
+        try:
+            return await handler()
+        except BaseException as error:
+            turn.error = error
+            raise
+
     async def after_run(self, ctx: Any, *, result: Any) -> Any:
         """Save a run's conversation when it is a session of this agent that
         was loaded from the store, unless the caller saves it (`saving_elsewhere`).
@@ -550,6 +567,87 @@ class SessionsCapability(AbstractCapability[Any]):
             ) from None
         return await self.touch(uid, turns=turns_of(whole.messages))
 
+    @contextlib.asynccontextmanager
+    async def keeping(
+        self,
+        session_uid: str,
+        *,
+        scope: Optional[str] = None,
+        asked: Any = "",
+        asked_id: str = "",
+    ) -> AsyncIterator[TurnKept]:
+        """Around the run of a turn: one that stops is kept in its session.
+
+        A run that raises is kept as the block ends. One whose transport says
+        it failed in its stream is kept by `TurnKept.keep`, which the caller
+        awaits before it passes that on: a client that reads the turn stopped
+        finds it kept. A run that ends costs nothing here.
+
+        Parameters
+        ----------
+        session_uid : str
+            The session's uid.
+        scope : str, optional
+            Whose the session is.
+        asked, asked_id : str
+            What the turn is asked, and the id it is said under: kept also
+            when the run stops before it reads it.
+
+        Yields
+        ------
+        TurnKept
+            The turn.
+        """
+        with capture_run_conversation() as captured:
+            turn = TurnKept(self, session_uid, captured, scope, asked, asked_id)
+            token = _KEEPING.set(turn)
+            try:
+                yield turn
+            except BaseException as error:
+                if not isinstance(error, GeneratorExit):
+                    turn.error = turn.error or error
+                    await turn.keep()
+                raise
+            finally:
+                _KEEPING.reset(token)
+
+    async def keep_stopped(
+        self,
+        session_uid: str,
+        conversation: Optional[Conversation],
+        stopped: Stopped,
+        *,
+        scope: Optional[str] = None,
+        asked: Any = "",
+        asked_id: str = "",
+    ) -> None:
+        """Save a turn that stopped, after what the session holds by now.
+
+        Raises
+        ------
+        SessionsRefused
+            404 for a session not kept here; 409 when it is saved by somebody
+            else each time it is tried.
+        """
+        for last_try in (False, False, True):
+            kept = await self.conversation(session_uid, scope=scope)
+            added = turn_of(
+                conversation, kept.messages, stopped, asked=asked, asked_id=asked_id
+            )
+            if not added:
+                return
+            kept.messages.extend(added)
+            if conversation is not None and conversation.revision == kept.revision:
+                kept.usage = conversation.usage
+            # A call it waited on is closed: the turn that answered it stopped.
+            kept.deferred_tool_requests = None
+            try:
+                await self.save(kept, scope=scope)
+                return
+            except SessionsRefused as refused:
+                if last_try or refused.status != 409:
+                    raise
+
     def _mode_unchanged(
         self, record: ConversationRecord, changes: Mapping[str, Any]
     ) -> None:
@@ -619,7 +717,10 @@ class SessionsCapability(AbstractCapability[Any]):
             )
         conversation = await self.conversation(address_or_uid, scope=scope)
         with saving_elsewhere():
-            result = await runner.run(prompt, conversation=conversation, **kwargs)
+            async with self.keeping(
+                conversation.conversation_id, scope=scope, asked=prompt
+            ):
+                result = await runner.run(prompt, conversation=conversation, **kwargs)
         await self.save(result, scope=scope)
         return result
 

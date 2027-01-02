@@ -220,7 +220,7 @@ def ask(
     }
     if as_json:
         _print_json(said)
-        if said["status"] == "failed":
+        if said["status"] in ("failed", "refused"):
             raise typer.Exit(1)
         return
     _say(f"Session {said['address']}" + ("." if held else " opened."))
@@ -233,7 +233,7 @@ def _print_turn(said: Dict[str, Any]) -> None:
         console.print(said["answer"], markup=False, highlight=False)
     if said["status"] == "waiting":
         _say(said["failure_cause"])
-    elif said["status"] == "failed":
+    elif said["status"] in ("failed", "refused"):
         cause = said["failure_cause"] or "The turn failed."
         _refuse(cause)
 

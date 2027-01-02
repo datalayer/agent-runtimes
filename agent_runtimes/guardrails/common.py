@@ -12,6 +12,17 @@ class GuardrailBlockedError(RuntimeError):
     """Raised when a capability guardrail blocks execution."""
 
 
+class RefusedError(GuardrailBlockedError):
+    """What the agent was about to do was refused, and not done: by a person,
+    for nobody answered them in time, by a rule or a check. Its message is
+    one plain sentence that says so, which the session's people read.
+    """
+
+
+class InputBlockedError(GuardrailBlockedError):
+    """What was asked was stopped by a check, before any model read it."""
+
+
 def _parse_token_limit(value: Any, default: int) -> int:
     if value is None:
         return default

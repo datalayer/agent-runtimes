@@ -21,11 +21,13 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from ag_ui.core import BaseEvent, ToolCallResultEvent
+from ag_ui.core import BaseEvent, RunErrorEvent, ToolCallResultEvent
 from pydantic_ai.messages import FunctionToolResultEvent
 from pydantic_ai.ui.ag_ui import AGUIAdapter, AGUIEventStream
 
+from ..guardrails.common import RefusedError
 from ..mcp.displays import page_meta, page_view
+from ..sessions.refused import REFUSED
 
 __all__ = [
     "DisplayAGUIAdapter",
@@ -60,7 +62,8 @@ def with_page_meta(content: str, meta: dict[str, Any]) -> str:
 
 @dataclass
 class DisplayAGUIEventStream(AGUIEventStream[Any, Any]):
-    """AG-UI's event stream, with a tool's display beside its result."""
+    """AG-UI's event stream, with a tool's display beside its result, and a
+    refused call said as such."""
 
     #: The running agent's voice, said at the run's start; None, nothing said.
     voice: Optional[dict[str, Any]] = None
@@ -72,6 +75,13 @@ class DisplayAGUIEventStream(AGUIEventStream[Any, Any]):
             from ..voice import settings_event  # noqa: PLC0415
 
             yield settings_event(self.voice)
+
+    async def on_error(self, error: Exception) -> AsyncIterator[BaseEvent]:
+        """A run's error, its ``code`` saying that a call was refused."""
+        async for event in super().on_error(error):
+            if isinstance(event, RunErrorEvent) and isinstance(error, RefusedError):
+                event = event.model_copy(update={"code": REFUSED})
+            yield event
 
     async def handle_function_tool_result(
         self, event: FunctionToolResultEvent

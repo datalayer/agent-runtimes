@@ -476,6 +476,16 @@ async def test_a_turn_the_harness_stopped_is_kept_with_its_sentence_and_one_with
         )
     ]
     assert events[-1] == "RUN_ERROR"
+
+    class Broken(_Told):
+        async def stream(self, prompt: str, context: Any) -> Any:
+            yield StreamEvent(type="text", data="So far")
+            raise RuntimeError("it broke")
+
+    kept = await KeptConversation.of((kept.store, "ada"), uid)
+    body = {"threadId": uid, "messages": [{"role": "user", "content": "more"}]}
+    async for _ in agui_events(Broken([]), body, kept=kept):
+        pass
     silent = _Told([StreamEvent(type="done", data={})])
     kept = await KeptConversation.of((kept.store, "ada"), uid)
     async for _ in agui_events(
@@ -489,6 +499,9 @@ async def test_a_turn_the_harness_stopped_is_kept_with_its_sentence_and_one_with
     assert _words(loaded) == [
         ("user", "bad"),
         ("assistant", "Fake agent refused the turn: no"),
+        ("user", "more"),
+        ("assistant", "So far"),
+        ("assistant", "The agent failed: it broke"),
         ("user", "quiet"),
         ("assistant", ""),
     ]
@@ -498,7 +511,7 @@ async def test_a_turn_the_harness_stopped_is_kept_with_its_sentence_and_one_with
     )
     async for _ in agui_events(free, {"prompt": "x"}):
         pass
-    assert len((await kept.store.load(uid, scope="ada")).messages) == 4
+    assert len((await kept.store.load(uid, scope="ada")).messages) == 7
 
 
 @pytest.mark.asyncio

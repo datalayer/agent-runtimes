@@ -390,7 +390,7 @@ describe('how a call to Odoo ended', () => {
     // A person said no: told apart from what a policy refuses.
     expect(
       callOutcome(
-        `Tool '${POST}' was rejected by human reviewer: not this one`,
+        `A person refused the call of \`${POST}\`, so it did not run: not this one`,
       ),
     ).toEqual({ end: 'declined', reason: 'not this one' });
     // A refusal that is a dump is said without it.

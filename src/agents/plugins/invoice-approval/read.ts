@@ -302,7 +302,7 @@ const WAITING =
   /is suspended until|waiting for (?:an |your )?approval|approval (?:is )?(?:pending|required)/i;
 /** A person said no to it, where a policy had it wait. */
 const DECLINED =
-  /rejected by (?:a )?human(?: reviewer)?|denied by (?:the )?reviewer|refused it/i;
+  /a person refused the call of `[^`]*`, so it did not run|denied by (?:the )?reviewer|refused it/i;
 const REFUSED =
   /not allowed|is not permitted|access (?:denied|rights)|nobody answered in time|left to you|no rule of its own covers/i;
 

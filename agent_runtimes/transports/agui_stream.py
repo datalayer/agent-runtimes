@@ -237,15 +237,15 @@ async def agui_events(
 
     async def keep_turn(stopped: str = "") -> None:
         """The turn, in its session's conversation; ``stopped`` is the
-        sentence it ended on when it said nothing else.
+        sentence it ended on, after what it said.
         """
         if kept is None:
             return
         messages = [
             (message_id, "".join(pieces)) for message_id, pieces in said if pieces
         ]
-        if stopped and not messages:
-            messages = [(str(uuid.uuid4()), stopped)]
+        if stopped:
+            messages.append((str(uuid.uuid4()), stopped))
         await kept.keep(
             prompt,
             _asked_id(body),
@@ -363,6 +363,7 @@ async def agui_events(
             finished = True
             for item in close_text():
                 yield item
+            await keep_turn(stopped=f"The agent failed: {error}")
             yield RunErrorEvent(message=f"The agent failed: {error}")
         else:
             raise

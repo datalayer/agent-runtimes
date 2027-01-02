@@ -159,9 +159,12 @@ class SeatRun:
         return self.meta()
 
     async def failed(self, reason: str) -> Dict[str, Any]:
-        """The turn stopped: said on the record, sent."""
+        """The turn stopped: said in the session and on the record, sent."""
         from ..agents.record import _short
+        from ..agents.sessions import _new_id
 
+        # What it was asked is never left with no answer.
+        self.live._said_by_agent(_new_id(), reason)
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
         # only turn was refused is still a session of one turn.
