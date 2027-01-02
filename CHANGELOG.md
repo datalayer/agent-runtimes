@@ -7,6 +7,14 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.48
+
+- **Harnesses and agents of your own code run the input checks of their spec.** Prompt injection, personal data, blocked keywords and an input guard were promised by the spec and not run for a harness (Claude Code, Codex, OpenCode, pi) nor for an agent of another framework. Each message is now checked before it is handed over: one that is stopped never reaches them, and the session, the record and the spans keep a placeholder.
+- **`pii_action` does what it says.** `redact` takes the personal data out of what the model is given, attachments that are text included, and the conversation keeps what was sent: `call [phone]`. `warn` lets the message through and says the kinds found in the log and in the record. Both did nothing. Another value is refused. A conversation in a harness's or a remote client's own copy keeps what the person wrote.
+- **Personal data is told from an invoice number, a SIRET, a VAT number and a version**, French and Belgian phone numbers are found, and prompt injection is read in French. It needs agent-shield 0.2.46.
+- **A call that had started when its turn stopped is kept as started, its result unknown**, over AG-UI, A2A and ACP, so that the next turn does not take it as never made. An ACP prompt that failed or was cancelled keeps its finished calls, an A2A task whose worker is cancelled keeps its turn, and a blocked structured answer no longer takes with it the calls that finished beside it.
+- **Nothing is cut before it is redacted**: a credential that stood at the limit of what is kept of a long text lost its end, and was no longer known for one.
+
 ## 1.14.47
 
 - **A turn that stops before its answer stays in its session.** When a person refused a tool call, nobody answered in time, a rule stopped it or the run failed, the session kept neither the question nor the reason. It now keeps the question, what was done, and one sentence that says why it stopped; the next message goes on from there. What an input check stopped is kept as a placeholder, and is never given to the model again. The conversation, the agent's record and the session's name all take what one function keeps of a stopped turn: an answer an output check stopped is in none of them, and a session is named once its first question is answered. The calls a native agent had finished are kept with it, so that it does not do them again, and no error is kept or sent with a credential in it.

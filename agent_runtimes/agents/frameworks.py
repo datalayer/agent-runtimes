@@ -728,14 +728,15 @@ class FrameworkAgent:
             if isinstance(capability, AgentChecksCapability):
                 await capability.preflight(self.session.uid, prompt)
 
-    async def _check_asked(self, prompt: str) -> None:
+    async def _check_asked(self, prompt: str) -> str:
         """Put what is asked to its input checks, before a step or a record
-        says it; stopped, the run is recorded with why alone.
+        says it, and give what its code is given; stopped, the run is recorded
+        with why alone.
         """
         from agent_runtimes.guardrails.new_input import check_asked
 
         try:
-            await check_asked(self.input_checks, prompt)
+            return await check_asked(self.input_checks, prompt)
         except BaseException as error:
             self.recorder.ended(
                 "stopped", f"Stopped: {error}", {"error": type(error).__name__}
@@ -870,12 +871,12 @@ class FrameworkAgent:
         """One turn: its steps, its answer piece by piece, its record."""
         from agent_runtimes.guardrails.credentials import cut
 
-        run = _Run(self, prompt)
-        holder.append(run)
         self.recorder.start(self.session.uid)
         self.recorder.ran(self.session.uid)
         if self.input_checks:
-            await self._check_asked(prompt)
+            prompt = await self._check_asked(prompt)
+        run = _Run(self, prompt)
+        holder.append(run)
         await run.begin("", self.code.name, "run", prompt)
         token = _RUN.set(run)
         given: List[str] = []

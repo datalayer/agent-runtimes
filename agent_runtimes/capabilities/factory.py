@@ -201,11 +201,8 @@ def input_checks_of(entry: dict[str, Any]) -> list[Any]:
     checks: list[Any] = []
     data_handling = entry.get("data_handling") or {}
     if isinstance(data_handling, dict) and data_handling.get("pii_detection"):
-        pii_action = str(data_handling.get("pii_action", "block")).lower()
         checks.append(
-            PiiDetectorCapability(
-                action="log" if pii_action in {"warn", "redact"} else "block"
-            )
+            PiiDetectorCapability(action=data_handling.get("pii_action") or "block")
         )
 
     if entry.get("prompt_injection"):

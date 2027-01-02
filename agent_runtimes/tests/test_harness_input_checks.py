@@ -187,7 +187,9 @@ async def test_the_create_route_gives_a_harness_its_checks(
         unread = [{"prompt_injection": {"sensitivity": "extreme"}}]
         refused = await client.post("/api/v1/runtime-agents", json=asked("no", unread))
         assert refused.status_code == 422 and "extreme" in refused.text
-        made = await client.post("/api/v1/runtime-agents", json=asked("yes", GUARDRAILS))
+        made = await client.post(
+            "/api/v1/runtime-agents", json=asked("yes", GUARDRAILS)
+        )
         assert made.status_code < 300, made.text
         agent = agents_route._agents["yes"][0]
         assert isinstance(agent, ACPAgent)
@@ -265,5 +267,66 @@ def test_an_agent_of_ones_own_code_is_not_given_what_a_check_stops(
         assert BAD not in str(entries(sent))
         await host.message(session, "hello")
         assert given == ["hello"]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.asyncio
+async def test_a_harness_is_given_what_is_asked_without_its_personal_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorder = Recorder()
+    agent = an_agent(tmp_path, recorder=recorder)
+    agent.input_checks = build_input_checks(
+        [{"data_handling": {"pii_detection": True, "pii_action": "redact"}}]
+    )
+    given: list[str] = []
+    blocks = agent._prompt_blocks
+
+    def seen(prompt: str, acp_session: str) -> Any:
+        made = blocks(prompt, acp_session)
+        given.append(str(made))
+        return made
+
+    monkeypatch.setattr(agent, "_prompt_blocks", seen)
+    history = [
+        {"role": "user", "content": "I am ada@example.org"},
+        {"role": "assistant", "content": "Hello"},
+    ]
+    try:
+        await turn(
+            agent, "call 06 12 34 56 78", session=SESSION, conversation_history=history
+        )
+    finally:
+        await agent.cleanup()
+    [told] = given
+    assert "call [phone]" in told and "I am [email]" in told
+    assert "06 12" not in told and "ada@" not in told
+    assert "06 12" not in str(recorder.entries) and "[phone]" in str(recorder.entries)
+
+
+def test_an_agent_of_ones_own_code_is_given_it_without_its_personal_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    redacting = [{"data_handling": {"pii_detection": True, "pii_action": "redact"}}]
+    monkeypatch.setattr(
+        "agent_runtimes.specs.agents.get_agent_spec",
+        lambda _: SimpleNamespace(guardrails=redacting, capabilities=[]),
+    )
+    app = Agent(id="echo", kind="chat", extends=AGENT)
+
+    @app.agent
+    async def answer(text: str, history: list) -> str:
+        return f"{text} after {history}"
+
+    async def scenario() -> None:
+        host, channel, sent = hosted(app)
+        session = await host.open()
+        await host.message(session, "I am ada@example.org")
+        await host.message(session, "And?")
+        answered = channel.messages[-1].text
+        assert "I am [email]" in answered and "ada@" not in answered
+        assert steps(channel)[0].input == "I am [email]"
+        assert "ada@" not in str(entries(sent))
 
     asyncio.run(scenario())

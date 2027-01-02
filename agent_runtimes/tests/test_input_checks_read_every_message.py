@@ -119,7 +119,7 @@ class Seen:
 class Checked:
     """The agent, served on each way in, with a guard and a keyword check."""
 
-    def __init__(self) -> None:
+    def __init__(self, *checks: Any) -> None:
         """Serve it in place of the fixture's."""
         self.seen = Seen()
         self.model = Said()
@@ -129,6 +129,7 @@ class Checked:
                 sessions_of(AGENT),
                 BlockedKeywordsCapability(["forbidden"]),
                 InputGuardCapability(guard=self.seen),
+                *checks,
             ],
         )
         adapter = PydanticAIAdapter(agent, agent_id=AGENT)
@@ -1044,3 +1045,24 @@ async def test_a_prompt_whose_check_is_too_slow_is_kept_as_the_turn_goes_on() ->
         assert get_prompt_history("prompts-slow") == ["Hello"]
     finally:
         clear_prompt_history("prompts-slow")
+
+
+def test_a_session_keeps_what_the_model_was_given_of_personal_data(
+    checked: Checked,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """A chat sends its own copy again: the data is in no turn's request."""
+    checked = Checked(PiiDetectorCapability(action="redact"))
+    session = uid("redacted")
+    first = "I am ada@example.org"
+    assert "Heard" in _chat(remote, session, first).text
+    past = [
+        {"id": "u-1", "role": "user", "parts": [{"type": "text", "text": first}]},
+        {"id": "a-1", "role": "assistant", "parts": [{"type": "text", "text": "Hi"}]},
+    ]
+    assert "Heard" in _chat(remote, session, "Go on").text
+    assert "Heard" in _chat(remote, session, "And?", past=past).text
+    kept = str(_kept(session))
+    # The question, and its model that says what it heard.
+    assert kept.count("I am [email]") == 2 and "ada@" not in kept
+    assert "ada@" not in str(checked.model.prompts)

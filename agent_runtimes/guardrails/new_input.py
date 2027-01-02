@@ -68,9 +68,11 @@ __all__ = [
     "CONTINUE_APPROVED",
     "InputCheckCapability",
     "PlatformPrompt",
+    "as_given",
     "check_asked",
     "check_steered",
     "copied_here",
+    "input_checks_in",
     "new_messages",
     "new_text",
     "text_of_message",
@@ -150,16 +152,20 @@ def copied_here(
     _COPIED.set(_Copied(tuple(texts), leave_out))
 
 
-def _text_of_item(item: Any) -> str:
+def is_text(item: BinaryContent) -> bool:
+    """Say whether an attachment is text, known from its media type."""
+    kind = item.media_type.partition(";")[0].lower()
+    return kind.startswith("text/") or kind.endswith(_TEXT_TYPES)
+
+
+def text_of_item(item: Any) -> str:
+    """Say what a check reads of one item of a prompt."""
     if isinstance(item, str):
         return item
     if isinstance(item, TextContent):
         return item.content
     if isinstance(item, BinaryContent):
-        kind = item.media_type.partition(";")[0].lower()
-        if kind.startswith("text/") or kind.endswith(_TEXT_TYPES):
-            return item.data.decode("utf-8", errors="replace")
-        return ""
+        return item.data.decode("utf-8", errors="replace") if is_text(item) else ""
     if isinstance(item, (ImageUrl, AudioUrl, DocumentUrl, VideoUrl)):
         return "" if item.url.startswith("data:") else item.url
     return ""
@@ -169,7 +175,7 @@ def _text_of(content: Any) -> str:
     """The text of a prompt: its parts, its attachments that are text, and the addresses of the others."""
     if isinstance(content, str):
         return content
-    return " ".join(filter(None, map(_text_of_item, content or ())))
+    return " ".join(filter(None, map(text_of_item, content or ())))
 
 
 def text_of_message(message: Any) -> str:
@@ -274,10 +280,18 @@ def new_text(ctx: RunContext[Any]) -> str:
     return messages[-1] if messages else ""
 
 
-def _digest(message: str) -> bytes:
+def digest_of(message: str) -> bytes:
+    """Say what a message is known by, without its words."""
     return hashlib.blake2b(
         message.encode("utf-8", errors="replace"), digest_size=16
     ).digest()
+
+
+def remember(digests: Dict[bytes, None], digest: bytes) -> None:
+    """Add a digest to those remembered, `PASSED_KEPT` at most."""
+    digests[digest] = None
+    while len(digests) > PASSED_KEPT:
+        digests.pop(next(iter(digests)))
 
 
 @dataclass
@@ -297,6 +311,12 @@ class InputCheckCapability(AbstractCapability[Any]):
         """Say in one sentence why a text is stopped, or ``None``."""
         raise NotImplementedError
 
+    def as_given(self, text: str) -> str:
+        """Say what the model is given of a text let through: all of it, for
+        most checks; without its personal data, for the one that takes it out.
+        """
+        return text
+
     async def before_run(self, ctx: RunContext[Any]) -> None:
         """Check what is new in this turn, and what it repeats that this check
         did not let through yet.
@@ -311,7 +331,7 @@ class InputCheckCapability(AbstractCapability[Any]):
         repeated = {
             given.message: given
             for given in (*_given(copied.texts if copied else ()), *unread)
-            if _digest(given.message) not in self._let_through
+            if digest_of(given.message) not in self._let_through
         }
         read = [*repeated.values(), *new]
         whys = await self._read(read)
@@ -356,9 +376,7 @@ class InputCheckCapability(AbstractCapability[Any]):
 
     def _passed(self, message: str) -> None:
         """Remember a message it let through, the oldest forgotten."""
-        self._let_through[_digest(message)] = None
-        while len(self._let_through) > PASSED_KEPT:
-            self._let_through.pop(next(iter(self._let_through)))
+        remember(self._let_through, digest_of(message))
 
     def input_checks(self) -> List["InputCheckCapability"]:
         """Say the checks a text given during the run is put to."""
@@ -377,7 +395,7 @@ async def check_asked(
     checks: Sequence[InputCheckCapability],
     prompt: str,
     messages: Sequence[Any] = (),
-) -> None:
+) -> str:
     """Put what a person asks to an agent's checks before it is handed to a
     harness or a framework, which run their model themselves.
 
@@ -391,6 +409,11 @@ async def check_asked(
         The conversation before it: a question of it that no check read yet
         is read with this one.
 
+    Returns
+    -------
+    str
+        What to give it: the prompt, as each check gives it.
+
     Raises
     ------
     InputBlockedError
@@ -399,9 +422,41 @@ async def check_asked(
     asked: Any = _Asked(prompt, messages)
     for check in checks:
         await check.before_run(asked)
+    return as_given(checks, prompt)
 
 
-async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> None:
+def as_given(checks: Sequence[InputCheckCapability], text: str) -> str:
+    """Say what a model is given of a text these checks let through.
+
+    Parameters
+    ----------
+    checks : sequence of InputCheckCapability
+        The checks.
+    text : str
+        The text.
+
+    Returns
+    -------
+    str
+        The same one, when none changes it.
+    """
+    for check in checks:
+        text = check.as_given(text)
+    return text
+
+
+def input_checks_in(ctx: RunContext[Any]) -> List[InputCheckCapability]:
+    """Say the checks of the agent of a run, in their order."""
+    checks: List[InputCheckCapability] = []
+    root = getattr(ctx, "root_capability", None)
+    if root is not None:
+        root.apply(
+            lambda one: checks.extend(getattr(one, "input_checks", lambda: [])())
+        )
+    return checks
+
+
+async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> List[str]:
     """Put what is steered into a run under way to the agent's input checks.
 
     Parameters
@@ -411,17 +466,17 @@ async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> None:
     texts : sequence of str
         What was steered.
 
+    Returns
+    -------
+    list of str
+        Each, as the model is given it.
+
     Raises
     ------
     RefusedError
         When one is blocked: the run stops, and what it was asked is kept.
     """
-    checks: List[InputCheckCapability] = []
-    root = getattr(ctx, "root_capability", None)
-    if root is not None:
-        root.apply(
-            lambda one: checks.extend(getattr(one, "input_checks", lambda: [])())
-        )
+    checks = input_checks_in(ctx)
     for check in checks:
         for text in texts:
             why = await check.why_blocked(text)
@@ -429,3 +484,4 @@ async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> None:
                 raise RefusedError(
                     f"What was steered into this turn was not given to the model: {why}"
                 )
+    return [as_given(checks, text) for text in texts]

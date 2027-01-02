@@ -94,7 +94,7 @@ from agent_runtimes.agents.session_kinds import (
     session_kind,
 )
 from agent_runtimes.guardrails.credentials import cut, redacted
-from agent_runtimes.guardrails.new_input import new_text
+from agent_runtimes.guardrails.new_input import as_given, input_checks_in, new_text
 from agent_runtimes.mcp.displays import mcp_server_of
 from agent_runtimes.sessions.stopped import Stopped, stopped_of, what_is_kept
 from agent_runtimes.types import AgentSpec
@@ -1514,7 +1514,8 @@ class AgentRecordCapability(AbstractCapability[Any]):
             return
         _SESSION.set(session)
         if answered is not None and self.recorder.kept("turn"):
-            asked = self._asked(ctx)
+            # As the model was given it.
+            asked = as_given(input_checks_in(ctx), self._asked(ctx))
             if stopped is not None:
                 question = ModelRequest(parts=[UserPromptPart(asked)])
                 asked = what_is_kept(stopped, [question]).asked

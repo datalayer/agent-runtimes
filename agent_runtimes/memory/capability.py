@@ -35,6 +35,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.toolsets import AgentToolset, FunctionToolset
 
+from ..guardrails.new_input import as_given, input_checks_in
 from .base import NO_SESSION, BaseMemoryBackend
 from .config import MemoryNotConfigured
 from .ephemeral import EphemeralMemory
@@ -64,14 +65,15 @@ def run_session() -> str:
 
 
 def _prompt_text(ctx: RunContext[Any]) -> str:
-    """Best-effort extraction of the current user prompt as plain text."""
+    """Best-effort extraction of the current user prompt as plain text, as the
+    model is given it.
+    """
     prompt: str | list[UserContent] | None = ctx.prompt
-    if isinstance(prompt, str):
-        return prompt
     if prompt is None:
         return ""
-    parts = [part for part in prompt if isinstance(part, str)]
-    return " ".join(parts)
+    if not isinstance(prompt, str):
+        prompt = " ".join(part for part in prompt if isinstance(part, str))
+    return as_given(input_checks_in(ctx), prompt)
 
 
 @dataclass

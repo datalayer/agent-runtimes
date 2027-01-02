@@ -99,7 +99,11 @@ from agent_runtimes._version import __version__
 from agent_runtimes.guardrails.common import InputBlockedError
 from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.managed_policies import runtime_policies
-from agent_runtimes.guardrails.new_input import InputCheckCapability, check_asked
+from agent_runtimes.guardrails.new_input import (
+    InputCheckCapability,
+    as_given,
+    check_asked,
+)
 from agent_runtimes.guardrails.session_rules import session_rules
 from agent_runtimes.guardrails.session_use import session_uses
 from agent_runtimes.guardrails.shield_authorizer import companies_of
@@ -1675,7 +1679,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         for the turn, an ``execute_tool`` span for each tool call. A message
         an input check stops is not handed to the harness, nor in a span.
         """
-        blocked = await self._blocked(prompt, context) if self.input_checks else None
+        blocked = None
+        if self.input_checks:
+            prompt, blocked = await self._checked(prompt, context)
         kept = (
             what_is_kept(stopped_of(blocked), model_messages([_asked(prompt)]))
             if blocked is not None
@@ -1697,11 +1703,11 @@ class ACPAgent(BaseAgent, ShieldProxy):
         ):
             yield event
 
-    async def _blocked(
+    async def _checked(
         self, prompt: str, context: AgentContext
-    ) -> InputBlockedError | None:
-        """What an input check stopped of what is asked, or of an earlier
-        question of its conversation that none read yet.
+    ) -> tuple[str, InputBlockedError | None]:
+        """What is asked, as the harness is given it, and what an input check
+        stopped of it, or of an earlier question that none read yet.
         """
         earlier = [
             message
@@ -1714,10 +1720,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
             )
         ]
         try:
-            await check_asked(self.input_checks, prompt, model_messages(earlier))
+            return (
+                await check_asked(self.input_checks, prompt, model_messages(earlier)),
+                None,
+            )
         except InputBlockedError as blocked:
-            return blocked
-        return None
+            return prompt, blocked
 
     async def _stopped_turn(
         self, blocked: InputBlockedError, asked: str, context: AgentContext
@@ -1809,7 +1817,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
 
     def _prompt_with_since(self, prompt: str, acp_session: str) -> str:
         """The prompt, the turns since a swap away replayed before it, once."""
-        since = self._since.pop(acp_session, "")
+        since = as_given(self.input_checks, self._since.pop(acp_session, ""))
         return f"{since}\n\n{prompt}" if since else prompt
 
     def _prompt_blocks(self, prompt: str, acp_session: str) -> list[Any]:

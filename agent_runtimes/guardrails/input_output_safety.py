@@ -10,8 +10,9 @@ the check at the right moment and stops the run with the finding's sentence.
 
 from __future__ import annotations
 
+import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Literal, Optional
 
 from agent_shield.guardrails.content import (
@@ -26,11 +27,25 @@ from agent_shield.guardrails.content import (
 from agent_shield.guardrails.credentials import HELD
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.messages import ToolCallPart
+from pydantic_ai.messages import (
+    BinaryContent,
+    ModelRequest,
+    TextContent,
+    ToolCallPart,
+    UserPromptPart,
+)
 from pydantic_ai.tools import ToolDefinition
 
 from .common import GuardrailBlockedError, OutputBlockedError, OutputCheckCapability
-from .new_input import InputCheckCapability
+from .new_input import (
+    InputCheckCapability,
+    digest_of,
+    is_text,
+    remember,
+    text_of_item,
+)
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "BlockedKeywordsCapability",
@@ -41,6 +56,10 @@ __all__ = [
     "PromptInjectionCapability",
     "SecretRedactionCapability",
 ]
+
+
+#: What may be done of personal data in what is asked (``pii_action``).
+PII_ACTIONS = ("block", "redact", "warn")
 
 
 def _found(check: Callable[[Any], Optional[Finding]], value: Any) -> Optional[Finding]:
@@ -73,27 +92,114 @@ class PromptInjectionCapability(InputCheckCapability):
 
 @dataclass
 class PiiDetectorCapability(InputCheckCapability):
-    """Personal data in the prompt stops the run, or is let through when only logged."""
+    """Personal data in what a person asks.
+
+    ``action`` says what is done of it:
+
+    - ``block``: the message is not answered;
+    - ``redact``: the model is given the message with each piece replaced by
+      its kind (``[email]``, ``[phone]``), and the conversation keeps what the
+      model was given;
+    - ``warn``: the model is given the message as it is.
+
+    The kinds found are said in the log and in the record for the last two,
+    never the data.
+    """
 
     detect: list[str] | None = None
-    action: Literal["block", "log"] = "block"
+    action: Literal["block", "redact", "warn"] = "block"
     custom_patterns: dict[str, str] | None = None
     _check: PersonalData = field(init=False, repr=False)
+    _clean: dict[bytes, None] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    """The digests of the last messages that hold none: a conversation is read once."""
 
     def __post_init__(self) -> None:
+        if self.action not in PII_ACTIONS:
+            raise ValueError(
+                f"{self.action!r} is not what is done of personal data: one of "
+                f"{', '.join(PII_ACTIONS)}"
+            )
         self._check = PersonalData(
             detect=tuple(self.detect) if self.detect else None,
             custom_patterns=dict(self.custom_patterns or {}),
         )
 
     async def why_blocked(self, text: str) -> Optional[str]:
-        """Say the kinds of personal data a text holds, or ``None``."""
-        if self.action != "block":
-            return None
+        """Say the kinds of personal data a text holds when they stop it, or ``None``."""
         found = self._check.check(text)
         if found is None:
             return None
-        return f"PII detected in input: {', '.join(found.found)}"
+        kinds = ", ".join(found.found)
+        if self.action == "block":
+            return f"PII detected in input: {kinds}"
+        self._tell(list(found.found), f"Personal data in what was asked: {kinds}.")
+        return None
+
+    def _tell(self, kinds: list[str], sentence: str) -> None:
+        """Say in the log and in the run's record what was let through."""
+        from agent_runtimes.agents.record import current_session, recorder_of
+
+        given = "taken out" if self.action == "redact" else "given to the model"
+        logger.warning("%s %s", sentence, given.capitalize() + ".")
+        recorder = recorder_of(current_session())
+        if recorder is not None:
+            recorder.add(
+                "check",
+                f"{sentence} {given.capitalize()}.",
+                {"stage": "input", "action": self.action, "kinds": kinds},
+            )
+
+    def as_given(self, text: str) -> str:
+        """Say what the model is given of a text: without its personal data, for ``redact``."""
+        if self.action != "redact" or not text:
+            return text
+        digest = digest_of(text)
+        if digest in self._clean:
+            return text
+        given = self._check.redact(text)
+        if given == text:
+            remember(self._clean, digest)
+        return given
+
+    async def before_model_request(
+        self, ctx: RunContext[Any], request_context: Any
+    ) -> Any:
+        """Take the personal data out of what is asked, in the conversation
+        itself: what it keeps is what was sent.
+
+        The whole of it as the run starts, what is new then.
+        """
+        if self.action == "redact":
+            for message in reversed(request_context.messages):
+                if isinstance(message, ModelRequest):
+                    for part in message.parts:
+                        if isinstance(part, UserPromptPart):
+                            part.content = self._content(part.content)
+                elif ctx.run_step > 1:
+                    break
+        return request_context
+
+    def _content(self, content: Any) -> Any:
+        """Say what the model is given of a prompt: its texts, and its
+        attachments that are text.
+        """
+        if isinstance(content, str):
+            return self.as_given(content)
+        return [self._item(item) for item in content]
+
+    def _item(self, item: Any) -> Any:
+        if isinstance(item, str):
+            return self.as_given(item)
+        if isinstance(item, TextContent):
+            given = self.as_given(item.content)
+            return item if given is item.content else replace(item, content=given)
+        if isinstance(item, BinaryContent) and is_text(item):
+            text = text_of_item(item)
+            given = self.as_given(text)
+            return item if given == text else replace(item, data=given.encode("utf-8"))
+        return item
 
 
 #: The kinds a spec may name under ``secret_redaction.detect``: the Shield's

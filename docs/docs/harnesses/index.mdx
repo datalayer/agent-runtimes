@@ -463,6 +463,18 @@ watches (`monitoring`) is not run. An agent whose spec turns none of them on
 waits for nothing. A harness served by an adapter of your own that is not an
 `ACPAgent` is refused, in a sentence, when its agent turns one on.
 
+What is done of personal data is `data_handling.pii_action`, for a harness as
+for any agent:
+
+| `pii_action` | The message | The conversation |
+| --- | --- | --- |
+| `block` (when nothing is said) | is not answered, with the kinds found | keeps a placeholder |
+| `redact` | is given with each piece replaced by its kind: `call [phone]`, in the text and in attachments that are text | keeps what was given; a harness's session keeps what you wrote, and the harness is never given it |
+| `warn` | is given as it is, the kinds found said in the log and in the record | keeps it |
+
+It is about what a person asks: what a tool gives back is the business of
+`data_scope` and of the policy. Another value is refused.
+
 ## In the runtime image
 
 The runtime image (`plane/etc/dockerfiles/agent-runtimes`) carries the four

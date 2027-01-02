@@ -43,12 +43,20 @@ async def test_a_prompt_injection_stops_the_run() -> None:
         )
 
 
-async def test_personal_data_in_the_prompt_stops_the_run_unless_only_logged() -> None:
+async def test_personal_data_in_the_prompt_stops_the_run_unless_let_through(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     with pytest.raises(GuardrailBlockedError, match="PII detected in input: email"):
         await PiiDetectorCapability().before_run(ctx("write to ada@example.org"))
-    await PiiDetectorCapability(action="log").before_run(
-        ctx("write to ada@example.org")
-    )
+    for action in ("warn", "redact"):
+        caplog.clear()
+        await PiiDetectorCapability(action=action).before_run(
+            ctx("write to ada@example.org")
+        )
+        assert "Personal data in what was asked: email." in caplog.text
+        assert "ada@" not in caplog.text
+    with pytest.raises(ValueError, match="'log' is not what is done of personal data"):
+        PiiDetectorCapability(action="log")  # type: ignore[arg-type]
     await PiiDetectorCapability(detect=["ssn"]).before_run(
         ctx("write to ada@example.org")
     )
