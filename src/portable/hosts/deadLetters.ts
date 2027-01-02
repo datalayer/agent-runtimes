@@ -4,15 +4,14 @@
  */
 
 /**
- * Dead letters: jobs that failed five
- * times. By default an operator sees their metadata and a hash of their
- * payload — never the words of a prompt or a delivery. Replaying puts one
- * back to work, once. Reading a payload is privileged: a dead job's only, it
- * needs a reason, is recorded in `<prefix>_payload_access` and audited, and
- * its credentials are still redacted. Every replay is kept in
- * `<prefix>_job_replays` with who asked. Moved from the Slack service;
- * each service keeps only the bin that opens its
- * database and calls `runDeadLettersCli`.
+ * Dead letters: jobs of a host's queue that failed five times. By default an
+ * operator sees their metadata and a hash of their payload, never the words
+ * of a prompt or a delivery. Replaying puts one back to work, once. Reading
+ * a payload is privileged: a dead job's only, it needs a reason, is kept
+ * (`type_s:payload_access`) and audited, and its credentials are still
+ * redacted. Every replay is kept (`type_s:job_replay`) with who asked. A
+ * job's id here is its uid. Each service keeps only the bin that opens its
+ * collection and calls `runDeadLettersCli`.
  *
  * @module portable/hosts/deadLetters
  */
@@ -20,8 +19,7 @@
 import { createHash } from 'node:crypto';
 
 import { Logger, redact, redactCredentials } from './observability';
-import { PostgresWorkQueue } from './postgresQueue';
-import { tablePrefixOf, type ConnectionPool } from './queue';
+import type { SolrWorkQueue } from './solrQueue';
 
 export type DeadLetter = Readonly<{
   id: string;
@@ -38,19 +36,12 @@ export function payloadHash(payload: unknown): string {
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
-export class DeadLetters {
-  readonly #access: string;
-  readonly #queueName: string;
-
+export class SolrDeadLetters {
   constructor(
-    readonly database: ConnectionPool,
-    readonly queue: PostgresWorkQueue<unknown>,
+    readonly queue: SolrWorkQueue<unknown>,
+    readonly service: string,
     readonly logger: Logger = new Logger(),
-  ) {
-    const prefix = tablePrefixOf(queue.tablePrefix);
-    this.#access = `${prefix}_payload_access`;
-    this.#queueName = `${prefix}-queue`;
-  }
+  ) {}
 
   async list(limit = 50): Promise<DeadLetter[]> {
     const dead = await this.queue.dead(limit);
@@ -67,46 +58,38 @@ export class DeadLetters {
   }
 
   async replay(id: string, operator: string): Promise<boolean> {
-    if (!operator.trim()) {
-      throw new Error('Name who replays the job.');
-    }
+    if (!operator.trim()) throw new Error('Name who replays the job.');
     const replayed = await this.queue.replay(id, operator);
     this.logger.audit('admin.changed', {
       by: operator,
-      installation: this.#queueName,
+      installation: `${this.service}-queue`,
       job: id,
       reason: replayed ? 'dead job replayed' : 'not a dead job',
     });
     return replayed;
   }
 
-  /** A payload, for a stated reason, recorded and audited; secrets still redacted. */
   async payload(
     id: string,
     operator: string,
     reason: string,
   ): Promise<unknown> {
-    if (reason.trim().length < 10) {
+    if (reason.trim().length < 10)
       throw new Error('Say why the payload is read: ten characters at least.');
-    }
-    if (!operator.trim()) {
-      throw new Error('Name who reads the payload.');
-    }
-    // A dead job's only: a live job or an unknown id is refused, and no read
-    // of it is recorded.
+    if (!operator.trim()) throw new Error('Name who reads the payload.');
     const payload = await this.queue.payloadOf(id);
-    if (payload === undefined) {
+    if (payload === undefined)
       throw new Error(
         `Job ${id} is not a dead job: there is no payload to read.`,
       );
-    }
-    await this.database.query(
-      `INSERT INTO ${this.#access} (job_id, operator, reason) VALUES ($1, $2, $3)`,
-      [id, operator, reason.slice(0, 1_000)],
+    await this.queue.records.append(
+      'payload_access',
+      { jobUid: id, operator, reason: reason.slice(0, 1_000) },
+      { job_uid_s: id, operator_s: operator },
     );
     this.logger.audit('payload.read', {
       by: operator,
-      installation: this.#queueName,
+      installation: `${this.service}-queue`,
       job: id,
       reason: 'privileged payload access',
     });
@@ -114,20 +97,6 @@ export class DeadLetters {
   }
 }
 
-/** The dead letters of a host's queue (`<prefix>_jobs`). */
-export function deadLetters(
-  database: ConnectionPool,
-  tablePrefix: string,
-  logger?: Logger,
-): DeadLetters {
-  return new DeadLetters(
-    database,
-    new PostgresWorkQueue<unknown>(database, tablePrefix),
-    logger,
-  );
-}
-
-/** What the dead-letters bin prints or says, and its exit code. */
 export type CliOutput = {
   table: (rows: unknown) => void;
   info: (line: string) => void;
@@ -138,19 +107,17 @@ export const DEAD_LETTERS_USAGE =
   'Usage: dead-letters list | replay <id> | payload <id> <reason>';
 
 /**
- * `dead-letters list | replay <id> | payload <id> <reason…>`: metadata and
- * hashes by default. Who acts is said in `operator`
- * (`DATALAYER_OPERATOR`), never taken from the container's user: a replay
- * and a payload read are kept with this name. Answers the exit code.
+ * `dead-letters list | replay <id> | payload <id> <reason…>`, who acts said in
+ * `operator` (`DATALAYER_OPERATOR`): the exit code.
  */
 export async function runDeadLettersCli(
-  letters: DeadLetters,
+  letters: SolrDeadLetters,
   argv: readonly string[],
   operator: string,
   out: CliOutput = {
-    table: rows => console.table(rows),
-    info: line => console.info(line),
     error: line => console.error(line),
+    info: line => console.info(line),
+    table: rows => console.table(rows),
   },
 ): Promise<number> {
   const [command, id, ...rest] = argv;

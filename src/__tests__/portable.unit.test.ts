@@ -229,7 +229,13 @@ describe('the hosts entry', () => {
   const folder = join(portable, 'hosts');
   const reached = reachedFrom(join(folder, 'index.ts'));
   const withTypes = reachedFrom(join(folder, 'index.ts'), { types: true });
-  const PACKAGES = ['zod', 'node:crypto', 'node:http'];
+  const PACKAGES = [
+    'zod',
+    'node:async_hooks',
+    'node:crypto',
+    'node:http',
+    'node:timers/promises',
+  ];
 
   it('reaches src/portable and src/portable/hosts only, types included', () => {
     for (const file of withTypes.keys()) {
@@ -238,7 +244,7 @@ describe('the hosts entry', () => {
     expect(reached.size).toBeGreaterThan(15);
   });
 
-  it('reaches no package at run time but zod, node:crypto and node:http', () => {
+  it('reaches no package at run time but zod and what it names of Node', () => {
     for (const [file, source] of reached) {
       const runtime = importsOf(source).runtime.filter(
         path => !path.startsWith('.'),

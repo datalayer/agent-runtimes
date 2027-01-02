@@ -238,7 +238,8 @@ export const deliverySchema = z.discriminatedUnion('event', [
     event: z.literal('turn.completed'),
     payload: z
       .object({
-        record_entry: z.string(),
+        turn: z.number().int().nullable(),
+        at: z.string(),
         session_uid: z.string(),
         deployment_uid: z.string(),
         target: z.record(z.string(), z.unknown()),

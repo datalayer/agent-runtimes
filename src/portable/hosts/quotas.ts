@@ -13,7 +13,7 @@
  * @module portable/hosts/quotas
  */
 
-import { tablePrefixOf, type ConnectionPool, type Queryable } from './queue';
+import { documentOf, lockKey, type SolrRecords } from './solrRecords';
 
 export type QuotaScope =
   'user' | 'installation' | 'organization' | 'application';
@@ -163,76 +163,61 @@ export class MemoryQuotaStore implements QuotaStore {
   }
 }
 
-/** Counts in `<prefix>_usage`, taken in one transaction, rows locked in a stable order. */
-export class PostgresQuotaStore implements QuotaStore {
-  readonly #usage: string;
+/**
+ * Quota counts (`type_s:usage`, one per key and hour), taken all or none:
+ * under the locks of every count a turn takes, read, checked and written
+ * back in one request. The locks are taken in a stable order: two turns
+ * never wait on each other.
+ */
+const USAGE = 'usage';
 
-  constructor(
-    readonly database: ConnectionPool,
-    options: { tablePrefix: string },
-  ) {
-    this.#usage = `${tablePrefixOf(options.tablePrefix)}_usage`;
-  }
+type Usage = Readonly<{ key: string; period: string; used: number }>;
+
+const usageKey = (key: string, period: string): string =>
+  `${period}\u0000${key}`;
+
+export class SolrQuotaStore implements QuotaStore {
+  constructor(readonly records: SolrRecords) {}
 
   async takeQuota(
     entries: readonly QuotaEntry[],
     period: string,
   ): Promise<QuotaTake> {
-    const client = await this.database.connect();
-    try {
-      await client.query('BEGIN');
-      const taken = await this.#take(client, entries, period);
-      await client.query(taken.ok ? 'COMMIT' : 'ROLLBACK');
-      return taken;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
-
-  async #take(
-    client: Queryable,
-    entries: readonly QuotaEntry[],
-    period: string,
-  ): Promise<QuotaTake> {
-    // Rows locked in a stable order: two turns never deadlock on them.
-    const sorted = [...entries].sort((a, b) => a.key.localeCompare(b.key));
-    for (const entry of sorted) {
-      await client.query(
-        `INSERT INTO ${this.#usage} (usage_key, usage_window, used) VALUES ($1, $2, 0)
-         ON CONFLICT (usage_key, usage_window) DO NOTHING`,
-        [entry.key, period],
-      );
-    }
-    const keys = sorted.map(entry => entry.key);
-    const used = await client.query<{ usage_key: string; used: number }>(
-      `SELECT usage_key, used FROM ${this.#usage}
-       WHERE usage_window = $1 AND usage_key = ANY($2::text[])
-       ORDER BY usage_key FOR UPDATE`,
-      [period, keys],
+    const keys = entries.map(entry => usageKey(entry.key, period));
+    return this.records.locked(
+      keys.map(key => lockKey(USAGE, key)),
+      async () => {
+        const kept = await Promise.all(
+          keys.map(async key => this.records.getStored<Usage>(USAGE, key)),
+        );
+        const spent = entries.find(
+          (entry, index) => (kept[index]?.record.used ?? 0) >= entry.limit,
+        );
+        if (spent) return { entry: spent, ok: false };
+        await this.records.client.add(
+          entries.map((entry, index) => {
+            const used = (kept[index]?.record.used ?? 0) + 1;
+            return documentOf(
+              USAGE,
+              { key: entry.key, period, used } satisfies Usage,
+              {
+                key_s: usageKey(entry.key, period),
+                usage_key_s: entry.key,
+                usage_window_s: period,
+                used_i: used,
+              },
+              kept[index],
+            );
+          }),
+        );
+        return { ok: true };
+      },
     );
-    const counts = new Map(used.rows.map(row => [row.usage_key, row.used]));
-    const spent = entries.find(
-      entry => (counts.get(entry.key) ?? 0) >= entry.limit,
-    );
-    if (spent) {
-      return { entry: spent, ok: false };
-    }
-    await client.query(
-      `UPDATE ${this.#usage} SET used = used + 1
-       WHERE usage_window = $1 AND usage_key = ANY($2::text[])`,
-      [period, keys],
-    );
-    return { ok: true };
   }
 
   async quotaUsed(key: string, period: string): Promise<number> {
-    const result = await this.database.query<{ used: number }>(
-      `SELECT used FROM ${this.#usage} WHERE usage_key = $1 AND usage_window = $2`,
-      [key, period],
+    return (
+      (await this.records.get<Usage>(USAGE, usageKey(key, period)))?.used ?? 0
     );
-    return result.rows[0]?.used ?? 0;
   }
 }

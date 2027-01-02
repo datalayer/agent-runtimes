@@ -51,6 +51,14 @@ describe('typed approval renderers', () => {
     expect(unknown.reasons).toEqual([
       '@Books does not know this action: it is decided in Datalayer.',
     ]);
+    // What the server says of it comes first, whole and once.
+    const said = [
+      'Deleting is decided in Datalayer.',
+      'It is already expired.',
+    ];
+    expect(
+      shownBy(of({ action_class: 'delete', reasons: said })).reasons,
+    ).toEqual(said);
     const extra = renderApproval(
       of({
         tool_name: 'send_email',

@@ -7,13 +7,14 @@
  * What a chat host service (Slack, Discord, WhatsApp) shares, on Node: the ai-agents
  * host contracts and client, the agent client over the session API, the
  * semantic events a turn is reduced to, approval renderers, deliveries, the
- * turn's state, application resolution, the durable queue, quotas, secrets
- * at rest, observability, dead letters, health, the shared schema and the
- * forbidden-graph gate.
+ * turn's state, application resolution, the records, durable queue, quotas and
+ * dead letters kept in the service's Solr collection, secrets at rest,
+ * observability, health and the forbidden-graph gate.
  *
  * Imported as `@datalayer/agent-runtimes/lib/portable/hosts`, and only by a
  * Node service, which bundles it with esbuild. It reaches `src/portable/` and
- * this folder only, and the packages `zod`, `node:crypto` and `node:http`;
+ * this folder only, the package `zod` and Node's `node:async_hooks`,
+ * `node:crypto`, `node:http` and `node:timers/promises`;
  * never React, DOM, Jupyter, Lumino, Primer, Reactor, `pg` or another folder
  * of Agent Runtimes (`src/__tests__/portable.unit.test.ts` holds it to that).
  * It imports its siblings by name, never `'../index'`, whose types reach
@@ -66,6 +67,7 @@ export {
 } from './agentClient';
 export {
   DATALAYER_ONLY,
+  isPapConfirm,
   MAIL_WORDS,
   RENDERERS,
   renderApproval,
@@ -101,18 +103,51 @@ export {
   type ChannelRule,
 } from './resolution';
 export {
+  deliveryPlacement,
   MemoryWorkQueue,
-  tablePrefixOf,
-  type ConnectionPool,
-  type Queryable,
-  type QueryAnswer,
+  NotYet,
+  SHORTS,
+  TURNS,
+  type MemoryQueueOptions,
+  type Placement,
   type WorkQueue,
 } from './queue';
-export { PostgresWorkQueue } from './postgresQueue';
+export {
+  CLAIM,
+  SolrWorkQueue,
+  type DeadJob,
+  type SolrQueueOptions,
+} from './solrQueue';
+export {
+  SolrClient,
+  SolrConflict,
+  solrDate,
+  SolrError,
+  term,
+  textOf,
+  type SolrDoc,
+  type SolrSearch,
+  type SolrSettings,
+  type SolrValue,
+  type SolrWrite,
+} from './solrClient';
+export {
+  documentOf,
+  lockKey,
+  SolrRecords,
+  storedOf,
+  type Fields,
+  type FindOptions,
+  type RecordsOptions,
+  type Stored,
+} from './solrRecords';
+export { MemorySolr } from './memorySolr';
+export { ulid } from './ulid';
+export { SILENT_MS, withApprovals, type Waiting } from './waiting';
 export {
   DEFAULT_QUOTAS,
   MemoryQuotaStore,
-  PostgresQuotaStore,
+  SolrQuotaStore,
   quotaEntries,
   quotaWords,
   resetOf,
@@ -140,10 +175,9 @@ export {
 } from './observability';
 export {
   DEAD_LETTERS_USAGE,
-  DeadLetters,
-  deadLetters,
   payloadHash,
   runDeadLettersCli,
+  SolrDeadLetters,
   type CliOutput,
   type DeadLetter,
 } from './deadLetters';
@@ -157,7 +191,6 @@ export {
   type ReadinessChecks,
 } from './health';
 export { systemClock, type Clock } from './rateLimit';
-export { applyHostSchema, hostSchemaSql, hostTables } from './schema';
 export {
   FORBIDDEN,
   forbiddenInBundle,

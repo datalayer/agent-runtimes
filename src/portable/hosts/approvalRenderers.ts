@@ -10,11 +10,13 @@ import type { ApprovalPresentation } from './contracts';
  * A host offers Approve and Reject only when a renderer that knows the
  * tool proves that every material argument is shown: each argument the server
  * presented is named by the renderer, or the card fails closed. An unknown
- * tool, an argument the renderer does not know, an attachment, and every
- * action that is not mail (reads, writes, other sends, destructive, financial,
- * publishing, executing) are reviewed in Datalayer (mail only), but for a
- * company's `pap_confirm`, decided in a host with the operation's exact
- * revision. They render ai-agents' presentation v1, a different input from
+ * tool, an argument the renderer does not know and an attachment are
+ * reviewed in Datalayer. Two actions have a renderer here: mail, and a
+ * company's `pap_confirm`, decided with the operation's exact revision. What
+ * else a host may decide depends on its kind, and is the server's to say
+ * (`host_may_decide`, contracts.json `host_decidable_by_kind`: Slack also
+ * decides a read, a write, a send and an unclassed action, on a card of its
+ * own). They render ai-agents' presentation v1, a different input from
  * `../approvals.ts` and `../approvalCard.ts`.
  *
  * @module portable/hosts/approvalRenderers
@@ -41,8 +43,8 @@ type Renderer = Readonly<{
 }>;
 
 /**
- * Action classes that are decided in Datalayer only: every class but `send`,
- * since only mail is decided in a host.
+ * The action classes no typed renderer here shows: every class but `send`. A
+ * host whose kind decides more (`host_may_decide`) shows those on its own card.
  */
 export const DATALAYER_ONLY = new Set<ApprovalPresentation['action_class']>([
   'read',
@@ -268,15 +270,14 @@ const papConfirm: Renderer = {
   },
 };
 
-/** Everything but mail: shown, decided only in Datalayer. */
+/** An action no typed renderer here shows whole: why it is decided in Datalayer, as the server says it, else by its class. */
 const datalayerOnly: Renderer = {
   name: 'datalayer-only',
   matches: presentation => DATALAYER_ONLY.has(presentation.action_class),
   render(presentation, self) {
     const words: Record<string, string> = {
-      read: 'Only mail is decided outside Datalayer: reading is decided in Datalayer.',
-      write:
-        'Only mail is decided outside Datalayer: writing is decided in Datalayer.',
+      read: 'Reading is decided in Datalayer.',
+      write: 'Writing is decided in Datalayer.',
       delete: 'Deleting is decided in Datalayer.',
       execute: 'Running code is decided in Datalayer.',
       financial: 'Moving money is decided in Datalayer.',
@@ -286,9 +287,9 @@ const datalayerOnly: Renderer = {
     return {
       complete: false,
       fields: presentation.fields.map(({ label, value }) => ({ label, value })),
-      reasons: [
-        words[presentation.action_class] ?? 'It is decided in Datalayer.',
-      ],
+      reasons: presentation.reasons.length
+        ? presentation.reasons
+        : [words[presentation.action_class] ?? 'It is decided in Datalayer.'],
       renderer: 'datalayer-only',
     };
   },

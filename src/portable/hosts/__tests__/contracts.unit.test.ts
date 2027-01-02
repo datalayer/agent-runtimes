@@ -132,7 +132,8 @@ describe('Datalayer host contracts', () => {
       uid: 'dl-1',
       event: 'turn.completed',
       payload: {
-        record_entry: 'r1',
+        turn: 3,
+        at: '2027-01-02T10:00:00Z',
         session_uid: 'S1',
         deployment_uid: 'dep-1',
         target: { anything: 'the host gave' },

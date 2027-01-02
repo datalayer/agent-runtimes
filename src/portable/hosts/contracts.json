@@ -277,7 +277,8 @@
         "target"
       ],
       "turn.completed": [
-        "record_entry",
+        "turn",
+        "at",
         "session_uid",
         "deployment_uid",
         "target"
@@ -328,6 +329,14 @@
     "host_decidable": [
       "send"
     ],
+    "host_decidable_by_kind": {
+      "slack": [
+        "read",
+        "send",
+        "unknown",
+        "write"
+      ]
+    },
     "mail_words": [
       "email",
       "gmail",
@@ -387,7 +396,7 @@
       "retry",
       "was"
     ],
-    "pap_confirm_about": "A company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other non-mail action stays in Datalayer."
+    "pap_confirm_about": "A company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other action by its class: host_decidable_by_kind for the kind of host that shows it, else host_decidable, and then mail alone (mail_words)."
   },
   "decision": {
     "request": {

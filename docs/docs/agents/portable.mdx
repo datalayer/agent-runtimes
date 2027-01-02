@@ -70,10 +70,11 @@ What every chat host shares, so that Slack and Discord carry no copy of it:
   once its place changes after the turn started (Discord's answer thread
   exists only once the answer is shown), replacing the binding;
 - approval renderers (`renderApproval`) and `hostMayDecide`: a decision is
-  offered only for a complete action the server says a host may decide, and
-  only for mail (a send whose tool names mail, `MAIL_WORDS`) and for a
-  company's `pap_confirm`: reads, writes, other sends and every
-  destructive, financial, publishing or unknown action are reviewed in
+  offered only for a complete action the server says a host may decide. In
+  Slack that is a read, a write, a send and an action nobody has classed; any
+  other host decides mail alone (a send whose tool names mail, `MAIL_WORDS`).
+  A company's `pap_confirm` is decided in each. Everything else, and every
+  destructive, financial, publishing or executing action, is reviewed in
   Datalayer. The `pap-confirm` renderer shows the company by name and domain,
   its own summary, every term and what the terms check found, the operation,
   its **exact revision**, opaque (and the revision it replaces, if any), and
@@ -87,11 +88,14 @@ What every chat host shares, so that Slack and Discord carry no copy of it:
 - `TurnState`, a turn's state from its semantic events, which each host
   renders in its own blocks, and `resolveApplication`, the order in which a
   turn's agent is chosen;
-- the durable queue (`PostgresWorkQueue`), quotas (`PostgresQuotaStore`),
-  dead letters, each under the host's table prefix over a structural
-  `Queryable` that `pg.Pool` satisfies (no `pg` import), and the shared tables
-  as idempotent SQL (`hostSchemaSql(prefix)`, `applyHostSchema`), since the
-  npm package ships no `.sql`;
+- what a service keeps in its own Solr collection: records under their keys
+  (`SolrRecords`), the durable queue (`SolrWorkQueue`), quotas
+  (`SolrQuotaStore`) and dead letters (`SolrDeadLetters`). A worker works many
+  jobs side by side: turns take at most 16 places, deliveries and buttons have
+  8 of their own, and the jobs of one conversation or approval stay in order.
+  `MemoryWorkQueue` works its jobs the same way, for development;
+- `withApprovals`, a turn's events with the approvals it waits for, said while
+  its stream is silent;
 - `SecretCipher`, redacted logs and audit (`Logger`, `redact`), health
   (`readiness`, `healthServer`, `timestampWithinWindow`), and the
   forbidden-graph functions.
