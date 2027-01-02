@@ -63,6 +63,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.usage import RunUsage
 
+from agent_runtimes.guardrails.common import imported
 from agent_runtimes.sessions.addresses import (
     CLOUD,
     LOCAL,
@@ -838,6 +839,7 @@ class SessionsCapability(AbstractCapability[Any]):
         scope: Optional[str] = None,
         locality: Optional[str] = None,
         replace: bool = False,
+        checked: bool = False,
     ) -> SessionInfo:
         """A session from its export, under its own uid, as a session of this
         agent: the Operator resuming a runtime, a transfer landing.
@@ -845,7 +847,9 @@ class SessionsCapability(AbstractCapability[Any]):
         ``scope`` names whose it is here when the export's is not kept;
         ``locality`` what it is here (a transferred cloud session stays
         ``cloud`` on a local agent unless said). One kept already is refused
-        (409) unless ``replace`` says to write over it. Of
+        (409) unless ``replace`` says to write over it. What it was asked is
+        read by the checks of this agent, with its next turn, unless
+        ``checked``: the platform giving back a conversation as it was. Of
         what the session used of its limits, only what holds it to more is
         taken: never a person's yes.
 
@@ -891,7 +895,11 @@ class SessionsCapability(AbstractCapability[Any]):
                     f"Session {self.address_of(uid)} is kept here already: delete it first, or import with replace.",
                 )
             await self.store.delete(uid)
-        conversation = Conversation(messages=messages, usage=usage, conversation_id=uid)
+        conversation = Conversation(
+            messages=messages if checked else imported(messages),
+            usage=usage,
+            conversation_id=uid,
+        )
         try:
             await self.store.save(conversation, scope=owner)
         except ConversationConflict as conflict:
@@ -928,7 +936,7 @@ class SessionsCapability(AbstractCapability[Any]):
         """Every session of an export, imported: what a resume gives back."""
         imported = []
         for one in exported.get("conversations") or []:
-            imported.append(await self.import_(one, replace=replace))
+            imported.append(await self.import_(one, replace=replace, checked=True))
         return imported
 
 

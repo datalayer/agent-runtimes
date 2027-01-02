@@ -10,10 +10,18 @@ import inspect
 import logging
 from copy import copy
 from dataclasses import dataclass, field, replace
-from typing import Any, AsyncIterable, AsyncIterator, Literal, Optional
+from typing import (
+    Any,
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Literal,
+    Optional,
+)
 
 from pydantic_ai import RunContext
-from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
 from pydantic_ai.messages import AgentStreamEvent, ModelResponse
 
 from .common import GuardrailBlockedError, OutputBlockedError, OutputCheckCapability
@@ -72,10 +80,23 @@ class AsyncGuardrailCapability(AbstractCapability[Any]):
     timeout: float | None = None
     _task: asyncio.Task[Any] | None = field(default=None, init=False, repr=False)
     _error: Exception | None = field(default=None, init=False, repr=False)
+    _waiting: list[Callable[[], Awaitable[None]]] = field(
+        default_factory=list, init=False, repr=False
+    )
+    """What is done once the run goes on past the check (`once_checked`)."""
 
     async def for_run(self, ctx: RunContext[Any]) -> AsyncGuardrailCapability:
         """Say the one of this run: two runs at once do not share a check's outcome."""
         return replace(self)
+
+    @property
+    def may_stop(self) -> bool:
+        """Whether the check runs beside the model, and may stop the run still."""
+        return (
+            self._task is not None
+            and self.cancel_on_failure
+            and not (self._task.done() and self._error is None)
+        )
 
     def input_checks(self) -> list[InputCheckCapability]:
         """Say the checks a text given during the run is put to."""
@@ -165,6 +186,7 @@ class AsyncGuardrailCapability(AbstractCapability[Any]):
                 # Too slow for the time it is given: the turn goes on without it.
                 self._task.cancel()
                 self.cancel_on_failure = False
+                await self._goes_on()
                 return
         if self._error is None:
             return
@@ -181,6 +203,59 @@ class AsyncGuardrailCapability(AbstractCapability[Any]):
             self._error = exc
             if self.timing == "monitoring" or not self.cancel_on_failure:
                 logger.warning("An input check found: %s", exc)
+            return
+        await self._goes_on()
+
+    async def _goes_on(self) -> None:
+        """Do what waited for the check, once."""
+        waiting, self._waiting = self._waiting, []
+        for do in waiting:
+            await do()
+
+
+async def once_checked(ctx: RunContext[Any], do: Callable[[], Awaitable[None]]) -> None:
+    """Do something with what a run was asked once no check can stop it: what
+    a check stops is not kept.
+
+    Called in ``before_run``, by a capability that the checks run before
+    (`CHECKS_FIRST`). Done at once when none runs beside the model; else as
+    the last of them lets the message through, which the model's answer waits
+    for; and not at all when one stops it.
+
+    Parameters
+    ----------
+    ctx : RunContext
+        The run's context.
+    do : callable
+        What to do.
+    """
+    beside: list[AsyncGuardrailCapability] = []
+
+    def look(one: AbstractCapability[Any]) -> None:
+        if isinstance(one, AsyncGuardrailCapability) and one.may_stop:
+            beside.append(one)
+
+    root = getattr(ctx, "root_capability", None)
+    if root is not None:
+        root.apply(look)
+    left = len(beside)
+
+    async def over() -> None:
+        nonlocal left
+        left -= 1
+        if left == 0:
+            await do()
+
+    if not beside:
+        await do()
+    for one in beside:
+        one._waiting.append(over)
+
+
+#: The order of a capability that keeps what a run was asked: after the checks.
+CHECKS_FIRST = CapabilityOrdering(
+    wrapped_by=(InputCheckCapability, AsyncGuardrailCapability)
+)
 
 
 #: The checks that stop nothing, held until they are over.

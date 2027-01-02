@@ -17,7 +17,7 @@ An agent whose answers may be heard has its voice said right after
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -25,7 +25,8 @@ from ag_ui.core import BaseEvent, RunErrorEvent, ToolCallResultEvent
 from pydantic_ai.messages import FunctionToolResultEvent
 from pydantic_ai.ui.ag_ui import AGUIAdapter, AGUIEventStream
 
-from ..guardrails.common import RefusedError
+from ..guardrails.common import RefusedError, imported
+from ..guardrails.credentials import redact
 from ..mcp.displays import page_meta, page_view
 from ..sessions.refused import REFUSED
 
@@ -78,10 +79,15 @@ class DisplayAGUIEventStream(AGUIEventStream[Any, Any]):
             yield settings_event(self.voice)
 
     async def on_error(self, error: Exception) -> AsyncIterator[BaseEvent]:
-        """A run's error, its ``code`` saying that a call was refused."""
+        """A run's error, without a credential, its ``code`` saying that a call
+        was refused.
+        """
         async for event in super().on_error(error):
-            if isinstance(event, RunErrorEvent) and isinstance(error, RefusedError):
-                event = event.model_copy(update={"code": REFUSED})
+            if isinstance(event, RunErrorEvent):
+                said: dict[str, Any] = {"message": redact(event.message)}
+                if isinstance(error, RefusedError):
+                    said["code"] = REFUSED
+                event = event.model_copy(update=said)
             yield event
 
     async def handle_function_tool_result(
@@ -98,6 +104,11 @@ class DisplayAGUIEventStream(AGUIEventStream[Any, Any]):
 
 class DisplayAGUIAdapter(AGUIAdapter[Any, Any]):
     """AG-UI's adapter, streaming with :class:`DisplayAGUIEventStream`."""
+
+    @classmethod
+    def load_messages(cls, messages: Sequence[Any], **options: Any) -> list[Any]:
+        """A client's messages: no answer they say was seen given."""
+        return imported(super().load_messages(messages, **options))
 
     def build_event_stream(self) -> DisplayAGUIEventStream:
         from ..voice import voice_of_agent  # noqa: PLC0415

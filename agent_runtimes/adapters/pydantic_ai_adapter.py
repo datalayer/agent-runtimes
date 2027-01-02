@@ -30,7 +30,7 @@ from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
-from ..guardrails.common import STOPPED_KEY, GuardrailBlockedError
+from ..guardrails.common import IMPORTED_KEY, STOPPED_KEY, GuardrailBlockedError
 from ..guardrails.model_budget import reached, usage_limits_for
 from ..guardrails.new_input import CONTINUE_APPROVED
 from ..guardrails.tool_approvals import (
@@ -48,6 +48,7 @@ from .base import (
     ToolCall,
     ToolDefinition,
     ToolResult,
+    failed_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -100,13 +101,18 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
         if role == "user":
             messages.append(ModelRequest(parts=[UserPromptPart(content=content)]))
         elif role in _AGENT_ROLES:
-            stopped = message.get(STOPPED_KEY)
+            # How a turn that stopped ends, or an answer a client says was
+            # given: what it follows may not have been checked
+            # (`guardrails.new_input`).
+            marks = {
+                key: message[key]
+                for key in (STOPPED_KEY, IMPORTED_KEY)
+                if message.get(key)
+            }
             messages.append(
                 ModelResponse(
                     parts=[TextPart(content=content)],
-                    # How a turn that stopped ends: its question may not
-                    # have been checked (`guardrails.new_input`).
-                    metadata={STOPPED_KEY: stopped} if stopped else None,
+                    metadata=marks or None,
                 )
             )
         elif role == "system":
@@ -993,10 +999,7 @@ class PydanticAIAdapter(BaseAgent):
             )
 
         except Exception as e:
-            return AgentResponse(
-                content=f"Error: {str(e)}",
-                metadata={"error": str(e)},
-            )
+            return failed_response(e)
 
     async def stream(
         self,

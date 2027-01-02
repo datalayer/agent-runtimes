@@ -43,6 +43,7 @@ from agent_runtimes.guardrails.common import (
     WITHHELD,
     InputBlockedError,
     OutputBlockedError,
+    imported,
 )
 from agent_runtimes.guardrails.execution_hooks import (
     InputGuardCapability,
@@ -62,6 +63,9 @@ from agent_runtimes.sessions.stopped import (
     stopped_of,
     what_is_kept,
     words_of,
+)
+from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (
+    _agent as _a2a_agent,
 )
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - the fixture
     _message,
@@ -86,6 +90,8 @@ BLOCKED_QUESTION = "marzipan please"
 BLOCKED_ANSWER = "pralines for you"
 FIRST, NEXT = "Good morning", "And now"
 SO_FAR = "So far"
+#: A credential an exception says, built so that no scan takes it for one.
+KEY = "sk-" + "a1B2c3D4" * 4
 
 #: What each cause is asked, and what of the turn is kept in words.
 CAUSES: Dict[str, str] = {
@@ -164,7 +170,7 @@ class Played:
     ) -> AsyncIterator[str]:
         for piece in self._pieces(messages):
             if piece == "!fail":
-                raise RuntimeError("the model is down")
+                raise RuntimeError(f"the model is down: {KEY}")
             if piece == "!hang":
                 self.hangs.set()
                 await self._resumed.wait()
@@ -191,6 +197,7 @@ class Route:
 
     def __init__(self, played: Played) -> None:
         self.played = played
+        self.heard: List[str] = []
 
     async def ask(self, text: str) -> None:
         """Run a turn to its end, whatever that is."""
@@ -253,8 +260,8 @@ class OfASession(Route):
         """Send it as a chat does."""
         live = await self.open()
         body = {"messages": [{"id": str(uuid4()), "role": "user", "content": text}]}
-        async for _ in live.run_agui(body, agent_props={}, bearer=""):
-            pass
+        async for event in live.run_agui(body, agent_props={}, bearer=""):
+            self.heard.append(str(event))
 
     async def cancel(self, text: str) -> None:
         """Speak over it."""
@@ -307,8 +314,8 @@ class OfAChat(OfASession):
         response: Any = await VercelAITransport(
             self.played.adapter, agent_id=AGENT
         ).handle_vercel_request(request, conversation=turn.conversation)
-        async for _ in turn.stream(response.body_iterator):
-            pass
+        async for chunk in turn.stream(response.body_iterator):
+            self.heard.append(str(chunk))
 
 
 class OfItsCode(OfASession):
@@ -341,10 +348,10 @@ class OfItsCode(OfASession):
                 live._said_by_agent("fine", "Fine.")
 
             live.host.message = message
-        async for _ in live._start_turn(
+        async for event in live._start_turn(
             lambda: live._message_code(text), wraps_run=True
         ):
-            pass
+            self.heard.append(str(event))
 
 
 class OfATask(Route):
@@ -420,8 +427,8 @@ class OfAHarness(Route):
             "threadId": uid("kept"),
             "messages": [{"role": "user", "content": text}],
         }
-        async for _ in agui_events(self.played.adapter, body, kept=kept):
-            pass
+        async for event in agui_events(self.played.adapter, body, kept=kept):
+            self.heard.append(str(event))
 
     async def saved(self) -> str:
         """The conversation."""
@@ -489,8 +496,10 @@ async def test_nothing_a_check_blocked_is_left_anywhere(
         # whose question no check had read.
         recorder = route.live.recorder
         saved = saved.replace(str(recorder.entries_of(route.live.uid)[:-1])[1:-1], "")
-    for blocked in (BLOCKED_QUESTION, *BLOCKED_ANSWER.split(" ")[:1]):
+    for blocked in (BLOCKED_QUESTION, *BLOCKED_ANSWER.split(" ")[:1], KEY):
         assert blocked not in saved, saved
+    # Nor was a credential told to whoever reads the turn's stream.
+    assert KEY not in "".join(route.heard)
     # What no check stopped is kept, with what the agent said before it.
     assert (WITHHELD in saved) is (cause in ("question", "earlier"))
     if cause != "question":
@@ -617,8 +626,89 @@ def test_a_session_is_named_once_its_question_was_read() -> None:
     assert question_to_name([ASKED]) is None
     assert question_to_name([ASKED, sentence]) is None
     assert question_to_name([ASKED, _said("Fine")]) is ASKED
+    assert question_to_name(imported([ASKED, _said("Fine")])) is None
     assert question_to_name([ASKED, sentence, after, _said("Fine")]) is ASKED
     assert question_to_name([withheld, sentence, after, _said("Fine")]) is after
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_is_not_streamed_says_no_credential(played: Played) -> None:
+    from agent_runtimes.adapters.base import AgentContext
+
+    answer = await played.adapter.run(CAUSES["failure"], AgentContext(session_id="s"))
+    assert "the model is down" in answer.content
+    assert KEY not in f"{answer.content} {answer.metadata}"
+
+
+@pytest.mark.parametrize("raised", [True, False])
+@pytest.mark.asyncio
+async def test_a_harness_turn_that_stops_keeps_the_calls_that_ended(
+    raised: bool,
+) -> None:
+    """The next turn is told what was done, and does not do it again."""
+    from agent_runtimes.adapters.base import StreamEvent
+    from agent_runtimes.transports.agui_stream import KeptConversation, agui_events
+
+    async def script(prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(type="text", data="Writing")
+        call = {"id": "c1", "name": "write_file", "arguments": {"path": "a.txt"}}
+        yield StreamEvent(type="tool_call", data=call)
+        # Told again as it goes on, with less.
+        yield StreamEvent(type="tool_call", data={**call, "arguments": {}})
+        yield StreamEvent(
+            type="tool_result", data={"id": "c1", "result": f"wrote {KEY}"}
+        )
+        yield StreamEvent(type="text", data="Next")
+        if raised:
+            raise RuntimeError(f"it broke: {KEY}")
+        yield StreamEvent(type="error", data=f"it broke: {KEY}")
+
+    store = MemoryConversationStore()
+    await store.save(Conversation(conversation_id=uid("calls")), scope="a")
+    kept = await KeptConversation.of((store, "a"), uid("calls"))
+    body = {"threadId": uid("calls"), "messages": [{"role": "user", "content": "Go"}]}
+    ran = [e async for e in agui_events(_a2a_agent(script), body, kept=kept)]
+    told = (await KeptConversation.of((store, "a"), uid("calls"))).history()
+    said = [str(one["content"]) for one in told]
+    assert said[:2] == ["Go", "Writing"] and said[3] == "Next"
+    assert said[2].startswith('`write_file` with {"path": "a.txt"} answered: wrote '), (
+        said
+    )
+    assert "it broke" in said[4] and len(said) == 5
+    # The id a client has each message under is the one it is kept under.
+    ids = [e.message_id for e in ran if e.type.value == "TEXT_MESSAGE_START"]
+    loaded = await store.load(uid("calls"), scope="a")
+    assert loaded is not None
+    assert [(m.metadata or {}).get("id") for m in loaded.messages][1::2] == ids
+    last: Any = ran[-1]
+    assert "it broke" in last.message and KEY not in f"{said}{last}"
+
+
+def test_a_session_cancelled_under_a_harness_keeps_the_calls_that_ended() -> None:
+    from agent_runtimes.agents.sessions import _follow
+    from agent_runtimes.sessions.stopped import Progress
+
+    progress = Progress()
+    call = {"id": "c1", "name": "write_file", "arguments": {"path": "a.txt"}}
+    for event in (
+        {"type": "TOOL_CALL_START", "toolCallId": "c1", "toolCallName": "write_file"},
+        {"type": "CUSTOM", "name": "datalayer.harness.tool_call", "value": call},
+        {
+            "type": "TOOL_CALL_RESULT",
+            "toolCallId": "c1",
+            "content": '{"result": "wrote it", "status": "completed"}',
+        },
+        {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m1", "delta": "So"},
+        {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m1", "delta": " far"},
+    ):
+        _follow(progress, event)
+    kept = what_is_kept(
+        stopped_of(asyncio.CancelledError()), [ASKED, *progress.messages()]
+    )
+    assert kept.said[:2] == [
+        '`write_file` with {"path": "a.txt"} answered: wrote it',
+        SO_FAR,
+    ]
 
 
 @pytest.mark.parametrize("cause", list(CAUSES))
@@ -643,7 +733,7 @@ def test_an_acp_session_keeps_nothing_a_check_blocked(
             if cause == "cancel":
                 self.reached.set()
                 await asyncio.Event().wait()
-            error = OutputBlockedError("no") if wrong else RuntimeError("no")
+            error = OutputBlockedError("no") if wrong else RuntimeError(f"no {KEY}")
             yield StreamEvent(type="error", data=error)
 
     agent = Stops()
@@ -654,9 +744,10 @@ def test_an_acp_session_keeps_nothing_a_check_blocked(
         if cause == "cancel":
             assert agent.reached.wait(5)
             wire.notify("session/cancel", {"sessionId": at})
-        wire.answer(prompted)
+        answered = str(wire.answer(prompted))
         saved = [turn["text"] for turn in asyncio.run(acp_sessions.turns(at))]
     assert BLOCKED_QUESTION not in saved and BLOCKED_ANSWER not in str(saved)
+    assert KEY not in f"{saved}{answered}"
     assert (WITHHELD in saved) is (cause in ("question", "earlier"))
     if cause != "question":
         assert CAUSES[cause] in saved
@@ -702,6 +793,7 @@ async def test_an_agents_record_keeps_nothing_a_check_blocked(
     await asyncio.sleep(0.05)
     saved = str(sent.bodies())
     assert BLOCKED_QUESTION not in saved and "pralines" not in saved
+    assert KEY not in saved
     [end] = [e for e in sent[0]["entries"] if e["kind"] == "output"]
     if cause != "cancel":
         assert end["payload"]["status"] == "stopped"

@@ -16,6 +16,7 @@ from .base import (
     BaseAgent,
     StreamEvent,
     ToolDefinition,
+    failed_response,
 )
 
 
@@ -162,10 +163,7 @@ class JupyterAIAdapter(BaseAgent):
             )
 
         except Exception as e:
-            return AgentResponse(
-                content=f"Error: {str(e)}",
-                metadata={"error": str(e)},
-            )
+            return failed_response(e)
 
     async def stream(
         self,

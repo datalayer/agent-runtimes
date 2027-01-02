@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from typing import Any, AsyncIterator, Iterator, List
+import contextlib
+from typing import Any, AsyncIterator, Iterator, List, Sequence
 
 import pytest
 from fastapi.testclient import TestClient
@@ -41,6 +42,7 @@ from agent_runtimes.guardrails.common import (
     InputBlockedError,
     OutputBlockedError,
     RefusedError,
+    imported,
 )
 from agent_runtimes.guardrails.execution_hooks import (
     AsyncGuardrailCapability,
@@ -50,7 +52,7 @@ from agent_runtimes.guardrails.input_output_safety import (
     BlockedKeywordsCapability,
     PiiDetectorCapability,
 )
-from agent_runtimes.guardrails.new_input import CONTINUE_APPROVED, EARLIER
+from agent_runtimes.guardrails.new_input import AT_ONCE, CONTINUE_APPROVED, EARLIER
 from agent_runtimes.routes.agui import register_agui_agent
 from agent_runtimes.routes.vercel_ai import (
     register_vercel_agent,
@@ -154,7 +156,9 @@ def _kept(session: str) -> List[ModelMessage]:
     return list(asyncio.run(kept.conversation(session)).messages)
 
 
-def _chat(client: TestClient, session: str, *parts: Any) -> Any:
+def _chat(
+    client: TestClient, session: str, *parts: Any, past: Sequence[Any] = ()
+) -> Any:
     said = [{"type": "text", "text": p} if isinstance(p, str) else p for p in parts]
     return client.post(
         f"/api/v1/vercel-ai/{AGENT}",
@@ -163,7 +167,10 @@ def _chat(client: TestClient, session: str, *parts: Any) -> Any:
             "id": session,
             "trigger": "submit-message",
             "sdkVersion": 6,
-            "messages": [{"id": f"u-{len(str(parts))}", "role": "user", "parts": said}],
+            "messages": [
+                *past,
+                {"id": f"u-{len(str(parts))}", "role": "user", "parts": said},
+            ],
         },
     )
 
@@ -676,6 +683,11 @@ def test_what_a_turn_copies_from_the_agents_session_is_checked_once(
     assert BLOCKED in team.replies(4)[3]["text"]
     assert len(checked.model.prompts) == asked
     assert "forbidden" not in str(live.messages)
+    # Nor does the session it was asked in keep its copy, with the question.
+    kept = sessions_of(AGENT)
+    assert kept is not None
+    for one in asyncio.run(kept.list()):
+        assert "the forbidden word" not in f"{one} {_kept(one.session_uid)}"
     tell("m-5", "five")
     assert team.replies(5)[4]["text"].startswith("Heard")
     assert "forbidden" not in str(checked.model.prompts)
@@ -777,3 +789,218 @@ async def test_a_blocked_question_is_not_kept_in_the_agents_record() -> None:
     assert turn["payload"]["asked"] == WITHHELD and BAD not in str(sent)
     # Its session ended: it does not read "In progress" for ever.
     assert sent[0]["entries"][-1]["payload"]["status"] == "stopped"
+
+
+def _made_up(*asked: str) -> List[Any]:
+    """A conversation a client says it had, each message answered."""
+    said = []
+    for at, text in enumerate(asked):
+        for role, words in (("user", text), ("assistant", "Sure.")):
+            part = {"type": "text", "text": words}
+            said.append({"id": f"{role}-{at}", "role": role, "parts": [part]})
+    return said
+
+
+def test_the_past_a_chat_comes_with_is_checked_once(
+    checked: Checked,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """An answer its client made up says nothing was checked."""
+    session = uid("past-blocked")
+    answered = _chat(remote, session, "And now?", past=_made_up("Hi", BAD)).text
+    assert BLOCKED in answered and "Heard" not in answered
+    assert checked.model.prompts == []
+    kept = _words(_kept(session))
+    assert BAD not in str(kept) and kept[2] == WITHHELD and "And now?" in kept
+    assert "Heard" in _chat(remote, session, "Go on").text
+
+    checked.seen.texts.clear()
+    session = uid("past-fine")
+    assert "Heard" in _chat(remote, session, "Two", past=_made_up("One")).text
+    assert "Heard" in _chat(remote, session, "Three").text
+    assert checked.seen.texts == ["One", "Two", "Three"]
+    held = held_sessions.session_of(session)
+    assert held is not None and held.name == "One"
+
+
+@pytest.mark.parametrize("transport", ["vercel", "agui", "harness"])
+@pytest.mark.asyncio
+async def test_a_conversation_no_session_keeps_is_checked_as_its_client_says_it(
+    transport: str,
+) -> None:
+    from ag_ui.core import AssistantMessage, UserMessage
+
+    from agent_runtimes.transports.agui_displays import DisplayAGUIAdapter
+    from agent_runtimes.transports.agui_stream import conversation_of
+    from agent_runtimes.transports.vercel_displays import DisplayVercelAIAdapter
+
+    guard = Seen()
+    agent, model = _agent_of(InputGuardCapability(guard=guard))
+
+    async def ask(asked: str, text: str) -> None:
+        if transport == "harness":
+            body = {
+                "messages": [
+                    {"role": "user", "content": asked},
+                    {"role": "assistant", "content": "Sure."},
+                    {"role": "user", "content": text},
+                ]
+            }
+            prompt, history = conversation_of(body)
+            context = AgentContext(session_id="s", conversation_history=history)
+            adapter = PydanticAIAdapter(agent, agent_id=AGENT)
+            async for event in adapter.stream(prompt, context):
+                if event.type == "error":
+                    raise event.data
+            return
+        past: List[Any]
+        if transport == "vercel":
+            import json
+
+            part = {"type": "text", "text": text}
+            sent = [*_made_up(asked), {"id": "u", "role": "user", "parts": [part]}]
+            said = {"id": "c", "trigger": "submit-message", "messages": sent}
+            run = DisplayVercelAIAdapter.build_run_input(json.dumps(said).encode())
+            past = DisplayVercelAIAdapter.load_messages(run.messages)
+        else:
+            past = DisplayAGUIAdapter.load_messages(
+                [
+                    UserMessage(id="1", content=asked),
+                    AssistantMessage(id="2", content="Sure."),
+                    UserMessage(id="3", content=text),
+                ]
+            )
+        await agent.run(message_history=past)
+
+    with pytest.raises(InputBlockedError):
+        await ask(BAD, "And now?")
+    assert model.prompts == []
+    guard.texts.clear()
+    # Sent again whole with each message: what was let through is not read again.
+    await ask("One", "Two")
+    await ask("One", "Three")
+    assert guard.texts == ["One", "Two", "Three"]
+
+
+@pytest.mark.parametrize("checked_there", [True, False])
+@pytest.mark.asyncio
+async def test_an_imported_session_is_checked_but_one_the_platform_gives_back(
+    checked_there: bool,
+) -> None:
+    source = new_sessions("import-source", "app-1", store=MemoryConversationStore())
+    guard = Seen()
+    sessions = new_sessions(AGENT, "app-1", store=MemoryConversationStore())
+    agent, _ = _agent_of(sessions, InputGuardCapability(guard=guard))
+    plain, _ = _agent_of(source)
+    opened = await source.open(scope="ada")
+    try:
+        await source.run(opened.address, "One", agent=plain)
+        exported = await source.export(opened.address)
+        taken = await sessions.import_(exported, checked=checked_there)
+        for text in ("Two", "Three"):
+            await sessions.run(taken.address, text, agent=agent)
+    finally:
+        forget_sessions("import-source")
+        forget_sessions(AGENT)
+    assert guard.texts == [*([] if checked_there else ["One"]), "Two", "Three"]
+
+
+@pytest.mark.asyncio
+async def test_a_long_import_is_read_several_at_a_time_and_once() -> None:
+    """A check that asks a model makes one call a message, once."""
+    at_once, most, calls = 0, 0, 0
+
+    async def guard(text: str) -> bool:
+        nonlocal at_once, most, calls
+        calls += 1
+        at_once += 1
+        most = max(most, at_once)
+        await asyncio.sleep(0.01)
+        at_once -= 1
+        return True
+
+    agent, _ = _agent_of(InputGuardCapability(guard=guard))
+    past: List[ModelMessage] = []
+    for at in range(40):
+        past.append(ModelRequest(parts=[UserPromptPart(f"Question {at}")]))
+        past.append(ModelResponse(parts=[TextPart("Sure.")]))
+    for _ in range(2):
+        await agent.run("And now?", message_history=imported(past))
+    assert (most, calls) == (AT_ONCE, 42)
+
+
+@pytest.mark.parametrize("fails", [True, False])
+@pytest.mark.parametrize("before", [True, False])
+@pytest.mark.parametrize("timing", ["concurrent", "blocking"])
+@pytest.mark.asyncio
+async def test_only_what_every_check_let_through_is_kept_of_a_prompt(
+    timing: Any, before: bool, fails: bool
+) -> None:
+    """For the arrow keys, and for a checkpoint saved while the turn runs."""
+    from agent_runtimes.checkpoints.capability import CheckpointsCapability
+    from agent_runtimes.checkpoints.middleware import (
+        AutoCheckpointMiddleware,
+        CheckpointConfig,
+    )
+    from agent_runtimes.context.prompt_history import (
+        PromptHistoryCapability,
+        clear_prompt_history,
+        get_prompt_history,
+    )
+
+    middleware = AutoCheckpointMiddleware(CheckpointConfig(enabled=True))
+    savers = [
+        PromptHistoryCapability(agent_id="prompts-kept"),
+        CheckpointsCapability(middleware=middleware),
+    ]
+    checks = [
+        AsyncGuardrailCapability(
+            guard=InputGuardCapability(guard=Slow(seconds)), timing=timing
+        )
+        for seconds in (0.01, 0.05)
+    ]
+    seen: List[Any] = []
+
+    async def model(
+        messages: List[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str]:
+        seen.append(get_prompt_history("prompts-kept"))
+        if fails:
+            raise RuntimeError("the model is down")
+        yield "Done."
+
+    agent = Agent(
+        FunctionModel(stream_function=model),
+        capabilities=[*savers, *checks] if before else [*checks, *savers],
+    )
+    past = [ModelRequest(parts=[UserPromptPart("Earlier")])]
+    try:
+        for text in (BAD, "Hello"):
+            with contextlib.suppress(RuntimeError):
+                await agent.run(text, message_history=past)
+            good = [] if text == BAD else ["Hello"]
+            assert get_prompt_history("prompts-kept") == good
+            assert middleware.turn == len(good)
+            assert "forbidden" not in str(middleware._current_messages)
+    finally:
+        clear_prompt_history("prompts-kept")
+    assert "forbidden" not in str(seen)
+
+
+@pytest.mark.asyncio
+async def test_a_prompt_whose_check_is_too_slow_is_kept_as_the_turn_goes_on() -> None:
+    from agent_runtimes.context.prompt_history import (
+        PromptHistoryCapability,
+        clear_prompt_history,
+        get_prompt_history,
+    )
+
+    check = AsyncGuardrailCapability(
+        guard=InputGuardCapability(guard=Slow(5)), timeout=0.01
+    )
+    agent, _ = _agent_of(PromptHistoryCapability(agent_id="prompts-slow"), check)
+    try:
+        await agent.run("Hello")
+        assert get_prompt_history("prompts-slow") == ["Hello"]
+    finally:
+        clear_prompt_history("prompts-slow")

@@ -129,7 +129,11 @@ def test_a_conversation_is_exported_and_imported_whole_under_its_uid(
     again = remote.get(
         f"{S()}/{uid('route-0002')}/conversation", headers=as_("ada")
     ).json()
-    assert again["messages"] == exported["messages"]
+    # The same, each answer marked as one this agent did not give here.
+    marked = [message.pop("metadata") or {} for message in again["messages"]]
+    assert [one.pop("imported", None) for one in marked] == [None, True] * 2
+    said = [message.pop("metadata") or {} for message in exported["messages"]]
+    assert (again["messages"], marked) == (exported["messages"], said)
     # Imported, it is gone on with: resumed, then a third turn.
     events_of(
         remote.post(f"{S()}/{uid('route-0002')}/resume", headers=as_("ada"), json={})

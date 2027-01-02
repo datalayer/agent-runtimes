@@ -16,15 +16,17 @@ start: a ``data-voice.settings`` data part (the twin of AG-UI's ``voice.settings
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from pydantic_ai.messages import FunctionToolResultEvent
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai._event_stream import VercelAIEventStream
-from pydantic_ai.ui.vercel_ai.response_types import ToolOutputAvailableChunk
+from pydantic_ai.ui.vercel_ai.response_types import ErrorChunk, ToolOutputAvailableChunk
 
+from ..guardrails.common import imported
+from ..guardrails.credentials import redact
 from ..mcp.displays import page_meta, page_view
 
 __all__ = ["DisplayVercelAIAdapter", "DisplayVercelAIEventStream"]
@@ -45,6 +47,15 @@ class DisplayVercelAIEventStream(VercelAIEventStream[Any, Any]):
 
             yield data_part_of(settings_event(self.voice))
 
+    async def on_error(self, error: Exception) -> AsyncIterator[Any]:
+        """A run's error, without a credential."""
+        async for chunk in super().on_error(error):
+            if isinstance(chunk, ErrorChunk):
+                chunk = chunk.model_copy(
+                    update={"error_text": redact(chunk.error_text)}
+                )
+            yield chunk
+
     async def handle_function_tool_result(
         self, event: FunctionToolResultEvent
     ) -> AsyncIterator[Any]:
@@ -57,6 +68,11 @@ class DisplayVercelAIEventStream(VercelAIEventStream[Any, Any]):
 
 class DisplayVercelAIAdapter(VercelAIAdapter[Any, Any]):
     """Vercel AI's adapter, streaming with :class:`DisplayVercelAIEventStream`."""
+
+    @classmethod
+    def load_messages(cls, messages: Sequence[Any]) -> list[Any]:
+        """A client's messages: no answer they say was seen given."""
+        return imported(super().load_messages(messages))
 
     def build_event_stream(self) -> DisplayVercelAIEventStream:
         from ..voice import voice_of_agent  # noqa: PLC0415

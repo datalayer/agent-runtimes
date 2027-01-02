@@ -15,14 +15,18 @@ with what the page's tools answered, brings nothing new. What the platform
 writes itself in a message (`written_by_platform`) is not a person's, and is
 left out.
 
-Two kinds of text may have been checked, or not: the question of a turn that
-stopped (something else may have stopped it first), and what was said in
-another session and is copied in this turn (`copied_here`). Each check knows
-what it let through (`InputCheckCapability`), and reads the others.
+Three kinds of text may have been checked, or not: the question of a turn
+that stopped (something else may have stopped it first), what a conversation
+given by a client or a file asks (`common.imported`: its answers may be made
+up), and what was said in another session and is copied in this turn
+(`copied_here`). Each check knows what it let through
+(`InputCheckCapability`), and reads the others, `AT_ONCE` at a time. Once this
+agent answered after them, they are not looked at again.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import hashlib
 from dataclasses import dataclass, field
@@ -52,7 +56,13 @@ from pydantic_ai.messages import (
     VideoUrl,
 )
 
-from .common import STOPPED_KEY, WITHHELD, InputBlockedError, RefusedError
+from .common import (
+    IMPORTED_KEY,
+    STOPPED_KEY,
+    WITHHELD,
+    InputBlockedError,
+    RefusedError,
+)
 
 __all__ = [
     "CONTINUE_APPROVED",
@@ -79,6 +89,10 @@ CONTINUE_APPROVED = PlatformPrompt("Continue with the approved tool results.")
 
 #: How many of the messages it let through a check remembers.
 PASSED_KEPT = 4096
+
+#: How many messages a check reads at once: one that asks a model is not sent
+#: the whole of a long conversation in one go.
+AT_ONCE = 8
 
 #: Said when it is not the question that was blocked.
 EARLIER = (
@@ -205,18 +219,22 @@ def _given(messages: Sequence[str]) -> List[_Given]:
 
 
 def _unanswered(ctx: RunContext[Any]) -> Tuple[List[_Given], List[_Given]]:
-    """What no answer follows, oldest first: the messages of this turn, and
-    the questions of the turns that stopped right before it.
+    """What no answer given here follows, oldest first: the messages of this
+    turn, and those before it that no check may have read, of the turns that
+    stopped and of a conversation that was imported.
     """
     new: List[str] = []
-    stopped: List[str] = []
+    unread: List[str] = []
     found = new
     # In a turn that stopped: what it did is between its question and its end.
     within = False
     for message in reversed(getattr(ctx, "messages", None) or []):
         if isinstance(message, ModelResponse):
-            if (message.metadata or {}).get(STOPPED_KEY):
-                within, found = True, stopped
+            metadata = message.metadata or {}
+            if metadata.get(STOPPED_KEY):
+                within, found = True, unread
+            elif metadata.get(IMPORTED_KEY):
+                found = unread
             elif not within:
                 break
             continue
@@ -225,10 +243,10 @@ def _unanswered(ctx: RunContext[Any]) -> Tuple[List[_Given], List[_Given]]:
             within = False
             found.append(text)
     new.reverse()
-    stopped.reverse()
+    unread.reverse()
     if not isinstance(ctx.prompt, PlatformPrompt):
         new.append(_text_of(ctx.prompt))
-    return _given(new), _given(stopped)
+    return _given(new), _given(unread)
 
 
 def new_messages(ctx: RunContext[Any]) -> List[str]:
@@ -286,31 +304,53 @@ class InputCheckCapability(AbstractCapability[Any]):
         InputBlockedError
             With why, and every message blocked.
         """
-        new, stopped = _unanswered(ctx)
+        new, unread = _unanswered(ctx)
         copied = _COPIED.get()
-        repeated = [
-            given
-            for given in (*_given(copied.texts if copied else ()), *stopped)
+        repeated = {
+            given.message: given
+            for given in (*_given(copied.texts if copied else ()), *unread)
             if _digest(given.message) not in self._let_through
+        }
+        read = [*repeated.values(), *new]
+        whys = await self._read(read)
+        blocked = {given.message: why for given, why in zip(read, whys) if why}
+        left_out = [text for text in blocked if copied and text in copied.texts]
+        # What this turn's message repeats of it is the platform's, and was
+        # not read: a message with a blocked text in it is not kept either.
+        repeats = [
+            given.message for given in new if left_out and given.text != given.message
         ]
-        blocked: Dict[int, str] = {}
-        for at, given in enumerate((*repeated, *new)):
-            why = await self.why_blocked(given.text)
-            if why:
-                blocked[at] = why
-            else:
+        for given in read:
+            if given.message not in blocked and given.message not in repeats:
                 self._passed(given.message)
         if not blocked:
             return
-        messages = [given.message for given in (*repeated, *new)]
-        found = [messages[at] for at in blocked]
-        if copied is not None and any(text in copied.texts for text in found):
-            await copied.leave_out([text for text in found if text in copied.texts])
-        asked = bool(new) and len(messages) - 1 in blocked
-        why = blocked[max(blocked)]
+        if copied is not None and left_out:
+            await copied.leave_out(left_out)
+        question = new[-1].message if new else None
+        why = list(blocked.values())[-1]
         raise InputBlockedError(
-            why if asked else EARLIER.format(why=why), found, asked=asked
+            why if question in blocked else EARLIER.format(why=why),
+            [*blocked, *(text for text in repeats if text not in blocked)],
+            asked=question in blocked or question in repeats,
         )
+
+    async def _read(self, given: Sequence[_Given]) -> List[Optional[str]]:
+        """Say why each message is stopped, or None: `AT_ONCE` at a time. One
+        that could not be read stops the others.
+        """
+        free = asyncio.Semaphore(AT_ONCE)
+
+        async def read(text: str) -> Optional[str]:
+            async with free:
+                return await self.why_blocked(text)
+
+        reading = [asyncio.ensure_future(read(one.text)) for one in given]
+        try:
+            return await asyncio.gather(*reading)
+        finally:
+            for one in reading:
+                one.cancel()
 
     def _passed(self, message: str) -> None:
         """Remember a message it let through, the oldest forgotten."""

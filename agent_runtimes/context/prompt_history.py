@@ -136,7 +136,8 @@ class PromptHistoryCapability(AbstractCapability[Any]):
     One of the agent's capabilities, installed by the capability factory on
     every agent it builds, so it sees every run whichever protocol delivered
     the prompt. ``before_run`` is pydantic-ai's own hook and runs before the
-    model is called; a prompt is on record even if the run then fails.
+    model is called; a prompt is on record even if the run then fails, and
+    once every check of the input let it through (`once_checked`).
 
     Parameters
     ----------
@@ -151,14 +152,21 @@ class PromptHistoryCapability(AbstractCapability[Any]):
 
     def get_ordering(self) -> CapabilityOrdering:
         """Say the checks of the input are run first: what one stops is not kept."""
-        from agent_runtimes.guardrails.new_input import InputCheckCapability
+        from agent_runtimes.guardrails.execution_hooks import CHECKS_FIRST
 
-        return CapabilityOrdering(wrapped_by=(InputCheckCapability,))
+        return CHECKS_FIRST
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
         if not self.enabled:
             return
-        record_prompt(self.agent_id, prompt_text(getattr(ctx, "prompt", None)))
+        from agent_runtimes.guardrails.execution_hooks import once_checked
+
+        prompt = prompt_text(getattr(ctx, "prompt", None))
+
+        async def record() -> None:
+            record_prompt(self.agent_id, prompt)
+
+        await once_checked(ctx, record)
 
 
 def last_user_prompt(body: Any) -> str:

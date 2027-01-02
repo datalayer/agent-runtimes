@@ -46,6 +46,7 @@ from agent_runtimes.guardrails.common import (
     InputBlockedError,
     OutputBlockedError,
     RefusedError,
+    is_answer,
 )
 from agent_runtimes.sessions.refused import REFUSED
 
@@ -79,6 +80,8 @@ WAS_CANCELLED = "The turn was stopped before it was answered."
 #: How long an argument of a call with no result is kept, as an approval shows it.
 ARGUMENT_LIMIT = 500
 SENTENCE_LIMIT = 1000
+#: How long the result of a call is kept, in words.
+RESULT_LIMIT = 2000
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,6 +97,14 @@ class Stopped:
     unsaid: bool = False
     """Whether what it was answering is not to be said."""
 
+    def __post_init__(self) -> None:
+        """Every sentence saved or said of a stopped turn is one of these:
+        whatever said it, it holds no credential.
+        """
+        from agent_runtimes.guardrails.credentials import redact
+
+        object.__setattr__(self, "sentence", redact(self.sentence)[:SENTENCE_LIMIT])
+
 
 def stopped_of(error: BaseException) -> Stopped:
     """Say why a turn stopped, from what its run raised.
@@ -108,11 +119,9 @@ def stopped_of(error: BaseException) -> Stopped:
     Stopped
         Its sentence, every credential withheld from it.
     """
-    from agent_runtimes.guardrails.credentials import redact
-
     if isinstance(error, asyncio.CancelledError):
         return Stopped(WAS_CANCELLED, CANCELLED)
-    said = redact(str(error) or type(error).__name__)[:SENTENCE_LIMIT]
+    said = str(error) or type(error).__name__
     if isinstance(error, GuardrailBlockedError):
         return Stopped(
             said,
@@ -138,21 +147,32 @@ class Progress:
     """
 
     def __init__(self) -> None:
-        self._parts: List[tuple[bool, List[str]]] = []
-        self._calls: Dict[str, Mapping[str, Any]] = {}
+        # Each thing said or done: whether it was said, the id of its
+        # message, and its pieces.
+        self._parts: List[Tuple[bool, str, List[str]]] = []
+        self._calls: Dict[str, Dict[str, Any]] = {}
+        # Whether the last thing it did is to say something: its answer.
+        self._saying = False
 
-    def text(self, delta: str) -> None:
-        """Keep a piece of what it says."""
-        if not self._parts or not self._parts[-1][0]:
-            self._parts.append((True, []))
-        self._parts[-1][1].append(delta)
+    def text(self, delta: str, message_id: str = "") -> None:
+        """Keep a piece of what it says, and the id of its message, if any."""
+        if not self._parts or self._parts[-1][:2] != (True, message_id):
+            self._parts.append((True, message_id, []))
+        self._parts[-1][2].append(delta)
+        self._saying = True
 
     def called(self, call: Mapping[str, Any]) -> None:
-        """Keep a call that started: its name and arguments."""
-        self._calls[str(call.get("id") or "")] = call
+        """Keep a call that started, its name and arguments, or what is new of it."""
+        call_id = str(call.get("id") or "")
+        known = self._calls.get(call_id)
+        if known is None:
+            self._saying = False
+        told = {key: value for key, value in call.items() if value}
+        self._calls[call_id] = {**(known or {}), **told}
 
     def answered(self, result: Mapping[str, Any]) -> None:
         """Keep a call that ended, with its result."""
+        self._saying = False
         call = self._calls.pop(str(result.get("id") or ""), {})
         name = str(call.get("name") or result.get("name") or "a tool")
         args = _shown(call.get("arguments"))
@@ -162,7 +182,20 @@ class Progress:
             if result.get("error")
             else f"answered: {result.get('result') or 'nothing'}"
         )
-        self._parts.append((False, [f"`{name}`{given} {ended}"]))
+        from agent_runtimes.guardrails.credentials import redact
+
+        ended = redact(ended)
+        if len(ended) > RESULT_LIMIT:
+            ended = f"{ended[:RESULT_LIMIT]}…"
+        self._parts.append((False, "", [f"`{name}`{given} {ended}"]))
+
+    def said(self) -> List[Tuple[str, Optional[str]]]:
+        """Each message it said so far, whole, and its id: not what it did."""
+        return [
+            (text, message_id or None)
+            for is_text, message_id, pieces in self._parts
+            if is_text and (text := "".join(pieces))
+        ]
 
     def messages(self) -> List[ModelMessage]:
         """What it said and did so far, without a credential, as the agent's
@@ -170,13 +203,13 @@ class Progress:
         """
         from agent_runtimes.guardrails.credentials import redact
 
-        said = [
-            (is_text, redact("".join(pieces)))
-            for is_text, pieces in self._parts
-            if "".join(pieces).strip()
-        ]
         return cut_answer(
-            [(text, None) for _, text in said], cut=bool(said) and said[-1][0]
+            [
+                (redact(text), message_id or None)
+                for _, message_id, pieces in self._parts
+                if (text := "".join(pieces)).strip()
+            ],
+            cut=self._saying,
         )
 
 
@@ -324,9 +357,7 @@ def question_to_name(messages: Sequence[ModelMessage]) -> Optional[ModelRequest]
         if first is None:
             if _asked_in([message]) and words_of(message) not in ("", WITHHELD):
                 first = message
-        elif isinstance(message, ModelResponse) and not (message.metadata or {}).get(
-            STOPPED_KEY
-        ):
+        elif is_answer(message):
             return first
     return None
 

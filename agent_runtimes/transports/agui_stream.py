@@ -28,7 +28,9 @@ AI agent's is (`KeptConversation`): the earlier turns the agent is told are
 the store's, never the client's copy, and as the turn ends — answered, or
 stopped in a sentence — what was asked and what was said are saved to it,
 before the run's last event. The words only: a harness's tool calls and
-thoughts are its record's and its own session's, not the conversation's.
+thoughts are its record's and its own session's, not the conversation's. Of a
+turn that stopped, the calls that ended are kept too, in words, as over A2A
+(`sessions.stopped.Progress`): the next turn does not do them again.
 """
 
 from __future__ import annotations
@@ -66,13 +68,12 @@ from pydantic_ai.messages import (
 )
 
 from ..adapters.base import AgentContext, BaseAgent, StreamEvent
-from ..guardrails.common import GuardrailBlockedError
-from ..guardrails.credentials import redact
+from ..guardrails.common import IMPORTED_KEY, GuardrailBlockedError
 from ..sessions.refused import REFUSED
 from ..sessions.stopped import (
     STOPPED_KEY,
+    Progress,
     Stopped,
-    cut_answer,
     heard,
     stopped_of,
     what_is_kept,
@@ -97,6 +98,16 @@ def _text_of(content: Any) -> str:
     return str(content or "")
 
 
+def _told(message: dict[str, Any]) -> dict[str, Any]:
+    """A client's message, as the adapter takes it: no answer it says was seen given."""
+    role = str(message.get("role") or "")
+    return {
+        "role": role,
+        "content": _text_of(message.get("content")),
+        **({} if role == "user" else {IMPORTED_KEY: True}),
+    }
+
+
 def conversation_of(body: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
     """The prompt (the last user message) and the messages before it, as the adapter takes them."""
     messages = [m for m in body.get("messages") or [] if isinstance(m, dict)]
@@ -105,16 +116,9 @@ def conversation_of(body: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
     )
     if last is None:
         prompt = str(body.get("prompt") or "")
-        return prompt, [
-            {"role": str(m.get("role") or ""), "content": _text_of(m.get("content"))}
-            for m in messages
-        ]
+        return prompt, [_told(m) for m in messages]
     prompt = _text_of(messages[last].get("content"))
-    history = [
-        {"role": str(m.get("role") or ""), "content": _text_of(m.get("content"))}
-        for m in messages[:last]
-    ]
-    return prompt, history
+    return prompt, [_told(m) for m in messages[:last]]
 
 
 class NoKeptConversation(LookupError):
@@ -179,8 +183,9 @@ class KeptConversation:
                 )
                 if said:
                     turn = {"role": "assistant", "content": said}
-                    if metadata.get(STOPPED_KEY):
-                        turn[STOPPED_KEY] = metadata[STOPPED_KEY]
+                    for key in (STOPPED_KEY, IMPORTED_KEY):
+                        if metadata.get(key):
+                            turn[key] = metadata[key]
                     turns.append(turn)
         return turns
 
@@ -188,31 +193,29 @@ class KeptConversation:
         self,
         asked: str,
         asked_id: str,
-        said: list[tuple[str, str]],
+        progress: Progress,
         *,
         agent: str = "",
         stopped: Stopped | None = None,
-        cut: bool = False,
     ) -> None:
         """Save a turn: what was asked, then each message said, under the
         ids the stream gave them; ``agent`` is the agentspec that had the
         turn, tagged on what was asked. Of one that stopped, what may be kept
-        (`what_is_kept`): ``cut`` says the last message is the answer it was
-        giving.
+        (`what_is_kept`) of what it said and did.
         """
         metadata: dict[str, Any] = {"id": asked_id or str(uuid.uuid4())}
         if agent:
             metadata["agent"] = agent
         question = ModelRequest(parts=[UserPromptPart(asked)], metadata=metadata)
         if stopped is not None:
-            answer = cut_answer([(text, one) for one, text in said], cut=cut)
             self.conversation.messages = what_is_kept(
-                stopped, [question, *answer], self.conversation.messages
+                stopped, [question, *progress.messages()], self.conversation.messages
             ).messages
             await self.store.save(self.conversation, scope=self.scope)
             return
         self.conversation.messages.append(question)
-        for message_id, text in said:
+        said = progress.said()
+        for text, message_id in said:
             self.conversation.messages.append(
                 ModelResponse(parts=[TextPart(text)], metadata={"id": message_id})
             )
@@ -256,8 +259,7 @@ async def agui_events(
     if kept is not None:
         # The store's conversation is the truth: a client's copy is not read.
         history = kept.history()
-    #: Each text message said, in order: its id and its pieces.
-    said: list[tuple[str, list[str]]] = []
+    progress = Progress()
 
     async def keep_turn(stopped: Stopped | None = None) -> None:
         """The turn, in its session's conversation; ``stopped`` is why it
@@ -265,16 +267,12 @@ async def agui_events(
         """
         if kept is None:
             return
-        messages = [
-            (message_id, "".join(pieces)) for message_id, pieces in said if pieces
-        ]
         await kept.keep(
             prompt,
             _asked_id(body),
-            messages,
+            progress,
             agent=str(getattr(agent, "spec_id", "") or ""),
             stopped=stopped,
-            cut=answering,
         )
 
     async def stopped_on(error: Any) -> RunErrorEvent:
@@ -285,7 +283,7 @@ async def agui_events(
             heard(error)
             stopped = stopped_of(error)
         elif isinstance(error, BaseException):
-            stopped = Stopped(redact(f"The agent failed: {error}"))
+            stopped = Stopped(f"The agent failed: {error}")
         else:
             stopped = Stopped(str(error))
         await keep_turn(stopped)
@@ -307,8 +305,6 @@ async def agui_events(
     thinking = False
     started_calls: set[str] = set()
     finished = False
-    #: Whether the last thing it did was to say something: its answer.
-    answering = False
 
     def close_text() -> list[BaseEvent]:
         """End the open text message, if any."""
@@ -331,14 +327,11 @@ async def agui_events(
         async for event in agent.stream(prompt, context):
             for item in _events_of(event, close_text, close_thinking):
                 yield item
-            if event.type in ("text", "tool_call", "tool_result"):
-                answering = event.type == "text"
             if event.type == "text":
                 if message_id is None:
                     message_id = str(uuid.uuid4())
-                    said.append((message_id, []))
                     yield TextMessageStartEvent(message_id=message_id, role="assistant")
-                said[-1][1].append(str(event.data))
+                progress.text(str(event.data), message_id)
                 yield TextMessageContentEvent(
                     message_id=message_id, delta=str(event.data)
                 )
@@ -350,6 +343,7 @@ async def agui_events(
                 yield ThinkingTextMessageContentEvent(delta=str(event.data))
             elif event.type == "tool_call":
                 data = dict(event.data or {})
+                progress.called(data)
                 call_id = str(data.get("id") or uuid.uuid4())
                 if call_id not in started_calls:
                     started_calls.add(call_id)
@@ -365,6 +359,7 @@ async def agui_events(
                 yield CustomEvent(name=f"{CUSTOM_PREFIX}tool_call", value=data)
             elif event.type == "tool_result":
                 data = dict(event.data or {})
+                progress.answered(data)
                 call_id = str(data.get("id") or "")
                 yield ToolCallResultEvent(
                     message_id=str(uuid.uuid4()),

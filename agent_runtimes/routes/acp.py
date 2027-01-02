@@ -1699,9 +1699,11 @@ async def _send_error(
     data: Any = None,
 ) -> None:
     """
-    Send an error response.
+    Send an error response, without a credential: it may say an exception's words.
     """
-    error = ACPError(code=code, message=message, data=data)
+    from ..guardrails.credentials import redact
+
+    error = ACPError(code=code, message=redact(message), data=data)
     await websocket.send_json(
         ACPMessage(id=message_id, error=error.model_dump()).model_dump()
     )

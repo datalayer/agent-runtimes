@@ -114,15 +114,23 @@ class CheckpointsCapability(AbstractCapability[Any]):
 
     def get_ordering(self) -> CapabilityOrdering:
         """Say the checks of the input are run first: what one stops is not kept."""
-        from agent_runtimes.guardrails.new_input import InputCheckCapability
+        from agent_runtimes.guardrails.execution_hooks import CHECKS_FIRST
 
-        return CapabilityOrdering(wrapped_by=(InputCheckCapability,))
+        return CHECKS_FIRST
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
-        try:
-            await self.middleware.on_turn_start(_serialize(ctx.messages))
-        except Exception as exc:  # noqa: BLE001 - checkpointing must not break the run
-            logger.warning("Checkpoint turn start failed: %s", exc)
+        from agent_runtimes.guardrails.execution_hooks import once_checked
+
+        # As the turn starts: its messages grow while a check runs.
+        messages = list(ctx.messages)
+
+        async def start() -> None:
+            try:
+                await self.middleware.on_turn_start(_serialize(messages))
+            except Exception as exc:  # noqa: BLE001 - checkpointing must not break the run
+                logger.warning("Checkpoint turn start failed: %s", exc)
+
+        await once_checked(ctx, start)
 
     async def before_tool_execute(
         self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any
