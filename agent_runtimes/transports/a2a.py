@@ -20,6 +20,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
+import anyio
+
 from ..context.identities import IdentityContextManager
 from ..guardrails.common import WITHHELD_KEY, GuardrailBlockedError
 from ..guardrails.credentials import cut, redact
@@ -458,6 +460,11 @@ APPROVAL_TIMEOUT = 300.0
 #: and answers at its own deadline (a day when the execution names none), so
 #: the worker does not answer first with a timeout of its own.
 DELEGATED_APPROVAL_TIMEOUT = 24 * 60 * 60.0
+
+
+#: How long a task that stopped has to be kept, in seconds: a worker that is
+#: cancelled waits for it.
+KEPT_WITHIN = 10.0
 
 
 def unified_diff(path: str, old_text: str | None, new_text: str) -> str:
@@ -1295,23 +1302,20 @@ class A2AWorker(_FastA2AWorker):
                     if isinstance(event.data, GuardrailBlockedError):
                         raise event.data
                     raise RuntimeError(str(event.data))
-        except Exception as stopped_by:
+        except BaseException as stopped_by:
             # What was asked stays in its context, with what was done and why
-            # it stopped: the caller's next message goes on from there.
+            # it stopped: the caller's next message goes on from there. Shielded:
+            # in a worker that is cancelled, each wait would be cancelled too.
             why = stopped_of(stopped_by)
             done = progress.messages()
-            await self.keep_stopped(context_id, history, incoming, why, done)
-            if seat is not None:
-                sentence = redact(str(stopped_by) or type(stopped_by).__name__)
-                await seat.failed(replace(why, sentence=sentence), done)
-            raise
-        except BaseException as stopped_by:
-            if seat is not None:
-                sentence = redact(str(stopped_by) or type(stopped_by).__name__)
-                await seat.failed(
-                    replace(stopped_of(stopped_by), sentence=sentence),
-                    progress.messages(),
-                )
+            with anyio.move_on_after(KEPT_WITHIN, shield=True):
+                await self.keep_stopped(context_id, history, incoming, why, done)
+                if seat is not None:
+                    said = str(stopped_by) or type(stopped_by).__name__
+                    await seat.failed(
+                        why if why.kind == CANCELLED else replace(why, sentence=said),
+                        done,
+                    )
             raise
         finally:
             close_steering(task_id)
