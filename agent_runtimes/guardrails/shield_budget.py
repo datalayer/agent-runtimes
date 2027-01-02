@@ -139,7 +139,13 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
         config.agent_id = self.agent_id or config.agent_id
         manager = ToolApprovalManager(config)
         await manager.request_and_wait(
-            tool_name=MODEL_REQUEST, tool_args={"_rule": sentence, "sentence": sentence}
+            tool_name=MODEL_REQUEST,
+            tool_args={
+                "_rule": sentence,
+                # Beside whose it is, a card knows `_rule` for a note of the runtime's.
+                **({"_app": self.agent_id} if self.agent_id else {}),
+                "sentence": sentence,
+            },
         )
 
     # -- the hooks ---------------------------------------------------------------------

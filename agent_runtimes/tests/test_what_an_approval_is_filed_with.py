@@ -28,6 +28,7 @@ from agent_runtimes.guardrails.approved_calls import (
     without_notes,
 )
 from agent_runtimes.guardrails.mcp_tools import MCPToolsGuardrailCapability
+from agent_runtimes.guardrails.shield_budget import ShieldBudgetCapability
 from agent_runtimes.guardrails.skills import SkillsGuardrailCapability
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalManager
 from agent_runtimes.tests.test_acp_agent import (
@@ -223,3 +224,24 @@ async def test_a_harness_that_asks_notes_the_call_and_sets_nothing_itself(
     assert "_annotations" not in said and said["(_action_class)"] == "read"
     assert "ask me first" in said["sentence"] and said["(sentence)"] == "Nothing."
     assert said["options"] and said["(options)"] == [] and said["(kind)"] == "read"
+
+
+@pytest.mark.asyncio
+async def test_a_spend_limit_that_asks_says_whose_agent_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    filed_with: list[dict[str, Any]] = []
+
+    async def request_and_wait(
+        self: Any, tool_name: str, tool_args: dict[str, Any], **_: Any
+    ) -> None:
+        filed_with.append(tool_args)
+
+    monkeypatch.setattr(ToolApprovalManager, "request_and_wait", request_and_wait)
+    for agent_id in ("desk", None):
+        budget = ShieldBudgetCapability(
+            policies=list, session=lambda: "s", agent_id=agent_id
+        )
+        await budget._ask("Past 10 credits.")
+    asked = {"_rule": "Past 10 credits.", "sentence": "Past 10 credits."}
+    assert filed_with == [{**asked, "_app": "desk"}, asked]
