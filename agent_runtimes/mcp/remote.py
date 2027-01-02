@@ -48,7 +48,7 @@ from typing import Any
 # of its, and so are the responses the hook reads.
 import httpx2
 
-from agent_runtimes.guardrails.credentials import redact
+from agent_runtimes.guardrails.redaction import redact
 
 __all__ = [
     "McpServerRefused",

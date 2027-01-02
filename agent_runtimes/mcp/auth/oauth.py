@@ -33,7 +33,7 @@ from urllib.parse import urlencode, urljoin, urlparse
 
 import httpx
 
-from agent_runtimes.guardrails.credentials import cut
+from agent_runtimes.guardrails.redaction import cut
 from agent_runtimes.mcp.auth.tokens import OAuthToken
 
 from .cimd import client_id_metadata_url

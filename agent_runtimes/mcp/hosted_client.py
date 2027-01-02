@@ -37,7 +37,7 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Callable, Iterable, Mapping, Optional
 from urllib.parse import quote
 
-from agent_runtimes.guardrails.credentials import cut
+from agent_runtimes.guardrails.redaction import cut
 from agent_runtimes.mcp.datalayer_gateway import gateway_url
 
 __all__ = [

@@ -26,8 +26,8 @@ from agent_shield.guardrails.credentials import (
     hold_expansion,
 )
 
-from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.declared_secrets import env_for_server, server_env_names
+from agent_runtimes.guardrails.redaction import redact
 from agent_runtimes.mcp.agentcore_gateway import gateway_auth_of
 from agent_runtimes.mcp.catalog_mcp_servers import MCP_SERVER_CATALOG
 from agent_runtimes.mcp.remote import remote_toolset

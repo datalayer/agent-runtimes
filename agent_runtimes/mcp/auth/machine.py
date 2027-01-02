@@ -53,7 +53,7 @@ from typing import Optional
 
 import httpx
 
-from agent_runtimes.guardrails.credentials import cut
+from agent_runtimes.guardrails.redaction import cut
 from agent_runtimes.mcp.auth.oauth import (
     OAuthError,
     ServerMetadata,

@@ -596,12 +596,12 @@ def test_what_a_redaction_brings_nearer_is_redacted_too() -> None:
 
 def test_a_cut_reads_no_more_than_it_has_to(monkeypatch: pytest.MonkeyPatch) -> None:
     """The start of a very long result is not a reading of all of it."""
-    from agent_runtimes.guardrails import credentials
+    from agent_runtimes.guardrails import redaction
 
     read: list[int] = []
-    redact = credentials.redact
+    redact = redaction.redact
     monkeypatch.setattr(
-        credentials, "redact", lambda text: read.append(len(text)) or redact(text)
+        redaction, "redact", lambda text: read.append(len(text)) or redact(text)
     )
     assert cut("plain words " * 1_000_000, 200, "…").endswith("…")
     assert len(read) == 1 and read[0] < 20_000
