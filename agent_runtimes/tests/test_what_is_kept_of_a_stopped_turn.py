@@ -242,7 +242,7 @@ class OfASession(Route):
             self.live = await held_sessions.new_session(
                 agent_id=AGENT,
                 app=self.app(),
-                instance={"agentspec_uid": agentspec_uid_of_runtime_agent(ASSISTANT)},
+                instance={"agentspec_uid": agentspec_uid_of_runtime_agent("assistant")},
                 opened_by=Caller(kind="person", uid="ada"),
                 acts_as={"kind": "person", "uid": "ada"},
                 uid=uid("kept"),
