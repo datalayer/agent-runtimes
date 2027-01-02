@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.46
+
+- **A call held in a session opened with `ask_agent`, or from a chat channel, goes on once it is approved.** The approval was kept, and the agent never heard of it: its token opens no WebSocket at Datalayer. It now reads what was decided, for the approvals it asked and no others. Nothing is read once that token expires.
+
 ## 1.14.45
 
 - **What protects an agent is decided by agent-shield**: the rules, the levels of a policy, the limits, the rules in time, the approvals in advance, the credentials and the injected words are read by one engine, the one a native agent is held to. agent-runtimes keeps the catalogue and asks the person. It needs agent-shield 0.2.44.
