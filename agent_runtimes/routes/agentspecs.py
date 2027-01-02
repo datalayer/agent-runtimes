@@ -3245,7 +3245,7 @@ async def continue_mentioned(
     acts_as = await _mentioned_acts_as(live.instance, poster)
 
     def starts(head: str) -> Any:
-        """Its turn, started at once, unless another took it while this one
+        """Start the turn at once, unless another took it while this one
         was prepared: an ask answers nothing it waits for.
         """
         if live.turn != "idle":
