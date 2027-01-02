@@ -39,6 +39,7 @@ from ..capabilities import (
     apply_model_output_tokens_limit,
     build_capabilities_from_agent_spec,
     build_default_choice_guardrails,
+    build_input_checks,
     build_usage_limits_from_agent_spec,
     model_settings_from,
 )
@@ -1762,6 +1763,19 @@ async def _as_deployed(
     return CreateAgentRequest(**payload), answer
 
 
+def _guardrails_asked(request: "CreateAgentRequest") -> list[Any]:
+    """The guardrails and capabilities of the spec an agent is made from: the
+    library's when it names one, else the one it came with.
+    """
+    spec = (
+        get_library_agent_spec(request.agent_spec_id) if request.agent_spec_id else None
+    )
+    given = request.agent_spec or {}
+    if spec is not None:
+        return [*(spec.guardrails or ()), *(spec.capabilities or ())]
+    return [*(given.get("guardrails") or ()), *(given.get("capabilities") or ())]
+
+
 async def _harness_agent_of(
     agent_id: str,
     harness_id: str,
@@ -1795,6 +1809,10 @@ async def _harness_agent_of(
         if _request_jwt:
             approval_config.user_jwt_token = _request_jwt
     try:
+        input_checks = build_input_checks(_guardrails_asked(request))
+    except ValueError as unreadable:
+        raise HTTPException(status_code=422, detail=str(unreadable)) from None
+    try:
         agent = harness_agent(
             agent_id,
             harness_id,
@@ -1814,6 +1832,7 @@ async def _harness_agent_of(
             ).strip(),
             # The agentspec bound: the harness row's key, per (session, agent).
             spec_id=str(request.agent_spec_id or "").strip(),
+            input_checks=input_checks,
         )
         await agent.initialize()
     except HarnessRefused as refused:

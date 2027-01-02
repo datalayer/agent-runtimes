@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Sequence
 
 from pydantic_ai import UsageLimits
 
@@ -39,6 +39,7 @@ from ..monitoring import (
 )
 
 if TYPE_CHECKING:
+    from ..guardrails.new_input import InputCheckCapability
     from ..memory.capability import MemoryCapability
 
 
@@ -183,6 +184,104 @@ def apply_model_output_tokens_limit(
     return usage_limits
 
 
+def input_checks_of(entry: dict[str, Any]) -> list[Any]:
+    """The checks of what a person asks that an entry of a spec's guardrails names.
+
+    Parameters
+    ----------
+    entry : dict
+        The entry.
+
+    Returns
+    -------
+    list
+        Personal data, prompt injection, blocked keywords, and the guard of
+        its own with when it runs (`async_guardrail`): those it turns on.
+    """
+    checks: list[Any] = []
+    data_handling = entry.get("data_handling") or {}
+    if isinstance(data_handling, dict) and data_handling.get("pii_detection"):
+        pii_action = str(data_handling.get("pii_action", "block")).lower()
+        checks.append(
+            PiiDetectorCapability(
+                action="log" if pii_action in {"warn", "redact"} else "block"
+            )
+        )
+
+    if entry.get("prompt_injection"):
+        cfg = (
+            entry["prompt_injection"]
+            if isinstance(entry["prompt_injection"], dict)
+            else {}
+        )
+        checks.append(
+            PromptInjectionCapability(
+                sensitivity=cfg.get("sensitivity", "medium"),
+                categories=cfg.get("categories"),
+                custom_patterns=cfg.get("custom_patterns"),
+            )
+        )
+
+    if entry.get("blocked_keywords"):
+        cfg = (
+            entry["blocked_keywords"]
+            if isinstance(entry["blocked_keywords"], dict)
+            else {}
+        )
+        checks.append(
+            BlockedKeywordsCapability(
+                keywords=list(cfg.get("keywords") or []),
+                case_sensitive=bool(cfg.get("case_sensitive", False)),
+                whole_words=bool(cfg.get("whole_words", False)),
+                use_regex=bool(cfg.get("use_regex", False)),
+            )
+        )
+
+    if entry.get("async_guardrail"):
+        cfg = (
+            entry["async_guardrail"]
+            if isinstance(entry["async_guardrail"], dict)
+            else {}
+        )
+        nested_input = cfg.get("input_guard") or {}
+        nested_guard = InputGuardCapability(guard=nested_input.get("guard"))
+        checks.append(
+            AsyncGuardrailCapability(
+                guard=nested_guard,
+                timing=cfg.get("timing", "concurrent"),
+                cancel_on_failure=bool(cfg.get("cancel_on_failure", True)),
+                timeout=cfg.get("timeout"),
+            )
+        )
+
+    return checks
+
+
+def build_input_checks(entries: Sequence[Any]) -> list[InputCheckCapability]:
+    """The checks an agent's guardrails put a message to before its model reads
+    it, for an agent whose model this runtime does not call: a harness, a
+    framework (`guardrails.new_input.check_asked`).
+
+    Parameters
+    ----------
+    entries : sequence
+        The guardrails and the capabilities its spec names.
+
+    Returns
+    -------
+    list of InputCheckCapability
+        Those that may stop it, each run before the message is given: one that
+        only watches (``timing: monitoring``) is not among them.
+    """
+    return [
+        check
+        for entry in entries
+        if isinstance(entry, dict)
+        for capability in input_checks_of(entry)
+        for check in capability.input_checks()
+    ]
+
+
 def build_capabilities_from_agent_spec(
     agent_spec: Any,
     agent_id: str | None = None,
@@ -311,30 +410,10 @@ def build_capabilities_from_agent_spec(
                 )
             )
 
-        # data_handling driven shields
-        if isinstance(data_handling, dict) and data_handling.get("pii_detection"):
-            pii_action = str(data_handling.get("pii_action", "block")).lower()
-            capabilities.append(
-                PiiDetectorCapability(
-                    action="log" if pii_action in {"warn", "redact"} else "block"
-                )
-            )
+        # What is asked, checked before the model reads it.
+        capabilities.extend(input_checks_of(entry))
 
         # Optional shield-style sections
-        if entry.get("prompt_injection"):
-            cfg = (
-                entry["prompt_injection"]
-                if isinstance(entry["prompt_injection"], dict)
-                else {}
-            )
-            capabilities.append(
-                PromptInjectionCapability(
-                    sensitivity=cfg.get("sensitivity", "medium"),
-                    categories=cfg.get("categories"),
-                    custom_patterns=cfg.get("custom_patterns"),
-                )
-            )
-
         if entry.get("secret_redaction"):
             cfg = (
                 entry["secret_redaction"]
@@ -345,21 +424,6 @@ def build_capabilities_from_agent_spec(
                 SecretRedactionCapability(
                     detect=cfg.get("detect"),
                     custom_patterns=cfg.get("custom_patterns"),
-                )
-            )
-
-        if entry.get("blocked_keywords"):
-            cfg = (
-                entry["blocked_keywords"]
-                if isinstance(entry["blocked_keywords"], dict)
-                else {}
-            )
-            capabilities.append(
-                BlockedKeywordsCapability(
-                    keywords=list(cfg.get("keywords") or []),
-                    case_sensitive=bool(cfg.get("case_sensitive", False)),
-                    whole_words=bool(cfg.get("whole_words", False)),
-                    use_regex=bool(cfg.get("use_regex", False)),
                 )
             )
 
@@ -379,23 +443,6 @@ def build_capabilities_from_agent_spec(
                 ToolGuardCapability(
                     blocked=list(cfg.get("blocked") or []),
                     require_approval=list(cfg.get("require_approval") or []),
-                )
-            )
-
-        if entry.get("async_guardrail"):
-            cfg = (
-                entry["async_guardrail"]
-                if isinstance(entry["async_guardrail"], dict)
-                else {}
-            )
-            nested_input = cfg.get("input_guard") or {}
-            nested_guard = InputGuardCapability(guard=nested_input.get("guard"))
-            capabilities.append(
-                AsyncGuardrailCapability(
-                    guard=nested_guard,
-                    timing=cfg.get("timing", "concurrent"),
-                    cancel_on_failure=bool(cfg.get("cancel_on_failure", True)),
-                    timeout=cfg.get("timeout"),
                 )
             )
 

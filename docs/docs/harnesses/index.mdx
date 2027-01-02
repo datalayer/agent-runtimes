@@ -448,6 +448,21 @@ already expired is refused at once. Elsewhere — a runtime started by
 hand, `agent --harness` — Claude Code takes `ANTHROPIC_API_KEY` from the
 environment, as above. The route is `adapters/harness_inference.py`.
 
+## What is asked is checked before the harness has it
+
+A harness runs its own model, so the input checks of the agent's spec are put
+to each message before the harness is given it: `prompt_injection`,
+`blocked_keywords`, `data_handling.pii_detection` and the `input_guard` of
+`async_guardrail`, as `guardrails` and `capabilities` name them, the same as an
+agent whose model the runtime calls. It holds over every transport. A message
+one of them stops never reaches the harness, which is not started for it: the
+turn ends with the reason, and the session, the record and the spans keep a
+placeholder in its place. A guard whose `timing` is `concurrent` is waited for,
+since nothing can be held back once the harness has the message; one that only
+watches (`monitoring`) is not run. An agent whose spec turns none of them on
+waits for nothing. A harness served by an adapter of your own that is not an
+`ACPAgent` is refused, in a sentence, when its agent turns one on.
+
 ## In the runtime image
 
 The runtime image (`plane/etc/dockerfiles/agent-runtimes`) carries the four

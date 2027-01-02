@@ -30,6 +30,7 @@ from .factory import (
     apply_model_output_tokens_limit,
     build_capabilities_from_agent_spec,
     build_default_choice_guardrails,
+    build_input_checks,
     build_usage_limits_from_agent_spec,
     model_settings_from,
 )
@@ -46,6 +47,7 @@ __all__ = [
     "model_settings_from",
     "build_capabilities_from_agent_spec",
     "build_default_choice_guardrails",
+    "build_input_checks",
     "build_usage_limits_from_agent_spec",
     "clear_graph_telemetry",
     "get_graph_telemetry",

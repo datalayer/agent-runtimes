@@ -1646,6 +1646,11 @@ validate` says so — *needs attention*: *Its agent is a plain function,
 answer: Agent sees none of the tools it may call, so its rules decide none of
 them* — so that the verdict never passes for what the rules never saw.
 
+What it is asked is put to the input checks of the agent it extends (prompt
+injection, personal data, blocked keywords, an input guard) before your code
+has it: a message one of them stops is not given to your code, and the record
+keeps why, not what.
+
 What every agent of the code gets: a credential is withheld from its answer
 as it streams; an answer that a Gate or a check of its code reads is given
 whole once they let it through, and not at all when they refuse it — a

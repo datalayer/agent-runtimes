@@ -659,6 +659,7 @@ class FrameworkAgent:
         session: Any,
         *,
         capabilities: Sequence[Any] = (),
+        input_checks: Sequence[Any] = (),
     ) -> None:
         self.app = app
         self.code = code
@@ -668,6 +669,8 @@ class FrameworkAgent:
         """Its rules, its checks, its record, and its code's checks."""
         self.toolsets: List[Any] = []
         """Not given to it: an agent of its code brings its own tools."""
+        self.input_checks: List[Any] = list(input_checks)
+        """The checks of what a person asks, which its spec turns on."""
         self.mode = ModeEffect()
         """What the modes and profile chosen tell it; their model it does not run on."""
         self.history: List[Any] = []
@@ -724,6 +727,21 @@ class FrameworkAgent:
         for capability in self.capabilities:
             if isinstance(capability, AgentChecksCapability):
                 await capability.preflight(self.session.uid, prompt)
+
+    async def _check_asked(self, prompt: str) -> None:
+        """Put what is asked to its input checks, before a step or a record
+        says it; stopped, the run is recorded with why alone.
+        """
+        from agent_runtimes.guardrails.new_input import check_asked
+
+        try:
+            await check_asked(self.input_checks, prompt)
+        except BaseException as error:
+            self.recorder.ended(
+                "stopped", f"Stopped: {error}", {"error": type(error).__name__}
+            )
+            await self.recorder.flush(self.session.uid)
+            raise
 
     def _answer_checked(self) -> bool:
         """Whether its answer is checked whole before it is given: a Gate, or its code."""
@@ -856,6 +874,8 @@ class FrameworkAgent:
         holder.append(run)
         self.recorder.start(self.session.uid)
         self.recorder.ran(self.session.uid)
+        if self.input_checks:
+            await self._check_asked(prompt)
         await run.begin("", self.code.name, "run", prompt)
         token = _RUN.set(run)
         given: List[str] = []
@@ -1174,9 +1194,13 @@ def framework_agent_maker(code: CodeAgent) -> Callable[[Any], FrameworkAgent]:
     with (`app_capabilities`); a rule or a Gate that asks asks the session's user.
     """
     from agent_runtimes.agents.agent import app_capabilities
+    from agent_runtimes.capabilities.factory import build_input_checks
+    from agent_runtimes.specs.agents import get_agent_spec
 
     def make(session: Any) -> FrameworkAgent:
         """The agent of ``session``."""
+        runs_on = agent_id_of(session.app)
+        spec = get_agent_spec(runs_on) if runs_on else None
         return FrameworkAgent(
             session.app,
             code,
@@ -1184,10 +1208,15 @@ def framework_agent_maker(code: CodeAgent) -> Callable[[Any], FrameworkAgent]:
             capabilities=app_capabilities(
                 session.app,
                 recorder=session._recorder,
-                agent_id=agent_id_of(session.app) or None,
+                agent_id=runs_on or None,
                 ask_rule=session._ask_rule,
                 ask_check=session._ask_check,
             ),
+            input_checks=build_input_checks(
+                [*(spec.guardrails or ()), *(spec.capabilities or ())]
+            )
+            if spec is not None
+            else (),
         )
 
     return make

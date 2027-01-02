@@ -96,8 +96,10 @@ from agent_shield.saas import PolicyUnavailable
 from agent_shield.tracing import observe, trace_headers, turn_span
 
 from agent_runtimes._version import __version__
+from agent_runtimes.guardrails.common import InputBlockedError
 from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.managed_policies import runtime_policies
+from agent_runtimes.guardrails.new_input import InputCheckCapability, check_asked
 from agent_runtimes.guardrails.session_rules import session_rules
 from agent_runtimes.guardrails.session_use import session_uses
 from agent_runtimes.guardrails.shield_authorizer import companies_of
@@ -119,6 +121,7 @@ from agent_runtimes.mcp.datalayer_gateway import (
 )
 from agent_runtimes.mcp.lent_stdio import carry, hold, lent_url, release
 from agent_runtimes.otel.harness_spans import HarnessTurnSpans, traced_turn
+from agent_runtimes.sessions.stopped import stopped_of, what_is_kept
 from agent_runtimes.types import HarnessSpec
 
 from .base import (
@@ -132,6 +135,7 @@ from .base import (
 )
 from .harness_displays import display_meta_of
 from .harness_skills import LentFiles, kept_said, lend_repository, write_lent_files
+from .pydantic_ai_adapter import model_messages
 
 logger = logging.getLogger(__name__)
 
@@ -576,6 +580,11 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
 # -- the audit, written to the record ----------------------------------------------------
 
 
+def _asked(prompt: str) -> dict[str, str]:
+    """What a person asks, as a transport says a message."""
+    return {"role": "user", "content": prompt}
+
+
 class RecordAudit:
     """The Shield's audit rows as the agent's record.
 
@@ -919,6 +928,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         signs them. Otherwise the proxy's own local key, beside its log.
         """
         self._agent_id = agent_id
+        #: The checks of what a person asks that the agent's spec turns on:
+        #: put to each message before the harness is given it.
+        self.input_checks: list[InputCheckCapability] = []
         self.managed_receipts = managed_receipts
         self._agentspec_uid = agentspec_uid
         #: The agentspec bound: what a session's harness row is kept under
@@ -1660,8 +1672,15 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """Run one turn: the harness's updates as the runtime's events, then ``done``.
 
         Its GenAI spans written as they come: an ``invoke_agent`` span
-        for the turn, an ``execute_tool`` span for each tool call.
+        for the turn, an ``execute_tool`` span for each tool call. A message
+        an input check stops is not handed to the harness, nor in a span.
         """
+        blocked = await self._blocked(prompt, context) if self.input_checks else None
+        kept = (
+            what_is_kept(stopped_of(blocked), model_messages([_asked(prompt)]))
+            if blocked is not None
+            else None
+        )
         spans = HarnessTurnSpans(
             agent_id=self._agent_id,
             agent_name=self.name,
@@ -1670,9 +1689,46 @@ class ACPAgent(BaseAgent, ShieldProxy):
             tracer_provider=self.genai_tracer_provider,
         )
         async for event in traced_turn(
-            self._stream_turn(prompt, context), prompt, spans
+            self._stream_turn(prompt, context)
+            if blocked is None or kept is None
+            else self._stopped_turn(blocked, kept.asked, context),
+            prompt if kept is None else kept.asked,
+            spans,
         ):
             yield event
+
+    async def _blocked(
+        self, prompt: str, context: AgentContext
+    ) -> InputBlockedError | None:
+        """What an input check stopped of what is asked, or of an earlier
+        question of its conversation that none read yet.
+        """
+        earlier = [
+            message
+            for message in context.conversation_history
+            # What a tool gave is no person's words.
+            if not isinstance(message, dict)
+            or (
+                isinstance(message.get("content"), str)
+                and _role_of(message) in ("user", "assistant", "agent")
+            )
+        ]
+        try:
+            await check_asked(self.input_checks, prompt, model_messages(earlier))
+        except InputBlockedError as blocked:
+            return blocked
+        return None
+
+    async def _stopped_turn(
+        self, blocked: InputBlockedError, asked: str, context: AgentContext
+    ) -> AsyncIterator[StreamEvent]:
+        """A turn the harness was not given: why, in the record and the stream."""
+        recorded = self._recorded_session(context)
+        if self.recorder is not None and recorded:
+            self.recorder.start(recorded)
+            self.recorder.ran(recorded)
+            await self._record_end(recorded, asked, str(blocked), "stopped")
+        yield StreamEvent(type="error", data=blocked)
 
     async def _stream_turn(
         self, prompt: str, context: AgentContext
@@ -2860,6 +2916,7 @@ def harness_agent(
     organization_uid: str = "",
     read_organization: Any = None,
     spec_id: str = "",
+    input_checks: Sequence[InputCheckCapability] = (),
 ) -> ACPAgent:
     """An agent on a harness, resolved through the ``harness`` registry: not yet started.
 
@@ -2877,13 +2934,16 @@ def harness_agent(
     credential : str
         The caller's token, which a run that carries none of its own reaches
         the gateway with.
+    input_checks : sequence of InputCheckCapability
+        The checks of what a person asks that the agent's spec turns on.
 
     Raises
     ------
     HarnessRefused
         An unknown harness, one with no launch command, an adapter not
-        installed, a declared secret missing, no workspace, or a connection
-        its spec's ``acp.mcp`` refuses — each in a sentence.
+        installed, a declared secret missing, no workspace, a connection
+        its spec's ``acp.mcp`` refuses, or input checks its adapter does not
+        run — each in a sentence.
     """
     from agentspecs.harnesses import listed_refusal, offered_refusal
 
@@ -2945,7 +3005,7 @@ def harness_agent(
             offered_refusal(harness_id)
             or f"The harness {harness_id!r} is not offered by the shared catalogue."
         )
-    return contribution.adapter(
+    agent = contribution.adapter(
         agent_id,
         contribution.spec,
         app=app,
@@ -2960,6 +3020,14 @@ def harness_agent(
         organization_uid=contribution.organization,
         spec_id=spec_id,
     )
+    if input_checks:
+        if not isinstance(agent, ACPAgent):
+            raise HarnessRefused(
+                f"The harness {harness_id!r} does not put what a person asks to "
+                "the checks this agent's spec turns on, so it does not run it."
+            )
+        agent.input_checks = list(input_checks)
+    return agent
 
 
 def acp_harness_agent(

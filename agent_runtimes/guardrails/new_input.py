@@ -68,6 +68,7 @@ __all__ = [
     "CONTINUE_APPROVED",
     "InputCheckCapability",
     "PlatformPrompt",
+    "check_asked",
     "check_steered",
     "copied_here",
     "new_messages",
@@ -362,6 +363,42 @@ class InputCheckCapability(AbstractCapability[Any]):
     def input_checks(self) -> List["InputCheckCapability"]:
         """Say the checks a text given during the run is put to."""
         return [self]
+
+
+@dataclass(frozen=True)
+class _Asked:
+    """What a check reads of a run, for an agent no pydantic-ai run drives."""
+
+    prompt: Any
+    messages: Sequence[Any] = ()
+
+
+async def check_asked(
+    checks: Sequence[InputCheckCapability],
+    prompt: str,
+    messages: Sequence[Any] = (),
+) -> None:
+    """Put what a person asks to an agent's checks before it is handed to a
+    harness or a framework, which run their model themselves.
+
+    Parameters
+    ----------
+    checks : sequence of InputCheckCapability
+        The checks.
+    prompt : str
+        What is asked.
+    messages : sequence of ModelMessage
+        The conversation before it: a question of it that no check read yet
+        is read with this one.
+
+    Raises
+    ------
+    InputBlockedError
+        When one stops it.
+    """
+    asked: Any = _Asked(prompt, messages)
+    for check in checks:
+        await check.before_run(asked)
 
 
 async def check_steered(ctx: RunContext[Any], texts: Sequence[str]) -> None:
