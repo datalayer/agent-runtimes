@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.47
+
+- **A turn that stops before its answer stays in its session.** When a person refused a tool call, nobody answered in time, a rule stopped it or the run failed, the session kept neither the question nor the reason. It now keeps the question, what was done, and one sentence that says why it stopped; the next message goes on from there. What an input check stopped is kept as a placeholder, and is never given to the model again.
+- **A refused turn has the status `refused`**, apart from a failure. `ask_agent` answers it with that sentence and the session's address, and `agent ask` prints it and exits with 1.
+- **In a team session, an agent asked by another answers in a session of its own** with what was last said there, and one that is busy answers in another: a question is no longer dropped without a word.
+
 ## 1.14.46
 
 - **A call held in a session opened with `ask_agent`, or from a chat channel, goes on once it is approved.** The approval was kept, and the agent never heard of it: its token opens no WebSocket at Datalayer. It now reads what was decided, for the approvals it asked and no others. Nothing is read once that token expires.
