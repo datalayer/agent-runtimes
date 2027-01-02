@@ -221,7 +221,7 @@ class OfTheCapability(Route):
             await self.played.sessions.run(uid("kept"), text)
 
     async def saved(self) -> str:
-        """Its conversation and its listing."""
+        """The conversation and its listing."""
         kept = await self.played.sessions.conversation(uid("kept"))
         return f"{kept.messages} {await self.played.sessions.list()}"
 
@@ -266,7 +266,7 @@ class OfASession(Route):
         await asked
 
     async def saved(self) -> str:
-        """Its store, its record, its name, what is told of it."""
+        """The store, its record, its name, what is told of it."""
         live = self.live
         kept = await self.played.sessions.conversation(live.uid)
         recorder = live.recorder
@@ -372,7 +372,7 @@ class OfATask(Route):
         await self.ask(text, during)
 
     async def saved(self) -> str:
-        """Its context."""
+        """The context."""
         from agent_runtimes.tests.test_stopped_turns_are_kept import _context
 
         return str(await _context(self.store))
@@ -396,7 +396,7 @@ class OfASeat(OfATask):
         patch.setattr(seat_sessions, "seat_run", seat_run)
 
     async def saved(self) -> str:
-        """Its context, its session and the record of both."""
+        """The context, its session and the record of both."""
         return f"{await super().saved()} {await self.session.saved()}"
 
 
@@ -424,7 +424,7 @@ class OfAHarness(Route):
             pass
 
     async def saved(self) -> str:
-        """Its conversation."""
+        """The conversation."""
         kept = await self.store.load(uid("kept"), scope="a")
         assert kept is not None
         return str(kept.messages)
