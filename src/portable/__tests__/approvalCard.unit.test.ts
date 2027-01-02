@@ -20,6 +20,7 @@ import {
   standingOf,
   standsOf,
   normalizeApproval,
+  notesOf,
   seatOfApproval,
 } from '..';
 
@@ -76,6 +77,58 @@ describe('an approval that stands for its tool, in its conversation', () => {
   });
 });
 
+describe("the runtime's own notes among what an approval was filed with", () => {
+  const notes = {
+    _rule: 'Ask first',
+    _app: 'desk',
+    _agentspec_uid: '01MBB7Q2W3E4R5T6Y7V8X9Z0AB',
+    _stands: 'github__create_issue',
+    _action_class: 'delete',
+    _annotations: { destructiveHint: true },
+    _cut: ['title'],
+  };
+
+  it('are known by their names and the shape the runtime gives them', () => {
+    expect([...notesOf({ title: 'Bug', ...notes })].sort()).toEqual(
+      Object.keys(notes).sort(),
+    );
+    expect([...notesOf({ _check: 'Deletes', _app: 'desk' })]).toEqual([
+      '_check',
+      '_app',
+    ]);
+    // Each argument whole, and nothing known of the call: still a note.
+    expect([...notesOf({ title: 'Bug', _cut: [] })]).toEqual(['_cut']);
+  });
+
+  it.each([
+    { _private: 'x' },
+    { _rule: 'Why, asked by nobody' },
+    { _app: 'desk' },
+    { _rule: 'Why', _app: 'a text to read, which no id is' },
+    { _rule: ['a'], _app: 'desk' },
+    { _agentspec_uid: '01MBB7Q2W3E4R5T6Y7V8X9Z0AB' },
+    { _stands: 'on its own' },
+    { _cut: '[]' },
+    { _cut: ['nowhere'] },
+    { _action_class: 'delete' },
+    { _annotations: { readOnlyHint: true } },
+  ])('are never an argument that only looks like one: %j', given => {
+    expect([...notesOf(given)]).toEqual([]);
+    const card = approvalCardOf({ tool_name: 'tidy', tool_args: given });
+    expect(JSON.parse(card.raw)).toEqual(given);
+    expect(card.stands).toBe('');
+  });
+
+  it('leaves an argument of another shape beside them', () => {
+    const given = {
+      _cut: [],
+      _action_class: 'anything',
+      _annotations: { title: 'Read this' },
+    };
+    expect([...notesOf(given)]).toEqual(['_cut']);
+  });
+});
+
 describe('an approval card', () => {
   it('shows a message whole, its row by recipients and subject, never its body', () => {
     const card = approvalCardOf({
@@ -99,10 +152,15 @@ describe('an approval card', () => {
     });
   });
 
-  it('falls back to every non-private argument, complete', () => {
+  it('falls back to every argument, complete, without the notes of the runtime', () => {
     const card = approvalCardOf({
       toolName: 'delete-file',
-      toolArgs: { path: '/a', recursive: true, _check: 'Deletes' },
+      toolArgs: {
+        path: '/a',
+        recursive: true,
+        _check: 'Deletes',
+        _app: 'desk',
+      },
     });
     expect(card).toMatchObject({
       action: 'Delete file',

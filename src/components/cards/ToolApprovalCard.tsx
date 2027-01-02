@@ -15,7 +15,12 @@ import {
   XCircleIcon,
 } from '@primer/octicons-react';
 import { formatRelativeTime } from '@datalayer/core/lib/utils';
-import { approveHint, approveLabel, standsOf } from '../../portable/approvals';
+import {
+  approveHint,
+  approveLabel,
+  standsOf,
+  withoutNotes,
+} from '../../portable/approvals';
 
 export type ApprovalStatus =
   | 'pending'
@@ -110,9 +115,7 @@ export function ToolApprovalCard({
   // What approving stands for in its conversation, as the call asked says
   // it (`_stands`): said on the button, never among the parameters.
   const stands = standsOf({ tool_args: approval.parameters });
-  const parameters = Object.entries(approval.parameters || {}).filter(
-    ([key]) => !key.startsWith('_'),
-  );
+  const parameters = Object.entries(withoutNotes(approval.parameters || {}));
   const parameterCount = approval.parameters ? parameters.length : 0;
   const detailLineSx = { fontSize: 0, overflowWrap: 'anywhere' as const };
   const detailLabelSx = { color: 'fg.muted' };

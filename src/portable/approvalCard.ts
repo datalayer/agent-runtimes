@@ -8,7 +8,7 @@
  * and prop contract under the web's *Waiting for you* and Datalayer Mobile's
  * Inbox and detail. A message to send is shown whole — its recipients,
  * subject and body — and anything else is every argument the tool gave,
- * complete (the raw fallback), its private `_` markers said apart as *why it
+ * complete (the raw fallback), the runtime's own notes said apart as *why it
  * asked*. A renderer owns its markup and its buttons, never these words.
  *
  * @module portable/approvalCard
@@ -22,6 +22,7 @@ import {
   seatSaid,
   standsOf,
   whyAsked,
+  withoutNotes,
   type ApprovalArgs,
   type MessageAsked,
   type SeatSource,
@@ -57,7 +58,7 @@ export type ApprovalCard = {
   seat: string;
   /** A message to send, shown whole; `null` for anything else. */
   message: MessageAsked | null;
-  /** Every non-private argument, complete, when it is not a message. */
+  /** Every argument, complete, when it is not a message. */
   raw: string;
   /** What an approval stands for in its conversation: the tool's full name, its server first, or `skill:<id>`; `''` when it covers this call alone. */
   stands: string;
@@ -88,11 +89,9 @@ export const actionOf = (toolName: string): string => {
   return words ? words[0].toUpperCase() + words.slice(1) : 'An action';
 };
 
-/** Every argument, complete, as the raw fallback; private `_` markers are said apart as *why*. */
+/** Every argument, complete, as the raw fallback; the runtime's own notes are none of them. */
 export function argumentsShown(approval: ApprovalCardSource): string {
-  const visible = Object.fromEntries(
-    Object.entries(argsOf(approval)).filter(([key]) => !key.startsWith('_')),
-  );
+  const visible = withoutNotes(argsOf(approval));
   return Object.keys(visible).length === 0
     ? APPROVAL_CARD_WORDS.noArguments
     : JSON.stringify(visible, null, 2);

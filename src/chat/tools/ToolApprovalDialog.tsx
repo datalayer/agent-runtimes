@@ -16,7 +16,7 @@ import { Button, Text, Heading } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { AlertIcon, ToolsIcon, CheckIcon, XIcon } from '@primer/octicons-react';
 import { useChatWords } from '../ChatLanguage';
-import { standsOf } from '../../portable/approvals';
+import { standsOf, withoutNotes } from '../../portable/approvals';
 
 /**
  * ToolApprovalDialog props
@@ -60,13 +60,7 @@ export function ToolApprovalDialog({
   // What approving stands for in this conversation, as the call asked says
   // it; never shown among its arguments.
   const stands = standsOf({ tool_args: args });
-  const shown = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(args).filter(([name]) => !name.startsWith('_')),
-      ),
-    [args],
-  );
+  const shown = useMemo(() => withoutNotes(args), [args]);
 
   if (!isOpen) {
     return null;

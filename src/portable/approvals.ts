@@ -284,14 +284,107 @@ export function messageOfApproval(approval: ApprovalArgs): MessageAsked | null {
   };
 }
 
+/** The Rules' classes of an action, as the Shield names them. */
+export type ActionClass =
+  'read' | 'write' | 'send' | 'buy' | 'delete' | 'execute' | 'publish';
+
+/** Every class, for a strict read of what an approval says. */
+export const ACTION_CLASSES: readonly ActionClass[] = [
+  'read',
+  'write',
+  'send',
+  'buy',
+  'delete',
+  'execute',
+  'publish',
+];
+
+/** An agent's id, as the runtime notes it: one word, never a text to read. */
+const AGENT_ID = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/;
+
+/** An agentspec's uid: a ULID. */
+const AGENTSPEC_UID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+
+/** What a standing approval covers: `skill:<id>`, or a tool after its server. */
+const STANDS = /^(?:skill:\S+|[^\s_]\S*?__\S+)$/;
+
+/** What a tool's server may declare of it, as the runtime notes it. */
+const HINTS = ['readOnlyHint', 'destructiveHint'];
+
+const isWord = (value: unknown, shape: RegExp): boolean =>
+  typeof value === 'string' && shape.test(value);
+
+const isHints = (value: unknown): boolean => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const hints = Object.entries(value);
+  return (
+    hints.length > 0 &&
+    hints.every(
+      ([name, set]) => HINTS.includes(name) && typeof set === 'boolean',
+    )
+  );
+};
+
+/**
+ * The names of the runtime's own notes among what an approval was filed
+ * with: no argument of the tool. Known by their names **and** the shape the
+ * runtime gives them, together, as ai-agents knows them
+ * (`approval_presentation`): why it was asked (`_rule` or `_check`) beside
+ * the agent (`_app`, `_agentspec_uid`); what approving covers (`_stands`);
+ * the arguments cut (`_cut`), beside what the call does (`_action_class`)
+ * and what the tool's server declares (`_annotations`). An argument that
+ * only shares a name, or only starts with an underscore, is none of them.
+ */
+export function notesOf(args: Record<string, unknown>): ReadonlySet<string> {
+  const notes = new Set<string>();
+  const asked = ['_rule', '_check'].find(name =>
+    String(args[name] ?? '').trim(),
+  );
+  if (asked && typeof args[asked] === 'string' && isWord(args._app, AGENT_ID)) {
+    notes.add(asked).add('_app');
+    if (isWord(args._agentspec_uid, AGENTSPEC_UID)) {
+      notes.add('_agentspec_uid');
+    }
+  }
+  if (isWord(args._stands, STANDS)) {
+    notes.add('_stands');
+  }
+  const cut = args._cut;
+  if (
+    Array.isArray(cut) &&
+    cut.every(name => typeof name === 'string' && name in args)
+  ) {
+    notes.add('_cut');
+    if ((ACTION_CLASSES as readonly unknown[]).includes(args._action_class)) {
+      notes.add('_action_class');
+    }
+    if (isHints(args._annotations)) {
+      notes.add('_annotations');
+    }
+  }
+  return notes;
+}
+
+/** Every argument of the call, none of the runtime's notes (`notesOf`): what each card shows. */
+export function withoutNotes<V>(args: Record<string, V>): Record<string, V> {
+  const notes = notesOf(args);
+  return Object.fromEntries(
+    Object.entries(args).filter(([name]) => !notes.has(name)),
+  );
+}
+
 /**
  * What an approval stands for in its conversation, as the call asked says
  * it (`_stands`): the tool's full name, its server first
  * (`github__create_issue`), or `skill:<id>`. `''` for an approval that
  * covers that call alone.
  */
-export const standsOf = (approval: ApprovalArgs): string =>
-  said(approval, '_stands').trim();
+export const standsOf = (approval: ApprovalArgs): string => {
+  const stands = said(approval, '_stands');
+  return STANDS.test(stands) ? stands : '';
+};
 
 /** What a standing approval is kept by, in its conversation: a skill, or a tool of a server. */
 export type Standing =

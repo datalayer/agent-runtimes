@@ -28,24 +28,12 @@
  */
 
 import { actionOf } from './approvalCard';
+import { ACTION_CLASSES, type ActionClass } from './approvals';
 import type { SessionAttention } from './sessionList';
 
 export type { SessionAttention } from './sessionList';
 
-/** The Rules' classes of an action, as the Shield names them. */
-export type ActionClass =
-  'read' | 'write' | 'send' | 'buy' | 'delete' | 'execute' | 'publish';
-
-/** Every class, for a strict read of what an approval says. */
-export const ACTION_CLASSES: readonly ActionClass[] = [
-  'read',
-  'write',
-  'send',
-  'buy',
-  'delete',
-  'execute',
-  'publish',
-];
+export { ACTION_CLASSES, type ActionClass } from './approvals';
 
 /**
  * A native agent's ACP `kind`, as a class: `read`, `search`, `fetch` read;

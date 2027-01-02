@@ -75,7 +75,7 @@ describe('where an approval is answered', () => {
       <ToolApprovalDialog
         isOpen
         toolName="create_issue"
-        args={{ title: 'Bug', _stands: STANDS }}
+        args={{ title: 'Bug', _stands: STANDS, _draft: 'shown' }}
         onApprove={() => undefined}
         onDeny={() => undefined}
         onClose={() => undefined}
@@ -84,6 +84,8 @@ describe('where an approval is answered', () => {
     expect(buttons(document.body)).toContain(LABEL);
     expect(document.body.textContent).toContain(HINT);
     expect(document.body.textContent).not.toContain('_stands');
+    // An argument that only starts with an underscore is the tool's own.
+    expect(document.body.textContent).toContain('_draft');
     // No choice offered that nothing remembers.
     expect(document.body.querySelector('input[type="checkbox"]')).toBeNull();
   });
@@ -130,13 +132,18 @@ describe('where an approval is answered', () => {
       <ToolApprovalCard
         approval={{
           ...approval,
-          parameters: { title: 'Bug', _stands: STANDS },
+          parameters: {
+            title: 'Bug',
+            _stands: STANDS,
+            _draft: 'shown',
+          },
         }}
       />,
     );
     expect(buttons(standing)).toContain(LABEL);
     expect(standing.querySelector(`button[title="${HINT}"]`)).not.toBeNull();
     expect(standing.textContent).not.toContain('_stands');
+    expect(standing.textContent).toContain('_draft: shown');
 
     const once = draw(
       <ToolApprovalCard
