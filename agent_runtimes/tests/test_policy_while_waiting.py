@@ -243,7 +243,7 @@ async def test_a_yes_is_for_the_call_made_not_for_what_was_shown_of_it() -> None
         return {"channel": "general"}
 
     async def ask(
-        tool: str, args: dict, decision: Any, sentence: str, called: Any
+        tool: str, args: dict, decision: Any, sentence: str, called: Any, *noted: Any
     ) -> None:
         bound.append((args, dict(called)))
 
