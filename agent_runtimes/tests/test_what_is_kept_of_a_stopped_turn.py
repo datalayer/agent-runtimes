@@ -789,20 +789,51 @@ async def test_a_chat_whose_run_raises_is_recorded_as_it_is_kept(
     assert BLOCKED_QUESTION not in saved and turn.kept.asked in saved
 
 
+@pytest.mark.parametrize("seated", [True, False])
 @pytest.mark.asyncio
-async def test_a_seat_whose_worker_is_cancelled_keeps_what_was_done(
+async def test_a_task_whose_worker_is_cancelled_keeps_what_was_done(
     played: Played,
     state: Any,  # noqa: F811 - the fixture
     monkeypatch: pytest.MonkeyPatch,
+    seated: bool,
 ) -> None:
-    route = OfASeat(played, state, monkeypatch)
+    """In its context, and in the session of its seat when it has one."""
+    seat = OfASeat(played, state, monkeypatch) if seated else None
+    route = seat or OfATask(played, state)
     working = asyncio.ensure_future(route.ask(CAUSES["cancel"]))
     await asyncio.wait_for(played.hangs.wait(), 10)
     await asyncio.sleep(0.05)
     working.cancel()
     with suppress(asyncio.CancelledError):
         await working
-    assert SO_FAR in await route.session.saved()
+    for saved in [
+        await OfATask(played, state).saved(),
+        *([await seat.session.saved()] if seat else []),
+    ]:
+        assert CAUSES["cancel"] in saved and SO_FAR in saved
+        assert "stopped before it was answered" in saved
+        assert "CancelledError" not in saved
+
+
+def test_a_call_that_gave_no_result_is_said_to_have_started() -> None:
+    """Before the answer it was giving; one it was writing is not one."""
+    progress = Progress()
+    progress.called({"id": "c0", "name": "look"})
+    progress.answered({"id": "c0", "result": "a note"})
+    progress.called({"id": "c1", "name": "send", "arguments": {"key": KEY}})
+    progress.called({"id": "c2", "name": "half"}, started=False)
+    # Told again once it ended: it is not a second one.
+    progress.called({"id": "c0", "name": "look", "status": "completed"})
+    started = '`send` with {"key": "[redacted]"} was started. ' + NO_RESULT
+    done = "`look` answered: a note"
+    assert [words_of(m) for m in progress.messages()] == [done, started, ""]
+    progress.text(SO_FAR)
+    assert [words_of(m) for m in progress.messages()] == [done, started, SO_FAR]
+    kept = what_is_kept(Stopped("no"), [ASKED, *progress.messages()])
+    assert kept.said == [done, started, SO_FAR, "no"]
+    # Nor is it what an answer a check stopped goes with.
+    kept = what_is_kept(Stopped("no", unsaid=True), [ASKED, *progress.messages()])
+    assert kept.said == [done, started, "no"]
 
 
 @pytest.mark.parametrize(
@@ -950,6 +981,56 @@ def test_an_acp_session_keeps_nothing_a_check_blocked(
         assert CAUSES[cause] in saved
     if cause in ("failure", "cancel"):
         assert SO_FAR in str(saved)
+
+
+@pytest.mark.parametrize("ends", ["fails", "cancelled", "budget"])
+def test_an_acp_session_keeps_the_calls_of_a_stopped_prompt(
+    client: Any,  # noqa: F811 - the fixture
+    ends: str,
+) -> None:
+    """Those that ended, with their results, and those that did not."""
+    from agent_runtimes.adapters.base import StreamEvent
+    from agent_runtimes.guardrails.model_budget import ModelBudgetReached
+    from agent_runtimes.protocol_state import acp as acp_sessions
+    from agent_runtimes.tests.test_acp_route_pause_and_steer import GatedAgent
+
+    class Works(GatedAgent):
+        async def stream(self, prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(type="text", data="Writing")
+            call = {"id": "c1", "name": "write_file", "arguments": {"path": "a.txt"}}
+            yield StreamEvent(type="tool_call", data=call)
+            yield StreamEvent(
+                type="tool_result", data={"tool_call_id": "c1", "result": "wrote it"}
+            )
+            yield StreamEvent(type="tool_call", data={"id": "c2", "name": "send"})
+            if ends == "cancelled":
+                self.reached.set()
+                await asyncio.Event().wait()
+            if ends == "budget":
+                error: Any = ModelBudgetReached("The budget is spent.", "tokens")
+            else:
+                error = RuntimeError("it broke")
+            yield StreamEvent(type="error", data=error)
+
+    agent = Works()
+    with session(client, f"works-{ends}", agent) as (wire, at, _):
+        prompted = wire.send("session/prompt", _prompt(at, FIRST))
+        if ends == "cancelled":
+            assert agent.reached.wait(5)
+            wire.notify("session/cancel", {"sessionId": at})
+        wire.answer(prompted)
+        saved = [turn["text"] for turn in asyncio.run(acp_sessions.turns(at))]
+    why = {
+        "fails": "it broke",
+        "cancelled": "stopped before it was answered",
+        "budget": "The budget is spent.",
+    }
+    assert len(saved) == 2 and saved[0] == FIRST
+    wrote, called, send, sentence = saved[1].split("\n\n")
+    assert wrote == "Writing"
+    assert called == '`write_file` with {"path": "a.txt"} answered: wrote it'
+    assert send == f"`send` was started. {NO_RESULT}"
+    assert why[ends] in sentence
 
 
 @pytest.mark.asyncio

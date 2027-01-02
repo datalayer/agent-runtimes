@@ -75,7 +75,10 @@ __all__ = [
 FAILED, CANCELLED = "failed", "cancelled"
 
 #: The result of a call the turn stopped before.
-NO_RESULT = "No result: the turn stopped before this call gave one."
+NO_RESULT = (
+    "No result: the turn stopped before this call gave one. "
+    "Whether it did its work is not known."
+)
 #: The sentence of a turn that was stopped, interrupted or left.
 WAS_CANCELLED = "The turn was stopped before it was answered."
 
@@ -156,6 +159,9 @@ class Progress:
         # message, and its pieces.
         self._parts: List[Tuple[bool, str, List[str]]] = []
         self._calls: Dict[str, Dict[str, Any]] = {}
+        # Those of them that are whole: one the model still writes did nothing.
+        self._started: set[str] = set()
+        self._ended: set[str] = set()
         # Whether the last thing it did is to say something: its answer.
         self._saying = False
 
@@ -166,23 +172,30 @@ class Progress:
         self._parts[-1][2].append(delta)
         self._saying = True
 
-    def called(self, call: Mapping[str, Any]) -> None:
-        """Keep a call that started, its name and arguments, or what is new of it."""
+    def called(self, call: Mapping[str, Any], *, started: bool = True) -> None:
+        """Keep a call that started, its name and arguments, or what is new of
+        it; ``started`` is false for one the model is still writing.
+        """
         call_id = str(call.get("id") or "")
+        if call_id and call_id in self._ended:
+            # Told again once it ended.
+            return
         known = self._calls.get(call_id)
         if known is None:
             self._saying = False
         told = {key: value for key, value in call.items() if value}
         self._calls[call_id] = {**(known or {}), **told}
+        if started:
+            self._started.add(call_id)
 
     def answered(self, result: Mapping[str, Any]) -> None:
         """Keep a call that ended, with its result."""
         self._saying = False
-        call = self._calls.pop(str(result.get("id") or ""), {})
+        call_id = str(result.get("id") or "")
+        call = self._calls.pop(call_id, {})
+        self._ended.add(call_id)
         error, given_back = result.get("error"), result.get("result")
-        name = str(call.get("name") or result.get("name") or "a tool")
-        args = _shown(call.get("arguments"))
-        given = f" with {json.dumps(args, default=str)}" if args else ""
+        name = call.get("name") or result.get("name")
         ended = (
             f"failed: {error}"
             if error is not None
@@ -193,7 +206,9 @@ class Progress:
         from agent_runtimes.guardrails.credentials import cut
 
         ended = cut(ended, RESULT_LIMIT, "…")
-        self._parts.append((False, "", [f"`{name}`{given} {ended}"]))
+        self._parts.append(
+            (False, "", [_call_said({"arguments": {}, **call, "name": name}, ended)])
+        )
 
     def said(self) -> List[Tuple[str, Optional[str]]]:
         """Each message it said so far, whole, and its id: not what it did."""
@@ -205,18 +220,24 @@ class Progress:
 
     def messages(self) -> List[ModelMessage]:
         """What it said and did so far, without a credential, as the agent's
-        side of a turn that stopped (`what_is_kept`).
+        side of a turn that stopped (`what_is_kept`): a call that started and
+        gave no result is said so, before the answer that was being given.
         """
         from agent_runtimes.guardrails.credentials import redact
 
-        return cut_answer(
-            [
-                (redact(text), message_id or None)
-                for _, message_id, pieces in self._parts
-                if (text := "".join(pieces)).strip()
-            ],
-            cut=self._saying,
-        )
+        said: List[Tuple[str, Optional[str]]] = [
+            (redact(text), message_id or None)
+            for _, message_id, pieces in self._parts
+            if (text := "".join(pieces)).strip()
+        ]
+        cut = self._saying and bool("".join(self._parts[-1][2]).strip())
+        at = len(said) - cut
+        said[at:at] = [
+            (_call_said(call, f"was started. {NO_RESULT}"), None)
+            for call_id, call in self._calls.items()
+            if call_id in self._started
+        ]
+        return cut_answer(said, cut=cut)
 
 
 def cut_answer(
@@ -398,6 +419,13 @@ def _without(
         else message
         for message in messages
     ]
+
+
+def _call_said(call: Mapping[str, Any], ended: str) -> str:
+    """A call in words: its name, its arguments and how it ended."""
+    args = _shown(call.get("arguments"))
+    given = f" with {json.dumps(args, default=str)}" if args else ""
+    return f"`{call.get('name') or 'a tool'}`{given} {ended}"
 
 
 def _shown(args: Any) -> Any:

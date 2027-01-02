@@ -1057,7 +1057,10 @@ async def _handle_prompt(
     from ..guardrails.common import GuardrailBlockedError
     from ..guardrails.model_budget import ModelBudgetReached, acp_stop_reason
     from ..sessions.stopped import (
-        cut_answer,
+        CANCELLED,
+        WAS_CANCELLED,
+        Progress,
+        Stopped,
         stopped_of,
         what_is_kept,
         words_of,
@@ -1132,6 +1135,11 @@ async def _handle_prompt(
     # is a `tool_call_update`.
     told: set[str] = set()
     response_chunks: list[str] = []
+    # What it says and does, kept if it stops before its answer.
+    progress = Progress()
+    stopped_by: Stopped | None = None
+    # Whether the turn is in its session: one whose answer could not be sent is.
+    settled = False
     completed_without_error = False
     session = await sessions.load_session(session_id)
     # Kept before it runs: a runtime that stops mid-turn still replays what
@@ -1173,6 +1181,37 @@ async def _handle_prompt(
 
     # Register this prompt for potential cancellation
     cancel_event = register_prompt(session_id)
+
+    async def keep_stopped(why: Stopped) -> None:
+        """Keep in the session what may be kept of the turn (`what_is_kept`):
+        its prompt is in it already.
+        """
+        nonlocal settled
+        if settled:
+            return
+        settled = True
+        from ..adapters.pydantic_ai_adapter import model_messages
+
+        before = await sessions.turns(session_id)
+        given = model_messages(
+            [
+                {
+                    "role": "user" if one["role"] == "user" else "assistant",
+                    "content": one["text"],
+                }
+                for one in before
+            ]
+        )
+        at = next(i for i, one in enumerate(before) if one["sequence"] == asked_at)
+        kept_turn = what_is_kept(why, [given[at], *progress.messages()], given[:at])
+        for one, was, now in zip(
+            before, given, [*kept_turn.earlier, kept_turn.turn[0]]
+        ):
+            if now is not was:
+                await sessions.replace_turn(
+                    session_id, one["sequence"], one["role"], words_of(now)
+                )
+        await sessions.append_turn(session_id, "agent", kept_turn.answered)
 
     try:
         if hasattr(agent, "stream"):
@@ -1222,6 +1261,7 @@ async def _handle_prompt(
                         # has, and which limit in `_meta`.
                         stop_reason = acp_stop_reason(event_data.limit)
                         budget_meta = refusal_meta(event_data)
+                        stopped_by = Stopped(str(event_data))
                         break
                     if isinstance(event_data, GuardrailBlockedError):
                         raise event_data
@@ -1233,10 +1273,12 @@ async def _handle_prompt(
                         )
                     if event_type == "text" and isinstance(event_data, str):
                         response_chunks.append(event_data)
+                        progress.text(event_data)
                     elif event_type == "output" and event_data and not response_chunks:
                         # An agent that answered at once, with no text on the
                         # way: its answer is the turn's message.
                         response_chunks.append(str(event_data))
+                        progress.text(str(event_data))
                         await websocket.send_json(
                             ACPMessage(
                                 jsonrpc=ACP_JSONRPC_VERSION,
@@ -1252,6 +1294,22 @@ async def _handle_prompt(
                         )
                     elif event_type == "tool_call":
                         tool_call_count += 1
+                        called = _fields(event_data)
+                        progress.called(
+                            {
+                                **called,
+                                "id": called.get("id") or called.get("tool_call_id"),
+                            }
+                        )
+                    elif event_type == "tool_result":
+                        answered = _fields(event_data)
+                        progress.answered(
+                            {
+                                **answered,
+                                "id": answered.get("tool_call_id")
+                                or answered.get("id"),
+                            }
+                        )
                     elif event_type == "done":
                         turn.reported(
                             event_data.get("usage")
@@ -1331,7 +1389,14 @@ async def _handle_prompt(
                         session_id,
                     )
 
-            if response_chunks:
+            if stop_reason == "cancelled":
+                stopped_by = Stopped(
+                    WAS_CANCELLED if paused is None else "Paused.", CANCELLED
+                )
+            if stopped_by is not None:
+                await keep_stopped(stopped_by)
+            elif response_chunks:
+                settled = True
                 await sessions.append_turn(
                     session_id, "agent", "".join(response_chunks)
                 )
@@ -1373,35 +1438,12 @@ async def _handle_prompt(
             )
             completed_without_error = True
 
+    except asyncio.CancelledError as e:
+        await keep_stopped(stopped_of(e))
+        raise
     except Exception as e:
         logger.error(f"Agent prompt error: {e}")
-        from ..adapters.pydantic_ai_adapter import model_messages
-
-        # What may be kept of the session: the prompt is in it already.
-        before = await sessions.turns(session_id)
-        given = model_messages(
-            [
-                {
-                    "role": "user" if one["role"] == "user" else "assistant",
-                    "content": one["text"],
-                }
-                for one in before
-            ]
-        )
-        at = next(i for i, one in enumerate(before) if one["sequence"] == asked_at)
-        done = cut_answer(
-            [("".join(response_chunks), None)] if response_chunks else [],
-            cut=bool(response_chunks),
-        )
-        kept_turn = what_is_kept(stopped_of(e), [given[at], *done], given[:at])
-        for one, was, now in zip(
-            before, given, [*kept_turn.earlier, kept_turn.turn[0]]
-        ):
-            if now is not was:
-                await sessions.replace_turn(
-                    session_id, one["sequence"], one["role"], words_of(now)
-                )
-        await sessions.append_turn(session_id, "agent", kept_turn.answered)
+        await keep_stopped(stopped_of(e))
         await _send_error(
             websocket,
             message.id,

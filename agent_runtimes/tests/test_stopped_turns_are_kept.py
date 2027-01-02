@@ -71,6 +71,7 @@ from agent_runtimes.sessions import (
 )
 from agent_runtimes.sessions.places import RuntimePlace
 from agent_runtimes.sessions.stopped import (
+    NO_RESULT,
     WITHHELD,
     Stopped,
     stopped_of,
@@ -631,8 +632,9 @@ async def test_what_a_stopped_task_did_is_told_to_the_next_one(
     assert [one["role"] for one in given] == ["user", "assistant"]
     told = given[1]["content"]
     assert told.startswith("I read it.\n")
-    # The call that ended, with its result; not the one that never did.
-    assert "`read`" in told and "the note" in told and "`send`" not in told
+    # The call that ended, with its result; the one that never did, without.
+    assert "`read`" in told and "the note" in told
+    assert f"was started. {NO_RESULT}" in told and "`send`" in told
     assert SECRET not in told
     # An answer a check stopped is not said again.
     assert ("Then" in told) is (why != "unsaid")

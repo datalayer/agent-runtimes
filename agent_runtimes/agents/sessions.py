@@ -4371,8 +4371,11 @@ def _follow(progress: Progress, event: Mapping[str, Any]) -> None:
         progress.text(str(event.get("delta") or ""), str(event.get("messageId") or ""))
     elif kind == "TOOL_CALL_START":
         progress.called(
-            {"id": event.get("toolCallId"), "name": event.get("toolCallName")}
+            {"id": event.get("toolCallId"), "name": event.get("toolCallName")},
+            started=False,
         )
+    elif kind == "TOOL_CALL_END":
+        progress.called({"id": event.get("toolCallId")})
     elif kind == "CUSTOM" and event.get("name") == f"{CUSTOM_PREFIX}tool_call":
         # A harness's, whole: its arguments too.
         progress.called(event.get("value") or {})
