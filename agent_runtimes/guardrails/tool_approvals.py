@@ -36,6 +36,8 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import DeferredToolResults, ToolDefinition, ToolDenied
 
+from agent_runtimes.guardrails.credentials import cut
+
 from .approved_calls import digest_of, is_for, shown
 from .common import GuardrailBlockedError, RefusedError
 
@@ -1724,7 +1726,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 else "approval-needed"
             ),
             "status": "success",
-            "result": str(result)[:4000],
+            "result": cut(str(result), 4000),
             "request": request_payload,
         }
         execution_ref = self._log_execution_result(result_payload)

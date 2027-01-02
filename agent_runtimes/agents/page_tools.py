@@ -43,6 +43,8 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from pydantic import TypeAdapter, ValidationError
 
+from agent_runtimes.guardrails.credentials import cut
+
 __all__ = [
     "FAILED_TWICE",
     "PageCalls",
@@ -322,6 +324,6 @@ class PageCalls:
                 continue
             self.failures[tool] = self.failures.get(tool, 0) + 1
             if self.failures[tool] >= FAILURES_A_TURN:
-                said = " ".join(error.split())[:ERROR_AT_MOST]
+                said = cut(" ".join(error.split()), ERROR_AT_MOST)
                 return FAILED_TWICE.format(tool=tool, error=said)
         return ""

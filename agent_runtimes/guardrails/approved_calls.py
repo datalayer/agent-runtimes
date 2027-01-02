@@ -20,6 +20,8 @@ from typing import Any, Dict, Mapping, Optional, Protocol
 
 from agent_shield.approvals import arguments_digest
 
+from agent_runtimes.guardrails.credentials import cut
+
 #: How much of one argument a person is shown.
 SHOWN_CHARACTERS = 500
 
@@ -55,7 +57,7 @@ def shown(arguments: Any) -> Dict[str, str]:
         Each as its text, cut to `SHOWN_CHARACTERS`.
     """
     return {
-        str(key): _text(value)[:SHOWN_CHARACTERS]
+        str(key): cut(_text(value), SHOWN_CHARACTERS)
         for key, value in _read(arguments).items()
     }
 

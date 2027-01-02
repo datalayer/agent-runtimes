@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
 from ..context.identities import IdentityContextManager
 from ..guardrails.common import WITHHELD_KEY, GuardrailBlockedError
-from ..guardrails.credentials import redact
+from ..guardrails.credentials import cut, redact
 from ..sessions.stopped import (
     CANCELLED,
     STOPPED_KEY,
@@ -434,7 +434,7 @@ def _short(value: Any, limit: int = 2000) -> str:
     if value is None:
         return ""
     text = value if isinstance(value, str) else str(value)
-    return text if len(text) <= limit else text[:limit] + "…"
+    return cut(text, limit, "…")
 
 
 # -- a harness served over A2A ---------------------------------------

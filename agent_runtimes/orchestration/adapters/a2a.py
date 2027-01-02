@@ -87,6 +87,7 @@ from agent_runtimes.context.delegation import (
     session_of_meta,
     spent_of,
 )
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.monitoring.otel import attempt_span
 from agent_runtimes.orchestration.adapter import (
     AdapterCapabilities,
@@ -1629,7 +1630,7 @@ def _task_artifacts(
             cells = len((notebook_of(notebook) or {}).get("cells") or [])
             summary = f"A notebook of {cells} cells"
         else:
-            summary = text if len(text) <= 200 else text[:200] + "…"
+            summary = cut(text, 200, "…")
         # What the worker claims of it (the extension's `artifactProvenance`):
         # the hash is computed here from the body received, and
         # a claim that differs is said rather than taken.

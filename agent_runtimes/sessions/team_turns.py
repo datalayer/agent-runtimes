@@ -615,14 +615,14 @@ async def _call(tool: str, *, again: bool = False, **arguments: Any) -> bool:
     except asyncio.CancelledError:
         raise
     except Exception as error:  # noqa: BLE001 - said, the turn is over either way
-        from ..guardrails.credentials import redact
+        from ..guardrails.credentials import cut
 
         logger.warning(
             "%s for request %s in %s was not taken: %s",
             tool,
             arguments.get("request_id", ""),
             arguments.get("session", ""),
-            redact(str(error))[:300],
+            cut(str(error), 300),
         )
         return False
     return True
@@ -647,7 +647,7 @@ async def _answered(
         runs for.
     """
     from ..agents.sessions import session_of
-    from ..guardrails.credentials import redact
+    from ..guardrails.credentials import cut
 
     uid = read.address.partition(":")[2]
     live = session_of(uid)
@@ -690,13 +690,13 @@ async def _answered(
         if itself:
             return
         if read.failed and not said:
-            said = FAILED.format(why=redact(read.failed)[:300])
+            said = FAILED.format(why=cut(read.failed, 300))
         await _call(
             "team_reply",
             again=True,
             session=turn.session,
             request_id=turn.request_id,
-            text=(said or NOTHING)[:MAX_ANSWER],
+            text=cut(said or NOTHING, MAX_ANSWER),
             tools=lines if whole else [],
             progress=False,
         )
@@ -707,7 +707,7 @@ async def _answered(
             "The turn for request %s in %s ended with no answer: %s",
             turn.request_id,
             turn.session,
-            redact(str(error))[:300],
+            cut(str(error), 300),
         )
     finally:
         if whole and live is not None:

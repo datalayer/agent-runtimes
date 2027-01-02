@@ -45,7 +45,7 @@ from agent_runtimes.agent.scenes.transcript import (
     millis,
     transcript_of_spans,
 )
-from agent_runtimes.guardrails.credentials import redact
+from agent_runtimes.guardrails.credentials import cut, redact
 from agent_runtimes.output.formats import A2UI_MEDIA_TYPE, NOTEBOOK_MEDIA_TYPE
 
 #: The kinds of answer a rehearsal line may name (agentspecs' ``AnswerKind``).
@@ -997,7 +997,9 @@ class _CannotPlay(Exception):
 
 def _why(error: BaseException) -> str:
     said = str(error).strip().splitlines()
-    return f"{type(error).__name__}: {said[0][:300]}" if said else type(error).__name__
+    return (
+        f"{type(error).__name__}: {cut(said[0], 300)}" if said else type(error).__name__
+    )
 
 
 def _ask_tool_name(peer_id: str) -> str:

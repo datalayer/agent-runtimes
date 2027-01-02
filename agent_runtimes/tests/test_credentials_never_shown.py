@@ -46,6 +46,7 @@ from agent_runtimes.guardrails.credentials import (
     ToolErrorWithheld,
     credentials_in,
     credentials_withheld,
+    cut,
     redact,
 )
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - a fixture
@@ -552,3 +553,87 @@ def test_an_a2a_task_that_failed_says_why_without_the_credential(
     assert "the gateway refused Bearer" in said and REDACTED in said
     _clean(json.dumps(events, default=str))
     _clean(caplog.text)
+
+
+# --- cut, and redacted first ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("at", range(1, 41))
+def test_a_credential_a_cut_goes_through_is_not_shown_in_part(at: int) -> None:
+    """Wherever the cut falls in a credential, none of it is left."""
+    token = "ghp" + "_" + "A1b2" * 9
+    said = cut("x" * (100 - at) + token + " after it", 100, "…")
+    assert "ghp" not in said and "A1b2" not in said
+    assert said == ("x" * (100 - at) + "[redacted] after it")[:100] + "…" * (at < 19)
+
+
+def test_a_stored_secret_longer_than_what_is_read_beyond_is_withheld() -> None:
+    """A secret of any length this runtime holds is found at the cut."""
+    secret = "".join(chr(97 + i * 7 % 26) for i in range(20_000))
+    hold(secret)
+    try:
+        assert cut("y" * 50 + secret + "z" * 50_000, 90) == (
+            "y" * 50 + "[redacted]" + "z" * 30
+        )
+    finally:
+        release(secret)
+
+
+def test_what_a_redaction_brings_nearer_is_redacted_too() -> None:
+    """A long key block read as a few letters does not show what is after it."""
+    block = (
+        "-----BEGIN PRIVATE"
+        + " KEY-----\n"
+        + "q" * 7000
+        + "\n-----END PRIVATE KEY-----"
+    )
+    token = "ghp" + "_" + "A1b2" * 9
+    text = block + " " + "w" * (8192 + 100 - len(block) - 11) + token + "v" * 9000
+    said = cut(text, 100)
+    assert "PRIVATE" not in said and "ghp" not in said
+    assert said == cut(text, 9000)[:100]
+
+
+def test_a_cut_reads_no_more_than_it_has_to(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start of a very long result is not a reading of all of it."""
+    from agent_runtimes.guardrails import credentials
+
+    read: list[int] = []
+    redact = credentials.redact
+    monkeypatch.setattr(
+        credentials, "redact", lambda text: read.append(len(text)) or redact(text)
+    )
+    assert cut("plain words " * 1_000_000, 200, "…").endswith("…")
+    assert len(read) == 1 and read[0] < 20_000
+
+
+def test_a_tool_row_of_a2a_is_redacted_before_it_is_cut() -> None:
+    """A result sent to the other side never ends with half a credential."""
+    from agent_runtimes.transports.a2a import _short
+
+    token = "ghp" + "_" + "A1b2" * 9
+    said = _short("x" * 1980 + token)
+    assert "ghp" not in said and len(said) <= 2001
+    assert _short(None) == ""
+
+
+def test_what_a_benchmark_printed_is_redacted_before_its_end_is_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """An adapter keeps the end of what its process said: no half of a secret."""
+    from agent_runtimes.evals.adapters import host
+    from agent_runtimes.evals.adapters.sandbox import SandboxOutcome
+
+    printed = f"key {SENTINEL} refused".encode()
+    monkeypatch.setattr(
+        host,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxOutcome(1, printed, printed),
+    )
+    source: Any = type("Source", (), {"root": str(tmp_path)})()
+    policy: Any = None
+    sandbox = host._BoundSandbox(
+        source=source, policy=policy, workdir=tmp_path, secrets={"JUDGE": SENTINEL}
+    )
+    outcome = sandbox(["run"])
+    assert outcome.stdout == outcome.stderr == b"key [secret:JUDGE] refused"

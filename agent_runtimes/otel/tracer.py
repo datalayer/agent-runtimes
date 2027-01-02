@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Callable, Generator, TypeVar
 
-from agent_runtimes.guardrails.credentials import redact
+from agent_runtimes.guardrails.credentials import cut, redact
 
 logger = logging.getLogger(__name__)
 
@@ -286,7 +286,7 @@ class AgentTracer:
                     # Try to extract code from args
                     code = ""
                     if args:
-                        code = str(args[0])[:500]  # First 500 chars
+                        code = cut(str(args[0]), 500)
 
                     async with self.async_span(
                         "code.execution",
@@ -324,7 +324,7 @@ class AgentTracer:
                 def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
                     code = ""
                     if args:
-                        code = str(args[0])[:500]
+                        code = cut(str(args[0]), 500)
 
                     with self.span(
                         "code.execution",

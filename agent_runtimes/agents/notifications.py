@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from agent_runtimes.agents.record import AgentRecorder, current_session, token_for
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -193,7 +194,11 @@ class AgentNotifier:
                 outcomes += await self.send(body)
             except Exception as error:  # noqa: BLE001 - said in the record, never raised
                 outcomes += [
-                    {"channel": channel, "delivery": FAILED, "detail": str(error)[:300]}
+                    {
+                        "channel": channel,
+                        "delivery": FAILED,
+                        "detail": cut(str(error), 300),
+                    }
                     for channel in offered
                 ]
         for outcome in outcomes:

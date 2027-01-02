@@ -103,9 +103,9 @@ class Stopped:
         """Every sentence saved or said of a stopped turn is one of these:
         whatever said it, it holds no credential.
         """
-        from agent_runtimes.guardrails.credentials import redact
+        from agent_runtimes.guardrails.credentials import cut
 
-        object.__setattr__(self, "sentence", redact(self.sentence)[:SENTENCE_LIMIT])
+        object.__setattr__(self, "sentence", cut(self.sentence, SENTENCE_LIMIT))
 
 
 def stopped_of(error: BaseException) -> Stopped:
@@ -187,11 +187,9 @@ class Progress:
             if given_back is None or given_back == ""
             else f"answered: {given_back}"
         )
-        from agent_runtimes.guardrails.credentials import redact
+        from agent_runtimes.guardrails.credentials import cut
 
-        ended = redact(ended)
-        if len(ended) > RESULT_LIMIT:
-            ended = f"{ended[:RESULT_LIMIT]}…"
+        ended = cut(ended, RESULT_LIMIT, "…")
         self._parts.append((False, "", [f"`{name}`{given} {ended}"]))
 
     def said(self) -> List[Tuple[str, Optional[str]]]:
@@ -401,13 +399,13 @@ def _without(
 
 def _shown(args: Any) -> Any:
     """A call's arguments, each cut, without a credential."""
-    from agent_runtimes.guardrails.credentials import redact, redacted
+    from agent_runtimes.guardrails.credentials import cut, redacted
 
     if isinstance(args, Mapping):
         return {
             key: value
             if value is None or isinstance(value, (bool, int, float))
-            else redact(str(redacted(value)))[:ARGUMENT_LIMIT]
+            else cut(str(redacted(value)), ARGUMENT_LIMIT)
             for key, value in args.items()
         }
     return {}

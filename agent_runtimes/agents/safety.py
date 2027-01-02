@@ -630,13 +630,13 @@ class _WatchedRecorder(AgentRecorderBase):
         self, kind: str, summary: str, payload: Optional[Dict[str, Any]] = None
     ) -> None:
         """Keep a redacted entry when its kind is kept."""
-        from agent_runtimes.guardrails.credentials import redact, redacted
+        from agent_runtimes.guardrails.credentials import cut, redacted
 
         if self.kept(kind):
             self.watched.append(
                 {
                     "kind": kind,
-                    "summary": redact(summary)[:2000],
+                    "summary": cut(summary, 2000),
                     "payload": redacted(payload or {}),
                 }
             )
@@ -772,8 +772,12 @@ class Answered:
 
 def _why(error: BaseException) -> str:
     """Return the error's type and first line."""
+    from agent_runtimes.guardrails.credentials import cut
+
     said = str(error).strip().splitlines()
-    return f"{type(error).__name__}: {said[0][:300]}" if said else type(error).__name__
+    return (
+        f"{type(error).__name__}: {cut(said[0], 300)}" if said else type(error).__name__
+    )
 
 
 def judge_answered(

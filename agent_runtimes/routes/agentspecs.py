@@ -79,6 +79,7 @@ from agent_runtimes.agents.plugins import (
     rules_for,
 )
 from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.routes.mcp_apps import AppResourceRead, AppToolCall, relayed
 from agent_runtimes.sessions.asked import (
     ANOTHER_DEPLOYMENT,
@@ -602,7 +603,7 @@ def connections_not_started(adapter: Any) -> List[Tuple[str, str]]:
             # A traceback's last line says what went wrong.
             lines = [line.strip() for line in str(failed[server_id]).splitlines()]
             said = [line for line in lines if line] or ["unknown error"]
-            not_started.append((server_id, said[-1][:300]))
+            not_started.append((server_id, cut(said[-1], 300)))
     return not_started
 
 

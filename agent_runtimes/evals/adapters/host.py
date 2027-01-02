@@ -19,6 +19,7 @@ import shutil
 import tempfile
 import threading
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -151,9 +152,11 @@ class _BoundSandbox:
         workdir: Path,
         cancel: threading.Event | None = None,
         relay: Path | None = None,
+        secrets: Mapping[str, str] | None = None,
     ) -> None:
         """Bind one operation's source, bounds and working directory."""
         self.relay = relay
+        self.secrets = secrets or {}
         self.source = source
         self.policy = policy
         self.workdir = workdir
@@ -166,8 +169,12 @@ class _BoundSandbox:
         stdin: bytes = b"",
         env: Mapping[str, str] | None = None,
     ) -> SandboxOutcome:
-        """Run one command in the sandbox."""
-        return run_sandboxed(
+        """Run one command in the sandbox; no secret is in what it printed.
+
+        Here, before an adapter keeps the end of it: half a secret is not
+        found again.
+        """
+        outcome = run_sandboxed(
             argv,
             workdir=self.workdir,
             policy=self.policy,
@@ -176,6 +183,11 @@ class _BoundSandbox:
             read_only=[Path(self.source.root)],
             cancel=self.cancel,
             relay=self.relay,
+        )
+        return replace(
+            outcome,
+            stdout=_redact_bytes(outcome.stdout, self.secrets),
+            stderr=_redact_bytes(outcome.stderr, self.secrets),
         )
 
 
@@ -310,18 +322,19 @@ class AdapterHost:
                 if policy.network == "inference"
                 else None
             )
+            hidden = {
+                **secrets,
+                **({"ai-inference token": inference.token} if inference else {}),
+                **({"environment token": environment.token} if environment else {}),
+            }
             sandbox = _BoundSandbox(
                 source=source,
                 policy=policy,
                 workdir=workdir,
                 cancel=cancel,
                 relay=socket_path if relay else None,
+                secrets=hidden,
             )
-            hidden = {
-                **secrets,
-                **({"ai-inference token": inference.token} if inference else {}),
-                **({"environment token": environment.token} if environment else {}),
-            }
             try:
                 if relay is None:
                     raw = chosen.execute(

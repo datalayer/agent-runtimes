@@ -93,7 +93,7 @@ from agent_runtimes.agents.session_kinds import (
     agentspec_uid_of_runtime_agent,
     session_kind,
 )
-from agent_runtimes.guardrails.credentials import redact, redacted
+from agent_runtimes.guardrails.credentials import cut, redacted
 from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.displays import mcp_server_of
 from agent_runtimes.sessions.stopped import Stopped, stopped_of, what_is_kept
@@ -335,7 +335,7 @@ def _trace_id() -> str:
 
 
 def _short(value: Any, limit: int = 500) -> str:
-    return redact(str(value))[:limit]
+    return cut(str(value), limit)
 
 
 def token_for(deployment_uid: str) -> Tuple[Optional[str], str]:
@@ -509,7 +509,7 @@ class AgentRecorder:
         self._pending.setdefault(session, []).append(
             {
                 "kind": kind,
-                "summary": redact(summary)[:2000],
+                "summary": cut(summary, 2000),
                 "payload": redacted(payload or {}),
             }
         )
@@ -907,7 +907,7 @@ class AgentRecorder:
         self._pending.setdefault(session, []).append(
             {
                 "kind": "thread",
-                "summary": redact(title)[:2000],
+                "summary": cut(title, 2000),
                 "payload": redacted(
                     {"title": title, "tags": list(tags), "metadata": dict(metadata)}
                 ),
@@ -959,7 +959,7 @@ class AgentRecorder:
             raise ValueError(
                 f"{self.app.name} keeps no feedback: its record does not name it."
             )
-        said = redact(comment.strip())[:COMMENT_LIMIT]
+        said = cut(comment.strip(), COMMENT_LIMIT)
         entry = {
             "kind": "feedback",
             "summary": (
@@ -987,7 +987,7 @@ class AgentRecorder:
         the person said aloud is kept as its transcript, marked ``spoken``
         with how it was heard — never the sound.
         """
-        asked = redact(asked.strip())[:TURN_LIMIT]
+        asked = cut(asked.strip(), TURN_LIMIT)
         if not asked:
             return
         session = _SESSION.get()
@@ -998,7 +998,7 @@ class AgentRecorder:
             asked,
             {
                 "asked": asked,
-                "answered": redact(answered.strip())[:TURN_LIMIT],
+                "answered": cut(answered.strip(), TURN_LIMIT),
                 "suggest_tests": bool(self.app.record.suggest_tests),
                 **({"spoken": spoken} if spoken else {}),
             },
@@ -1159,7 +1159,7 @@ class AgentRecorder:
         ``outcome`` is ``approved``, ``declined`` or ``unanswered``; ``under``
         the rule or Gate it was asked under, in its sentence.
         """
-        said = redact(note.strip())[:COMMENT_LIMIT]
+        said = cut(note.strip(), COMMENT_LIMIT)
         self.add(
             "approval",
             f"{tool}: {ANSWERS.get(outcome, outcome)}" + (f": {said}" if said else ""),
@@ -1274,7 +1274,7 @@ def command_of(tool: str, args: Any) -> str:
     command = args.get("command")
     if not isinstance(command, str) and tool in SHELL_TOOLS:
         command = args.get("code")
-    return command[:COMMAND_LIMIT] if isinstance(command, str) else ""
+    return cut(command, COMMAND_LIMIT) if isinstance(command, str) else ""
 
 
 def tool_called(

@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.types import AgentSpec
 
 #: The parts of a computer, in the order a person reads them.
@@ -378,7 +379,8 @@ def computer_toolset(app: AgentSpec, agent_id: Optional[str]) -> Any:
             return f"{inside(path)} is not a text file."
         if len(text) > TEXT_LIMIT:
             return (
-                text[:TEXT_LIMIT] + f"\n… ({len(text) - TEXT_LIMIT:,} characters more)"
+                cut(text, TEXT_LIMIT)
+                + f"\n… ({len(text) - TEXT_LIMIT:,} characters more)"
             )
         return text
 
@@ -514,7 +516,7 @@ def _git(root: Path, *args: str) -> str:
         raise ComputerRefused(
             409,
             f"The workspace ({root}) is not a checkout of the repository it is lent: "
-            f"{(done.stderr or done.stdout).strip()[:200]}",
+            f"{cut((done.stderr or done.stdout).strip(), 200)}",
         )
     return done.stdout
 

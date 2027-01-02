@@ -74,6 +74,7 @@ from datalayer_core.orchestration import (
 )
 
 from agent_runtimes.context.delegation import EXTENSION_URI
+from agent_runtimes.guardrails.credentials import cut
 
 __all__ = [
     "CAPABILITY_REPORT_KEY",
@@ -223,7 +224,7 @@ def answer_artifact(
                 trace_id=trace_id_of(execution.trace.traceparent),
             )
         ],
-        summary=text if len(text) <= 200 else text[:200] + "\u2026",
+        summary=cut(text, 200, "\u2026"),
     )
 
 

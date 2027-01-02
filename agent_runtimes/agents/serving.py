@@ -34,6 +34,7 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 
 from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.guardrails.credentials import cut
 
 #: Where an agent is served on this machine.
 APP_PATH = "/app"
@@ -163,7 +164,7 @@ class HotReload:
             )
         if removed.status_code not in (200, 204, 404):
             raise RuntimeError(
-                f"The agent of {agent_id} was not removed ({removed.status_code}): {removed.text[:500]}"
+                f"The agent of {agent_id} was not removed ({removed.status_code}): {cut(removed.text, 500)}"
             )
 
     def _tell(

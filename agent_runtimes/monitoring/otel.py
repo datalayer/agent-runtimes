@@ -66,6 +66,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.tracing import TRACE_HEADERS, trace_headers
 
@@ -122,7 +123,7 @@ class OTelHooksCapability(AbstractCapability[Any]):
         }
         asked = new_text(ctx) if self.emit_prompt_preview else ""
         if asked:
-            attrs["agent.prompt.preview"] = asked[:200]
+            attrs["agent.prompt.preview"] = cut(asked, 200)
         emitter.add_counter("agent_runtimes.capability.run.started", 1, attrs)
 
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:

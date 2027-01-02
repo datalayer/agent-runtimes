@@ -37,6 +37,7 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Callable, Iterable, Mapping, Optional
 from urllib.parse import quote
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.datalayer_gateway import gateway_url
 
 __all__ = [
@@ -749,6 +750,6 @@ async def list_toolsets(
     if response.status_code >= 400:
         raise RuntimeError(
             f"{response.request.url.copy_with(query=None)} answered "
-            f"{response.status_code}: {response.text[:400]}"
+            f"{response.status_code}: {cut(response.text, 400)}"
         )
     return response.json()

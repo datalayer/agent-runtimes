@@ -80,6 +80,7 @@ from agent_teams.mentions.contract import (
 )
 from agent_teams.mentions.names import mention_key, named_in
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.team_client import TeamRefusal, TeamUnreachable
 
 from .said import NOT_YET
@@ -433,7 +434,7 @@ class PersonTeam:
                 # An error the server answered: its sentence, on a session
                 # that still stands.
                 raise TeamRefusal(
-                    tool, str(refused)[:300] or "The MCP server refused the call."
+                    tool, cut(str(refused), 300) or "The MCP server refused the call."
                 ) from None
             except Exception as error:  # noqa: BLE001 - the session is gone
                 await self._gone(client)
@@ -462,7 +463,7 @@ class PersonTeam:
 
 
 def _short(error: BaseException) -> str:
-    return (str(error) or type(error).__name__)[:200]
+    return cut(str(error) or type(error).__name__, 200)
 
 
 def _text_of(result: Any) -> str:

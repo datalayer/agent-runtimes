@@ -196,6 +196,7 @@ from agent_runtimes.guardrails.aarm import (
     runtime_authorize,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -1331,7 +1332,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         await manager.request_and_wait(
             tool_name=tool_name,
             tool_args={
-                **{key: str(value)[:limit] for key, value in args.items()},
+                **{key: cut(str(value), limit) for key, value in args.items()},
                 **marks,
             },
             arguments={**(args if called is None else called), **marks},

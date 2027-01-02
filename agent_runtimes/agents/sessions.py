@@ -173,7 +173,7 @@ from agent_runtimes.agents.uploads import (
 )
 from agent_runtimes.context.identities import get_request_user_jwt
 from agent_runtimes.guardrails.common import GuardrailBlockedError, imported
-from agent_runtimes.guardrails.credentials import redact
+from agent_runtimes.guardrails.credentials import cut, redact
 from agent_runtimes.sessions import (
     SessionInfo,
     SessionsCapability,
@@ -639,8 +639,8 @@ def _step_value(value: Any) -> Any:
     try:
         said = json.dumps(value)
     except (TypeError, ValueError):
-        return str(value)[:STEP_VALUE_LIMIT]
-    return value if len(said) <= STEP_VALUE_LIMIT else said[:STEP_VALUE_LIMIT]
+        return cut(str(value), STEP_VALUE_LIMIT)
+    return value if len(said) <= STEP_VALUE_LIMIT else cut(said, STEP_VALUE_LIMIT)
 
 
 #: The display type of a step of an agent's code.
@@ -2838,7 +2838,7 @@ class LiveSession:
             recorder.start(self.uid)
             recorder.ended(
                 "stopped",
-                f"Stopped: {said[:300]}",
+                f"Stopped: {cut(said, 300)}",
                 {"error": type(error).__name__, "schedule": name},
             )
             await recorder.flush(self.uid)
@@ -2851,7 +2851,7 @@ class LiveSession:
         if recorder.kept("turn"):
             recorder.turned(asked, answer)
         recorder.ended(
-            "answered", answer[:300], {"length": len(answer), "schedule": name}
+            "answered", cut(answer, 300), {"length": len(answer), "schedule": name}
         )
         await recorder.flush(self.uid)
 
@@ -3465,7 +3465,7 @@ class LiveSession:
             return {
                 "saved": 0,
                 "turns": self.remembered_turns,
-                "refused": redact(str(error))[:300],
+                "refused": cut(str(error), 300),
             }
         self.remembered_turns = len(asked)
         return {"saved": len(fresh), "turns": self.remembered_turns}
@@ -4126,7 +4126,7 @@ class LiveSession:
     @staticmethod
     def _run_refused(status: int, refused: Sequence[bytes]) -> SessionRefused:
         """What the agent's transport answered in place of a run, in its sentence."""
-        said = b"".join(refused).decode("utf-8", errors="replace")[:500]
+        said = b"".join(refused).decode("utf-8", errors="replace")
         # Its sentence, when it answered one (``{"detail": ...}``).
         try:
             detail = json.loads(said).get("detail")
@@ -4134,7 +4134,9 @@ class LiveSession:
             detail = None
         if isinstance(detail, str) and detail:
             said = detail
-        return SessionRefused(status, f"The agent refused the turn ({status}): {said}")
+        return SessionRefused(
+            status, f"The agent refused the turn ({status}): {cut(said, 500)}"
+        )
 
     def run_agui(
         self, body: Dict[str, Any], *, agent_props: Mapping[str, Any], bearer: str

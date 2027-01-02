@@ -33,6 +33,7 @@ from urllib.parse import urlencode, urljoin, urlparse
 
 import httpx
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.auth.tokens import OAuthToken
 
 from .cimd import client_id_metadata_url
@@ -211,7 +212,7 @@ async def register_client(
     if response.status_code not in (200, 201):
         raise OAuthError(
             f"Dynamic client registration was refused ({response.status_code}): "
-            f"{response.text[:200]}"
+            f"{cut(response.text, 200)}"
         )
 
     payload = response.json()
@@ -309,7 +310,7 @@ async def exchange_code(
         response = await client.post(flow.metadata.token_endpoint, data=body)
     if response.status_code != 200:
         raise OAuthError(
-            f"The token exchange failed ({response.status_code}): {response.text[:200]}"
+            f"The token exchange failed ({response.status_code}): {cut(response.text, 200)}"
         )
 
     return _token_from_payload(
@@ -343,7 +344,7 @@ async def refresh_token(
         response = await client.post(token.token_endpoint, data=body)
     if response.status_code != 200:
         raise OAuthError(
-            f"The refresh was refused ({response.status_code}): {response.text[:200]}"
+            f"The refresh was refused ({response.status_code}): {cut(response.text, 200)}"
         )
 
     metadata = ServerMetadata(

@@ -53,6 +53,7 @@ from typing import Optional
 
 import httpx
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.auth.oauth import (
     OAuthError,
     ServerMetadata,
@@ -258,7 +259,7 @@ async def fetch_token(
         raise MachineAuthError(
             f"the service agent {credentials.client_id} was refused a token "
             f"({response.status_code}) using {credentials.method}: "
-            f"{response.text[:200]}"
+            f"{cut(response.text, 200)}"
         )
 
     return _drop_refresh(
@@ -329,7 +330,7 @@ async def exchange_for_subagent(
     if response.status_code != 200:
         raise MachineAuthError(
             f"the sub-agent token exchange was refused ({response.status_code}): "
-            f"{response.text[:200]}"
+            f"{cut(response.text, 200)}"
         )
 
     # A delegated token is as short-lived as the server made it and is not

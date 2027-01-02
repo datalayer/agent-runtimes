@@ -61,6 +61,7 @@ from agent_teams.mentions.contract import (
     EVENT_MEMBER_STATUS,
 )
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.events import EventsClient, Occurrence, Subscription
 
 __all__ = [
@@ -351,7 +352,7 @@ def _why(error: BaseException) -> str:
     """An error in a few words, through the groups it came in."""
     while getattr(error, "exceptions", None):
         error = getattr(error, "exceptions")[0]
-    return f"{type(error).__name__}: {error}"[:200]
+    return cut(f"{type(error).__name__}: {error}", 200)
 
 
 #: The reader of this process, and the task it runs in.

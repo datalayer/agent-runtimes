@@ -47,6 +47,8 @@ import time
 from collections.abc import AsyncIterator, Callable
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
+from agent_runtimes.guardrails.credentials import cut
+
 try:
     from opentelemetry import trace
     from opentelemetry.trace import Span, SpanKind, Status, StatusCode, Tracer
@@ -462,7 +464,7 @@ def _instrument_adapters(tracer: Any, capture_config: dict[str, bool]) -> None:
         if session_id:
             attributes["agent.session_id"] = session_id
         if capture_config.get("prompts") and prompt:
-            attributes["agent.prompt"] = prompt[:500]  # truncate for safety
+            attributes["agent.prompt"] = cut(prompt, 500)
 
         t0 = time.perf_counter()
         with tracer.start_as_current_span(span_name, attributes=attributes) as span:
@@ -471,7 +473,9 @@ def _instrument_adapters(tracer: Any, capture_config: dict[str, bool]) -> None:
                 duration = time.perf_counter() - t0
 
                 if capture_config.get("responses") and hasattr(response, "content"):
-                    span.set_attribute("agent.response", str(response.content)[:500])
+                    span.set_attribute(
+                        "agent.response", cut(str(response.content), 500)
+                    )
                 if hasattr(response, "tool_calls"):
                     span.set_attribute(
                         "agent.tool_call_count", len(response.tool_calls)
@@ -514,7 +518,7 @@ def _instrument_adapters(tracer: Any, capture_config: dict[str, bool]) -> None:
         if session_id:
             attributes["agent.session_id"] = session_id
         if capture_config.get("prompts") and prompt:
-            attributes["agent.prompt"] = prompt[:500]
+            attributes["agent.prompt"] = cut(prompt, 500)
 
         event_count = 0
         with tracer.start_as_current_span(span_name, attributes=attributes) as span:

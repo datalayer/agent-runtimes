@@ -65,6 +65,7 @@ __all__ = [
     "ToolErrorWithheld",
     "credentials_in",
     "credentials_withheld",
+    "cut",
     "redact",
     "redact_messages",
     "redacted",
@@ -102,6 +103,42 @@ def redact(text: str) -> str:
     if text and _passed_over(text):
         text = _PASSED_OVER.sub(shield.REDACTED, text)
     return text
+
+
+#: How much of a text is read beyond where it is cut: more than a credential
+#: is long, but one this runtime holds, whose own length is taken then.
+_BEYOND = 8192
+
+
+def cut(text: str, limit: int, more: str = "") -> str:
+    """The start of a text, every credential in it redacted.
+
+    Redacted, then cut: the start of a credential that runs over the cut has
+    its shape no longer, and would be shown. Only what is shown, and as much
+    after it as a credential may be long, is read.
+
+    Parameters
+    ----------
+    text : str
+        The text.
+    limit : int
+        How many characters of it to keep.
+    more : str
+        What to end it with when there was more.
+
+    Returns
+    -------
+    str
+        Its start, without a credential.
+    """
+    held = shield.held_secrets()
+    beyond = max(_BEYOND, len(held[0]) if held else 0)
+    window = limit + beyond
+    said = redact(text[:window])
+    if len(text) > window and len(said) - beyond < limit:
+        # What was redacted brought nearer what may be half a credential.
+        said = redact(text)
+    return said[:limit] + more if len(said) > limit else said
 
 
 def redacted(value: Any) -> Any:

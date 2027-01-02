@@ -57,6 +57,7 @@ from fastapi.responses import HTMLResponse
 from reactor import PluginPlatform, include_plugin_routes
 
 from agent_runtimes.agents.plugins import register_application
+from agent_runtimes.guardrails.credentials import cut
 
 if TYPE_CHECKING:
     from agent_runtimes.agents.application import Agent
@@ -129,7 +130,7 @@ async def create_agent(
         )
     if made.status_code not in (200, 201, 409):
         raise RuntimeError(
-            f"The agent of {payload['name']} was not made ({made.status_code}): {made.text[:500]}"
+            f"The agent of {payload['name']} was not made ({made.status_code}): {cut(made.text, 500)}"
         )
 
 

@@ -659,7 +659,9 @@ def _stringify_tool_result(content: Any) -> str:
     if content is None:
         return ""
     text = content if isinstance(content, str) else str(content)
-    return text if len(text) <= 2000 else text[:2000] + "…"
+    from ..guardrails.credentials import cut
+
+    return cut(text, 2000, "…")
 
 
 def build_subagents_capability(

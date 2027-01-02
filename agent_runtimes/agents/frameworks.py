@@ -850,6 +850,8 @@ class FrameworkAgent:
         self, prompt: str, context: Mapping[str, Any], holder: List[_Run]
     ) -> AsyncIterator[str]:
         """One turn: its steps, its answer piece by piece, its record."""
+        from agent_runtimes.guardrails.credentials import cut
+
         run = _Run(self, prompt)
         holder.append(run)
         self.recorder.start(self.session.uid)
@@ -877,7 +879,9 @@ class FrameworkAgent:
             await run.end_all(said)
             await run.end("", error=said)
             self.recorder.ended(
-                "stopped", f"Stopped: {said[:300]}", {"error": type(failure).__name__}
+                "stopped",
+                f"Stopped: {cut(said, 300)}",
+                {"error": type(failure).__name__},
             )
             await self.recorder.flush(self.session.uid)
             if run.refused is not None and failure is not error:
@@ -894,10 +898,11 @@ class FrameworkAgent:
                     {"role": "assistant", "content": answer},
                 ]
             )
+        shown = cut(answer, 300)
         if self.recorder.kept("turn"):
             self.recorder.turned(prompt, answer)
-        self.recorder.ended("answered", answer[:300], {"length": len(answer)})
-        await run.end("", output=answer[:300])
+        self.recorder.ended("answered", shown, {"length": len(answer)})
+        await run.end("", output=shown)
 
     def _pieces(
         self, run: _Run, prompt: str, context: Mapping[str, Any]

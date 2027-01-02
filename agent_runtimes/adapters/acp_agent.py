@@ -96,6 +96,7 @@ from agent_shield.saas import PolicyUnavailable
 from agent_shield.tracing import observe, trace_headers, turn_span
 
 from agent_runtimes._version import __version__
+from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 from agent_runtimes.guardrails.session_rules import session_rules
 from agent_runtimes.guardrails.session_use import session_uses
@@ -2305,7 +2306,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """Keep the turn and the run's end in the record, and send it; never fails the run."""
         recorder = self.recorder
         from agent_runtimes.agents.record import _SESSION
+        from agent_runtimes.guardrails.credentials import cut
 
+        shown = cut(answered, 300)
         token = _SESSION.set(runtime_session)
         try:
             # A refused turn is a turn too: a session whose only turn was
@@ -2316,9 +2319,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 )
             recorder.ended(
                 status,
-                answered[:300]
-                if status == "answered"
-                else f"Stopped: {answered[:300]}",
+                shown if status == "answered" else f"Stopped: {shown}",
                 {"length": len(answered), "harness": self.harness.id},
             )
             await recorder.flush(runtime_session)
@@ -2764,7 +2765,7 @@ class GivenBack:
         for line in reversed(lines):
             if kept and size + len(line) > GIVEN_BACK_LIMIT:
                 break
-            kept.insert(0, line[-GIVEN_BACK_LIMIT:])
+            kept.insert(0, redact(line)[-GIVEN_BACK_LIMIT:])
             size += len(line)
         if not kept:
             return cls()

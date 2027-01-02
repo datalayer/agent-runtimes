@@ -42,6 +42,7 @@ from urllib.parse import urlsplit
 
 from agent_runtimes.agents import human_input
 from agent_runtimes.agents.computer import ComputerRefused
+from agent_runtimes.guardrails.credentials import cut
 
 logger = logging.getLogger(__name__)
 
@@ -563,7 +564,8 @@ class ChromiumBrowser:
         text = page.get("text") or ""
         if len(text) > TEXT_LIMIT:
             text = (
-                text[:TEXT_LIMIT] + f"\n… ({len(text) - TEXT_LIMIT:,} characters more)"
+                cut(text, TEXT_LIMIT)
+                + f"\n… ({len(text) - TEXT_LIMIT:,} characters more)"
             )
         return PageSeen(url=page.get("url", ""), title=page.get("title", ""), text=text)
 

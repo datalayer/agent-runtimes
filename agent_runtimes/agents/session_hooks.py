@@ -27,6 +27,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 
+from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.plugins.points import (
     HOOK_EVENTS,
     SESSION_HOOKS,
@@ -57,7 +58,7 @@ def _attributes(facts: Mapping[str, Any]) -> Dict[str, Any]:
         if isinstance(value, (str, bool, int, float)):
             out[f"session.{key}"] = value
         else:
-            out[f"session.{key}"] = json.dumps(value, default=str)[:1000]
+            out[f"session.{key}"] = cut(json.dumps(value, default=str), 1000)
     return out
 
 

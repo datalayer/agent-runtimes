@@ -34,6 +34,8 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
 
+from agent_runtimes.guardrails.credentials import cut
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -168,7 +170,7 @@ async def answered_by_the_person(
             answers[key] = {"action": CANCEL}
             continue
         arguments = {
-            "asks": str(params.get("message") or handle.status_message or "")[:500],
+            "asks": cut(str(params.get("message") or handle.status_message or ""), 500),
             "task": handle.task_id,
             "server": server,
         }
