@@ -18,6 +18,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **The host kit keeps a channel service's records, queue, quotas and dead letters in Solr** (`SolrRecords`, `SolrWorkQueue`, `SolrQuotaStore`, `SolrDeadLetters`, `withApprovals`), moved from the Slack, Discord and WhatsApp services. Breaking: the Postgres ones are gone, and `MemoryWorkQueue` takes options and works its jobs side by side, in the same lanes and orders.
 - **A host reads a `turn.completed` delivery as ai-agents sends it**, its turn and moment: it was refused, and the outbox read with it.
 - **A call held for an approval is told as one, whichever way the MCP server says it**: `agent mcp call` shows its sentence and the address, and exits with 3, a session command says it in one line, and a team tool held is neither sent again nor followed as if it ran. The result an agent is given of a held call is read at MCP revision 2026-07-28 too.
+- **A file tool of an agent's computer that fails answers why**, and the turn goes on: a file that is missing or cannot be read, one that could not be written, a path out of its directory. It ended the turn, and a file that was not written was said to be.
 - **Nothing is cut before it is redacted**: a credential that stood at the limit of what is kept of a long text lost its end, and was no longer known for one.
 
 ## 1.14.47

@@ -14,6 +14,7 @@ its agent only, as ai-agents answers.
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List
 
 import pytest
@@ -153,6 +154,40 @@ async def test_its_files_are_written_read_and_listed_on_its_sandbox() -> None:
     assert returned[0] == "Written: notes/a.txt (5 bytes)."
     assert returned[1] == "hello"
     assert returned[2] == "notes/a.txt (5 bytes)"
+
+
+@pytest.mark.parametrize(
+    "tool, args, said",
+    [
+        ("read_computer_file", {"path": "missing"}, "There is no file missing."),
+        ("read_computer_file", {"path": "locked"}, "locked cannot be read."),
+        ("read_computer_file", {"path": "/etc/passwd"}, "not in its working directory"),
+        (
+            "write_computer_file",
+            {"path": "a", "content": "x"},
+            "Not written: a (full).",
+        ),
+    ],
+)
+def test_a_file_tool_that_fails_answers_why(
+    monkeypatch: pytest.MonkeyPatch, tool: str, args: Dict[str, Any], said: str
+) -> None:
+    class Files:
+        def exists(self, path: str) -> bool:
+            return path != "missing"
+
+        def read_bytes(self, path: str) -> bytes:
+            raise FileNotFoundError("denied")
+
+        def write(self, path: str, content: str) -> None:
+            raise OSError("full")
+
+    monkeypatch.setattr(computer, "started", lambda agent_id: True)
+    monkeypatch.setattr(
+        computer, "sandbox_of", lambda agent_id: SimpleNamespace(files=Files())
+    )
+    toolset = computer_toolset(app(files=True), "desk")
+    assert said in toolset.tools[tool].function(**args)
 
 
 async def _always_yes(tool: str, args: Dict[str, Any], decision: Any) -> None:

@@ -39,10 +39,11 @@ refused.
 from __future__ import annotations
 
 import asyncio
+import functools
 import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional
+from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional
 
 from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.types import AgentSpec
@@ -306,7 +307,11 @@ def read_file(agent_id: str, path: str) -> bytes:
     files = sandbox_of(agent_id).files
     if not files.exists(where):
         raise ComputerRefused(404, f"There is no file {where}.")
-    content = files.read_bytes(where)
+    try:
+        content = files.read_bytes(where)
+    except OSError:
+        # A directory, a file it may not open, or one removed since it was looked for.
+        raise ComputerRefused(404, f"{where} cannot be read.") from None
     if len(content) > FILE_LIMIT:
         raise ComputerRefused(
             413, f"{where} is larger than {FILE_LIMIT // (1024 * 1024)} MB."
@@ -358,6 +363,18 @@ def computer_toolset(app: AgentSpec, agent_id: Optional[str]) -> Any:
         return None
     from pydantic_ai.toolsets import FunctionToolset
 
+    def answering(tool: Callable[..., str]) -> Callable[..., str]:
+        """Answer why it was refused, which the agent goes on from: raised, it ends the turn."""
+
+        @functools.wraps(tool)
+        def answered(*args: Any, **kwargs: Any) -> str:
+            try:
+                return tool(*args, **kwargs)
+            except ComputerRefused as refused:
+                return refused.reason
+
+        return answered
+
     def list_computer_files(path: str = ".") -> str:
         """List a directory of your computer's working directory (`.` for its top)."""
         entries = list_files(agent_id, path)
@@ -389,11 +406,18 @@ def computer_toolset(app: AgentSpec, agent_id: Optional[str]) -> Any:
         where = inside(path)
         if where == ".":
             raise ComputerRefused(400, "Name the file to write.")
-        sandbox_of(agent_id).files.write(where, content)
+        try:
+            sandbox_of(agent_id).files.write(where, content)
+        except OSError as error:
+            raise ComputerRefused(409, f"Not written: {where} ({error}).") from None
         return f"Written: {where} ({len(content.encode('utf-8')):,} bytes)."
 
     return FunctionToolset(
-        [list_computer_files, read_computer_file, write_computer_file],
+        [
+            answering(list_computer_files),
+            answering(read_computer_file),
+            answering(write_computer_file),
+        ],
         id="computer",
     )
 
