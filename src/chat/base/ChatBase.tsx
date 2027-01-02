@@ -171,7 +171,12 @@ import {
   WEB_CHANNEL,
   type PresentPerson,
 } from '../../portable/sessionPresence';
-import { standingOf, standsOf } from '../../portable/approvals';
+import {
+  standingOf,
+  standsOf,
+  withoutCallNotes,
+  withoutNotes,
+} from '../../portable/approvals';
 import {
   approvedSkillsShown,
   approvedToolsShown,
@@ -519,7 +524,8 @@ const stableStringify = (value: unknown): string => {
 const approvalSignature = (
   toolName: string,
   args: Record<string, unknown>,
-): string => `${normalizeToolName(toolName)}::${stableStringify(args ?? {})}`;
+): string =>
+  `${normalizeToolName(toolName)}::${stableStringify(withoutCallNotes(args ?? {}))}`;
 
 const normalizeAiAgentsBaseUrl = (rawBaseUrl: string): string => {
   const trimmed = rawBaseUrl.replace(/\/$/, '');
@@ -2944,7 +2950,7 @@ function ChatBaseInner({
           const tcSig = approvalSignature(tc.toolName, tc.args ?? {});
           const approvalSig = approvalSignature(
             approval.tool_name,
-            approval.tool_args ?? {},
+            withoutNotes(approval.tool_args ?? {}),
           );
           if (tcSig === approvalSig) {
             targetToolCallId = tc.toolCallId;

@@ -278,7 +278,7 @@ const datalayerOnly: Renderer = {
     const words: Record<string, string> = {
       read: 'Reading is decided in Datalayer.',
       write: 'Writing is decided in Datalayer.',
-      delete: 'Deleting is decided in Datalayer.',
+      delete: 'It can delete or overwrite: it is decided in Datalayer.',
       execute: 'Running code is decided in Datalayer.',
       financial: 'Moving money is decided in Datalayer.',
       publish: 'Publishing is decided in Datalayer.',

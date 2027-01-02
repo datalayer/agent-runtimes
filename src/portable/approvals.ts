@@ -328,6 +328,28 @@ const isHints = (value: unknown): boolean => {
 };
 
 /**
+ * The notes that say what a call is (`notesOf` says every note): the
+ * arguments cut, `_cut`, and beside it `_action_class` and `_annotations`.
+ */
+function callNotesOf(args: Record<string, unknown>): string[] {
+  const cut = args._cut;
+  if (
+    !Array.isArray(cut) ||
+    !cut.every(name => typeof name === 'string' && name in args)
+  ) {
+    return [];
+  }
+  const classed = (ACTION_CLASSES as readonly unknown[]).includes(
+    args._action_class,
+  );
+  return [
+    '_cut',
+    ...(classed ? ['_action_class'] : []),
+    ...(isHints(args._annotations) ? ['_annotations'] : []),
+  ];
+}
+
+/**
  * The names of the runtime's own notes among what an approval was filed
  * with: no argument of the tool. Known by their names **and** the shape the
  * runtime gives them, together, as ai-agents knows them
@@ -351,29 +373,34 @@ export function notesOf(args: Record<string, unknown>): ReadonlySet<string> {
   if (isWord(args._stands, STANDS)) {
     notes.add('_stands');
   }
-  const cut = args._cut;
-  if (
-    Array.isArray(cut) &&
-    cut.every(name => typeof name === 'string' && name in args)
-  ) {
-    notes.add('_cut');
-    if ((ACTION_CLASSES as readonly unknown[]).includes(args._action_class)) {
-      notes.add('_action_class');
-    }
-    if (isHints(args._annotations)) {
-      notes.add('_annotations');
-    }
+  for (const name of callNotesOf(args)) {
+    notes.add(name);
   }
   return notes;
 }
 
+const without = <V>(
+  args: Record<string, V>,
+  names: { has: (name: string) => boolean },
+): Record<string, V> =>
+  Object.fromEntries(Object.entries(args).filter(([name]) => !names.has(name)));
+
 /** Every argument of the call, none of the runtime's notes (`notesOf`): what each card shows. */
-export function withoutNotes<V>(args: Record<string, V>): Record<string, V> {
-  const notes = notesOf(args);
-  return Object.fromEntries(
-    Object.entries(args).filter(([name]) => !notes.has(name)),
-  );
-}
+export const withoutNotes = <V>(args: Record<string, V>): Record<string, V> =>
+  without(args, notesOf(args));
+
+/**
+ * What an approval was filed with, without what is noted of the call: two
+ * approvals of one call are filed by parts of the runtime that do not know
+ * the same of it.
+ */
+export const withoutCallNotes = <V>(
+  args: Record<string, V>,
+): Record<string, V> => without(args, new Set(callNotesOf(args)));
+
+/** The arguments the runtime cut before it filed them (`_cut`), by name: only their beginning is there to show. */
+export const cutOf = (args: Record<string, unknown>): string[] =>
+  callNotesOf(args).length ? [...(args._cut as string[])] : [];
 
 /**
  * What an approval stands for in its conversation, as the call asked says

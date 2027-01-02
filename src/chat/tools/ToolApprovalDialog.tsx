@@ -16,6 +16,7 @@ import { Button, Text, Heading } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { AlertIcon, ToolsIcon, CheckIcon, XIcon } from '@primer/octicons-react';
 import { useChatWords } from '../ChatLanguage';
+import { cutSaid } from '../../portable/approvalCard';
 import { standsOf, withoutNotes } from '../../portable/approvals';
 
 /**
@@ -61,6 +62,7 @@ export function ToolApprovalDialog({
   // it; never shown among its arguments.
   const stands = standsOf({ tool_args: args });
   const shown = useMemo(() => withoutNotes(args), [args]);
+  const cut = cutSaid(args, chatText.argumentsCut);
 
   if (!isOpen) {
     return null;
@@ -117,6 +119,14 @@ export function ToolApprovalDialog({
           >
             {JSON.stringify(shown, null, 2)}
           </Card>
+          {cut && (
+            <Text
+              as="p"
+              sx={{ m: 0, mt: 2, fontSize: 1, color: 'attention.fg' }}
+            >
+              {cut}
+            </Text>
+          )}
         </Box>
 
         {/* Warning */}

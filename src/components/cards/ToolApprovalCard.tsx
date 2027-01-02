@@ -15,9 +15,11 @@ import {
   XCircleIcon,
 } from '@primer/octicons-react';
 import { formatRelativeTime } from '@datalayer/core/lib/utils';
+import { APPROVAL_CARD_WORDS } from '../../portable/approvalCard';
 import {
   approveHint,
   approveLabel,
+  cutOf,
   standsOf,
   withoutNotes,
 } from '../../portable/approvals';
@@ -116,6 +118,7 @@ export function ToolApprovalCard({
   // it (`_stands`): said on the button, never among the parameters.
   const stands = standsOf({ tool_args: approval.parameters });
   const parameters = Object.entries(withoutNotes(approval.parameters || {}));
+  const cut = cutOf(approval.parameters || {});
   const parameterCount = approval.parameters ? parameters.length : 0;
   const detailLineSx = { fontSize: 0, overflowWrap: 'anywhere' as const };
   const detailLabelSx = { color: 'fg.muted' };
@@ -277,6 +280,12 @@ export function ToolApprovalCard({
                           ? JSON.stringify(value)
                           : String(value)}
                       </Text>
+                      {cut.includes(key) && (
+                        <Text as="span" sx={{ color: 'attention.fg' }}>
+                          {' '}
+                          ({APPROVAL_CARD_WORDS.cut})
+                        </Text>
+                      )}
                     </Text>
                   ))}
                 </Box>

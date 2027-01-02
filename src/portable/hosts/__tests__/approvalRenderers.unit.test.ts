@@ -53,7 +53,7 @@ describe('typed approval renderers', () => {
     ]);
     // What the server says of it comes first, whole and once.
     const said = [
-      'Deleting is decided in Datalayer.',
+      'It can delete or overwrite: it is decided in Datalayer.',
       'It is already expired.',
     ];
     expect(

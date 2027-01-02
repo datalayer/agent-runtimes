@@ -110,6 +110,8 @@ export type ChatWords = {
   dismiss: string;
   approvalTitle: string;
   arguments: string;
+  // Said of the arguments shown cut, before their names.
+  argumentsCut: string;
   approvalWarning: string;
   // A third party's grant a tool waits for.
   connectToContinue: (provider: string) => string;
@@ -226,6 +228,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Dismiss',
     approvalTitle: 'Tool Approval Required',
     arguments: 'Arguments:',
+    argumentsCut: 'Only the beginning is shown',
     approvalWarning:
       'This tool will perform an action on your behalf. Please review the arguments before approving.',
     connectToContinue: provider => `Connect ${provider} to continue`,
@@ -329,6 +332,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Fermer',
     approvalTitle: 'Approbation d’outil requise',
     arguments: 'Arguments :',
+    argumentsCut: 'Seul le début est affiché',
     approvalWarning:
       'Cet outil va agir en votre nom. Vérifiez ses arguments avant de l’approuver.',
     connectToContinue: provider => `Connectez ${provider} pour continuer`,
@@ -433,6 +437,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Cerrar',
     approvalTitle: 'Se necesita aprobar la herramienta',
     arguments: 'Argumentos:',
+    argumentsCut: 'Solo se muestra el principio',
     approvalWarning:
       'Esta herramienta actuará en tu nombre. Revisa sus argumentos antes de aprobarla.',
     connectToContinue: provider => `Conecta ${provider} para continuar`,
@@ -537,6 +542,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Schließen',
     approvalTitle: 'Werkzeugfreigabe erforderlich',
     arguments: 'Argumente:',
+    argumentsCut: 'Nur der Anfang wird gezeigt',
     approvalWarning:
       'Dieses Werkzeug handelt in deinem Namen. Prüfe seine Argumente, bevor du es freigibst.',
     connectToContinue: provider => `${provider} verbinden, um fortzufahren`,
@@ -642,6 +648,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Chiudi',
     approvalTitle: 'Approvazione dello strumento richiesta',
     arguments: 'Argomenti:',
+    argumentsCut: 'È mostrato solo l’inizio',
     approvalWarning:
       'Questo strumento agirà per tuo conto. Controlla i suoi argomenti prima di approvarlo.',
     connectToContinue: provider => `Collega ${provider} per continuare`,
@@ -747,6 +754,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     dismiss: 'Fechar',
     approvalTitle: 'Aprovação da ferramenta necessária',
     arguments: 'Argumentos:',
+    argumentsCut: 'Só o início é mostrado',
     approvalWarning:
       'Esta ferramenta vai agir em seu nome. Revise os argumentos antes de aprovar.',
     connectToContinue: provider => `Conecte ${provider} para continuar`,

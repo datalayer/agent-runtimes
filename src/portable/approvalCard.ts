@@ -17,6 +17,7 @@
 import {
   approveHint,
   approveLabel,
+  cutOf,
   messageOfApproval,
   seatOfApproval,
   seatSaid,
@@ -39,6 +40,7 @@ export const APPROVAL_CARD_WORDS = {
   arguments: 'What it would do',
   why: 'Why it asked',
   noArguments: 'It gave no arguments.',
+  cut: 'Only the beginning is shown',
 } as const;
 
 /** An approval's tool and arguments, under either naming. */
@@ -56,10 +58,12 @@ export type ApprovalCard = {
   why: string;
   /** The team seat that asked, said (*The coder seat of the coding-agents team*), or `''`. */
   seat: string;
-  /** A message to send, shown whole; `null` for anything else. */
+  /** A message to send, as it was filed; `null` for anything else. */
   message: MessageAsked | null;
   /** Every argument, complete, when it is not a message. */
   raw: string;
+  /** The arguments shown cut, in a sentence every card says beside them, the message's body too; `''` when all are whole. */
+  cut: string;
   /** What an approval stands for in its conversation: the tool's full name, its server first, or `skill:<id>`; `''` when it covers this call alone. */
   stands: string;
   /** The label of the answer that approves: *Approve for this conversation* when it stands. */
@@ -97,6 +101,15 @@ export function argumentsShown(approval: ApprovalCardSource): string {
     : JSON.stringify(visible, null, 2);
 }
 
+/** *Only the beginning is shown: body, text.* of the arguments shown cut; `''` of none. In the chat's language with its `words`. */
+export const cutSaid = (
+  args: Record<string, unknown>,
+  words: string = APPROVAL_CARD_WORDS.cut,
+): string => {
+  const names = cutOf(args);
+  return names.length ? `${words}: ${names.join(', ')}.` : '';
+};
+
 /** What a card shows of an approval. */
 export function approvalCardOf(approval: ApprovalCardSource): ApprovalCard {
   const message = messageOfApproval(approval);
@@ -115,6 +128,7 @@ export function approvalCardOf(approval: ApprovalCardSource): ApprovalCard {
     seat,
     message,
     raw: message ? '' : argumentsShown(approval),
+    cut: cutSaid(argsOf(approval)),
     stands,
     approve: approveLabel(stands),
     approveHint: approveHint(stands),

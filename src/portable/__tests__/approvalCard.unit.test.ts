@@ -15,6 +15,7 @@ import {
   APPROVAL_CARD_WORDS,
   APPROVE_WORDS,
   approvalCardOf,
+  cutOf,
   approveHint,
   approveLabel,
   standingOf,
@@ -117,6 +118,34 @@ describe("the runtime's own notes among what an approval was filed with", () => 
     const card = approvalCardOf({ tool_name: 'tidy', tool_args: given });
     expect(JSON.parse(card.raw)).toEqual(given);
     expect(card.stands).toBe('');
+  });
+
+  it('say which arguments are shown cut, the body of a message too', () => {
+    const cutCard = approvalCardOf({
+      tool_name: 'update_page',
+      tool_args: {
+        title: 'T',
+        text: 'The start',
+        note: 'N',
+        _cut: ['text', 'note'],
+      },
+    });
+    expect(cutCard.cut).toBe('Only the beginning is shown: text, note.');
+    expect(JSON.parse(cutCard.raw)).not.toHaveProperty('_cut');
+    const mail = { to: 'ada@example.com', body: 'The start' };
+    const message = approvalCardOf({
+      tool_name: 'send_email',
+      tool_args: { ...mail, _cut: ['body'] },
+    });
+    expect(message.message?.body).toBe('The start');
+    expect(message.cut).toBe('Only the beginning is shown: body.');
+    for (const whole of [
+      mail,
+      { ...mail, _cut: [] },
+      { ...mail, _cut: 'body' },
+    ])
+      expect(approvalCardOf({ tool_args: whole }).cut).toBe('');
+    expect(cutOf({ _cut: ['nowhere'] })).toEqual([]);
   });
 
   it('leaves an argument of another shape beside them', () => {

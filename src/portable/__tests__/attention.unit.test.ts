@@ -52,6 +52,14 @@ describe('the class of an approval', () => {
     );
   });
 
+  it('is the one the runtime notes of the call, in the shape it gives it', () => {
+    const noted = { path: '/a', _action_class: 'delete' };
+    expect(actionClassOf(approval('read_tidy', { ...noted, _cut: [] }))).toBe(
+      'delete',
+    );
+    expect(actionClassOf(approval('read_tidy', noted))).toBe('read');
+  });
+
   it('maps an ACP kind as the Shield does, other failing closed to write', () => {
     expect(actionClassOf(approval('x', { _kind: 'edit' }))).toBe('write');
     expect(actionClassOf(approval('x', { _kind: 'search' }))).toBe('read');

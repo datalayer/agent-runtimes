@@ -28,7 +28,7 @@
  */
 
 import { actionOf } from './approvalCard';
-import { ACTION_CLASSES, type ActionClass } from './approvals';
+import { ACTION_CLASSES, notesOf, type ActionClass } from './approvals';
 import type { SessionAttention } from './sessionList';
 
 export type { SessionAttention } from './sessionList';
@@ -79,8 +79,8 @@ const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
 /**
- * The class of what an approval asks: `_class` when it names one of the
- * seven, else its ACP `_kind` mapped, else the verb its tool's name starts
+ * The class of what an approval asks: the one the runtime notes
+ * (`_action_class`), else `_class` when it names one of the seven, else its ACP `_kind` mapped, else the verb its tool's name starts
  * with; `write` when nothing says (fail closed, as `other` is).
  *
  * @param approval - Its tool and arguments.
@@ -90,6 +90,10 @@ const text = (value: unknown): string =>
 export function actionClassOf(
   approval: Pick<ApprovalRaised, 'toolName' | 'args'>,
 ): ActionClass {
+  // The runtime's note of the call, in the shape it gives it.
+  if (notesOf(approval.args).has('_action_class')) {
+    return approval.args._action_class as ActionClass;
+  }
   const named = text(approval.args._class).toLowerCase();
   if ((ACTION_CLASSES as readonly string[]).includes(named)) {
     return named as ActionClass;
