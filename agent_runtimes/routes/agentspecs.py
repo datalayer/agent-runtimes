@@ -53,7 +53,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -3221,7 +3221,11 @@ async def continue_mentioned(
     HTTPException
         409 when the session is the poster's but no mention in ``S`` opened it.
     """
-    from agent_runtimes.agents.sessions import session_of
+    from agent_runtimes.agents.sessions import (
+        SessionBusy,
+        SessionRefused,
+        session_of,
+    )
 
     agent_id, _ = _agent_of(agent_uid)
     live = session_of(session_uid)
@@ -3238,8 +3242,24 @@ async def continue_mentioned(
     if live.turn != "idle":
         return None
     _mention_in_hand(poster)
-    live.acts_as = await _mentioned_acts_as(live.instance, poster)
-    return await _turn_of(live, "", body, _mention_key(poster, body.external_event_id))
+    acts_as = await _mentioned_acts_as(live.instance, poster)
+
+    def starts(head: str) -> Any:
+        """Its turn, started at once, unless another took it while this one
+        was prepared: an ask answers nothing it waits for.
+        """
+        if live.turn != "idle":
+            raise SessionBusy(f"Session {live.uid} took another turn.")
+        live.acts_as = acts_as
+        return live.message(body.text, bearer="", head=head)
+
+    key = _mention_key(poster, body.external_event_id)
+    try:
+        return await _turn_started(live, body, key, starts)
+    except SessionBusy:
+        return None
+    except SessionRefused as refused:
+        raise _refused(refused) from None
 
 
 @router.get("/{agent_uid}/sessions")
@@ -4343,30 +4363,37 @@ async def _turn_of(
     """The next turn of a held session, streamed, once under ``turn_key``."""
     from agent_runtimes.agents.sessions import SessionRefused
 
+    def starts(head: str) -> Any:
+        return live.message(body.text, bearer=bearer, head=head)
+
     try:
-        if turn_key:
-            asked = {"session": live.uid, **body.model_dump()}
-            known = await _peek_turn(turn_key, asked)
-            if known is not None:
-                return _replay(known)
-            return await _external_turn(
-                turn_key,
-                asked,
-                live,
-                body.external_event_id,
-                lambda head: _going_on(
-                    live, live.message(body.text, bearer=bearer, head=head), body
-                ),
-            )
-        return _stream(
-            _going_on(
-                live,
-                live.message(body.text, bearer=bearer, head=live.session_event()),
-                body,
-            )
-        )
+        return await _turn_started(live, body, turn_key, starts)
     except SessionRefused as refused:
         raise _refused(refused) from None
+
+
+async def _turn_started(
+    live: Any,
+    body: SessionMessageRequest,
+    turn_key: Optional[str],
+    starts: Callable[[str], Any],
+) -> Any:
+    """What ``starts`` starts, streamed, once under ``turn_key``: given the
+    head of the stream, it starts the turn or raises, with nothing awaited.
+    """
+    if not turn_key:
+        return _stream(_going_on(live, starts(live.session_event()), body))
+    asked = {"session": live.uid, **body.model_dump()}
+    known = await _peek_turn(turn_key, asked)
+    if known is not None:
+        return _replay(known)
+    return await _external_turn(
+        turn_key,
+        asked,
+        live,
+        body.external_event_id,
+        lambda head: _going_on(live, starts(head), body),
+    )
 
 
 @router.delete("/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}")

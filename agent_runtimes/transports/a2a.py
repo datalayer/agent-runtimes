@@ -21,9 +21,9 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
 from ..context.identities import IdentityContextManager
-from ..guardrails.common import RefusedError
+from ..guardrails.common import GuardrailBlockedError
 from ..guardrails.credentials import redact
-from ..sessions.stopped import stopped_of
+from ..sessions.stopped import CANCELLED, WITHHELD, Progress, Stopped, stopped_of
 from .base import BaseTransport
 
 if TYPE_CHECKING:
@@ -922,7 +922,7 @@ class A2AWorker(_FastA2AWorker):
                 Part(
                     text=redact(
                         str(exc)
-                        if isinstance(exc, RefusedError)
+                        if isinstance(exc, GuardrailBlockedError)
                         else f"{type(exc).__name__}: {exc}"
                     )
                 ),
@@ -1159,6 +1159,7 @@ class A2AWorker(_FastA2AWorker):
 
         artifact_id = str(uuid.uuid4())
         text = ""
+        progress = Progress()
         final_output: str | None = None
         canceled = False
         # A harness's plan, one artifact replaced as it progresses, and its
@@ -1187,6 +1188,7 @@ class A2AWorker(_FastA2AWorker):
                     if not delta:
                         continue
                     text += delta
+                    progress.text(delta)
                     await self.publish_artifact(
                         task_id,
                         context_id,
@@ -1200,6 +1202,7 @@ class A2AWorker(_FastA2AWorker):
                     )
                 elif event.type == "tool_call":
                     called = _tool_call_payload(event.data)
+                    progress.called(called)
                     if seat is not None:
                         seat.tool_called(called)
                     if called.get("name") == SAY_ALOUD_TOOL and isinstance(
@@ -1220,6 +1223,7 @@ class A2AWorker(_FastA2AWorker):
                     await self.publish_status(task_id, context_id, "working", said)
                 elif event.type == "tool_result":
                     answered = _tool_result_payload(event.data)
+                    progress.answered(answered)
                     if seat is not None:
                         seat.tool_answered(answered)
                     said = _agent_message(
@@ -1275,17 +1279,21 @@ class A2AWorker(_FastA2AWorker):
 
                     if isinstance(event.data, ModelBudgetReached):
                         raise ModelBudgetExceeded(event.data)
-                    if isinstance(event.data, RefusedError):
+                    if isinstance(event.data, GuardrailBlockedError):
                         raise event.data
                     raise RuntimeError(str(event.data))
         except Exception as stopped_by:
-            # What was asked stays in its context, with why it stopped: the
-            # caller's next message goes on from there.
-            await self.keep_stopped(
-                context_id, history, incoming, stopped_of(stopped_by).sentence
-            )
+            # What was asked stays in its context, with what was done and why
+            # it stopped: the caller's next message goes on from there.
+            why = stopped_of(stopped_by)
+            done = progress.kept(why)
+            await self.keep_stopped(context_id, history, incoming, why, done)
             if seat is not None:
-                await seat.failed(redact(str(stopped_by) or type(stopped_by).__name__))
+                await seat.failed(
+                    redact(str(stopped_by) or type(stopped_by).__name__),
+                    done=done,
+                    withheld=why.withheld,
+                )
             raise
         except BaseException as stopped_by:
             if seat is not None:
@@ -1336,12 +1344,14 @@ class A2AWorker(_FastA2AWorker):
 
         if canceled:
             logger.info("A2A task %s for agent %s stopped", task_id, self.agent.name)
-            await self.keep_stopped(context_id, history, incoming, STOPPED)
+            why = Stopped(STOPPED, CANCELLED)
+            done = progress.kept(why)
+            await self.keep_stopped(context_id, history, incoming, why, done)
             await self.storage.update_task(task_id, state="canceled")
             halted = _agent_message(context_id, Part(text=STOPPED))
             spent = merged_meta(
                 spent_meta(turn.settle()),
-                await seat.failed(STOPPED) if seat is not None else None,
+                await seat.failed(STOPPED, done=done) if seat is not None else None,
             )
             if spent:
                 halted["metadata"] = spent
@@ -1391,10 +1401,20 @@ class A2AWorker(_FastA2AWorker):
         await self.broker.event_bus.close(task_id)
 
     async def keep_stopped(
-        self, context_id: str, history: list[Any], asked: Any, why: str
+        self,
+        context_id: str,
+        history: list[Any],
+        asked: Any,
+        why: Stopped,
+        done: list[str],
     ) -> None:
-        """Keep a task that stopped before its answer in its context: what was asked, and why."""
-        said = _agent_message(context_id, Part(text=why))
+        """Keep a task that stopped before its answer in its context: what was
+        asked, unless a check stopped it, what was said and done, and why.
+        """
+        if why.withheld:
+            asked = {**asked, "parts": [Part(text=WITHHELD)]}
+        said = _agent_message(context_id, Part(text=why.sentence))
+        said["parts"] = [Part(text=words) for words in (*done, why.sentence)]
         await self.storage.update_context(context_id, [*history, asked, said])
 
     async def cancel_task(self, params: "TaskIdParams") -> None:

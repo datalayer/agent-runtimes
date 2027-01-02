@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from ..context.delegation import (
     execution_of,
@@ -158,13 +158,23 @@ class SeatRun:
         await self.live._sync()
         return self.meta()
 
-    async def failed(self, reason: str) -> Dict[str, Any]:
-        """The turn stopped: said in the session and on the record, sent."""
+    async def failed(
+        self, reason: str, *, done: Sequence[str] = (), withheld: bool = False
+    ) -> Dict[str, Any]:
+        """The turn stopped: said in the session and on the record, sent.
+
+        ``done`` is what it said and did before, for its next task to read;
+        ``withheld``, that a check stopped what was asked, which is then left
+        out of the conversation.
+        """
         from ..agents.record import _short
         from ..agents.sessions import _new_id
 
         # What it was asked is never left with no answer.
-        self.live._said_by_agent(_new_id(), reason)
+        if withheld:
+            self.live._withhold_asked()
+        for words in (*done, reason):
+            self.live._said_by_agent(_new_id(), words)
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
         # only turn was refused is still a session of one turn.

@@ -13,7 +13,7 @@ from typing import Any, Literal
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 
-from .common import GuardrailBlockedError, InputBlockedError
+from .common import GuardrailBlockedError, InputBlockedError, OutputBlockedError
 
 
 @dataclass
@@ -50,7 +50,7 @@ class OutputGuardCapability(AbstractCapability[Any]):
         if inspect.isawaitable(safe):
             safe = await safe
         if not safe:
-            raise GuardrailBlockedError("Output blocked by guard function")
+            raise OutputBlockedError("Output blocked by guard function")
         return result
 
 
@@ -90,6 +90,9 @@ class AsyncGuardrailCapability(AbstractCapability[Any]):
                 self._task.cancel()
 
         if self._error is not None and self.cancel_on_failure:
+            if isinstance(self._error, GuardrailBlockedError):
+                # As what it found: an input it stopped is kept from later turns.
+                raise self._error
             raise GuardrailBlockedError(f"Concurrent guard failed: {self._error}")
 
         return result

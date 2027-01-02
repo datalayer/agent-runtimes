@@ -29,7 +29,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError, InputBlockedError
+from .common import GuardrailBlockedError, InputBlockedError, OutputBlockedError
 
 __all__ = [
     "BlockedKeywordsCapability",
@@ -163,9 +163,7 @@ class SecretRedactionCapability(AbstractCapability[Any]):
         kinds += [kind for kind, shape in self._named if shape.search(output)]
         if kinds:
             kinds = list(dict.fromkeys(kinds))
-            raise GuardrailBlockedError(
-                f"Secret detected in output: {', '.join(kinds)}"
-            )
+            raise OutputBlockedError(f"Secret detected in output: {', '.join(kinds)}")
         return result
 
 
@@ -219,7 +217,7 @@ class NoRefusalsCapability(AbstractCapability[Any]):
             if pattern.search(output):
                 if self.allow_partial and len(output) >= self.min_response_length:
                     continue
-                raise GuardrailBlockedError(
+                raise OutputBlockedError(
                     f"Model refusal detected (pattern: {pattern.pattern})"
                 )
         return result

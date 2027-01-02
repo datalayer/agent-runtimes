@@ -63,7 +63,8 @@ def with_page_meta(content: str, meta: dict[str, Any]) -> str:
 @dataclass
 class DisplayAGUIEventStream(AGUIEventStream[Any, Any]):
     """AG-UI's event stream, with a tool's display beside its result, and a
-    refused call said as such."""
+    refused call said as such.
+    """
 
     #: The running agent's voice, said at the run's start; None, nothing said.
     voice: Optional[dict[str, Any]] = None

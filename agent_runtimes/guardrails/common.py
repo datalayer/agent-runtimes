@@ -23,6 +23,10 @@ class InputBlockedError(GuardrailBlockedError):
     """What was asked was stopped by a check, before any model read it."""
 
 
+class OutputBlockedError(GuardrailBlockedError):
+    """What the agent answered was stopped by a check: it is not said."""
+
+
 def _parse_token_limit(value: Any, default: int) -> int:
     if value is None:
         return default

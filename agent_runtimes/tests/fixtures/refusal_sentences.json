@@ -1,0 +1,86 @@
+{
+  "a person, with a note": {
+    "sentence": "A person refused the call of `odoo_accounting_post_invoice`, so it did not run: not this one",
+    "end": "declined"
+  },
+  "a person": {
+    "sentence": "A person refused the call of `odoo_accounting_post_invoice`, so it did not run.",
+    "end": "declined"
+  },
+  "the person, in a session of code": {
+    "sentence": "You refused odoo_accounting_post_invoice(invoice_id=7): it was not run.",
+    "end": "declined"
+  },
+  "a policy": {
+    "sentence": "A policy refused the call of `odoo_accounting_post_invoice`, so it did not run: outside office hours",
+    "end": "refused"
+  },
+  "nobody answered": {
+    "sentence": "Nobody answered in time whether `odoo_accounting_post_invoice` may run, so it did not run.",
+    "end": "refused"
+  },
+  "no rule": {
+    "sentence": "`odoo_accounting_post_invoice` can create or change things, and no rule covers that: leave it to you.",
+    "end": "refused"
+  },
+  "nothing said of it": {
+    "sentence": "Nobody has said what `odoo_accounting_post_invoice` does, so it is left to you.",
+    "end": "refused"
+  },
+  "a rule": {
+    "sentence": "Your rule “Posting is mine”: leave it to you.",
+    "end": "refused"
+  },
+  "a rule of the session": {
+    "sentence": "Your rule for this session “Post nothing”: leave it to you.",
+    "end": "refused"
+  },
+  "a connection that reads": {
+    "sentence": "`odoo_accounting_post_invoice` can create or change things, and the connection only reads.",
+    "end": "refused"
+  },
+  "left out of the connection": {
+    "sentence": "The agent's connection leaves `odoo_accounting_post_invoice` out.",
+    "end": "refused"
+  },
+  "not connected": {
+    "sentence": "The agent is not connected to what `odoo_accounting_post_invoice` belongs to.",
+    "end": "refused"
+  },
+  "nobody here": {
+    "sentence": "Nobody is here: in work it does on its own it only reads, unless one of its rules says otherwise. `odoo_accounting_post_invoice` can write, and no rule of its own covers it.",
+    "end": "refused"
+  },
+  "nobody here to ask": {
+    "sentence": "Nobody is here to ask: `odoo_accounting_post_invoice` is marked to ask first, and no rule of its own names it.",
+    "end": "refused"
+  },
+  "a test": {
+    "sentence": "This is a test of the agent: nothing is written, sent or deleted, whatever its rules say and whoever approves. `odoo_accounting_post_invoice` was not called.",
+    "end": "refused"
+  },
+  "no code running": {
+    "sentence": "`odoo_accounting_post_invoice` was not called: tools are reached from the sandbox only while code the agent was let run is running.",
+    "end": "refused"
+  },
+  "code of several runs": {
+    "sentence": "`odoo_accounting_post_invoice` was not called: code of several runs is running, and which one called cannot be told, so from the sandbox only what reads and asks nobody is done now. Try again.",
+    "end": "refused"
+  },
+  "undecided": {
+    "sentence": "`odoo_accounting_post_invoice` was not called: the Shield could not decide it (RuntimeError: no answer), and nothing runs undecided.",
+    "end": "refused"
+  },
+  "a visitor's write": {
+    "sentence": "Without an account it only reads: `odoo_accounting_post_invoice` would do more than read, so it asked nobody and did nothing.",
+    "end": "refused"
+  },
+  "a visitor's ask": {
+    "sentence": "Without an account nobody is asked: `odoo_accounting_post_invoice` waits for a person, so it did nothing.",
+    "end": "refused"
+  },
+  "a channel's ask": {
+    "sentence": "From a Slack channel nobody is asked: `odoo_accounting_post_invoice` waits for a person's approval, so it did nothing. The session's person or the agent's owner asks for it in Datalayer.",
+    "end": "refused"
+  }
+}

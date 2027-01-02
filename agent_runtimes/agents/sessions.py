@@ -171,7 +171,7 @@ from agent_runtimes.agents.uploads import (
     seen_whole,
 )
 from agent_runtimes.context.identities import get_request_user_jwt
-from agent_runtimes.guardrails.common import RefusedError
+from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.sessions import (
     SessionInfo,
@@ -193,7 +193,13 @@ from agent_runtimes.sessions.authors import (
 )
 from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.sessions.presence import AWAY_KEY, PRESENCE_KEY, SessionPresence
-from agent_runtimes.sessions.stopped import Stopped, stopped_message, stopped_of
+from agent_runtimes.sessions.refused import REFUSED
+from agent_runtimes.sessions.stopped import (
+    Stopped,
+    stopped_message,
+    stopped_of,
+    withheld_from,
+)
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
 from agent_runtimes.voice import heard as heard_input
@@ -277,6 +283,14 @@ class SessionRefused(Exception):
         self.status = status
         self.reason = reason
         super().__init__(reason)
+
+
+class SessionBusy(SessionRefused):
+    """A session whose turn runs, or waits for somebody: it takes no other now."""
+
+    def __init__(self, reason: str):
+        """Keep the sentence: a busy session is a 409."""
+        super().__init__(409, reason)
 
 
 # --- files ---------------------------------------------------------------------
@@ -1559,8 +1573,22 @@ class LiveSession:
         """
         if self.host is None or self.turns <= turns_before:
             return
+        if stopped.withheld:
+            self._withhold_asked()
         self.history.messages.append(stopped_message(stopped))
         self._unsaved = True
+
+    def _withhold_asked(self) -> None:
+        """What was last asked, which a check of the input stopped, left out of
+        the conversation: no later turn gives it to a model.
+        """
+        messages = self.history.messages
+        for at in reversed(range(len(messages))):
+            asked = messages[at]
+            if isinstance(asked, ModelRequest) and asks(asked):
+                messages[at] = withheld_from(asked)
+                self._unsaved = True
+                return
 
     def _unsaid(self, message_id: str) -> None:
         """A message taken away from the conversation."""
@@ -1910,8 +1938,7 @@ class LiveSession:
         """
         self._may_be_acted_in()
         if self.turn in ("running", "waiting"):
-            raise SessionRefused(
-                409,
+            raise SessionBusy(
                 f"Session {self.uid} is "
                 + ("answering" if self.turn == "running" else "waiting for an answer")
                 + ": wait, or stop it.",
@@ -2068,12 +2095,14 @@ class LiveSession:
                 failed = redact(str(refused))
                 self._say_why_it_stopped(Stopped(failed), turns_before)
                 self.emit(RunErrorEvent(message=failed))
-            except RefusedError as refused:
-                # A call its code's agent made: refused, and not done.
-                stopped = stopped_of(refused)
+            except GuardrailBlockedError as blocked:
+                # A call its code's agent made, refused and not done; or what
+                # it was asked, or answered, stopped by a check.
+                stopped = stopped_of(blocked)
                 failed = stopped.sentence
                 self._say_why_it_stopped(stopped, turns_before)
-                self.emit(RunErrorEvent(message=failed, code=stopped.kind))
+                code = REFUSED if stopped.kind == REFUSED else None
+                self.emit(RunErrorEvent(message=failed, code=code))
             except Exception as error:  # noqa: BLE001 - said on the stream
                 # Said, and logged, with any credential in it withheld.
                 logger.error(

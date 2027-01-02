@@ -66,6 +66,9 @@ from pydantic_ai.messages import (
 )
 
 from ..adapters.base import AgentContext, BaseAgent, StreamEvent
+from ..guardrails.common import GuardrailBlockedError
+from ..sessions.refused import REFUSED
+from ..sessions.stopped import WITHHELD, Stopped, stopped_of
 
 logger = logging.getLogger(__name__)
 
@@ -235,19 +238,23 @@ async def agui_events(
     #: Each text message said, in order: its id and its pieces.
     said: list[tuple[str, list[str]]] = []
 
-    async def keep_turn(stopped: str = "") -> None:
-        """The turn, in its session's conversation; ``stopped`` is the
-        sentence it ended on, after what it said.
+    async def keep_turn(stopped: Stopped | None = None) -> None:
+        """The turn, in its session's conversation; ``stopped`` is why it
+        ended, kept after what it said.
         """
         if kept is None:
             return
         messages = [
             (message_id, "".join(pieces)) for message_id, pieces in said if pieces
         ]
-        if stopped:
-            messages.append((str(uuid.uuid4()), stopped))
+        if stopped is not None:
+            if stopped.withheld:
+                messages = []
+            elif stopped.unsaid:
+                messages = messages[:-1]
+            messages.append((str(uuid.uuid4()), stopped.sentence))
         await kept.keep(
-            prompt,
+            WITHHELD if stopped is not None and stopped.withheld else prompt,
             _asked_id(body),
             messages,
             agent=str(getattr(agent, "spec_id", "") or ""),
@@ -353,9 +360,17 @@ async def agui_events(
                     yield item
                 # A turn the agent stopped is a turn too: asked, and
                 # answered with the sentence it stopped on.
-                await keep_turn(stopped=str(event.data))
+                stopped = (
+                    stopped_of(event.data)
+                    if isinstance(event.data, GuardrailBlockedError)
+                    else Stopped(str(event.data))
+                )
+                await keep_turn(stopped)
                 finished = True
-                yield RunErrorEvent(message=str(event.data))
+                yield RunErrorEvent(
+                    message=stopped.sentence,
+                    code=REFUSED if stopped.kind == REFUSED else None,
+                )
             else:
                 logger.debug("no AG-UI event for the stream event %r", event.type)
     except Exception as error:  # noqa: BLE001 - said to the client, never swallowed
@@ -363,7 +378,7 @@ async def agui_events(
             finished = True
             for item in close_text():
                 yield item
-            await keep_turn(stopped=f"The agent failed: {error}")
+            await keep_turn(Stopped(f"The agent failed: {error}"))
             yield RunErrorEvent(message=f"The agent failed: {error}")
         else:
             raise

@@ -11,6 +11,8 @@
  */
 
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
@@ -395,6 +397,42 @@ describe('how a call to Odoo ended', () => {
     ).toEqual({ end: 'declined', reason: 'not this one' });
     // A refusal that is a dump is said without it.
     expect(callOutcome('not allowed {"code": -32003}').reason).toBe('');
+  });
+
+  it('reads every sentence the runtime refuses a call with, and what it was told', () => {
+    // The sentences the runtime's own test says it emits.
+    const said: Record<string, { sentence: string; end: string }> = JSON.parse(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../../../agent_runtimes/tests/fixtures/refusal_sentences.json',
+        ),
+        'utf-8',
+      ),
+    );
+    const read = Object.entries(said).map(([why, one]) => [
+      why,
+      callOutcome(one.sentence).end,
+    ]);
+    expect(Object.fromEntries(read)).toEqual(
+      Object.fromEntries(
+        Object.entries(said).map(([why, one]) => [why, one.end]),
+      ),
+    );
+    expect(callOutcome(said['a person, with a note'].sentence).reason).toBe(
+      'not this one',
+    );
+    expect(callOutcome(said['a policy'].sentence).reason).toBe(
+      'outside office hours',
+    );
+  });
+
+  it('reads a call declined in a conversation kept from before', () => {
+    expect(
+      callOutcome(
+        `Tool '${POST}' was rejected by human reviewer: not this one`,
+      ),
+    ).toEqual({ end: 'declined', reason: 'not this one' });
   });
 
   it('says a refusal in plain words, for a post and for a reading', () => {

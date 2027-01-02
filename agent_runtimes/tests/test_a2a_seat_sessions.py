@@ -325,8 +325,8 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         asked="run the tests",
         opened=True,
     )
-    meta = await seat.failed("refused by the Shield")
-    assert live.said == ["refused by the Shield"]
+    meta = await seat.failed("refused by the Shield", done=["I read it."])
+    assert live.said == ["I read it.", "refused by the Shield"]
     assert live.recorder.rows == [
         ("turn", ("run the tests", "Stopped: refused by the Shield")),
         ("ended", "stopped"),

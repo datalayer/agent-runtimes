@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import dataclasses
+import json
 import logging
 import uuid
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -40,6 +41,7 @@ from pydantic_ai.messages import (
 from agent_runtimes.guardrails.common import (
     GuardrailBlockedError,
     InputBlockedError,
+    OutputBlockedError,
     RefusedError,
 )
 from agent_runtimes.sessions.refused import REFUSED
@@ -49,6 +51,7 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "CANCELLED",
     "FAILED",
+    "Progress",
     "REFUSED",
     "STOPPED_KEY",
     "Stopped",
@@ -56,6 +59,7 @@ __all__ = [
     "closed",
     "stopped_message",
     "stopped_of",
+    "withheld_from",
 ]
 
 #: The metadata key of the sentence a stopped turn ends with, and its values.
@@ -83,6 +87,8 @@ class Stopped:
     kind: str = FAILED
     withheld: bool = False
     """Whether what was asked is not to be given to a model again."""
+    unsaid: bool = False
+    """Whether what it was answering is not to be said."""
 
 
 def stopped_of(error: BaseException) -> Stopped:
@@ -103,10 +109,13 @@ def stopped_of(error: BaseException) -> Stopped:
     if isinstance(error, asyncio.CancelledError):
         return Stopped(WAS_CANCELLED, CANCELLED)
     said = redact(str(error) or type(error).__name__)[:SENTENCE_LIMIT]
-    if isinstance(error, RefusedError):
-        return Stopped(said, REFUSED)
     if isinstance(error, GuardrailBlockedError):
-        return Stopped(said, withheld=isinstance(error, InputBlockedError))
+        return Stopped(
+            said,
+            REFUSED if isinstance(error, RefusedError) else FAILED,
+            withheld=isinstance(error, InputBlockedError),
+            unsaid=isinstance(error, OutputBlockedError),
+        )
     return Stopped(f"The turn failed: {said}")
 
 
@@ -116,6 +125,66 @@ def stopped_message(stopped: Stopped) -> ModelResponse:
         parts=[TextPart(stopped.sentence)],
         metadata={"id": str(uuid.uuid4()), STOPPED_KEY: stopped.kind},
     )
+
+
+class Progress:
+    """What a run streams of its work, in words, for a transport that keeps a
+    conversation as its words: the next turn reads what was said and done.
+    """
+
+    def __init__(self) -> None:
+        self._parts: List[tuple[bool, List[str]]] = []
+        self._calls: Dict[str, Mapping[str, Any]] = {}
+
+    def text(self, delta: str) -> None:
+        """Keep a piece of what it says."""
+        if not self._parts or not self._parts[-1][0]:
+            self._parts.append((True, []))
+        self._parts[-1][1].append(delta)
+
+    def called(self, call: Mapping[str, Any]) -> None:
+        """Keep a call that started: its name and arguments."""
+        self._calls[str(call.get("id") or "")] = call
+
+    def answered(self, result: Mapping[str, Any]) -> None:
+        """Keep a call that ended, with its result."""
+        call = self._calls.pop(str(result.get("id") or ""), {})
+        name = str(call.get("name") or result.get("name") or "a tool")
+        args = _shown(call.get("arguments"))
+        given = f" with {json.dumps(args, default=str)}" if args else ""
+        ended = (
+            f"failed: {result['error']}"
+            if result.get("error")
+            else f"answered: {result.get('result') or 'nothing'}"
+        )
+        self._parts.append((False, [f"`{name}`{given} {ended}"]))
+
+    def kept(self, stopped: Stopped) -> List[str]:
+        """What is kept of it when the turn stops, without a credential.
+
+        Parameters
+        ----------
+        stopped : Stopped
+            Why the turn stopped.
+
+        Returns
+        -------
+        list of str
+            What was said and done, in order: nothing when the input is
+            withheld, and not the answer a check stopped.
+        """
+        from agent_runtimes.guardrails.credentials import redact
+
+        parts = [] if stopped.withheld else list(self._parts)
+        if stopped.unsaid and parts and parts[-1][0]:
+            parts.pop()
+        said = ("".join(pieces) for _, pieces in parts)
+        return [redact(text) for text in said if text.strip()]
+
+
+def withheld_from(message: ModelRequest) -> ModelRequest:
+    """A person's message a check of the input stopped, its words left out."""
+    return dataclasses.replace(message, parts=[UserPromptPart(WITHHELD)])
 
 
 def _shown(args: Any) -> Any:
@@ -352,9 +421,5 @@ def turn_of(
             # Saved as it ended, or asked again after it was kept.
             return []
     if stopped.withheld and question is not None:
-        metadata: Dict[str, Any] = dict(question.metadata or {})
-        return [
-            ModelRequest(parts=[UserPromptPart(WITHHELD)], metadata=metadata or None),
-            stopped_message(stopped),
-        ]
+        return [withheld_from(question), stopped_message(stopped)]
     return closed(added, stopped)

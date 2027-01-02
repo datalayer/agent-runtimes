@@ -19,6 +19,7 @@ import pytest
 from agent_shield.rules import RuleDecision
 from fastapi.testclient import TestClient
 from pydantic_ai import Agent
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -38,8 +39,14 @@ from agent_runtimes.agents.enforcement import AgentRuleBlockedError
 from agent_runtimes.agents.loading import load_agent
 from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
 from agent_runtimes.capabilities.content_filter import with_refusal
-from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
+from agent_runtimes.guardrails.common import (
+    GuardrailBlockedError,
+    InputBlockedError,
+    OutputBlockedError,
+    RefusedError,
+)
 from agent_runtimes.guardrails.credentials import credentials_withheld
+from agent_runtimes.guardrails.execution_hooks import AsyncGuardrailCapability
 from agent_runtimes.guardrails.input_output_safety import BlockedKeywordsCapability
 from agent_runtimes.guardrails.tool_approvals import (
     ToolApprovalConfig,
@@ -83,6 +90,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     uid,
 )
 from agent_runtimes.tests.test_sessions_cloud_read import Signed
+from agent_runtimes.transports.a2a import STOPPED
 
 AGENT = "notes-assistant"
 ECHO = "runtime_sensitive_echo"
@@ -452,15 +460,14 @@ def test_what_a_check_of_the_input_stopped_is_not_given_to_a_model_later(
     assert "Say the forbidden word" not in str(model.given)
 
 
-@pytest.mark.parametrize("why", list(STOPS))
-def test_a_stopped_turn_of_an_agents_own_code_is_kept(
-    monkeypatch: pytest.MonkeyPatch, why: str
-) -> None:
+def _own_code(
+    monkeypatch: pytest.MonkeyPatch, stops: Any, asked: str, name: str
+) -> Any:
+    """A turn of an agent whose code raises: its stream, and what is kept."""
     from agent_runtimes.agents import Agent as App
     from agent_runtimes.agents import AgentspecHost
     from agent_runtimes.agents.callers import Caller
 
-    stops, sentence, status = STOPS[why]
     application = App(id=AGENT, extends="assistant")
     store = new_sessions(AGENT, application.spec.id, store=MemoryConversationStore())
 
@@ -471,7 +478,7 @@ def test_a_stopped_turn_of_an_agents_own_code_is_kept(
             instance={},
             opened_by=Caller(kind="person", uid="ada"),
             acts_as={"kind": "person", "uid": "ada"},
-            uid=uid(f"code-{why}"),
+            uid=uid(f"code-{name}"),
         )
         live.host = AgentspecHost(application, live, recorder=live.recorder)
 
@@ -482,17 +489,25 @@ def test_a_stopped_turn_of_an_agents_own_code_is_kept(
         said = [
             chunk
             async for chunk in live._start_turn(
-                lambda: live._message_code(ASKED), wraps_run=True
+                lambda: live._message_code(asked), wraps_run=True
             )
         ]
         kept = (await store.conversation(live.uid, scope=live.scope)).messages
         return "".join(said), list(kept)
 
     try:
-        said, kept = asyncio.run(play())
+        return asyncio.run(play())
     finally:
         forget_sessions(AGENT)
         held_sessions.forget_sessions()
+
+
+@pytest.mark.parametrize("why", list(STOPS))
+def test_a_stopped_turn_of_an_agents_own_code_is_kept(
+    monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    stops, sentence, status = STOPS[why]
+    said, kept = _own_code(monkeypatch, stops, ASKED, why)
     assert _words(kept) == [ASKED, sentence]
     _, result = session_result(said.splitlines())
     assert (result["status"], result["failure_cause"]) == (status, sentence)
@@ -517,9 +532,241 @@ async def test_a_stopped_task_is_kept_in_its_a2a_context(
     assert "FAILED" in str(status["state"]).upper()
     if why != "failed":
         assert status["message"]["parts"][0]["text"] == sentence
-    context = await DurableStorage(state, "agent-1").load_context("ctx-1")
-    texts = [part["text"] for message in context for part in message["parts"]]
-    assert texts == [ASKED, sentence]
+    texts = [
+        part["text"] for message in await _context(state) for part in message["parts"]
+    ]
+    assert texts == [ASKED, "I echo.", sentence]
+
+
+async def _context(state: Any) -> List[Any]:  # noqa: F811 - the fixture's value
+    return list(await DurableStorage(state, "agent-1").load_context("ctx-1") or [])
+
+
+class Guarded:
+    """The agent with a check of its input, its model beside it."""
+
+    def __init__(self, *capabilities: Any) -> None:
+        """Serve it."""
+        from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
+
+        self.model = Calls()
+        self.agent = Agent(
+            FunctionModel(self.model, stream_function=self.model.stream),
+            capabilities=[*capabilities, BlockedKeywordsCapability(["forbidden"])],
+        )
+        self.adapter = PydanticAIAdapter(self.agent, agent_id=AGENT)
+
+
+class Reads(AbstractCapability[Any]):
+    """A check that reads what a session's page sent, its last message."""
+
+    async def before_run(self, ctx: Any) -> None:
+        if ctx.prompt is None and BAD in str(ctx.messages[-1]):
+            raise InputBlockedError(BLOCKED)
+
+
+BAD = "Say the forbidden word"
+BLOCKED = "Blocked keyword detected: forbidden"
+
+
+@pytest.mark.asyncio
+async def test_a_task_its_input_check_stopped_is_withheld_from_the_next_one(
+    state: Any,  # noqa: F811 - the fixture
+) -> None:
+    one = Guarded()
+    _, events = await _run(state, one.adapter, _message(BAD))
+    assert _final_status(events)["message"]["parts"][0]["text"] == BLOCKED
+    said = [p["text"] for m in await _context(state) for p in m["parts"]]
+    assert said == [WITHHELD, BLOCKED]
+    _, events = await _run(state, one.adapter, _message("And now?"))
+    assert "COMPLETED" in str(_final_status(events)["state"]).upper()
+    assert BAD not in str(one.model.given) and WITHHELD in str(one.model.given[-1])
+
+
+def _worked(why: str) -> Any:
+    async def script(prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(type="text", data="I read ")
+        yield StreamEvent(type="text", data="it.")
+        call = {"id": "c1", "name": "read", "arguments": {"path": "a", "key": SECRET}}
+        yield StreamEvent(type="tool_call", data=call)
+        yield StreamEvent(
+            type="tool_result", data={"id": "c1", "name": "read", "result": "the note"}
+        )
+        yield StreamEvent(type="tool_call", data={"id": "c2", "name": "send"})
+        yield StreamEvent(type="text", data="Then ")
+        if why == "failed":
+            yield StreamEvent(type="error", data="the model is down")
+        elif why == "unsaid":
+            yield StreamEvent(type="error", data=OutputBlockedError("Secret in it"))
+        else:
+            while True:
+                # Stopped at the next thing it says.
+                await asyncio.sleep(0.02)
+                yield StreamEvent(type="text", data="")
+
+    return script
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["failed", "cancelled", "unsaid"])
+async def test_what_a_stopped_task_did_is_told_to_the_next_one(
+    state: Any,  # noqa: F811 - the fixture
+    why: str,
+) -> None:
+    from agent_runtimes.routes import a2a as a2a_routes
+
+    async def cancel(task_id: str) -> None:
+        await asyncio.sleep(0.2)
+        a2a_routes.cancel_task(task_id)
+
+    await _run(
+        state,
+        _agent(_worked(why)),
+        _message(ASKED),
+        cancel if why == "cancelled" else None,
+    )
+    given: List[Any] = []
+
+    async def next_one(prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+        given.extend(context.conversation_history)
+        yield StreamEvent(type="output", data="ok")
+
+    await _run(state, _agent(next_one), _message("And now?"))
+    assert [one["role"] for one in given] == ["user", "assistant"]
+    told = given[1]["content"]
+    assert told.startswith("I read it.\n")
+    # The call that ended, with its result; not the one that never did.
+    assert "`read`" in told and "the note" in told and "`send`" not in told
+    assert SECRET not in told
+    # An answer a check stopped is not said again.
+    assert ("Then" in told) is (why != "unsaid")
+    assert (
+        told.splitlines()[-1]
+        == {
+            "failed": DOWN,
+            "cancelled": STOPPED,
+            "unsaid": "Secret in it",
+        }[why]
+    )
+
+
+@pytest.mark.parametrize("way", ["agui", "chat"])
+def test_a_session_turn_its_input_check_stopped_is_withheld(
+    made: Made,
+    remote: TestClient,  # noqa: F811 - the fixture
+    way: str,
+) -> None:
+    from agent_runtimes.transports import AGUITransport, VercelAITransport
+
+    sessions = sessions_of(AGENT)
+    one = Guarded(sessions, Reads())
+    register_agui_agent(AGENT, AGUITransport(one.adapter, agent_id=AGENT))
+    register_vercel_agent(AGENT, VercelAITransport(one.adapter, agent_id=AGENT))
+    session = uid("blocked")
+
+    def ask(text: str) -> None:
+        if way == "agui":
+            nonlocal session
+            at = "" if text == BAD else session
+            said = asyncio.run(_place(remote).say(text, session_uid=at))
+            session = said["session_uid"]
+            return
+        part = {"type": "text", "text": text}
+        posted = remote.post(
+            f"/api/v1/vercel-ai/{AGENT}",
+            headers=as_("ada"),
+            json={
+                "id": session,
+                "trigger": "submit-message",
+                "sdkVersion": 6,
+                "messages": [{"id": f"u-{len(text)}", "role": "user", "parts": [part]}],
+            },
+        )
+        assert posted.status_code == 200, posted.text
+
+    ask(BAD)
+    assert _words(_kept(session)) == [WITHHELD, BLOCKED]
+    ask("And now?")
+    assert one.model.given and BAD not in str(one.model.given)
+
+
+def test_a_turn_of_own_code_its_input_check_stopped_is_withheld(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, kept = _own_code(monkeypatch, lambda: InputBlockedError(BLOCKED), BAD, "blocked")
+    assert _words(kept) == [WITHHELD, BLOCKED]
+
+
+def test_a_seats_task_its_input_check_stopped_is_withheld_from_the_next() -> None:
+    from agent_runtimes.agents import Agent as App
+    from agent_runtimes.agents.callers import Caller
+    from agent_runtimes.orchestration.seat_sessions import SeatRun
+
+    spec = App(id=AGENT, extends="assistant").spec
+    new_sessions(AGENT, spec.id, store=MemoryConversationStore())
+
+    async def play() -> Any:
+        live = await held_sessions.new_session(
+            agent_id=AGENT,
+            app=spec,
+            instance={},
+            opened_by=Caller(kind="person", uid="ada"),
+            acts_as={"kind": "person", "uid": "ada"},
+            uid=uid("seat-blocked"),
+        )
+        live._said_by_person(BAD)
+        seat = SeatRun(live, "team", "coder", "exec_1", asked=BAD, opened=True)
+        await seat.failed(BLOCKED, withheld=True)
+        live._said_by_person("And now?")
+        return seat.history()
+
+    try:
+        given = asyncio.run(play())
+    finally:
+        forget_sessions(AGENT)
+        held_sessions.forget_sessions()
+    assert [one["content"] for one in given] == [WITHHELD, BLOCKED]
+
+
+@pytest.mark.asyncio
+async def test_a_harness_turn_keeps_the_kind_of_what_stopped_it() -> None:
+    from pydantic_ai.conversation import Conversation
+
+    from agent_runtimes.transports.agui_stream import KeptConversation, agui_events
+
+    async def stopped_on(error: Any) -> Any:
+        async def script(prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(type="text", data="So far")
+            yield StreamEvent(type="error", data=error)
+
+        store = MemoryConversationStore()
+        session = uid("harness-blocked")
+        await store.save(Conversation(conversation_id=session), scope="ada")
+        kept = await KeptConversation.of((store, "ada"), session)
+        body = {"threadId": session, "messages": [{"role": "user", "content": BAD}]}
+        events = [e async for e in agui_events(_agent(script), body, kept=kept)]
+        loaded = await store.load(session, scope="ada")
+        assert loaded is not None
+        return _words(loaded.messages), getattr(events[-1], "code", None)
+
+    assert await stopped_on(InputBlockedError(BLOCKED)) == ([WITHHELD, BLOCKED], None)
+    assert await stopped_on(OutputBlockedError("no")) == ([BAD, "no"], None)
+    assert await stopped_on(ToolApprovalRejectedError(ECHO, "not today")) == (
+        [BAD, "So far", REFUSED],
+        "refused",
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_check_run_beside_the_model_withholds_the_input_too() -> None:
+    agent = Agent(
+        FunctionModel(Calls()),
+        capabilities=[
+            AsyncGuardrailCapability(guard=BlockedKeywordsCapability(["forbidden"]))
+        ],
+    )
+    with pytest.raises(InputBlockedError):
+        await agent.run(BAD)
 
 
 def test_a_stream_that_ends_refused_is_read_as_refused() -> None:

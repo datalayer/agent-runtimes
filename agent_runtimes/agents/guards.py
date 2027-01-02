@@ -66,7 +66,11 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
+from agent_runtimes.guardrails.common import (
+    GuardrailBlockedError,
+    OutputBlockedError,
+    RefusedError,
+)
 
 # What a credential is, and what it becomes in what is shown, are the
 # runtime's: the secrets it holds by their value, then what looks
@@ -439,6 +443,10 @@ async def asked_and_answered(
 
 class AgentCheckBlockedError(RefusedError):
     """What an agent's checks stopped, in a sentence."""
+
+
+class AnswerCheckBlockedError(AgentCheckBlockedError, OutputBlockedError):
+    """An answer a Gate of the agent stopped: it is not given."""
 
 
 @dataclass(frozen=True)
@@ -1020,7 +1028,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
             raise ModelRetry(f"{verdict.sentence} Answer again without it.")
         if verdict.action in ("stop", "ask"):
             # An answer is not a call to approve: one that a Gate stops is not given.
-            raise AgentCheckBlockedError(verdict.sentence)
+            raise AnswerCheckBlockedError(verdict.sentence)
         return output
 
 

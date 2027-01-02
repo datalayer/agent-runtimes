@@ -395,6 +395,50 @@ def test_an_agent_asked_while_its_own_session_is_busy_answers_in_another(
     assert len(team.replies(2)) == 2
 
 
+@pytest.mark.parametrize("turn", ["running", "waiting"])
+@pytest.mark.parametrize("while_", ["whose name it runs in", "the turn is kept"])
+def test_a_session_taken_while_a_turn_for_it_is_prepared_is_left_for_another(
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+    turn: str,
+    while_: str,
+) -> None:
+    """Two asks find the session idle: the second opens one of its own."""
+    from agent_runtimes.agents import external_turns
+    from agent_runtimes.routes import agentspecs
+
+    first = _tell(remote, ring, "m-1", "hello").json()["session"]
+    team.replies()
+    own = held_sessions.session_of(first.partition(":")[2])
+    assert own is not None
+    until = time.monotonic() + 10
+    while own.turn != "idle":
+        assert time.monotonic() < until
+        time.sleep(0.02)
+    kept = len(own.messages)
+    where, name = (
+        (agentspecs, "_mentioned_acts_as")
+        if while_ == "whose name it runs in"
+        else (external_turns, "keep")
+    )
+    as_it_is = getattr(where, name)
+
+    async def taken_meanwhile(*args: Any, **kw: Any) -> Any:
+        done = await as_it_is(*args, **kw)
+        own.turn = turn
+        return done
+
+    monkeypatch.setattr(where, name, taken_meanwhile)
+    told = _tell(remote, ring, "m-2", "and now?", context_id=own.uid)
+    assert told.status_code == 202, told.text
+    assert told.json()["started"] is True and told.json()["session"] != first
+    assert team.replies(2)[1]["request_id"] == "r-m-2"
+    assert len(own.messages) == kept and own.turn == turn
+
+
 def test_a_session_mode_turn_is_rebuilt_from_what_it_carries_and_keeps_nothing(
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
