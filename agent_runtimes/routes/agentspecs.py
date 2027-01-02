@@ -3211,7 +3211,10 @@ async def continue_mentioned(
     -------
     StreamingResponse or None
         The turn's AG-UI stream; ``None`` when this runtime holds no such
-        session of this agent opened by this poster: a new one is opened.
+        session of this agent opened by this poster, or when its turn runs or
+        waits for somebody: a new one is opened. An agent asked while it waits
+        for the one that asks answers, and no ask answers a question put to a
+        person.
 
     Raises
     ------
@@ -3232,6 +3235,8 @@ async def continue_mentioned(
                 f"{runs_on.get('address')}: send no contextId to open one."
             ),
         )
+    if live.turn != "idle":
+        return None
     _mention_in_hand(poster)
     live.acts_as = await _mentioned_acts_as(live.instance, poster)
     return await _turn_of(live, "", body, _mention_key(poster, body.external_event_id))

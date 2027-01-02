@@ -255,6 +255,7 @@ def _tell(
     authorization: Optional[str] = None,
     agent_uid: str = "",
     raw: bool = False,
+    session: str = S,
     **said: Any,
 ) -> Any:
     """Tell a turn as ai-agents does (`turn_call`: the headers and the body, as
@@ -272,7 +273,7 @@ def _tell(
     call = turn_call(
         ring.sign,
         agent_uid=agent_uid or _agent(),
-        session=S,
+        session=session,
         mode=mode,
         request_id=f"r-{message_id}",
         message_id=_message(message_id),
@@ -318,6 +319,80 @@ def test_a_team_mode_turn_is_answered_with_one_reply_and_the_next_continues_its_
     assert ring.fetches == 1
     assert [tool for tool, _ in team.calls] == ["team_reply", "team_reply"]
     assert team.again == [True, True]
+
+
+def test_the_sessions_own_agent_is_asked_in_a_session_of_its_own_while_its_turn_runs(
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+) -> None:
+    """An agent named in a session asks the session's own agent: the session
+    itself is busy (its turn may wait for the agent that asks), and is not
+    written in.
+    """
+    opened = remote.post(
+        f"/api/v1/agents/{_agent()}/sessions",
+        headers={"Authorization": "Bearer bob"},
+        json={"opener": "The launch code name is Bluebird."},
+    )
+    assert opened.status_code == 200, opened.text
+    [host_session] = [live for live in held_sessions._SESSIONS.values()]
+    kept = len(host_session.messages)
+    host_session.turn = "running"
+    told = _tell(
+        remote, ring, "m-1", "what is 31 times 2?", session=host_session.address
+    )
+    assert told.status_code == 202, told.text
+    assert told.json()["started"] is True
+    assert told.json()["session"] != host_session.address
+    [answer] = team.replies()
+    assert answer["session"] == host_session.address
+    assert answer["request_id"] == "r-m-1" and answer["text"].startswith("Heard")
+    # It knows what was said there, as data, and the message comes last.
+    prompt = owned.models["notes-assistant"].prompts[-1]
+    assert "Bluebird" in prompt[: prompt.index("</context>")]
+    assert prompt.index("</context>") < prompt.index("what is 31 times 2?")
+    # The session itself is as it was: the answer is posted by the team tools.
+    assert host_session.turn == "running" and len(host_session.messages) == kept
+    # The next ask continues the session it answered in.
+    again = _tell(
+        remote,
+        ring,
+        "m-2",
+        "and times 3?",
+        session=host_session.address,
+        context_id=told.json()["session"].partition(":")[2],
+    )
+    assert again.json() == {"started": True, "session": told.json()["session"]}
+    team.replies(2)
+
+
+def test_an_agent_asked_while_its_own_session_is_busy_answers_in_another(
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    ring: Ring,
+    team: Team,
+) -> None:
+    first = _tell(remote, ring, "m-1", "hello").json()["session"]
+    team.replies()
+    own = held_sessions.session_of(first.partition(":")[2])
+    assert own is not None
+    until = time.monotonic() + 10
+    while own.turn != "idle":
+        assert time.monotonic() < until
+        time.sleep(0.02)
+    own.turn = "running"
+    told = _tell(remote, ring, "m-2", "and now?", context_id=own.uid)
+    assert told.status_code == 202, told.text
+    assert told.json()["started"] is True and told.json()["session"] != first
+    team.replies(2)
+    # Told again once its token is forgotten, the turn is the one that ran,
+    # whatever session it is told to continue.
+    team_turns._SEEN.clear()
+    again = _tell(remote, ring, "m-2", "and now?")
+    assert (again.status_code, again.json()["started"]) == (202, False)
+    assert len(team.replies(2)) == 2
 
 
 def test_a_session_mode_turn_is_rebuilt_from_what_it_carries_and_keeps_nothing(
@@ -472,12 +547,12 @@ def test_what_is_not_a_turn_the_token_says_is_refused_before_anything_runs(
     # Nothing ran: the turn is told, once; the same token again runs nothing.
     assert _tell(remote, ring, "m-1", "hello", authorization=signed).status_code == 202
     team.replies()
-    assert "presented already" in refused(
-        _tell(remote, ring, "m-1", "hello", authorization=signed), 409
-    )
+    again = _tell(remote, ring, "m-1", "hello", authorization=signed)
+    assert (again.status_code, again.json()["started"]) == (202, False)
     # Signed again for the same turn while its first token still stands: the
     # turn is named by its session, its message and its agent, and ran.
-    assert "presented already" in refused(_tell(remote, ring, "m-1", "hello"), 409)
+    again = _tell(remote, ring, "m-1", "hello")
+    assert (again.status_code, again.json()["started"]) == (202, False)
     assert len(owned.models["notes-assistant"].prompts) == 1
     assert len(team.calls) == 1
 
@@ -605,9 +680,8 @@ def test_a_turn_for_an_agent_with_no_deployment_is_bound_as_any_other(
     # Refused, nothing ran: the turn told again is run, once.
     assert _tell(remote, ring, "m-1", "hello", authorization=signed).status_code == 202
     team.replies()
-    assert "presented already" in refused(
-        _tell(remote, ring, "m-1", "hello", authorization=signed), 409
-    )
+    again = _tell(remote, ring, "m-1", "hello", authorization=signed)
+    assert (again.status_code, again.json()["started"]) == (202, False)
 
 
 def test_an_agent_with_no_deployment_takes_no_turn_on_a_machine_or_as_a_preview(
