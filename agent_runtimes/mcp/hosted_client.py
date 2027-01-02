@@ -85,16 +85,32 @@ class MCPToolError(RuntimeError):
 
 
 class MCPHeldError(RuntimeError):
-    """A call the server holds for an approval: answered with a task, not run."""
+    """A call the server holds for an approval: not run.
 
-    def __init__(self, tool: str, task_id: str = "") -> None:
-        super().__init__(
+    Parameters
+    ----------
+    tool : str
+        The tool called.
+    held : Mapping, optional
+        What the server says of it (`held_calls.held_of`): its sentence and
+        the address it is approved at, when it says them.
+    """
+
+    def __init__(self, tool: str, held: Optional[Mapping[str, Any]] = None) -> None:
+        held = held or {}
+        self.tool = tool
+        self.task_id = str(held.get("taskId") or "")
+        self.approval_id = str(held.get("approval_id") or "")
+        self.approval_url = str(held.get("approval_url") or "")
+        self.expires_at = str(held.get("expires_at") or "")
+        said = str(held.get("text") or "") or (
             f"{tool} was not run: it waits for an approval, and nothing was "
             "changed yet. `agent approvals ls` lists what waits; once it is "
             "approved, make the same call again."
         )
-        self.tool = tool
-        self.task_id = task_id
+        if self.approval_url and self.approval_url not in said:
+            said = f"{said} Approve it at {self.approval_url}."
+        super().__init__(said)
 
 
 class MCPConnectError(RuntimeError):
@@ -444,8 +460,8 @@ class HostedMCPClient:
         Raises
         ------
         MCPHeldError
-            The server answered the call with a task (``resultType``
-            ``task``): the Datalayer MCP server holds it for an approval.
+            The Datalayer MCP server holds the call for an approval: it
+            answered with a task, or with an error that says so.
         """
         from mcp.types import (  # noqa: PLC0415
             CallToolRequest,
@@ -467,11 +483,12 @@ class HostedMCPClient:
             Answered,
         )
         said = answered.model_dump(by_alias=True)
-        if said.get("resultType") == "task":
-            task = said.get("task")
-            raise MCPHeldError(
-                tool, str(task.get("taskId") or "") if isinstance(task, dict) else ""
-            )
+        if said.get("isError") or said.get("resultType") == "task":
+            from agent_runtimes.mcp.held_calls import held_of  # noqa: PLC0415
+
+            held = held_of(said)
+            if held is not None:
+                raise MCPHeldError(tool, held)
         return CallToolResult.model_validate(said)
 
     async def call(
@@ -501,6 +518,8 @@ class HostedMCPClient:
         MCPToolError
             When the tool answered with `isError`, or the server refused the
             request with a JSON-RPC error, carrying its text.
+        MCPHeldError
+            When the call waits for an approval: it did not run.
         """
         from mcp.shared.exceptions import MCPError  # noqa: PLC0415
 

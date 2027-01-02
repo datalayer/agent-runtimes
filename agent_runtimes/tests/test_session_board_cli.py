@@ -27,7 +27,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_runtimes.commands import session_board, sessions
-from agent_runtimes.mcp.hosted_client import MCPConnectError, MCPToolError
+from agent_runtimes.mcp.hosted_client import MCPConnectError, MCPHeldError, MCPToolError
 
 runner = CliRunner()
 
@@ -321,6 +321,17 @@ def test_a_refusal_is_the_servers_sentence_and_exits_1(server: Server) -> None:
     assert result.exit_code == 1
     assert sentence in result.output
     assert "team_board_finish:" not in result.output
+
+
+def test_a_call_that_waits_for_an_approval_is_said_in_one_sentence(
+    server: Server,
+) -> None:
+    held = MCPHeldError("team_board_finish", {"text": "It waits for your approval."})
+    server.answers["team_board_finish"] = held
+    result = runner.invoke(sessions.app, ["board", "release", ADDRESS, "item-1"])
+    assert result.exit_code == 1
+    assert "It waits for your approval." in result.output
+    assert "Traceback" not in result.output
 
 
 def test_an_unreached_server_is_one_line_and_exits_1(server: Server) -> None:

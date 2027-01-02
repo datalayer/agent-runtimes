@@ -38,6 +38,7 @@ from agent_runtimes.mcp.tasks import (
     TaskCancelled,
     TaskFailed,
     TaskHandle,
+    TaskHeld,
     TasksClient,
     TaskTimeout,
     TaskUnsupported,
@@ -806,6 +807,25 @@ class TestTheClientExtension:
         answer = await claim.resolve(created, ctx)
         assert answer.content[0].text == "42"
         assert session.methods == ["tasks/get"]
+
+    @pytest.mark.asyncio
+    async def test_a_call_held_for_an_approval_is_not_followed(self):
+        """Its task ends with the approval's answer, which is not the tool's."""
+        (claim,) = TasksClient().claims()
+        held = {"resultType": "task", **wire_task(), "task": wire_task()}
+        session = Session([])
+
+        class Ctx:
+            pass
+
+        ctx = Ctx()
+        ctx.session = session
+        with pytest.raises(TaskHeld) as raised:
+            await claim.resolve(claim.model.model_validate(held), ctx)
+        assert raised.value.task_id == "tsk_1" and session.methods == []
+        session = Session([held])
+        with pytest.raises(TaskHeld, match="odoo_write was not run"):
+            await call_tool_as_task(session, "odoo_write")
 
     @pytest.mark.asyncio
     async def test_its_notifications_reach_its_watcher(self):

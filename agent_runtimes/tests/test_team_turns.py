@@ -39,7 +39,7 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import sessions as held_sessions
 from agent_runtimes.mcp.datalayer_gateway import in_team_turn
-from agent_runtimes.mcp.hosted_client import MCPToolError
+from agent_runtimes.mcp.hosted_client import MCPHeldError, MCPToolError
 from agent_runtimes.mcp.team_client import TeamClient, TeamRefusal, TeamUnreachable
 from agent_runtimes.sessions import agent_uid_of, team_turns
 from agent_runtimes.sessions.team_turns import TeamTurn, prompt_of
@@ -1003,6 +1003,14 @@ def test_one_mcp_session_is_held_for_every_call_and_reopened_not_retried() -> No
             await client.call("team_reply", session=S)
         assert refusal.value.sentence == "This message was answered already."
         assert client.opened == 1
+        # A call that waits for an approval was answered: it is not sent again.
+        sent = len(sessions[0].called)
+        fails.append(MCPHeldError("team_reply", {"text": "It waits."}))
+        with pytest.raises(TeamRefusal) as waiting:
+            await client.call("team_reply", again=True, session=S)
+        assert waiting.value.sentence == "It waits."
+        assert waiting.value.why == "waiting_for_approval"
+        assert client.opened == 1 and len(sessions[0].called) == sent + 1
         # The server closed the session: a call that may not be sent again is not.
         fails.append(ConnectionError("closed"))
         with pytest.raises(TeamUnreachable):

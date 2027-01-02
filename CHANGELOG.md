@@ -14,6 +14,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **Personal data is told from an invoice number, a SIRET, a VAT number and a version**, French and Belgian phone numbers are found, and prompt injection is read in French. It needs agent-shield 0.2.46.
 - **A call that had started when its turn stopped is kept as started, its result unknown**, over AG-UI, A2A and ACP, so that the next turn does not take it as never made. An ACP prompt that failed or was cancelled keeps its finished calls, an A2A task whose worker is cancelled keeps its turn, and a blocked structured answer no longer takes with it the calls that finished beside it.
 - **An approval says what the call is.** Beside the arguments it is filed with the class of the action (`_action_class`), what the tool declares of itself (`_annotations`) and which arguments were shortened to be shown (`_cut`, empty when none was). An argument the model names as one of the runtime's notes is shown in brackets, `(_rule)`, and sets nothing.
+- **A call held for an approval is told as one, whichever way the MCP server says it**: `agent mcp call` shows its sentence and the address, and exits with 3, a session command says it in one line, and a team tool held is neither sent again nor followed as if it ran. The result an agent is given of a held call is read at MCP revision 2026-07-28 too.
 - **Nothing is cut before it is redacted**: a credential that stood at the limit of what is kept of a long text lost its end, and was no longer known for one.
 
 ## 1.14.47

@@ -154,6 +154,22 @@ class TaskTimeout(TaskError):
     """
 
 
+class TaskHeld(TaskError):
+    """The call waits for an approval: it did not run, and is not followed.
+
+    The task is the approval's. What it ends with is the answer of whoever
+    settles it, not the tool's: the same call is made again once approved.
+    """
+
+    def __init__(self, task_id: str, name: str = "") -> None:
+        super().__init__(
+            task_id,
+            f"{name or 'The call'} was not run: it waits for an approval, and "
+            "nothing was changed yet. `agent approvals ls` lists what waits; "
+            "once it is approved, make the same call again.",
+        )
+
+
 class TaskUnsupported(TaskError):
     """The server has no such task, or does not serve `tasks/*` at all."""
 
@@ -326,14 +342,24 @@ async def call_tool_as_task(
         # result, a task of specification 2025-11-25, a task of the extension.
         _Answer,
     )
-    return _started_of(answer)
+    return _started_of(answer, name)
 
 
-def _started_of(answer: Any) -> TaskHandle | CallToolResult:
+def _held(wire: Mapping[str, Any], name: str = "") -> None:
+    """Raise `TaskHeld` for an answer in both shapes at once: how the Datalayer
+    MCP server says that a call waits for an approval.
+    """
+    task = wire.get("task")
+    if wire.get("resultType") == TASK_RESULT_TYPE and isinstance(task, Mapping):
+        raise TaskHeld(str(task.get("taskId") or ""), name)
+
+
+def _started_of(answer: Any, name: str = "") -> TaskHandle | CallToolResult:
     """What a `tools/call` answered: a task in either shape, or the result."""
     if isinstance(answer, CallToolResult):
         return answer
     wire = _wire_of(answer)
+    _held(wire, name)
     if isinstance(wire.get("task"), Mapping):
         return _handle_of(wire["task"])
     if wire.get("resultType") == TASK_RESULT_TYPE:
@@ -797,6 +823,7 @@ class TasksClient(ClientExtension):
 
     async def resolve(self, created: TaskCreated, ctx: ClaimContext) -> CallToolResult:
         """Follow the task a `tools/call` became, to the tool's result."""
+        _held(_wire_of(created))
         listen = TaskListen(ctx.session, [created.task_id], self.watcher)
         if self._listens:
             await listen.open()

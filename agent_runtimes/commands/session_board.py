@@ -138,6 +138,7 @@ def with_team(work: Callable[[Any], Awaitable[Any]]) -> Any:
     from agent_runtimes.commands import sessions
     from agent_runtimes.mcp.hosted_client import (
         MCPConnectError,
+        MCPHeldError,
         MCPToolError,
         connect,
     )
@@ -162,6 +163,8 @@ def with_team(work: Callable[[Any], Awaitable[Any]]) -> Any:
         raise sessions.SessionsRefused(
             said[len(lead) :] if said.startswith(lead) else said
         ) from None
+    except MCPHeldError as held:
+        raise sessions.SessionsRefused(str(held)) from None
     except MCPConnectError as unreached:
         raise sessions.SessionsRefused(
             f"The MCP server was not reached: {unreached}"

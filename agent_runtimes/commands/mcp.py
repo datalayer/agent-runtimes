@@ -594,7 +594,8 @@ def call_command(
 ) -> None:
     """Call a tool and print its result.
 
-    Exit 1 when the tool errs, 2 when there is no session.
+    Exit 1 when the tool errs, 2 when there is no session, 3 when the call
+    waits for an approval: it did not run.
     A result of one content is printed alone, several as a JSON list. The call
     itself is never retried: only opening the session is.
     """

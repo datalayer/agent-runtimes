@@ -40,6 +40,7 @@ from agent_runtimes.mcp import hosted_client
 from agent_runtimes.mcp.hosted_client import (
     HostedMCPClient,
     MCPConnectError,
+    MCPHeldError,
     MCPToolError,
     _headers,
     coerce_arguments,
@@ -332,6 +333,53 @@ def test_cli_call_says_a_held_call_waits_for_an_approval(fake):
         and "agent approvals ls" in result.output
     )
     assert len(result.output.strip().splitlines()) == 1
+
+
+HELD_IN_WORDS = {
+    "content": [
+        {
+            "type": "text",
+            "text": "`board_update` did not run. It waits for your approval. "
+            "Approve it at https://datalayer.ai/agent-server/approvals.",
+        }
+    ],
+    "isError": True,
+    "resultType": "complete",
+    "_meta": {
+        "io.datalayer/held": {
+            "taskId": "task-7",
+            "status": "waiting_for_approval",
+            "tool": "board_update",
+            "approval_id": "apr-1",
+            "approval_url": "https://datalayer.ai/agent-server/approvals",
+            "expires_at": "2027-01-02T20:00:00+00:00",
+        }
+    },
+}
+
+
+@pytest.mark.parametrize("raw", [[], ["--raw"]])
+def test_cli_call_says_a_held_call_in_the_servers_words(fake, raw):
+    """A client that reads no task is answered an error that says what waits:
+    the call waits, the tool did not fail."""
+    session, _ = fake
+    session.results["board_update"] = HELD_IN_WORDS
+    result = runner.invoke(mcp_cli.app, ["call", "board_update", *raw])
+    assert result.exit_code == 3, result.output
+    assert result.output.strip() == HELD_IN_WORDS["content"][0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_a_held_call_gives_what_the_server_says_of_it():
+    words = [{"type": "text", "text": "It waits."}]
+    held = {**HELD_IN_WORDS, "content": words}
+    client = HostedMCPClient(FakeSession({"board_update": held}))
+    with pytest.raises(MCPHeldError) as raised:
+        await client.call("board_update")
+    error = raised.value
+    assert (error.task_id, error.approval_id) == ("task-7", "apr-1")
+    # The address is said even when the sentence has none.
+    assert str(error) == f"It waits. Approve it at {error.approval_url}."
 
 
 def test_cli_call_prints_json_and_passes_session_options(fake):

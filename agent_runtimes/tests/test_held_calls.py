@@ -21,6 +21,7 @@ from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
 from mcp.client.session import _CallToolResultAdapter
 from mcp.types import TextContent
+from mcp_types.methods import validate_server_result
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -32,6 +33,7 @@ from agent_runtimes.mcp.held_calls import (
     SESSION_HEADER,
     HeldAnswers,
     HeldCall,
+    held_of,
 )
 
 DRAFT = "odoo_accounting_create_draft_journal_entry"
@@ -119,6 +121,29 @@ def test_a_held_call_answered_with_a_task_becomes_a_held_result_the_sdk_reads() 
     # As the gateway answers it, the SDK refuses it.
     with pytest.raises(Exception, match="content"):
         _CallToolResultAdapter.validate_python(HELD_WIRE["result"], by_name=False)
+
+
+@pytest.mark.parametrize("version", ["2025-11-25", "2026-07-28"])
+def test_a_held_result_is_whole_at_each_revision(version: str) -> None:
+    """What the SDK checks of an answer before anything reads it."""
+    answer = asyncio.run(_post(HeldAnswers(Gateway(HELD_WIRE)), "tools/call"))
+    validate_server_result("tools/call", version, answer["result"])
+    assert answer["result"]["resultType"] == "complete"
+
+
+def test_what_is_held_is_told_from_any_other_answer() -> None:
+    facts = {"taskId": "tsk_2", "approval_url": "https://datalayer.ai/x"}
+    shown = {
+        "content": [{"type": "text", "text": "It waits."}],
+        "isError": True,
+        "_meta": {HELD_META_KEY: facts},
+    }
+    assert held_of(HELD_WIRE["result"]) == {"taskId": "tsk_1"}
+    assert held_of(shown) == {**facts, "text": "It waits."}
+    # A call that runs as a task, a tool's own error, and a result.
+    assert held_of({"resultType": "task", "taskId": "t", "status": "working"}) is None
+    assert held_of({**shown, "_meta": None}) is None
+    assert held_of({**shown, "isError": False}) is None
 
 
 @pytest.mark.parametrize(

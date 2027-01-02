@@ -33,6 +33,7 @@ from typing import Any, Callable, Optional
 from agent_runtimes.mcp.hosted_client import (
     HostedMCPClient,
     MCPConnectError,
+    MCPHeldError,
     MCPToolError,
     connect,
 )
@@ -207,6 +208,9 @@ class TeamClient:
                 answered = await client.call(tool, **arguments)
             except MCPToolError as refused:
                 raise TeamRefusal(tool, str(refused).partition(": ")[2] or str(refused))
+            except MCPHeldError as held:
+                # Answered: the session stands, and the call is not sent again.
+                raise TeamRefusal(tool, str(held), "waiting_for_approval") from None
             except asyncio.CancelledError:
                 raise
             except Exception as error:  # noqa: BLE001 - the session is gone

@@ -3803,7 +3803,7 @@ agent-runtimes mcp tools --url http://localhost:4040/mcp --token-env MY_SERVER_T
 
 `-a KEY=VALUE` values are typed by the tool's input schema, read once per call: a string property keeps the text however numeric it looks (`number=1618720029` stays `"1618720029"`), an integer, number, boolean, array or object property decodes it as JSON (`limit=5`, `draft=true`, `ids=[1,2]`). A property the schema does not type is decoded as JSON when it is JSON. `--args` is sent exactly as written.
 
-`call` prints the tool's result: a result of one content alone, several as a list (`--raw` prints the whole `CallToolResult`). `--save PATH` decodes the first base64 field it finds (`xml_base64`, `raw.content`, `content`, `datas`, `data`, `resource.blob`, or the one `--save-field a.b.c` names) to the file and prints the rest with that field replaced by a note. Exit codes: 0 done, 1 when the tool answers with an error (its text on stderr, no traceback), 2 when the session cannot be opened.
+`call` prints the tool's result: a result of one content alone, several as a list (`--raw` prints the whole `CallToolResult`). `--save PATH` decodes the first base64 field it finds (`xml_base64`, `raw.content`, `content`, `datas`, `data`, `resource.blob`, or the one `--save-field a.b.c` names) to the file and prints the rest with that field replaced by a note. Exit codes: 0 done, 1 when the tool answers with an error (its text on stderr, no traceback), 2 when the session cannot be opened, 3 when Datalayer holds the call for an approval: it did not run, and what is printed says who approves it and where.
 
 ### A script on one session
 

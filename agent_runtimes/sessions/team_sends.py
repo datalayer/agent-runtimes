@@ -402,6 +402,7 @@ class PersonTeam:
         from agent_runtimes.mcp.tasks import (  # noqa: PLC0415
             TaskCancelled,
             TaskFailed,
+            TaskHeld,
             TaskTimeout,
         )
 
@@ -415,6 +416,8 @@ class PersonTeam:
                 result = await client.call_tool(tool, dict(arguments))
             except TaskFailed as failed:
                 raise TeamRefusal(tool, str(failed)) from None
+            except TaskHeld as held:
+                raise TeamRefusal(tool, str(held), "waiting_for_approval") from None
             except TaskCancelled:
                 raise TeamRefusal(tool, "The message was cancelled.") from None
             except TaskTimeout as late:

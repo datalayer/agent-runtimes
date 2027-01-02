@@ -7,7 +7,10 @@ The gateway decides each call for the person who asked: a call its rules
 ``ask`` about is held until a person who may settles it — an owner of the
 organization, or a person the rules name; never the person who asked. It
 answers the held call with a task (``{"task": {"taskId", "status":
-"working", …}, "resultType": "task"}``), whatever the client advertised.
+"working", …}, "resultType": "task"}``) to an agent of the platform and to a
+client that says it reads tasks, and any other with a tool's error that says
+what waits and where, its facts under :data:`HELD_META_KEY` (:func:`held_of`
+reads both).
 
 Three things make that a pause, not a failure:
 
@@ -55,6 +58,7 @@ __all__ = [
     "HeldCall",
     "SESSION_HEADER",
     "forget_held",
+    "held_of",
     "held_calls_instruction",
     "held_sentence",
     "remember",
@@ -164,6 +168,39 @@ def _task_of(result: Any) -> str:
     return str(task.get("taskId") or "") if isinstance(task, dict) else ""
 
 
+def held_of(result: Any) -> Optional[Dict[str, Any]]:
+    """
+    Say what a ``tools/call`` was answered when the gateway holds it.
+
+    Parameters
+    ----------
+    result : Any
+        The result, as it was on the wire.
+
+    Returns
+    -------
+    dict or None
+        What the gateway says of the hold: ``taskId``, and for a client that
+        reads no task ``approval_id``, ``approval_url``, ``expires_at`` and
+        ``text``, its sentence. ``None`` for any other answer, a call that
+        runs as a task included: that one has no ``task`` beside its
+        ``resultType``.
+    """
+    if not isinstance(result, dict):
+        return None
+    if result.get("resultType") == "task":
+        return {"taskId": _task_of(result)} if "task" in result else None
+    facts = (result.get("_meta") or {}).get(HELD_META_KEY)
+    if not result.get("isError") or not isinstance(facts, dict):
+        return None
+    said = [
+        str(part.get("text") or "")
+        for part in result.get("content") or []
+        if isinstance(part, dict) and part.get("type") == "text"
+    ]
+    return {**facts, "text": "\n".join(said)}
+
+
 class HeldAnswers(httpx.AsyncBaseTransport):
     """A gateway toolset's transport: a ``tools/call`` answered with a task becomes a held result.
 
@@ -215,6 +252,8 @@ class HeldAnswers(httpx.AsyncBaseTransport):
             "content": [{"type": "text", "text": held_sentence(tool, whose)}],
             "isError": True,
             "_meta": {HELD_META_KEY: {"taskId": task}},
+            # Required since 2026-07-28, and unread before.
+            "resultType": "complete",
         }
         headers = {
             key: value

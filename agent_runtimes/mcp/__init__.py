@@ -50,6 +50,7 @@ _EXPORTS: dict[str, str] = {
     "TaskCancelled": "tasks",
     "TaskFailed": "tasks",
     "TaskHandle": "tasks",
+    "TaskHeld": "tasks",
     "TaskTimeout": "tasks",
     "TaskUnsupported": "tasks",
     "TaskWatcher": "tasks",
@@ -189,6 +190,9 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     )
     from .tasks import (
         TaskHandle as TaskHandle,
+    )
+    from .tasks import (
+        TaskHeld as TaskHeld,
     )
     from .tasks import (
         TaskTimeout as TaskTimeout,
