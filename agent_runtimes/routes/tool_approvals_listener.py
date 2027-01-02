@@ -164,6 +164,8 @@ async def _watch_approvals(
                 for remote, token in list(_REMOTE_APPROVAL_REGISTRY.values())
                 if token == jwt
             ] + deferrals_filed_with(jwt):
+                if _expired(jwt):
+                    return
                 try:
                     answer = await http.get(
                         f"{url}/{remote_id}", headers={"Authorization": f"Bearer {jwt}"}

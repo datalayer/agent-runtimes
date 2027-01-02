@@ -141,6 +141,29 @@ async def test_nothing_is_read_with_a_token_whose_time_is_over():
 
 
 @pytest.mark.asyncio
+async def test_a_token_that_expires_between_two_reads_makes_no_second_one(monkeypatch):
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(200, json={"uid": "remote", "status": "pending"})
+
+    monkeypatch.setattr(listener, "_expired", lambda jwt: bool(asked))
+    register_remote_approval_mapping("local-1", "remote-1", HOST)
+    register_remote_approval_mapping("local-2", "remote-2", HOST)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    try:
+        await asyncio.wait_for(
+            listener._watch_approvals(HOST, "https://run1.test", client), timeout=2
+        )
+    finally:
+        await client.aclose()
+        remove_remote_approval_mapping("local-1")
+        remove_remote_approval_mapping("local-2")
+    assert len(asked) == 1
+
+
+@pytest.mark.asyncio
 async def test_a_narrowed_token_never_opens_the_websocket(monkeypatch):
     watched: list[str] = []
 
