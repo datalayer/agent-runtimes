@@ -379,17 +379,22 @@ def prompt_of(turn: TeamTurn) -> str:
         The turn's facts, the context fenced as data when there is one, and
         the message last, every credential withheld from the context.
     """
+    return "\n\n".join(
+        part for part in (_head(turn), _context(turn.context), turn.text) if part
+    )
+
+
+def _context(context: str) -> str:
+    """Fence what was said before, every credential withheld; ``""`` for nothing."""
     from ..guardrails.credentials import redact
 
-    parts = [_head(turn)]
-    if turn.context:
-        said = redact(turn.context)
-        for fence in _FENCES:
-            # What was said before can close neither its own fence nor the message's.
-            said = said.replace(fence, fence.replace("<", "‹").replace(">", "›"))
-        parts.append(f"<context>\n{said}\n</context>")
-    parts.append(turn.text)
-    return "\n\n".join(parts)
+    if not context:
+        return ""
+    said = redact(context)
+    for fence in _FENCES:
+        # What was said before can close neither its own fence nor the message's.
+        said = said.replace(fence, fence.replace("<", "‹").replace(">", "›"))
+    return f"<context>\n{said}\n</context>"
 
 
 # --- the turn's stream -------------------------------------------------------------------------
@@ -741,6 +746,7 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     from ..agents.callers import Caller
     from ..agents.external_turns import held
     from ..agents.sessions import SessionRefused, session_app, session_of
+    from ..guardrails.new_input import written_by_platform
     from ..mcp.datalayer_gateway import in_team_turn
     from ..routes.agentspecs import (
         SessionMessageRequest,
@@ -794,6 +800,10 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     runs_on = {"kind": RELAYED, "address": mention.session}
     there = "" if whole else _said_there(agent_id, turn)
     text = prompt_of(turn.model_copy(update={"context": there}) if there else turn)
+    # No person wrote the turn's facts, and what was said in the agent's own
+    # session was checked there: the message is checked, and, in session mode,
+    # what the agent has not read.
+    written_by_platform(_head(turn), _context(there))
     # The team tools are the agent's for this turn, whatever it selected.
     in_team_turn(True)
     try:

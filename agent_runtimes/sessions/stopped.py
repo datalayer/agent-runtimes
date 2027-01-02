@@ -60,6 +60,7 @@ __all__ = [
     "stopped_message",
     "stopped_of",
     "withheld_from",
+    "withhold_waiting",
 ]
 
 #: The metadata key of the sentence a stopped turn ends with, and its values.
@@ -87,6 +88,8 @@ class Stopped:
     kind: str = FAILED
     withheld: bool = False
     """Whether what was asked is not to be given to a model again."""
+    texts: tuple[str, ...] = dataclasses.field(default=(), repr=False)
+    """The messages a check stopped, as it read them."""
     unsaid: bool = False
     """Whether what it was answering is not to be said."""
 
@@ -114,6 +117,7 @@ def stopped_of(error: BaseException) -> Stopped:
             said,
             REFUSED if isinstance(error, RefusedError) else FAILED,
             withheld=isinstance(error, InputBlockedError),
+            texts=getattr(error, "texts", ()),
             unsaid=isinstance(error, OutputBlockedError),
         )
     return Stopped(f"The turn failed: {said}")
@@ -185,6 +189,36 @@ class Progress:
 def withheld_from(message: ModelRequest) -> ModelRequest:
     """A person's message a check of the input stopped, its words left out."""
     return dataclasses.replace(message, parts=[UserPromptPart(WITHHELD)])
+
+
+def withhold_waiting(messages: List[ModelMessage], stopped: Stopped) -> bool:
+    """Leave out of a conversation the messages that waited for this turn and
+    that a check stopped: one kept for other agents alone is given to the
+    model with the next question.
+
+    Parameters
+    ----------
+    messages : list of ModelMessage
+        What the session holds before the turn, changed in place.
+    stopped : Stopped
+        Why the turn stopped.
+
+    Returns
+    -------
+    bool
+        Whether one was left out.
+    """
+    from agent_runtimes.guardrails.new_input import text_of_message
+
+    changed = False
+    for at in reversed(range(len(messages))):
+        message = messages[at]
+        if not isinstance(message, ModelRequest):
+            break
+        if text_of_message(message) in stopped.texts:
+            messages[at] = withheld_from(message)
+            changed = True
+    return changed
 
 
 def _shown(args: Any) -> Any:

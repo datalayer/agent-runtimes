@@ -94,6 +94,7 @@ from agent_runtimes.agents.session_kinds import (
     session_kind,
 )
 from agent_runtimes.guardrails.credentials import redact, redacted
+from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.displays import mcp_server_of
 from agent_runtimes.types import AgentSpec
 
@@ -1369,7 +1370,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         self.recorder.ran(session)
         # A person's Approve or Dismiss on a recommendation's card arrives as
         # their turn: kept in the record before the agent reads it.
-        asked = self._asked(ctx)
+        asked = new_text(ctx)
         if "a2ui-submission" in asked:
             from agent_runtimes.tools.recommendations import decided_in
 

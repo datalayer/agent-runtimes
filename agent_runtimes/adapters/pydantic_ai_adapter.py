@@ -32,6 +32,7 @@ from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
 from ..guardrails.common import GuardrailBlockedError
 from ..guardrails.model_budget import reached, usage_limits_for
+from ..guardrails.new_input import CONTINUE_APPROVED
 from ..guardrails.tool_approvals import (
     ToolApprovalConfig,
     ToolApprovalManager,
@@ -52,7 +53,7 @@ from .base import (
 logger = logging.getLogger(__name__)
 
 _MAX_DEFERRED_APPROVAL_CONTINUATIONS = 5
-_DEFERRED_CONTINUATION_PROMPT = "Continue with the approved tool results."
+_DEFERRED_CONTINUATION_PROMPT = CONTINUE_APPROVED
 
 #: The roles a conversation names the agent's own turns with: the transports'
 #: ``assistant``, and A2A's ``agent``.

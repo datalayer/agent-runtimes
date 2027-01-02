@@ -29,7 +29,8 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError, InputBlockedError, OutputBlockedError
+from .common import GuardrailBlockedError, OutputBlockedError
+from .new_input import InputCheckCapability
 
 __all__ = [
     "BlockedKeywordsCapability",
@@ -48,7 +49,7 @@ def _found(check: Callable[[Any], Optional[Finding]], value: Any) -> Optional[Fi
 
 
 @dataclass
-class PromptInjectionCapability(AbstractCapability[Any]):
+class PromptInjectionCapability(InputCheckCapability):
     """A prompt that tries to take the agent over stops the run."""
 
     sensitivity: Literal["low", "medium", "high"] = "medium"
@@ -62,16 +63,16 @@ class PromptInjectionCapability(AbstractCapability[Any]):
             custom_patterns=tuple(self.custom_patterns or ()),
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None:
-            raise InputBlockedError(
-                f"Prompt injection detected (pattern: {found.found[0]})"
-            )
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the pattern a prompt matches, or ``None``."""
+        found = self._check.check(text)
+        if found is None:
+            return None
+        return f"Prompt injection detected (pattern: {found.found[0]})"
 
 
 @dataclass
-class PiiDetectorCapability(AbstractCapability[Any]):
+class PiiDetectorCapability(InputCheckCapability):
     """Personal data in the prompt stops the run, or is let through when only logged."""
 
     detect: list[str] | None = None
@@ -85,10 +86,14 @@ class PiiDetectorCapability(AbstractCapability[Any]):
             custom_patterns=dict(self.custom_patterns or {}),
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None and self.action == "block":
-            raise InputBlockedError(f"PII detected in input: {', '.join(found.found)}")
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the kinds of personal data a text holds, or ``None``."""
+        if self.action != "block":
+            return None
+        found = self._check.check(text)
+        if found is None:
+            return None
+        return f"PII detected in input: {', '.join(found.found)}"
 
 
 #: The kinds a spec may name under ``secret_redaction.detect``: the Shield's
@@ -168,7 +173,7 @@ class SecretRedactionCapability(AbstractCapability[Any]):
 
 
 @dataclass
-class BlockedKeywordsCapability(AbstractCapability[Any]):
+class BlockedKeywordsCapability(InputCheckCapability):
     """A blocked keyword in the prompt stops the run."""
 
     keywords: list[str] = field(default_factory=list)
@@ -185,10 +190,10 @@ class BlockedKeywordsCapability(AbstractCapability[Any]):
             use_regex=self.use_regex,
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None:
-            raise InputBlockedError(f"Blocked keyword detected: {found.found[0]}")
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the blocked keyword a text holds, or ``None``."""
+        found = self._check.check(text)
+        return None if found is None else f"Blocked keyword detected: {found.found[0]}"
 
 
 @dataclass

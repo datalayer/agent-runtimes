@@ -76,6 +76,7 @@ from agent_runtimes.guardrails.common import (
 # runtime's: the secrets it holds by their value, then what looks
 # like one. Named here too, as the checks have always named them.
 from agent_runtimes.guardrails.credentials import credentials_in, redact
+from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -878,8 +879,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
     ) -> ModelRequestContext:
         # The session's start, before its model is first asked: after every
         # capability's `before_run`, so the record is open to its entries.
-        prompt = ctx.prompt if isinstance(ctx.prompt, str) else None
-        await self.preflight(str(ctx.conversation_id or ctx.run_id or "run"), prompt)
+        await self.preflight(
+            str(ctx.conversation_id or ctx.run_id or "run"), new_text(ctx) or None
+        )
         return request_context
 
     async def before_tool_execute(

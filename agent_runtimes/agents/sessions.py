@@ -199,6 +199,7 @@ from agent_runtimes.sessions.stopped import (
     stopped_message,
     stopped_of,
     withheld_from,
+    withhold_waiting,
 )
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
@@ -1574,6 +1575,7 @@ class LiveSession:
         if self.host is None or self.turns <= turns_before:
             return
         if stopped.withheld:
+            withhold_waiting(self.history.messages, stopped)
             self._withhold_asked()
         self.history.messages.append(stopped_message(stopped))
         self._unsaved = True

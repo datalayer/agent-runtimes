@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 
 
 class GuardrailBlockedError(RuntimeError):
@@ -20,7 +20,14 @@ class RefusedError(GuardrailBlockedError):
 
 
 class InputBlockedError(GuardrailBlockedError):
-    """What was asked was stopped by a check, before any model read it."""
+    """What was asked was stopped by a check, before any model read it.
+
+    ``texts`` are the messages it stopped: none of them is kept.
+    """
+
+    def __init__(self, sentence: str = "", texts: Sequence[str] = ()) -> None:
+        super().__init__(sentence)
+        self.texts = tuple(texts)
 
 
 class OutputBlockedError(GuardrailBlockedError):

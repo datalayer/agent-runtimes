@@ -75,7 +75,13 @@ from agent_runtimes.sessions.addresses import (
     ulid_of,
 )
 from agent_runtimes.sessions.refused import SessionsRefused
-from agent_runtimes.sessions.stopped import _KEEPING, Stopped, TurnKept, turn_of
+from agent_runtimes.sessions.stopped import (
+    _KEEPING,
+    Stopped,
+    TurnKept,
+    turn_of,
+    withhold_waiting,
+)
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
 _USAGE = TypeAdapter(RunUsage)
@@ -636,6 +642,7 @@ class SessionsCapability(AbstractCapability[Any]):
             )
             if not added:
                 return
+            withhold_waiting(kept.messages, stopped)
             kept.messages.extend(added)
             if conversation is not None and conversation.revision == kept.revision:
                 kept.usage = conversation.usage

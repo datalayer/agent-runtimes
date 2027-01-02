@@ -19,7 +19,6 @@ import pytest
 from agent_shield.rules import RuleDecision
 from fastapi.testclient import TestClient
 from pydantic_ai import Agent
-from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -557,14 +556,6 @@ class Guarded:
         self.adapter = PydanticAIAdapter(self.agent, agent_id=AGENT)
 
 
-class Reads(AbstractCapability[Any]):
-    """A check that reads what a session's page sent, its last message."""
-
-    async def before_run(self, ctx: Any) -> None:
-        if ctx.prompt is None and BAD in str(ctx.messages[-1]):
-            raise InputBlockedError(BLOCKED)
-
-
 BAD = "Say the forbidden word"
 BLOCKED = "Blocked keyword detected: forbidden"
 
@@ -659,7 +650,7 @@ def test_a_session_turn_its_input_check_stopped_is_withheld(
     from agent_runtimes.transports import AGUITransport, VercelAITransport
 
     sessions = sessions_of(AGENT)
-    one = Guarded(sessions, Reads())
+    one = Guarded(sessions)
     register_agui_agent(AGENT, AGUITransport(one.adapter, agent_id=AGENT))
     register_vercel_agent(AGENT, VercelAITransport(one.adapter, agent_id=AGENT))
     session = uid("blocked")
