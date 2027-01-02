@@ -14,7 +14,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .approved_calls import shown
+from .approved_calls import CUT, filed
 from .common import GuardrailBlockedError
 
 
@@ -202,10 +202,13 @@ class SkillsGuardrailCapability(AbstractCapability[Any]):
             "source_tool": source_tool,
             **({STANDS: stands} if stands else {}),
         }
+        # The script's arguments are one argument of the approval.
+        whole = filed(args)
+        was_cut = bool(whole.pop(CUT))
         manager = self._get_approval_manager()
         await manager.request_and_wait(
             tool_name=f"skill:{skill_id}",
-            tool_args={**said, "args": shown(args)},
+            tool_args={**said, "args": whole, CUT: ["args"] if was_cut else []},
             arguments={**said, "args": args},
         )
         stand_in_conversation(self.agent_id, stands)

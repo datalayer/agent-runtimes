@@ -34,8 +34,6 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
 
-from agent_runtimes.guardrails.credentials import cut
-
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -100,6 +98,7 @@ async def _approved(
         When nobody decided in the approval's time.
     """
     from agent_runtimes.agents.sessions import session_of  # noqa: PLC0415
+    from agent_runtimes.guardrails.approved_calls import filed  # noqa: PLC0415
     from agent_runtimes.guardrails.tool_approvals import (  # noqa: PLC0415
         ToolApprovalConfig,
         ToolApprovalManager,
@@ -112,7 +111,10 @@ async def _approved(
     config.agent_id = str(getattr(live, "agent_id", "") or config.agent_id)
     try:
         await ToolApprovalManager(config).request_and_wait(
-            tool_name=tool, tool_args=arguments, tool_call_id=key
+            tool_name=tool,
+            tool_args=filed(arguments),
+            tool_call_id=key,
+            arguments=arguments,
         )
     except ToolApprovalRejectedError:
         return False
@@ -170,7 +172,7 @@ async def answered_by_the_person(
             answers[key] = {"action": CANCEL}
             continue
         arguments = {
-            "asks": cut(str(params.get("message") or handle.status_message or ""), 500),
+            "asks": str(params.get("message") or handle.status_message or ""),
             "task": handle.task_id,
             "server": server,
         }

@@ -757,6 +757,16 @@ Every approval the runtime asks for carries, beside the call's arguments,
 the rule or Gate it was asked under (`_rule`, `_check`) and the agent
 (`_app`, and `_agentspec_uid` when the platform knows it), so its own page, the
 Tool Approvals page and its channels say whose it is.
+It also says what the call is:
+
+| Note | What it says |
+| --- | --- |
+| `_action_class` | What the call does, when it is classed: `read`, `write`, `send`, `publish`, `delete`, `execute` or `buy`, the strictest when it does several |
+| `_annotations` | What the tool's own server declares, `destructiveHint` and `readOnlyHint`; only what it declares |
+| `_cut` | The names of the arguments shown shortened; empty when all are whole. The approval is of the whole arguments either way |
+
+Only the runtime sets a name that begins with `_`. An argument the model gives
+under such a name is shown in brackets, `(_rule)`, and sets nothing.
 
 ## `AgentspecHost`
 

@@ -499,7 +499,8 @@ async def _wrap_streaming_body_with_approvals(
 
     from agent_shield.approvals import STANDING_SECONDS
 
-    from ..guardrails.approved_calls import digest_of
+    from ..agents.enforcement import catalogue_classes
+    from ..guardrails.approved_calls import digest_of, filed
     from ..guardrails.tool_approvals import (
         _agent_scope_key,
         asked_by_and_current,
@@ -760,6 +761,11 @@ async def _wrap_streaming_body_with_approvals(
                             )
                             continue
 
+                        filed_args = filed(
+                            normalized_tool_args,
+                            classes=catalogue_classes(tool_name, normalized_tool_args),
+                            limit=None,
+                        )
                         # Best-effort remote sync so server-mode panels backed by
                         # ai-agents can display pending approvals.
                         remote_approval_id: str | None = None
@@ -767,7 +773,7 @@ async def _wrap_streaming_body_with_approvals(
                             remote_approval_id = (
                                 await create_remote_approval_if_possible(
                                     tool_name=tool_name,
-                                    tool_args=normalized_tool_args,
+                                    tool_args=filed_args,
                                     tool_call_id=tool_call_id,
                                 )
                             )
@@ -789,7 +795,8 @@ async def _wrap_streaming_body_with_approvals(
                                     "uid": approval_id,
                                     "agent_id": agent_id,
                                     "tool_name": tool_name,
-                                    "tool_args": normalized_tool_args,
+                                    "tool_args": filed_args,
+                                    "arguments_digest": digest,
                                     "tool_call_id": tool_call_id or None,
                                     "status": "pending",
                                 }
@@ -798,8 +805,9 @@ async def _wrap_streaming_body_with_approvals(
                             req = ToolApprovalCreateRequest(
                                 agent_id=agent_id,
                                 tool_name=tool_name,
-                                tool_args=normalized_tool_args,
+                                tool_args=filed_args,
                                 tool_call_id=tool_call_id or None,
+                                arguments_digest=digest,
                             )
                             record = await _create_approval(req, asker)
 

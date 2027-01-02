@@ -489,6 +489,9 @@ class ContentsMcpToolset(AbstractToolset[Any]):
         tool_call_id: str | None,
         token: str,
     ) -> dict[str, Any]:
+        from agent_runtimes.agents.enforcement import catalogue_classes
+        from agent_runtimes.guardrails.approved_calls import filed
+
         approval_uid = call.get("approval_uid")
         manager = self._approval_manager()
         logger.info(
@@ -500,7 +503,15 @@ class ContentsMcpToolset(AbstractToolset[Any]):
         try:
             decision = await manager.request_and_wait(
                 name,
-                {**arguments, "contents_approval_uid": approval_uid},
+                {
+                    **filed(
+                        arguments,
+                        classes=catalogue_classes(name, arguments),
+                        limit=None,
+                        taken=("contents_approval_uid",),
+                    ),
+                    "contents_approval_uid": approval_uid,
+                },
                 tool_call_id=tool_call_id
                 or (f"contents-approval:{approval_uid}" if approval_uid else None),
             )

@@ -520,6 +520,9 @@ def _now_iso() -> str:
 async def mirror_approval_to_local(data: dict) -> ToolApprovalRecord:
     """Mirror an approval record from an external backend (e.g. ai-agents)
     into the local in-memory store so the frontend can discover it.
+
+    ``arguments_digest`` is said when ``tool_args`` holds more, or less, than
+    the call's own arguments (`guardrails.approved_calls.filed`).
     """
     now = _now_iso()
     record = ToolApprovalRecord(
@@ -532,7 +535,8 @@ async def mirror_approval_to_local(data: dict) -> ToolApprovalRecord:
         status=data.get("status", "pending"),
         created_at=data.get("created_at", now),
         updated_at=data.get("updated_at", now),
-        arguments_digest=digest_of(data.get("tool_args", {})),
+        arguments_digest=data.get("arguments_digest")
+        or digest_of(data.get("tool_args", {})),
     )
     async with _APPROVALS_LOCK:
         _APPROVALS[record.uid] = record

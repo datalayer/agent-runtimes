@@ -14,6 +14,7 @@ from typing import Any, cast
 import pytest
 from pydantic_ai.messages import ToolCallPart
 
+from agent_runtimes.guardrails.approved_calls import digest_of, without_notes
 from agent_runtimes.guardrails.tool_approvals import (
     _APPROVED_TOOL_GRANTS_BY_SCOPE,
     ToolApprovalConfig,
@@ -61,7 +62,7 @@ class _FakeManager:
         *,
         arguments: dict[str, Any] | None = None,
     ) -> dict[str, str]:
-        self.calls.append((tool_name, safe_args, tool_call_id))
+        self.calls.append((tool_name, without_notes(safe_args), tool_call_id))
         approval_id = f"fake-approval-{tool_call_id or len(self.calls)}"
         if self._persist_approval:
             await _put_record(
@@ -76,6 +77,9 @@ class _FakeManager:
                     note=None,
                     created_at=_now_iso(),
                     updated_at=_now_iso(),
+                    arguments_digest=digest_of(
+                        safe_args if arguments is None else arguments
+                    ),
                 )
             )
         return {"status": "approved", "uid": approval_id, "tool_name": tool_name}

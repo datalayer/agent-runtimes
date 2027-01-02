@@ -47,6 +47,7 @@ from typing import (
     List,
     Mapping,
     Optional,
+    Sequence,
     Set,
     Tuple,
 )
@@ -913,7 +914,13 @@ class AgentChecksCapability(AbstractCapability[Any]):
             raise ModelRetry(verdict.sentence)
         if verdict.action == "ask":
             await asked_and_answered(
-                self._ask(call.tool_name, args, verdict.sentence),
+                self._ask(
+                    call.tool_name,
+                    args,
+                    verdict.sentence,
+                    tool_def,
+                    getattr(seen.get("decision"), "classes", ()),
+                ),
                 call.tool_name,
                 verdict.sentence,
                 self.answered,
@@ -923,11 +930,19 @@ class AgentChecksCapability(AbstractCapability[Any]):
             raise AgentCheckBlockedError(verdict.sentence)
         return args
 
-    async def _ask(self, tool_name: str, args: Dict[str, Any], sentence: str) -> None:
+    async def _ask(
+        self,
+        tool_name: str,
+        args: Dict[str, Any],
+        sentence: str,
+        tool_def: Optional[ToolDefinition] = None,
+        classes: Sequence[str] = (),
+    ) -> None:
         if self.ask is not None:
             await self.ask(tool_name, args, sentence)
             return
-        from agent_runtimes.guardrails.approved_calls import shown
+        from agent_runtimes.agents.enforcement import catalogue_classes
+        from agent_runtimes.guardrails.approved_calls import filed, own_names
         from agent_runtimes.guardrails.tool_approvals import (
             ToolApprovalConfig,
             ToolApprovalManager,
@@ -941,8 +956,15 @@ class AgentChecksCapability(AbstractCapability[Any]):
         marks = _marks_of(self.checks.app.id, self.agentspec_uid, sentence)
         await ToolApprovalManager(config).request_and_wait(
             tool_name=tool_name,
-            tool_args={**shown(args), **marks},
-            arguments={**args, **marks},
+            tool_args={
+                **filed(
+                    args,
+                    classes=classes or catalogue_classes(tool_name, args),
+                    tool_def=tool_def,
+                ),
+                **marks,
+            },
+            arguments={**own_names(args), **marks},
         )
 
     async def wrap_run_event_stream(

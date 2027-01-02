@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -96,6 +97,7 @@ from agent_shield.saas import PolicyUnavailable
 from agent_shield.tracing import observe, trace_headers, turn_span
 
 from agent_runtimes._version import __version__
+from agent_runtimes.guardrails.approved_calls import filed, own_names
 from agent_runtimes.guardrails.common import InputBlockedError
 from agent_runtimes.guardrails.credentials import redact
 from agent_runtimes.guardrails.managed_policies import runtime_policies
@@ -582,6 +584,12 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
 
 
 # -- the audit, written to the record ----------------------------------------------------
+
+
+#: The action a person is being asked about, as the Shield decided it.
+_ASKED_ABOUT: contextvars.ContextVar[Action | None] = contextvars.ContextVar(
+    "agent_runtimes_asked_about", default=None
+)
 
 
 def _asked(prompt: str) -> dict[str, str]:
@@ -2610,6 +2618,22 @@ class ACPAgent(BaseAgent, ShieldProxy):
 
     # -- permissions -------------------------------------------------------------
 
+    async def ask_person(
+        self,
+        session: SessionState,
+        action: Action,
+        *args: Any,
+        **kwargs: Any,
+    ) -> RequestPermissionResponse:
+        """Ask the person as the proxy does, the action decided at hand: what
+        the approval notes of it (`_person_answers`).
+        """
+        token = _ASKED_ABOUT.set(action)
+        try:
+            return await super().ask_person(session, action, *args, **kwargs)
+        finally:
+            _ASKED_ABOUT.reset(token)
+
     async def _person_answers(
         self,
         session_id: str,
@@ -2620,6 +2644,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
         session = self.sessions.get(session_id)
         decision = session.decisions.get(tool_call.tool_call_id) if session else None
         sentence = decision.sentence if decision else _content_text(tool_call)
+        action = _ASKED_ABOUT.get()
+        given = tool_call.raw_input if isinstance(tool_call.raw_input, dict) else {}
         title = tool_call.title or tool_call.tool_call_id
         self._take(
             session_id,
@@ -2629,14 +2655,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 title=title,
                 kind=tool_call.kind or "other",
                 status="pending",
-                input={
-                    "sentence": sentence,
-                    **(
-                        tool_call.raw_input
-                        if isinstance(tool_call.raw_input, dict)
-                        else {}
-                    ),
-                },
+                input={**own_names(given, ("sentence",)), "sentence": sentence},
                 awaiting=True,
             ),
         )
@@ -2651,6 +2670,14 @@ class ACPAgent(BaseAgent, ShieldProxy):
             approvals.request_and_wait(
                 title,
                 {
+                    **filed(
+                        given,
+                        classes=()
+                        if action is None or action.action_class is None
+                        else (action.action_class, *action.also),
+                        limit=None,
+                        taken=("kind", "sentence", "options"),
+                    ),
                     "kind": tool_call.kind,
                     "sentence": sentence,
                     # The agent's own options, for a transport that offers
@@ -2659,11 +2686,6 @@ class ACPAgent(BaseAgent, ShieldProxy):
                         {"option_id": o.option_id, "name": o.name, "kind": o.kind}
                         for o in options
                     ],
-                    **(
-                        tool_call.raw_input
-                        if isinstance(tool_call.raw_input, dict)
-                        else {}
-                    ),
                 },
                 tool_call_id=f"{session_id}:{tool_call.tool_call_id}",
             )

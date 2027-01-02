@@ -66,7 +66,8 @@ async def wrap_agui_stream_with_approvals(
     ai-agents backend when a JWT is available).  All non-matching chunks pass
     through unchanged.
     """
-    from ..guardrails.approved_calls import digest_of
+    from ..agents.enforcement import catalogue_classes
+    from ..guardrails.approved_calls import digest_of, filed
     from ..guardrails.tool_approvals import (
         asked_by_and_current,
         asker_of_stream,
@@ -230,13 +231,18 @@ async def wrap_agui_stream_with_approvals(
             )
             return
 
+        filed_args = filed(
+            normalized_tool_args,
+            classes=catalogue_classes(tool_name, normalized_tool_args),
+            limit=None,
+        )
         # Best-effort remote sync so server-mode panels backed by ai-agents can
         # display pending approvals.
         remote_approval_id: str | None = None
         if tool_call_id:
             remote_approval_id = await create_remote_approval_if_possible(
                 tool_name=tool_name,
-                tool_args=normalized_tool_args,
+                tool_args=filed_args,
                 tool_call_id=tool_call_id,
             )
 
@@ -249,7 +255,8 @@ async def wrap_agui_stream_with_approvals(
                     "uid": approval_id,
                     "agent_id": agent_id,
                     "tool_name": tool_name,
-                    "tool_args": normalized_tool_args,
+                    "tool_args": filed_args,
+                    "arguments_digest": digest,
                     "tool_call_id": tool_call_id or None,
                     "status": "pending",
                 }
@@ -258,8 +265,9 @@ async def wrap_agui_stream_with_approvals(
             req = ToolApprovalCreateRequest(
                 agent_id=agent_id,
                 tool_name=tool_name,
-                tool_args=normalized_tool_args,
+                tool_args=filed_args,
                 tool_call_id=tool_call_id or None,
+                arguments_digest=digest,
             )
             record = await _create_approval(req, asker)
 

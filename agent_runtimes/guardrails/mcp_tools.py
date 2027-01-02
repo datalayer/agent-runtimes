@@ -15,7 +15,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .approved_calls import shown
+from .approved_calls import filed, own_names
 from .common import GuardrailBlockedError
 
 
@@ -159,6 +159,7 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
         args: dict[str, Any],
         *,
         through_meta_tool: bool = False,
+        tool_def: Any = None,
     ) -> None:
         approved_aliases: set[str] = set()
         for name in self._approved_tool_names():
@@ -169,6 +170,7 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
             through_meta_tool and self._spec_requires_approval(raw_tool_name)
         ):
             return
+        from agent_runtimes.agents.enforcement import catalogue_classes
         from agent_runtimes.agents.switches import (
             STANDS,
             stand_in_conversation,
@@ -187,8 +189,18 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
         manager = self._get_approval_manager()
         await manager.request_and_wait(
             tool_name=raw_tool_name,
-            tool_args={**shown(args), **marks},
-            arguments={**args, **marks},
+            tool_args={
+                **filed(
+                    args,
+                    # Through another tool, its own arguments are not these.
+                    classes=catalogue_classes(
+                        raw_tool_name, None if through_meta_tool else args
+                    ),
+                    tool_def=tool_def,
+                ),
+                **marks,
+            },
+            arguments={**own_names(args), **marks},
         )
         stand_in_conversation(self.agent_id, stands)
 
@@ -302,7 +314,7 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
 
         if self._is_mcp_tool_name(tool_name):
             self._assert_allowed_mcp_tool(tool_name)
-            await self._request_tool_approval(tool_name, args)
+            await self._request_tool_approval(tool_name, args, tool_def=tool_def)
             return args
 
         if tool_name == "execute_code":

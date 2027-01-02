@@ -346,6 +346,7 @@ class RelayApprovals:
         self, tool_name: str, tool_args: dict[str, Any], tool_call_id: str | None = None
     ) -> dict[str, Any]:
         """Ask the IDE; answer as it chose."""
+        from ..guardrails.approved_calls import without_notes
         from ..guardrails.tool_approvals import ToolApprovalRejectedError
 
         options = [
@@ -362,7 +363,7 @@ class RelayApprovals:
         ]
         raw_input = {
             key: value
-            for key, value in tool_args.items()
+            for key, value in without_notes(tool_args).items()
             if key not in ("options", "sentence", "kind")
         }
         answer = await self.relay.ask(

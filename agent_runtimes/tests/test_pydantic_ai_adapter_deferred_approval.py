@@ -16,6 +16,7 @@ from agent_runtimes.adapters.pydantic_ai_adapter import (
     _DEFERRED_CONTINUATION_PROMPT,
     PydanticAIAdapter,
 )
+from agent_runtimes.guardrails.approved_calls import without_notes
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalRejectedError
 
 
@@ -193,8 +194,11 @@ async def test_run_continues_deferred_approval_with_non_empty_prompt(
             tool_name: str,
             tool_args: dict[str, str],
             tool_call_id: str | None = None,
+            *,
+            arguments: dict[str, str] | None = None,
         ) -> dict[str, str]:
-            requests_seen.append((tool_name, tool_args, tool_call_id))
+            assert arguments == without_notes(tool_args)
+            requests_seen.append((tool_name, without_notes(tool_args), tool_call_id))
             return {"status": "approved"}
 
         async def close(self) -> None:
@@ -237,8 +241,11 @@ async def test_stream_continues_deferred_approval_with_non_empty_prompt(
             tool_name: str,
             tool_args: dict[str, str],
             tool_call_id: str | None = None,
+            *,
+            arguments: dict[str, str] | None = None,
         ) -> dict[str, str]:
-            requests_seen.append((tool_name, tool_args, tool_call_id))
+            assert arguments == without_notes(tool_args)
+            requests_seen.append((tool_name, without_notes(tool_args), tool_call_id))
             return {"status": "approved"}
 
         async def close(self) -> None:
@@ -284,6 +291,8 @@ async def test_run_continues_deferred_approval_with_denial(
             tool_name: str,
             tool_args: dict[str, str],
             tool_call_id: str | None = None,
+            *,
+            arguments: dict[str, str] | None = None,
         ) -> dict[str, str]:
             raise ToolApprovalRejectedError(tool_name, "Not allowed")
 

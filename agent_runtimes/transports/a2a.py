@@ -711,6 +711,7 @@ class A2AApprovals:
         ToolApprovalTimeoutError
             Nobody answered in time.
         """
+        from ..guardrails.approved_calls import without_notes
         from ..guardrails.tool_approvals import (
             ToolApprovalRejectedError,
             ToolApprovalTimeoutError,
@@ -751,7 +752,7 @@ class A2AApprovals:
                         "sentence": sentence,
                         **{
                             key: value
-                            for key, value in tool_args.items()
+                            for key, value in without_notes(tool_args).items()
                             if key not in ("options", "sentence", "kind")
                         },
                     },

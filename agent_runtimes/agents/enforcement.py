@@ -196,7 +196,6 @@ from agent_runtimes.guardrails.aarm import (
     runtime_authorize,
 )
 from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
-from agent_runtimes.guardrails.credentials import cut
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -1304,6 +1303,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         decision: RuleDecision,
         sentence: str = "",
         called: Optional[Mapping[str, Any]] = None,
+        tool_def: Optional[ToolDefinition] = None,
     ) -> None:
         """Ask the person, who is shown ``args``, about the call made with
         ``called``, what is shown when that is the call itself: what their
@@ -1312,6 +1312,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         if self.ask is not None:
             await self.ask(tool_name, args, decision)
             return
+        from agent_runtimes.guardrails.approved_calls import filed, own_names
         from agent_runtimes.guardrails.tool_approvals import (
             ToolApprovalConfig,
             ToolApprovalManager,
@@ -1332,10 +1333,16 @@ class AgentRulesCapability(AbstractCapability[Any]):
         await manager.request_and_wait(
             tool_name=tool_name,
             tool_args={
-                **{key: cut(str(value), limit) for key, value in args.items()},
+                **filed(
+                    args,
+                    classes=_ruled_classes(tool_name, decision.classes),
+                    tool_def=tool_def,
+                    limit=limit,
+                    text=str,
+                ),
                 **marks,
             },
-            arguments={**(args if called is None else called), **marks},
+            arguments={**own_names(args if called is None else called), **marks},
         )
 
     async def before_tool_execute(
@@ -1818,6 +1825,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                     context,
                     policies,
                     call.tool_call_id,
+                    tool_def,
                 )
                 if outcome.goes_on:
                     # Asked about once the person said yes: a call refused, or
@@ -1911,6 +1919,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         context: Context,
         policies: List[Any],
         key: str,
+        tool_def: Optional[ToolDefinition] = None,
     ) -> Outcome:
         """The person asked; no answer within the step-up's time is a refusal.
 
@@ -1950,6 +1959,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                         decision,
                         sentence,
                         args,
+                        tool_def,
                     ),
                     tool_name,
                     sentence,
@@ -2283,6 +2293,31 @@ def _catalogue_server(name: str) -> str:
         return name
     hyphenated = name.replace("_", "-")
     return hyphenated if hyphenated in SERVER_ACTIONS else name
+
+
+def catalogue_classes(
+    tool_name: str, arguments: Optional[Mapping[str, Any]] = None
+) -> Tuple[str, ...]:
+    """What the catalogue says a tool does, by the name it is called by.
+
+    Without the call's arguments, everything the tool can do. Empty for a tool
+    it does not class, and for a bare name several servers serve.
+    """
+    company = company_classes(tool_name)
+    if company is not None:
+        return tuple(company)
+    server, parted, bare = tool_name.partition("__")
+    if parted:
+        refs = [f"{_catalogue_server(server)}.{bare}"]
+    else:
+        serving = [one for one in SERVER_ACTIONS if _serves(one, tool_name)]
+        refs = [tool_name, tool_name.replace("_", "-")]
+        refs += [f"{serving[0]}.{tool_name}"] if len(serving) == 1 else []
+    for ref in refs:
+        classes = classes_of(ref, arguments, tables=TABLES)
+        if classes:
+            return tuple(classes)
+    return ()
 
 
 def _serves(server: str, name: str) -> bool:

@@ -38,7 +38,7 @@ from pydantic_ai.tools import DeferredToolResults, ToolDefinition, ToolDenied
 
 from agent_runtimes.guardrails.credentials import cut
 
-from .approved_calls import digest_of, is_for, shown
+from .approved_calls import digest_of, filed, is_for, shown
 from .common import GuardrailBlockedError, RefusedError
 
 logger = logging.getLogger(__name__)
@@ -1650,9 +1650,15 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             call.tool_name,
             tool_call_id,
         )
+        from agent_runtimes.agents.enforcement import catalogue_classes
+
         approval_result = await manager.request_and_wait(
             call.tool_name,
-            safe_args,
+            filed(
+                args,
+                classes=catalogue_classes(call.tool_name, args),
+                tool_def=tool_def,
+            ),
             tool_call_id,
             arguments=args,
         )

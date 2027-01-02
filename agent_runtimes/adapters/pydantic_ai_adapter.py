@@ -815,6 +815,9 @@ class PydanticAIAdapter(BaseAgent):
                 "Deferred external tool execution is not supported in this mode"
             )
 
+        from agent_runtimes.agents.enforcement import catalogue_classes
+        from agent_runtimes.guardrails.approved_calls import filed
+
         approval_config = ToolApprovalConfig.from_env()
         approval_config.agent_id = self._agent_id
         if user_token_override:
@@ -832,8 +835,13 @@ class PydanticAIAdapter(BaseAgent):
                 try:
                     await approval_manager.request_and_wait(
                         approval.tool_name,
-                        tool_args,
+                        filed(
+                            tool_args,
+                            classes=catalogue_classes(approval.tool_name, tool_args),
+                            limit=None,
+                        ),
                         tool_call_id=approval.tool_call_id,
+                        arguments=tool_args,
                     )
                     approval_results[approval.tool_call_id] = True
                 except ToolApprovalRejectedError as exc:

@@ -338,7 +338,7 @@ async def test_pending_approval_raises_the_runtime_flow_and_relays_the_approval(
     assert approvals.requests == [
         (
             "download_earth_data_granules",
-            {"short_name": "MUR", "contents_approval_uid": "appr-1"},
+            {"short_name": "MUR", "_cut": [], "contents_approval_uid": "appr-1"},
             "tc-1",
         )
     ]
