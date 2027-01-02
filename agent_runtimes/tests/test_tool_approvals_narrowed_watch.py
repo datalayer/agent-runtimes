@@ -44,12 +44,15 @@ PREVIEW = _jwt(
     }
 )
 RUN = _jwt({"sub": "person", "task_grant_uid": "tg-1"})
+HOST = _jwt({"sub": "person", "aud": "datalayer:agent:host", "ask": {"client": "c"}})
 PERSON = _jwt({"sub": "person"})
 
 
 def test_narrowed_tokens_are_read_as_ai_agents_reads_them():
     assert listener.is_narrowed(PREVIEW)
     assert listener.is_narrowed(RUN)
+    assert listener.is_narrowed(HOST)
+    assert not listener.is_narrowed(_jwt({"sub": "person", "aud": "another"}))
     assert listener.is_narrowed(_jwt({"sub": "person", "authorization_details": []}))
     assert not listener.is_narrowed(PERSON)
     assert not listener.is_narrowed(_jwt({"sub": "person", "task_grant_uid": " "}))
@@ -117,6 +120,50 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_nothing_is_read_with_a_token_whose_time_is_over():
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(401)
+
+    late = _jwt({"sub": "person", "aud": "datalayer:agent:host", "exp": 1})
+    register_remote_approval_mapping("local-late", "remote-late", late)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    try:
+        await asyncio.wait_for(
+            listener._watch_approvals(late, "https://run1.test", client), timeout=2
+        )
+    finally:
+        await client.aclose()
+        remove_remote_approval_mapping("local-late")
+    assert not asked
+
+
+@pytest.mark.asyncio
+async def test_a_token_that_expires_between_two_reads_makes_no_second_one(monkeypatch):
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(200, json={"uid": "remote", "status": "pending"})
+
+    monkeypatch.setattr(listener, "_expired", lambda jwt: bool(asked))
+    register_remote_approval_mapping("local-1", "remote-1", HOST)
+    register_remote_approval_mapping("local-2", "remote-2", HOST)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    try:
+        await asyncio.wait_for(
+            listener._watch_approvals(HOST, "https://run1.test", client), timeout=2
+        )
+    finally:
+        await client.aclose()
+        remove_remote_approval_mapping("local-1")
+        remove_remote_approval_mapping("local-2")
+    assert len(asked) == 1
+
+
+@pytest.mark.asyncio
 async def test_a_narrowed_token_never_opens_the_websocket(monkeypatch):
     watched: list[str] = []
 
@@ -136,4 +183,6 @@ async def test_a_narrowed_token_never_opens_the_websocket(monkeypatch):
         await listener._run_listener(PERSON)
     assert len(opened) == 1 and not watched
     await listener._run_listener(PREVIEW)
-    assert len(watched) == 1 and len(opened) == 1
+    # A question asked through the MCP server holds a host token: the WebSocket refuses it.
+    await listener._run_listener(HOST)
+    assert len(watched) == 2 and len(opened) == 1

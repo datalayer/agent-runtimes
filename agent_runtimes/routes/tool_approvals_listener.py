@@ -23,7 +23,8 @@ Lifecycle:
   task is cancelled.
 
 A narrowed token (a Preview's, held to its agent; a run's; one acting
-in a person's name — any carrying ``authorization_details`` or a task grant)
+in a person's name — any carrying ``authorization_details`` or a task grant;
+a host's: a linked Slack person's, a question's asked through the MCP server)
 is refused by ai-agents' ``/ws``, which takes no narrowed token (fail closed,
 the release gates). Its approvals are read one
 by one instead — ``GET /tool-approvals/{id}`` takes a narrowed token for the
@@ -47,6 +48,7 @@ import binascii
 import hashlib
 import json
 import logging
+import time
 from typing import Any
 from urllib.parse import urlencode
 
@@ -80,24 +82,40 @@ def unregister_remote_to_local(remote_id: str) -> None:
     _REMOTE_TO_LOCAL.pop(remote_id, None)
 
 
-def is_narrowed(jwt: str) -> bool:
-    """Whether ai-agents reads this token as narrowed, as its ``narrowed_kind``
-    does: claims carrying ``authorization_details``, or a task grant. Read
-    unverified: it only chooses how the approvals are watched.
-    """
+def _claims(jwt: str) -> dict[str, Any]:
+    """What a token says, read unverified; nothing for one that is no JWT."""
     parts = jwt.split(".")
     if len(parts) != 3:
-        return False
+        return {}
     try:
         claims = json.loads(
             base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4))
         )
     except (ValueError, binascii.Error):
-        return False
-    if not isinstance(claims, dict):
-        return False
-    return "authorization_details" in claims or bool(
-        str(claims.get("task_grant_uid") or "").strip()
+        return {}
+    return claims if isinstance(claims, dict) else {}
+
+
+def _expired(jwt: str) -> bool:
+    """Whether a token's time is over: nothing is read with it any more."""
+    ends = _claims(jwt).get("exp")
+    return isinstance(ends, (int, float)) and time.time() >= ends
+
+
+def is_narrowed(jwt: str) -> bool:
+    """Whether ai-agents reads this token as narrowed, as its ``narrowed_kind``
+    does: claims carrying ``authorization_details``, or a task grant — or a
+    host token, which stands for a person in one deployment and reads the
+    outcome of what it asked. Read unverified: it only chooses how the
+    approvals are watched.
+    """
+    from agent_runtimes.agents.callers import is_host_token
+
+    claims = _claims(jwt)
+    return (
+        "authorization_details" in claims
+        or bool(str(claims.get("task_grant_uid") or "").strip())
+        or is_host_token(claims)
     )
 
 
@@ -128,7 +146,8 @@ async def _watch_approvals(
     jwt: str, ai_agents_url: str, client: httpx.AsyncClient | None = None
 ) -> None:
     """A narrowed token's approvals, each read at ai-agents until it is decided
-    (``GET /tool-approvals/{id}``): the approvals and deferrals filed with this token only.
+    (``GET /tool-approvals/{id}``): the approvals and deferrals filed with this token only,
+    until the token expires.
     """
     from agent_runtimes.routes.tool_approvals import (
         _REMOTE_APPROVAL_REGISTRY,
@@ -139,12 +158,14 @@ async def _watch_approvals(
     owned = client is None
     http = client or httpx.AsyncClient(timeout=10.0)
     try:
-        while True:
+        while not _expired(jwt):
             for remote_id in [
                 remote
                 for remote, token in list(_REMOTE_APPROVAL_REGISTRY.values())
                 if token == jwt
             ] + deferrals_filed_with(jwt):
+                if _expired(jwt):
+                    return
                 try:
                     answer = await http.get(
                         f"{url}/{remote_id}", headers={"Authorization": f"Bearer {jwt}"}
