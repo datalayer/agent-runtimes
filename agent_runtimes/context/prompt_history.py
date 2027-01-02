@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic_ai import RunContext
-from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
 
 #: How many prompts an agent keeps. Enough to walk back through a long
 #: session; small enough that the initial state stays a small document.
@@ -148,6 +148,12 @@ class PromptHistoryCapability(AbstractCapability[Any]):
 
     agent_id: str
     enabled: bool = True
+
+    def get_ordering(self) -> CapabilityOrdering:
+        """Say the checks of the input are run first: what one stops is not kept."""
+        from agent_runtimes.guardrails.new_input import InputCheckCapability
+
+        return CapabilityOrdering(wrapped_by=(InputCheckCapability,))
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
         if not self.enabled:

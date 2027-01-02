@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence
 
 from ..context.delegation import (
     execution_of,
@@ -33,6 +33,9 @@ from ..context.delegation import (
     session_meta,
     session_of_meta,
 )
+
+if TYPE_CHECKING:
+    from ..sessions.stopped import Stopped
 
 logger = logging.getLogger(__name__)
 
@@ -163,36 +166,20 @@ class SeatRun:
         return self.meta()
 
     async def failed(
-        self,
-        reason: str,
-        *,
-        done: Sequence[str] = (),
-        withheld: bool = False,
-        texts: Sequence[str] = (),
+        self, stopped: Stopped, done: Sequence[Any] = ()
     ) -> Dict[str, Any]:
         """The turn stopped: said in the session and on the record, sent.
 
-        ``done`` is what it said and did before, for its next task to read;
-        ``withheld``, that a check stopped what was asked, which is then left
-        out of the conversation, as is each earlier message it stopped
-        (``texts``).
+        ``done`` is what it said and did before, for its next task to read.
         """
         from ..agents.record import _short
-        from ..agents.sessions import _new_id
-        from ..guardrails.common import STOPPED_KEY, WITHHELD
-        from ..sessions.stopped import FAILED, withhold
 
-        # What it was asked is never left with no answer.
-        withhold(self.live.history.messages, texts)
-        if withheld:
-            self.live._withhold_asked()
-        for words in (*done, reason):
-            self.live._said_by_agent(_new_id(), words)
-        self.live.history.messages[-1].metadata[STOPPED_KEY] = FAILED
+        kept = self.live.keep_stopped(stopped, done)
+        reason = stopped.sentence
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
         # only turn was refused is still a session of one turn.
-        recorder.turned(WITHHELD if withheld else self.asked, f"Stopped: {reason}")
+        recorder.turned(kept.asked, f"Stopped: {reason}")
         recorder.ended(
             "stopped", f"Stopped: {_short(reason, 300)}", {"error": _short(reason, 300)}
         )

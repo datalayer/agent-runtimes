@@ -70,7 +70,12 @@ from agent_runtimes.sessions import (
     sessions_of,
 )
 from agent_runtimes.sessions.places import RuntimePlace
-from agent_runtimes.sessions.stopped import WITHHELD, closed, stopped_of
+from agent_runtimes.sessions.stopped import (
+    WITHHELD,
+    Stopped,
+    stopped_of,
+    what_is_kept,
+)
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - the fixture
     _agent,
     _final_status,
@@ -425,12 +430,12 @@ def test_a_call_cut_while_it_was_written_is_not_kept_and_a_cancelled_turn_says_s
         state="interrupted",
     )
     stopped = stopped_of(asyncio.CancelledError())
-    kept = closed([asked, cut], stopped)
+    kept = what_is_kept(stopped, [asked, cut]).turn
     assert _words(kept) == [ASKED, "I echo", stopped.sentence]
     assert not [p for m in kept for p in m.parts if isinstance(p, ToolCallPart)]
     # Cancelled as it wound up, once it was answered: that answer is the turn.
     done = [asked, ModelResponse(parts=[TextPart("hello")])]
-    assert closed(done, stopped) == done
+    assert what_is_kept(stopped, done).turn == done
 
 
 def test_what_a_check_of_the_input_stopped_is_not_given_to_a_model_later(
@@ -707,7 +712,7 @@ def test_a_seats_task_its_input_check_stopped_is_withheld_from_the_next() -> Non
         )
         live._said_by_person(BAD)
         seat = SeatRun(live, "team", "coder", "exec_1", asked=BAD, opened=True)
-        await seat.failed(BLOCKED, withheld=True)
+        await seat.failed(Stopped(BLOCKED, withheld=True))
         live._said_by_person("And now?")
         return seat.history()
 

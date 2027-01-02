@@ -62,7 +62,7 @@ from agent_runtimes.sessions import (
     new_sessions,
     sessions_of,
 )
-from agent_runtimes.sessions.stopped import WITHHELD, closed, stopped_of
+from agent_runtimes.sessions.stopped import WITHHELD, Stopped, stopped_of, what_is_kept
 from agent_runtimes.tests.test_a2a_worker_pause_and_steer import (  # noqa: F401 - the fixture
     _agent as _a2a_agent,
 )
@@ -723,7 +723,7 @@ def test_only_a_check_of_the_answer_takes_it_away() -> None:
     ]
 
     def kept(error: BaseException) -> List[str]:
-        return _words(closed(answered, stopped_of(error)))
+        return _words(what_is_kept(stopped_of(error), answered).turn)
 
     down = "The turn failed: the store is down"
     assert kept(RuntimeError("the store is down")) == ["Go", "Done.", down]
@@ -751,7 +751,7 @@ async def test_a_seat_keeps_the_question_that_was_not_blocked() -> None:
         for asked, texts in ((BAD, ()), ("Hello", (BAD,))):
             live._said_by_person(asked)
             seat = SeatRun(live, "team", "coder", "exec_1", asked=asked, opened=True)
-            await seat.failed("stopped", texts=texts)
+            await seat.failed(Stopped("stopped", texts=texts))
         live._said_by_person("And now?")
         given = seat.history()
     finally:

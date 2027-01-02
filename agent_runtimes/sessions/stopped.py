@@ -24,7 +24,7 @@ import dataclasses
 import json
 import logging
 import uuid
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import (
@@ -32,6 +32,7 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     RetryPromptPart,
+    TextContent,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
@@ -58,11 +59,13 @@ __all__ = [
     "STOPPED_KEY",
     "Stopped",
     "TurnKept",
-    "closed",
+    "KeptTurn",
+    "cut_answer",
+    "question_to_name",
     "stopped_message",
     "stopped_of",
-    "withheld_from",
-    "withhold",
+    "what_is_kept",
+    "words_of",
 ]
 
 #: How a turn stopped, under `STOPPED_KEY` in its sentence's metadata.
@@ -161,59 +164,192 @@ class Progress:
         )
         self._parts.append((False, [f"`{name}`{given} {ended}"]))
 
-    def kept(self, stopped: Stopped) -> List[str]:
-        """What is kept of it when the turn stops, without a credential.
-
-        Parameters
-        ----------
-        stopped : Stopped
-            Why the turn stopped.
-
-        Returns
-        -------
-        list of str
-            What was said and done, in order: nothing when the input is
-            withheld, and not the answer a check stopped.
+    def messages(self) -> List[ModelMessage]:
+        """What it said and did so far, without a credential, as the agent's
+        side of a turn that stopped (`what_is_kept`).
         """
         from agent_runtimes.guardrails.credentials import redact
 
-        parts = [] if stopped.withheld else list(self._parts)
-        if stopped.unsaid and parts and parts[-1][0]:
-            parts.pop()
-        said = ("".join(pieces) for _, pieces in parts)
-        return [redact(text) for text in said if text.strip()]
+        said = [
+            (is_text, redact("".join(pieces)))
+            for is_text, pieces in self._parts
+            if "".join(pieces).strip()
+        ]
+        return cut_answer(
+            [(text, None) for _, text in said], cut=bool(said) and said[-1][0]
+        )
 
 
-def withheld_from(message: ModelRequest) -> ModelRequest:
+def cut_answer(
+    said: Sequence[Tuple[str, Optional[str]]], *, cut: bool
+) -> List[ModelMessage]:
+    """The agent's side of a turn that stopped, from the words of it.
+
+    Parameters
+    ----------
+    said : sequence of (str, str or None)
+        Each thing said or done, in order, and its message's id.
+    cut : bool
+        Whether the last is the answer, stopped as it was given: an answer
+        that had not started is none of what was said.
+
+    Returns
+    -------
+    list of ModelMessage
+        One response each, the last one cut.
+    """
+    messages: List[ModelMessage] = [
+        ModelResponse(
+            parts=[TextPart(text)], metadata={"id": message_id or str(uuid.uuid4())}
+        )
+        for text, message_id in said
+    ]
+    if cut and messages:
+        messages[-1] = dataclasses.replace(messages[-1], state="interrupted")
+    else:
+        messages.append(ModelResponse(parts=[], state="interrupted"))
+    return messages
+
+
+@dataclasses.dataclass(frozen=True)
+class KeptTurn:
+    """What may be kept of a turn that stopped: all a store, a record or a
+    name is given of it (`what_is_kept`).
+    """
+
+    earlier: List[ModelMessage]
+    """What was said before the turn."""
+    turn: List[ModelMessage]
+    """What was asked, what was said and done, and why it stopped."""
+
+    @property
+    def messages(self) -> List[ModelMessage]:
+        """The whole conversation."""
+        return [*self.earlier, *self.turn]
+
+    @property
+    def asked(self) -> str:
+        """What was asked, in words."""
+        question = _asked_in(self.turn)
+        return words_of(question) if question is not None else ""
+
+    @property
+    def said(self) -> List[str]:
+        """What the agent said, in words, why it stopped last."""
+        return [
+            words
+            for message in self.turn
+            if isinstance(message, ModelResponse) and (words := words_of(message))
+        ]
+
+    @property
+    def answered(self) -> str:
+        """What the agent said, as one text."""
+        return "\n\n".join(self.said)
+
+
+def what_is_kept(
+    stopped: Stopped,
+    turn: Sequence[ModelMessage] = (),
+    earlier: Sequence[ModelMessage] = (),
+) -> KeptTurn:
+    """Say what may be kept of a turn that stopped.
+
+    The one place it is decided: whoever saves, records or names takes its
+    result, and nothing else of the turn. A message a check of the input
+    stopped is replaced, and no other; what was said after the question, when
+    it is that one, goes with it; an answer a check stopped is left out; why
+    the turn stopped ends it, marked with its kind, so that the checks of the
+    next turn read what this one may not have (`guardrails.new_input`).
+
+    Parameters
+    ----------
+    stopped : Stopped
+        Why it stopped.
+    turn : sequence of ModelMessage
+        What was asked and what the run did, as far as it got. An answer cut
+        as it was given is in the state ``interrupted``.
+    earlier : sequence of ModelMessage
+        What was said before it.
+
+    Returns
+    -------
+    KeptTurn
+        What is kept. Neither sequence is changed.
+    """
+    question = _asked_in(turn)
+    if stopped.withheld:
+        added = [
+            *([_withheld(question)] if question is not None else []),
+            stopped_message(stopped),
+        ]
+    else:
+        added = _closed(_without(turn, stopped.texts), stopped)
+    return KeptTurn(_without(earlier, stopped.texts), added)
+
+
+def words_of(message: ModelMessage) -> str:
+    """What a message says, in words: a person's prompts, an agent's text."""
+    if isinstance(message, ModelResponse):
+        return "".join(p.content for p in message.parts if isinstance(p, TextPart))
+    return "\n".join(
+        part.content
+        if isinstance(part.content, str)
+        else "".join(
+            item if isinstance(item, str) else str(getattr(item, "content", "") or "")
+            for item in part.content
+            if isinstance(item, (str, TextContent))
+        )
+        for part in message.parts
+        if isinstance(part, UserPromptPart)
+    )
+
+
+def question_to_name(messages: Sequence[ModelMessage]) -> Optional[ModelRequest]:
+    """The question a session is named from: the first one kept, once the
+    agent answered it or one after it, which its checks read first.
+
+    Parameters
+    ----------
+    messages : sequence of ModelMessage
+        The conversation, as it is kept.
+
+    Returns
+    -------
+    ModelRequest or None
+        The question; None while nothing was answered.
+    """
+    first = None
+    for message in messages:
+        if first is None:
+            if _asked_in([message]) and words_of(message) not in ("", WITHHELD):
+                first = message
+        elif isinstance(message, ModelResponse) and not (message.metadata or {}).get(
+            STOPPED_KEY
+        ):
+            return first
+    return None
+
+
+def _withheld(message: ModelRequest) -> ModelRequest:
     """A person's message a check of the input stopped, its words left out."""
     return dataclasses.replace(message, parts=[UserPromptPart(WITHHELD)])
 
 
-def withhold(messages: List[ModelMessage], texts: Sequence[str]) -> bool:
-    """Leave out of a conversation the messages a check stopped, and no other.
-
-    Parameters
-    ----------
-    messages : list of ModelMessage
-        What the session holds, changed in place.
-    texts : sequence of str
-        The messages stopped, as the check was given them (`Stopped.texts`).
-
-    Returns
-    -------
-    bool
-        Whether one was left out.
-    """
+def _without(
+    messages: Sequence[ModelMessage], texts: Sequence[str]
+) -> List[ModelMessage]:
+    """The messages, those a check stopped replaced (`Stopped.texts`)."""
     if not texts:
-        return False
+        return list(messages)
     from agent_runtimes.guardrails.new_input import text_of_message
 
-    changed = False
-    for at, message in enumerate(messages):
-        if isinstance(message, ModelRequest) and text_of_message(message) in texts:
-            messages[at] = withheld_from(message)
-            changed = True
-    return changed
+    return [
+        _withheld(message)
+        if isinstance(message, ModelRequest) and text_of_message(message) in texts
+        else message
+        for message in messages
+    ]
 
 
 def _shown(args: Any) -> Any:
@@ -230,7 +366,7 @@ def _shown(args: Any) -> Any:
     return {}
 
 
-def closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessage]:
+def _closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessage]:
     """What a stopped run added, as a history a model accepts, and its sentence.
 
     Parameters
@@ -247,6 +383,15 @@ def closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessage
         answer, and no sentence.
     """
     messages = list(added)
+    if stopped.unsaid:
+        # Its answer, stopped by what reads an answer, is not said: its last
+        # response, whole or cut, and what an answer given by a tool is told.
+        at = next(
+            (i for i, m in enumerate(messages[::-1]) if isinstance(m, ModelResponse)),
+            None,
+        )
+        if at is not None:
+            del messages[len(messages) - 1 - at :]
     last = messages[-1] if messages else None
     if isinstance(last, ModelResponse):
         if last.state == "interrupted":
@@ -257,12 +402,10 @@ def closed(added: Sequence[ModelMessage], stopped: Stopped) -> List[ModelMessage
                 if words
                 else []
             )
-        elif not any(isinstance(part, ToolCallPart) for part in last.parts):
-            if stopped.kind == CANCELLED:
-                return messages
-            if stopped.unsaid:
-                # Its answer, stopped by what reads an answer: it is not said.
-                messages.pop()
+        elif stopped.kind == CANCELLED and not any(
+            isinstance(part, ToolCallPart) for part in last.parts
+        ):
+            return messages
     answered = {
         part.tool_call_id
         for message in messages
@@ -353,6 +496,10 @@ class TurnKept:
     error: Optional[BaseException] = None
     """What the run raised, when it was heard raising it."""
     settled: bool = False
+    streamed: Callable[[], Sequence[ModelMessage]] = tuple
+    """What its stream said so far (`cut_answer`), for a caller that reads it."""
+    kept: Optional[KeptTurn] = None
+    """What may be kept of it, once it stopped: what its record is given."""
 
     def answered(self) -> None:
         """The run ended and saved itself: there is nothing to keep."""
@@ -373,14 +520,24 @@ class TurnKept:
         stopped = (
             stopped_of(self.error) if self.error is not None else stopped_of_words(said)
         )
+        turn = turn_of(
+            self.captured.conversation, asked=self.asked, asked_id=self.asked_id
+        )
+        streamed = list(self.streamed())
+        if not any(isinstance(message, ModelResponse) for message in turn):
+            # A run with no conversation of its own, or not yet in it.
+            turn += streamed
+        elif isinstance(turn[-1], ModelRequest):
+            # Cancelled before the answer it was giving is in it.
+            turn += streamed[-1:]
+        self.kept = what_is_kept(stopped, turn)
         try:
             await self.sessions.keep_stopped(
                 self.session_uid,
                 self.captured.conversation,
                 stopped,
+                turn,
                 scope=self.scope,
-                asked=self.asked,
-                asked_id=self.asked_id,
             )
         except Exception as error:  # noqa: BLE001 - see above
             from agent_runtimes.guardrails.credentials import redact
@@ -397,24 +554,24 @@ def stopped_of_words(said: str) -> Stopped:
     return stopped_of(RuntimeError(said or "its run ended without saying why"))
 
 
+def heard(error: BaseException) -> None:
+    """Tell the turn being kept, if any, what stopped it: for a transport
+    whose agent's run does not tell it (`SessionsCapability.wrap_run`).
+    """
+    turn = _KEEPING.get()
+    if turn is not None:
+        turn.error = error
+
+
 def turn_of(
-    conversation: Optional[Conversation],
-    kept: Sequence[ModelMessage],
-    stopped: Stopped,
-    *,
-    asked: Any = "",
-    asked_id: str = "",
+    conversation: Optional[Conversation], *, asked: Any = "", asked_id: str = ""
 ) -> List[ModelMessage]:
-    """What a session keeps of a stopped turn: nothing when it is kept already.
+    """What a run added to its conversation, as far as it got.
 
     Parameters
     ----------
     conversation : Conversation or None
-        The run's, as far as it got; None when none started.
-    kept : sequence of ModelMessage
-        What the session holds.
-    stopped : Stopped
-        Why the turn stopped.
+        The run's; None when none started.
     asked, asked_id : str
         What the turn was asked, and the id it was said under, for a run
         that stopped before it read it.
@@ -422,7 +579,7 @@ def turn_of(
     Returns
     -------
     list of ModelMessage
-        The messages to add.
+        The messages of the turn.
     """
     added: List[ModelMessage] = []
     if conversation is not None and conversation.messages:
@@ -433,23 +590,24 @@ def turn_of(
             if index is not None
             else [m for m in conversation.messages if run and m.run_id == run]
         )
-    question = _asked_in(added)
-    if question is None and asked:
+    if asked and _asked_in(added) is None:
         question = ModelRequest(
             parts=[UserPromptPart(asked)],
             metadata={"id": asked_id or str(uuid.uuid4())},
         )
         added = [question, *added]
-    if not added:
-        return []
-    runs = {message.run_id for message in added if message.run_id}
-    said = str(((question.metadata if question else None) or {}).get("id") or asked_id)
-    for message in kept:
-        if message.run_id in runs or (
-            said and str((message.metadata or {}).get("id") or "") == said
-        ):
-            # Saved as it ended, or asked again after it was kept.
-            return []
-    if stopped.withheld and question is not None:
-        return [withheld_from(question), stopped_message(stopped)]
-    return closed(added, stopped)
+    return added
+
+
+def is_kept(turn: Sequence[ModelMessage], kept: Sequence[ModelMessage]) -> bool:
+    """Whether a session holds a turn already: saved as it ended, or asked
+    again after it was kept.
+    """
+    runs = {message.run_id for message in turn if message.run_id}
+    question = _asked_in(turn)
+    said = str(((question.metadata if question else None) or {}).get("id") or "")
+    return any(
+        message.run_id in runs
+        or (said and str((message.metadata or {}).get("id") or "") == said)
+        for message in kept
+    )

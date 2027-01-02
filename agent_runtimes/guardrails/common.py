@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
+from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
+
 #: The metadata key of the sentence a stopped turn ends with.
 STOPPED_KEY = "stopped"
 #: What was asked, when a check of the input is what stopped the turn: no
@@ -43,6 +45,16 @@ class InputBlockedError(GuardrailBlockedError):
 
 class OutputBlockedError(GuardrailBlockedError):
     """What the agent answered was stopped by a check: it is not said."""
+
+
+class OutputCheckCapability(AbstractCapability[Any]):
+    """A check of what an agent answers, as its run ends: the innermost of its
+    capabilities, so that it reads the answer before any of them saves it.
+    """
+
+    def get_ordering(self) -> CapabilityOrdering:
+        """Say it is run before the ones that save, record or remember."""
+        return CapabilityOrdering(position="innermost")
 
 
 def _parse_token_limit(value: Any, default: int) -> int:

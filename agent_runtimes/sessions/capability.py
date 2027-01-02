@@ -79,8 +79,8 @@ from agent_runtimes.sessions.stopped import (
     _KEEPING,
     Stopped,
     TurnKept,
-    turn_of,
-    withhold,
+    is_kept,
+    what_is_kept,
 )
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
@@ -622,10 +622,9 @@ class SessionsCapability(AbstractCapability[Any]):
         session_uid: str,
         conversation: Optional[Conversation],
         stopped: Stopped,
+        turn: Sequence[ModelMessage],
         *,
         scope: Optional[str] = None,
-        asked: Any = "",
-        asked_id: str = "",
     ) -> None:
         """Save a turn that stopped, after what the session holds by now.
 
@@ -637,13 +636,9 @@ class SessionsCapability(AbstractCapability[Any]):
         """
         for last_try in (False, False, True):
             kept = await self.conversation(session_uid, scope=scope)
-            added = turn_of(
-                conversation, kept.messages, stopped, asked=asked, asked_id=asked_id
-            )
-            if not added:
+            if not turn or is_kept(turn, kept.messages):
                 return
-            withhold(kept.messages, stopped.texts)
-            kept.messages.extend(added)
+            kept.messages = what_is_kept(stopped, turn, kept.messages).messages
             if conversation is not None and conversation.revision == kept.revision:
                 kept.usage = conversation.usage
             # A call it waited on is closed: the turn that answered it stopped.

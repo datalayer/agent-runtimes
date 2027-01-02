@@ -29,7 +29,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError, OutputBlockedError
+from .common import GuardrailBlockedError, OutputBlockedError, OutputCheckCapability
 from .new_input import InputCheckCapability
 
 __all__ = [
@@ -115,7 +115,7 @@ SECRET_KINDS = {
 
 
 @dataclass
-class SecretRedactionCapability(AbstractCapability[Any]):
+class SecretRedactionCapability(OutputCheckCapability):
     """A credential in the model's output stops the run.
 
     A secret the runtime holds is always looked for. ``detect`` narrows the
@@ -197,7 +197,7 @@ class BlockedKeywordsCapability(InputCheckCapability):
 
 
 @dataclass
-class NoRefusalsCapability(AbstractCapability[Any]):
+class NoRefusalsCapability(OutputCheckCapability):
     """Block refusal-style model outputs."""
 
     patterns: list[str] | None = None

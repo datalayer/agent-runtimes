@@ -306,4 +306,7 @@ def test_a_prompt_a_check_blocked_is_not_kept_in_its_words(
         _, answered = wire.request("session/prompt", _prompt(session_id, "my secret"))
         kept = asyncio.run(acp_sessions.turns(session_id))
     assert "Your message was not sent." in answered["error"]["message"]
-    assert [turn["text"] for turn in kept] == [WITHHELD]
+    assert [turn["text"] for turn in kept] == [
+        WITHHELD,
+        "Your message was not sent.",
+    ]

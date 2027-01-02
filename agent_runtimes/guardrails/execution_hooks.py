@@ -16,7 +16,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import AgentStreamEvent, ModelResponse
 
-from .common import GuardrailBlockedError, OutputBlockedError
+from .common import GuardrailBlockedError, OutputBlockedError, OutputCheckCapability
 from .new_input import InputCheckCapability
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ class InputGuardCapability(InputCheckCapability):
 
 
 @dataclass
-class OutputGuardCapability(AbstractCapability[Any]):
+class OutputGuardCapability(OutputCheckCapability):
     """Custom output guard function."""
 
     guard: Any = None

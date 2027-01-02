@@ -90,6 +90,7 @@ from typing import (
     Dict,
     List,
     Mapping,
+    NamedTuple,
     Optional,
     Sequence,
     Set,
@@ -195,11 +196,12 @@ from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.sessions.presence import AWAY_KEY, PRESENCE_KEY, SessionPresence
 from agent_runtimes.sessions.refused import REFUSED
 from agent_runtimes.sessions.stopped import (
+    KeptTurn,
     Stopped,
-    stopped_message,
+    cut_answer,
+    question_to_name,
     stopped_of,
-    withheld_from,
-    withhold,
+    what_is_kept,
 )
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
@@ -1298,18 +1300,19 @@ class LiveSession:
         await self._sync()
         return self.rules_in_force()
 
-    def _name_from_turn(self, text: str) -> None:
-        """The first turn's first line as the name, until the person gives
-        one; in the store as the turn ends (`_sync`).
+    def _name_from_what_was_asked(self) -> None:
+        """The first question's first line as the name, until the person
+        gives one: read from the conversation as it is kept, once it was
+        answered, so a question a check stopped names nothing.
         """
-        if self.name or self.turns:
-            return
-        name = first_line_name(text)
+        question = None if self.name else question_to_name(self.history.messages)
+        name = first_line_name(_said_words(question)) if question else ""
         if not name:
             return
         self.name = name
         self.recorder.start(self.uid, facts=self.facts())
         self.recorder.titled(self.uid, title=self.name)
+        self.recorder.keep(self.uid)
 
     async def rename(self, name: str) -> Dict[str, Any]:
         """The person's name for it: at most 200 characters, in the store."""
@@ -1450,6 +1453,7 @@ class LiveSession:
                 self.info = await self.sessions.save(saved)
                 self.history.revision = saved.revision
                 self.history.new_message_index = saved.new_message_index
+            self._name_from_what_was_asked()
             if self.name != self.info.name:
                 self.info = await self.sessions.rename(self.uid, self.name)
             details = self._kept_details()
@@ -1574,31 +1578,41 @@ class LiveSession:
         """
         if self.host is None or self.turns <= turns_before:
             return
-        withhold(self.history.messages, stopped.texts)
-        if stopped.withheld:
-            self._withhold_asked()
-        self.history.messages.append(stopped_message(stopped))
-        self._unsaved = True
+        # An answer its agent was giving is not in the conversation yet.
+        self.keep_stopped(stopped, cut_answer([], cut=False))
 
-    def _withhold_asked(self) -> None:
-        """What was last asked, which a check of the input stopped, left out of
-        the conversation: no later turn gives it to a model.
+    def keep_stopped(self, stopped: Stopped, said: Sequence[Any] = ()) -> KeptTurn:
+        """Keep the turn that stopped in the conversation: what may be kept of
+        it (`what_is_kept`), ``said`` being what its agent said and did that
+        the conversation has not. Saved as the turn ends.
         """
         messages = self.history.messages
-        for at in reversed(range(len(messages))):
-            asked = messages[at]
-            if isinstance(asked, ModelRequest) and asks(asked):
-                messages[at] = withheld_from(asked)
-                self._unsaved = True
-                return
+        at = _last_asked_index(messages)
+        at = len(messages) if at < 0 else at
+        kept = what_is_kept(stopped, [*messages[at:], *said], messages[:at])
+        self._hold(kept.messages)
+        return kept
+
+    def _hold(self, messages: List[Any]) -> None:
+        """Take a conversation some messages of which are replaced, the ones
+        they replace let go of: what the store has of them too.
+        """
+        held = {id(message) for message in messages}
+        self._originals = {
+            key: kept for key, kept in self._originals.items() if key in held
+        }
+        self.history.messages = messages
+        self._unsaved = True
 
     async def leave_out(self, texts: Sequence[str]) -> None:
         """Leave out of the conversation the messages a check of this agent
         stopped where they were copied; one whose turn runs is checked in it.
         """
-        if self.turn == "idle" and withhold(self.history.messages, texts):
-            self._unsaved = True
-            await self._sync()
+        if self.turn != "idle":
+            return
+        stopped = Stopped("", texts=tuple(texts))
+        self._hold(what_is_kept(stopped, earlier=self.history.messages).earlier)
+        await self._sync()
 
     def _unsaid(self, message_id: str) -> None:
         """A message taken away from the conversation."""
@@ -2784,7 +2798,6 @@ class LiveSession:
                 return
             if not opener:
                 return
-            self._name_from_turn(opener)
             if said_first:
                 await self._code_message(opener)
                 return
@@ -3054,7 +3067,6 @@ class LiveSession:
             raise SessionRefused(422, "Nothing to send: write a message first.")
         if self.turn == "waiting":
             return self._answer_waiting(text=text, head=head)
-        self._name_from_turn(text)
         if self.host is not None:
             return self._start_turn(
                 lambda: self._message_code(text), wraps_run=True, head=head
@@ -3682,9 +3694,7 @@ class LiveSession:
             asked,
             list(files or []),
         )
-        self._name_from_turn(asked)
         self.recorder.start(self.uid, facts=self.facts())
-        answered: Optional[str] = ""
         run = {
             "state": None,
             "tools": [],
@@ -3695,20 +3705,16 @@ class LiveSession:
             "messages": said,
             "forwardedProps": forwarded or None,
         }
-        completed = False
-        try:
-            answered = await self.forward(run, bearer=bearer, instructions=told)
-            # A message for other agents alone is no turn of this agent's.
-            completed = answered is not None
-        finally:
-            if completed or answered:
-                # Kept at once, with nothing awaited first: a prompt that
-                # has its answer stops reading — which cancels the turn —
-                # and may stop its runtime with it. A turn cut before its
-                # answer leaves none.
-                self.recorder.start(self.uid, facts=self.facts())
-                self.recorder.turned(asked, answered or "")
-                self.recorder.keep(self.uid)
+        said_back = await self.forward(run, bearer=bearer, instructions=told)
+        # A message for other agents alone is no turn of this agent's.
+        if said_back is not None:
+            # Kept at once, with nothing awaited first: a prompt that
+            # has its answer stops reading — which cancels the turn —
+            # and may stop its runtime with it. A turn cut before its
+            # answer leaves none.
+            self.recorder.start(self.uid, facts=self.facts())
+            self.recorder.turned(said_back.asked or asked, said_back.answered)
+            self.recorder.keep(self.uid)
 
     # --- a chat over a protocol route ----------------------------------------------
 
@@ -3744,7 +3750,6 @@ class LiveSession:
             remembering=self.memory_token(bearer),
             before=self.said_ids(),
         )
-        self._name_from_turn(asked)
         self._chat_runs[turn.run_id] = turn
         self.turn = "running"
         self._run_id = turn.run_id
@@ -3760,7 +3765,6 @@ class LiveSession:
         """
         if self.turns or self.messages or not earlier:
             return
-        self._name_from_turn(first_asked)
         try:
             conversation = await self.sessions.conversation(self.uid)
             conversation.messages.extend(earlier)
@@ -3816,7 +3820,8 @@ class LiveSession:
                 if text
             )
             self.recorder.start(self.uid, facts=self.facts())
-            self.recorder.turned(turn.asked, answered)
+            asked = turn.kept.asked if turn.kept is not None else turn.asked
+            self.recorder.turned(asked, answered)
             self.recorder.keep(self.uid)
         await self.recorder.settled(self.uid)
         self._run_id = turn.run_id
@@ -3951,12 +3956,12 @@ class LiveSession:
 
     async def forward(
         self, body: Dict[str, Any], *, bearer: str, instructions: str = ""
-    ) -> Optional[str]:
+    ) -> Optional["_Said"]:
         """Run the agent on an AG-UI input, its events streamed: the session's
         conversation is held by the store for the run (the AG-UI adapter
         loads it, takes the client's new turn, and saves what the run added),
-        so the run's messages are the new turn alone. What it answered, in
-        words, is returned — for the record of a turn — and `history` is
+        so the run's messages are the new turn alone. What was asked and
+        answered, in words, is returned — for the record of a turn — and `history` is
         loaded again as the turn ends.
 
         A person's new message that mentions only other agents is theirs to
@@ -4047,10 +4052,20 @@ class LiveSession:
         buffer = ""
         stopped_on = ""
         answers: Dict[str, List[str]] = {}
+        # Whether the last thing its agent did was to say something.
+        cut = False
+
+        def said_so_far() -> List[Tuple[str, Optional[str]]]:
+            """Each message it said, and its id."""
+            return [
+                ("".join(pieces), message_id)
+                for message_id, pieces in answers.items()
+                if "".join(pieces)
+            ]
 
         async def send(message: Mapping[str, Any]) -> None:
             """Stream what the agent answers, and keep its text."""
-            nonlocal status, buffer, stopped_on
+            nonlocal status, buffer, stopped_on, cut
             if message["type"] == "http.response.start":
                 status = int(message["status"])
                 return
@@ -4070,6 +4085,8 @@ class LiveSession:
                     # stopped may go, and the turn is in the session.
                     stopped_on = redact(str(event.get("message") or ""))
                     await turn.keep(stopped_on)
+                elif str(event.get("type")).startswith(("TEXT_MESSAGE", "TOOL_CALL")):
+                    cut = str(event.get("type")).startswith("TEXT_MESSAGE")
             self._emit(text)
             for event in events:
                 # A call of a tool of the page: its answer, sent back, is
@@ -4084,10 +4101,13 @@ class LiveSession:
                 elif event.get("type") == "RUN_FINISHED":
                     turn.answered()
 
-        def answered() -> str:
-            """What it answered, in words, and why it stopped when it did."""
-            said = ["".join(pieces) for pieces in answers.values()]
-            return "\n\n".join(text for text in (*said, stopped_on) if text)
+        def said() -> _Said:
+            """What was asked and answered, in words: of a turn that stopped,
+            what is kept of it.
+            """
+            if turn.kept is not None:
+                return _Said(turn.kept.asked, turn.kept.answered)
+            return _Said(asked, "\n\n".join(text for text, _ in said_so_far()))
 
         # The adapter saves the run to the session's conversation: once it
         # has, `history` is stale until the turn ends and loads it again.
@@ -4111,10 +4131,11 @@ class LiveSession:
             async with self.sessions.keeping(
                 self.uid, scope=self.scope, asked=asked, asked_id=asked_id
             ) as turn:
+                turn.streamed = lambda: cut_answer(said_so_far(), cut=cut)
                 await app(scope, receive, send)
                 if status >= 300:
                     raise self._run_refused(status, refused)
-        return answered()
+        return said()
 
     @staticmethod
     def _run_refused(status: int, refused: Sequence[bytes]) -> SessionRefused:
@@ -4330,6 +4351,13 @@ class LiveSession:
         self._said_by_agent(message_id, sentence)
 
 
+class _Said(NamedTuple):
+    """What was asked and answered in a turn, in words, as its record has it."""
+
+    asked: str
+    answered: str
+
+
 #: The ends of chat turns whose client went before its stream ended, held
 #: so that none is collected before it is done.
 _CHAT_ENDINGS: "set[asyncio.Task[None]]" = set()
@@ -4392,6 +4420,8 @@ class ChatTurn:
     #: Whether its message was for other agents alone (`LiveSession._for_others`):
     #: the adapter was not run, and no turn of the agent's is recorded.
     for_others: bool = field(default=False, init=False)
+    #: What was kept of it when it stopped: what its record is given.
+    kept: Optional[KeptTurn] = field(default=None, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
     #: The task the adapter's run is read in (`stream`), while it runs.
     _run: Optional["asyncio.Task[None]"] = field(default=None, init=False, repr=False)
@@ -4499,6 +4529,7 @@ class ChatTurn:
                         finally:
                             # The run is over before its turn is kept.
                             await _closed(body)
+                            self.kept = turn.kept
             except asyncio.CancelledError:
                 cancelled = True
             except Exception as error:  # noqa: BLE001 - said in the turn's event, raised to the response as it was

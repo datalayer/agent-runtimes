@@ -69,7 +69,14 @@ from ..adapters.base import AgentContext, BaseAgent, StreamEvent
 from ..guardrails.common import GuardrailBlockedError
 from ..guardrails.credentials import redact
 from ..sessions.refused import REFUSED
-from ..sessions.stopped import WITHHELD, Stopped, stopped_of
+from ..sessions.stopped import (
+    STOPPED_KEY,
+    Stopped,
+    cut_answer,
+    heard,
+    stopped_of,
+    what_is_kept,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +178,10 @@ class KeptConversation:
                     part.content for part in message.parts if isinstance(part, TextPart)
                 )
                 if said:
-                    turns.append({"role": "assistant", "content": said})
+                    turn = {"role": "assistant", "content": said}
+                    if metadata.get(STOPPED_KEY):
+                        turn[STOPPED_KEY] = metadata[STOPPED_KEY]
+                    turns.append(turn)
         return turns
 
     async def keep(
@@ -181,17 +191,27 @@ class KeptConversation:
         said: list[tuple[str, str]],
         *,
         agent: str = "",
+        stopped: Stopped | None = None,
+        cut: bool = False,
     ) -> None:
         """Save a turn: what was asked, then each message said, under the
         ids the stream gave them; ``agent`` is the agentspec that had the
-        turn, tagged on what was asked.
+        turn, tagged on what was asked. Of one that stopped, what may be kept
+        (`what_is_kept`): ``cut`` says the last message is the answer it was
+        giving.
         """
         metadata: dict[str, Any] = {"id": asked_id or str(uuid.uuid4())}
         if agent:
             metadata["agent"] = agent
-        self.conversation.messages.append(
-            ModelRequest(parts=[UserPromptPart(asked)], metadata=metadata)
-        )
+        question = ModelRequest(parts=[UserPromptPart(asked)], metadata=metadata)
+        if stopped is not None:
+            answer = cut_answer([(text, one) for one, text in said], cut=cut)
+            self.conversation.messages = what_is_kept(
+                stopped, [question, *answer], self.conversation.messages
+            ).messages
+            await self.store.save(self.conversation, scope=self.scope)
+            return
+        self.conversation.messages.append(question)
         for message_id, text in said:
             self.conversation.messages.append(
                 ModelResponse(parts=[TextPart(text)], metadata={"id": message_id})
@@ -248,17 +268,13 @@ async def agui_events(
         messages = [
             (message_id, "".join(pieces)) for message_id, pieces in said if pieces
         ]
-        if stopped is not None:
-            if stopped.withheld:
-                messages = []
-            elif stopped.unsaid:
-                messages = messages[:-1]
-            messages.append((str(uuid.uuid4()), stopped.sentence))
         await kept.keep(
-            WITHHELD if stopped is not None and stopped.withheld else prompt,
+            prompt,
             _asked_id(body),
             messages,
             agent=str(getattr(agent, "spec_id", "") or ""),
+            stopped=stopped,
+            cut=answering,
         )
 
     async def stopped_on(error: Any) -> RunErrorEvent:
@@ -266,6 +282,7 @@ async def agui_events(
         one the agent raised, or one it streamed.
         """
         if isinstance(error, GuardrailBlockedError):
+            heard(error)
             stopped = stopped_of(error)
         elif isinstance(error, BaseException):
             stopped = Stopped(redact(f"The agent failed: {error}"))
@@ -290,6 +307,8 @@ async def agui_events(
     thinking = False
     started_calls: set[str] = set()
     finished = False
+    #: Whether the last thing it did was to say something: its answer.
+    answering = False
 
     def close_text() -> list[BaseEvent]:
         """End the open text message, if any."""
@@ -312,6 +331,8 @@ async def agui_events(
         async for event in agent.stream(prompt, context):
             for item in _events_of(event, close_text, close_thinking):
                 yield item
+            if event.type in ("text", "tool_call", "tool_result"):
+                answering = event.type == "text"
             if event.type == "text":
                 if message_id is None:
                     message_id = str(uuid.uuid4())

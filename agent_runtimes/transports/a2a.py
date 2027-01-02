@@ -16,7 +16,7 @@ import re
 import traceback
 import uuid
 from contextlib import asynccontextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
@@ -26,10 +26,11 @@ from ..guardrails.credentials import redact
 from ..sessions.stopped import (
     CANCELLED,
     STOPPED_KEY,
-    WITHHELD,
     Progress,
     Stopped,
     stopped_of,
+    what_is_kept,
+    words_of,
 )
 from .base import BaseTransport
 
@@ -1293,19 +1294,16 @@ class A2AWorker(_FastA2AWorker):
             # What was asked stays in its context, with what was done and why
             # it stopped: the caller's next message goes on from there.
             why = stopped_of(stopped_by)
-            done = progress.kept(why)
+            done = progress.messages()
             await self.keep_stopped(context_id, history, incoming, why, done)
             if seat is not None:
-                await seat.failed(
-                    redact(str(stopped_by) or type(stopped_by).__name__),
-                    done=done,
-                    withheld=why.withheld,
-                    texts=why.texts,
-                )
+                sentence = redact(str(stopped_by) or type(stopped_by).__name__)
+                await seat.failed(replace(why, sentence=sentence), done)
             raise
         except BaseException as stopped_by:
             if seat is not None:
-                await seat.failed(redact(str(stopped_by) or type(stopped_by).__name__))
+                sentence = redact(str(stopped_by) or type(stopped_by).__name__)
+                await seat.failed(replace(stopped_of(stopped_by), sentence=sentence))
             raise
         finally:
             close_steering(task_id)
@@ -1337,7 +1335,9 @@ class A2AWorker(_FastA2AWorker):
                 kept = merged_meta(
                     paused_meta(checkpoint.id),
                     spent_meta(turn.settle()),
-                    await seat.failed("Paused.") if seat is not None else None,
+                    await seat.failed(Stopped("Paused.", CANCELLED))
+                    if seat is not None
+                    else None,
                 )
                 if kept:
                     stopped["metadata"] = kept
@@ -1353,13 +1353,13 @@ class A2AWorker(_FastA2AWorker):
         if canceled:
             logger.info("A2A task %s for agent %s stopped", task_id, self.agent.name)
             why = Stopped(STOPPED, CANCELLED)
-            done = progress.kept(why)
+            done = progress.messages()
             await self.keep_stopped(context_id, history, incoming, why, done)
             await self.storage.update_task(task_id, state="canceled")
             halted = _agent_message(context_id, Part(text=STOPPED))
             spent = merged_meta(
                 spent_meta(turn.settle()),
-                await seat.failed(STOPPED, done=done) if seat is not None else None,
+                await seat.failed(why, done) if seat is not None else None,
             )
             if spent:
                 halted["metadata"] = spent
@@ -1414,24 +1414,26 @@ class A2AWorker(_FastA2AWorker):
         history: list[Any],
         asked: Any,
         why: Stopped,
-        done: list[str],
+        done: list[Any],
     ) -> None:
-        """Keep a task that stopped before its answer in its context: what was
-        asked, unless a check stopped it, what was said and done, and why.
+        """Keep a task that stopped before its answer in its context: what may
+        be kept of it (`what_is_kept`).
         """
-        if why.withheld:
-            asked = {**asked, "parts": [Part(text=WITHHELD)]}
-        if why.texts:
-            history = [
-                {**message, "parts": [Part(text=WITHHELD)]}
-                if message.get("role") == "user"
-                and a2a_message_text(message) in why.texts
-                else message
-                for message in history
-            ]
+        from ..adapters.pydantic_ai_adapter import model_messages
+
+        given = model_messages(self.build_message_history([*history, asked]))
+        kept = what_is_kept(why, [given[-1], *done], given[:-1])
+        *history, asked = [
+            message
+            if one is before
+            else {**message, "parts": [Part(text=words_of(one))]}
+            for message, before, one in zip(
+                [*history, asked], given, [*kept.earlier, kept.turn[0]]
+            )
+        ]
         said = _agent_message(context_id, Part(text=why.sentence))
         said["metadata"] = {STOPPED_KEY: why.kind}
-        said["parts"] = [Part(text=words) for words in (*done, why.sentence)]
+        said["parts"] = [Part(text=words) for words in kept.said]
         await self.storage.update_context(context_id, [*history, asked, said])
 
     async def cancel_task(self, params: "TaskIdParams") -> None:
