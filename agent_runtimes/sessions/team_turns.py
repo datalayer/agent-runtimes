@@ -33,17 +33,25 @@ with ai-agents' published keys, and the turn told is the one that was signed
 or nothing runs (`agent_teams.mentions.turns.signs`: one field changed,
 added or taken out on the way is refused, 401): no call per turn. A person's
 sign-in, the runtime's own token and the pod's secret are refused as any
-text that is no mention token. A token presented twice runs nothing (409),
-and a turn told again under a new token is answered the turn it was.
+text that is no mention token. A token presented twice runs nothing, and a
+turn told again under a new token is the turn it was: both are answered
+``{"started": false}``, no refusal.
 
 The route answers at once (202, ``{"started": true, "session": …}``): the
 turn runs beside it. What is refused is refused before anything runs, in a
-sentence, with its status.
+sentence, with its status: any status but 202 says that no turn runs.
 
 **Team mode.** The agent has a session of its own on this runtime for the
 person the turn runs for, under the session it was named in: continued at
 each message (``context_id``), opened the first time. Its conversation is
-its own; nothing of the team's session is read here.
+its own. One whose turn runs, or waits for somebody, is not continued: the
+turn has another session, so an agent asked by the one it waits for answers.
+
+**The session's own agent**, asked by an agent named in its session, answers
+as any member does, in a session of its own: the session itself may be busy
+with the turn that waits for the agent that asks, and its answer is posted
+there by the team tools. Its prompt says what was last said in the session,
+read from this runtime's memory (`_said_there`): no other member's does.
 
 **Session mode.** The session's history lives on the platform. The turn is
 rebuilt from what it carries (the context, then the message), run in a
@@ -129,7 +137,6 @@ NO_TOKEN = (
     "A turn is told with a mention token signed by ai-agents: none was presented."
 )
 OTHER_TURN = "The mention token was signed for another turn than the one told."
-TWICE = "This mention token was presented already: a turn runs once."
 NOT_SIGNED_IN = (
     "This runtime runs no agent of the platform's: it has no key to answer in a "
     "team with, so no turn is started."
@@ -325,6 +332,50 @@ def _head(turn: TeamTurn) -> str:
     )
 
 
+def _said_there(agent_id: str, turn: TeamTurn) -> Tuple[str, List[str], Any]:
+    """
+    Say what was last said in the session a turn was told from, to its own agent.
+
+    Parameters
+    ----------
+    agent_id : str
+        The agent the turn is for, as this runtime names it.
+    turn : TeamTurn
+        The turn.
+
+    Returns
+    -------
+    tuple
+        The session's latest messages, bounded (`envelope.context_lines`),
+        from memory; those of them the agent did not write, each as the
+        session has it; and the session. ``("", [], None)`` when this runtime
+        does not hold the session as one of this agent's.
+    """
+    from agent_teams.mentions.contract import CONTEXT_MESSAGES
+    from agent_teams.mentions.envelope import context_lines
+
+    from ..agents.sessions import _words_of, session_of
+    from ..guardrails.common import is_withheld
+    from ..guardrails.new_input import text_of_message
+    from .authors import asks
+    from .mentioned import context_of
+
+    live = session_of(turn.session.partition(":")[2])
+    if live is None or live.agent_id != agent_id:
+        return "", [], None
+    lines = context_lines(context_of(live))
+    if not lines:
+        return "", [], None
+    said = [message for message in live.messages if _words_of(message)]
+    people = [
+        text_of_message(m)
+        for m in said[-CONTEXT_MESSAGES:]
+        if asks(m) and not is_withheld(m)
+    ]
+    there = "What was last said in this session, which is yours:"
+    return "\n".join([there, *lines]), people, live
+
+
 def prompt_of(turn: TeamTurn) -> str:
     """
     Build what the agent reads for a turn, from what the turn carries alone.
@@ -337,20 +388,25 @@ def prompt_of(turn: TeamTurn) -> str:
     Returns
     -------
     str
-        The turn's facts, the context fenced as data (session mode), and the
-        message last, every credential withheld from the context.
+        The turn's facts, the context fenced as data when there is one, and
+        the message last, every credential withheld from the context.
     """
+    return "\n\n".join(
+        part for part in (_head(turn), _context(turn.context), turn.text) if part
+    )
+
+
+def _context(context: str) -> str:
+    """Fence what was said before, every credential withheld; ``""`` for nothing."""
     from ..guardrails.credentials import redact
 
-    parts = [_head(turn)]
-    if turn.context:
-        said = redact(turn.context)
-        for fence in _FENCES:
-            # What was said before can close neither its own fence nor the message's.
-            said = said.replace(fence, fence.replace("<", "‹").replace(">", "›"))
-        parts.append(f"<context>\n{said}\n</context>")
-    parts.append(turn.text)
-    return "\n\n".join(parts)
+    if not context:
+        return ""
+    said = redact(context)
+    for fence in _FENCES:
+        # What was said before can close neither its own fence nor the message's.
+        said = said.replace(fence, fence.replace("<", "‹").replace(">", "›"))
+    return f"<context>\n{said}\n</context>"
 
 
 # --- the turn's stream -------------------------------------------------------------------------
@@ -476,7 +532,9 @@ def _done(live: Any, mark: int, request_id: str) -> Tuple[List[Dict[str, str]], 
             if isinstance(part, ToolCallPart):
                 called[part.tool_call_id] = (part.tool_name, part)
             elif isinstance(part, ToolReturnPart):
-                ended[part.tool_call_id] = "done"
+                ended[part.tool_call_id] = (
+                    "done" if part.outcome == "success" else "failed"
+                )
             elif isinstance(part, RetryPromptPart) and part.tool_name:
                 ended[part.tool_call_id] = "failed"
     lines: List[Dict[str, str]] = []
@@ -682,27 +740,31 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     -------
     dict
         ``{"started": True, "session": <the agent's session>}``; ``started``
-        false for a turn that ran, or runs, already.
+        false for a turn that ran, or runs, already, its session ``""`` when
+        it is held no more.
 
     Raises
     ------
     HTTPException
-        In one sentence, before anything runs: the token's refusals, 409 for
-        a token presented twice, 422 for a turn that is not what the token
-        says or carries what its mode does not take, 503 on a runtime with
-        no sign-in, and the session API's own refusals.
+        In one sentence, before anything runs: the token's refusals, 422 for
+        a turn that is not what the token says or carries what its mode does
+        not take, 503 on a runtime with no sign-in, and the session API's own
+        refusals.
     """
     from agent_teams.mentions.contract import RELAYED
     from agent_teams.mentions.tokens import TokenRefused
     from fastapi import HTTPException
 
     from ..agents.callers import Caller
-    from ..agents.sessions import SessionRefused, session_app
+    from ..agents.external_turns import held
+    from ..agents.sessions import SessionRefused, session_app, session_of
+    from ..guardrails.new_input import copied_here, written_by_platform
     from ..mcp.datalayer_gateway import in_team_turn
     from ..routes.agentspecs import (
         SessionMessageRequest,
         StartSessionRequest,
         _agent_of,
+        _mention_key,
         _refused,
         continue_mentioned,
         open_mentioned,
@@ -726,21 +788,42 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
     if _client() is None:
         # A turn that could not be answered is not started.
         raise HTTPException(status_code=503, detail=_no_key())
+    agent_id, _ = _agent_of(agent_uid)
     seen = _seen()
     try:
         twice = seen.seen(mention.jti)
     except TokenRefused as busy:
         raise HTTPException(status_code=429, detail=str(busy)) from None
-    if twice:
-        raise HTTPException(status_code=409, detail=TWICE)
     poster = Caller(
         kind="person",
         uid=mention.poster.uid,
         name=mention.poster.name,
         handle=mention.poster.handle,
     )
+
+    def taken() -> Dict[str, Any]:
+        """Say the turn this token names was taken already, and where it runs."""
+        known = held(_mention_key(poster, mention.jti))
+        live = session_of(known.session_uid) if known is not None else None
+        return {"started": False, "session": live.address if live else ""}
+
+    if twice:
+        return taken()
     runs_on = {"kind": RELAYED, "address": mention.session}
-    text = prompt_of(turn)
+    there: str = ""
+    people: List[str] = []
+    their: Any = None
+    if not whole:
+        there, people, their = _said_there(agent_id, turn)
+    text = prompt_of(turn.model_copy(update={"context": there}) if there else turn)
+    # No person wrote the turn's facts. What is copied from the agent's own
+    # session is its answers, and what people and other agents wrote, each
+    # checked once: one kept for other agents alone was read by no check yet.
+    # In session mode the context is what the agent has not read: it is
+    # checked with the message.
+    written_by_platform(_head(turn), _context(there))
+    if their is not None:
+        copied_here(people, their.leave_out)
     # The team tools are the agent's for this turn, whatever it selected.
     in_team_turn(True)
     try:
@@ -755,7 +838,6 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
             )
         if streamed is None:
             context_id = ""
-            agent_id, _ = _agent_of(agent_uid)
             try:
                 _, instance = session_app(agent_id)
             except SessionRefused as refused:
@@ -773,6 +855,10 @@ async def take(agent_uid: str, request: Any, turn: TeamTurn) -> Dict[str, Any]:
                 runs_on=runs_on,
             )
     except HTTPException:
+        if held(_mention_key(poster, mention.jti)) is not None:
+            # Told again with another prompt or session to continue: it is the
+            # turn that was taken, never a refusal of it.
+            return taken()
         # Nothing ran: the turn may be told again.
         seen.forget(mention.jti)
         raise

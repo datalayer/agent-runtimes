@@ -66,7 +66,8 @@ def test_the_prompt_is_the_last_user_message_and_the_rest_its_history() -> None:
     assert prompt == "second"
     assert history == [
         {"role": "user", "content": "first"},
-        {"role": "assistant", "content": "one"},
+        # Its client says it was answered: nobody here saw it.
+        {"role": "assistant", "content": "one", "imported": True},
     ]
     assert conversation_of({"prompt": "bare"}) == ("bare", [])
 

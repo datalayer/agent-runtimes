@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.47
+
+- **A turn that stops before its answer stays in its session.** When a person refused a tool call, nobody answered in time, a rule stopped it or the run failed, the session kept neither the question nor the reason. It now keeps the question, what was done, and one sentence that says why it stopped; the next message goes on from there. What an input check stopped is kept as a placeholder, and is never given to the model again. The conversation, the agent's record and the session's name all take what one function keeps of a stopped turn: an answer an output check stopped is in none of them, and a session is named once its first question is answered. The calls a native agent had finished are kept with it, so that it does not do them again, and no error is kept or sent with a credential in it.
+- **A refused turn has the status `refused`**, apart from a failure. `ask_agent` answers it with that sentence and the session's address, and `agent ask` prints it and exits with 1.
+- **In a team session, an agent asked by another answers in a session of its own** with what was last said there, and one that is busy answers in another: a question is no longer dropped without a word.
+- **The input checks of an agent read every message, however it reaches the agent.** Prompt injection, personal data, blocked keywords and an input guard read only a run called with a prompt: in a session (the chat, `agent ask`, `ask_agent`, a channel, a team's turn, a wake-up) they checked nothing. Each new message is now checked once, with its attachments that are text; so is what an agent copies from a team session and has not read yet, and what a conversation that a client or a file brings asks: each of its questions once, whatever answers it says it had. A check that asks a model makes one call for each, eight at a time, with the first message that follows. A check run beside the model holds its answer and its calls until it is over. An agent whose spec turns these checks on starts to stop messages once it runs this version.
+
 ## 1.14.46
 
 - **A call held in a session opened with `ask_agent`, or from a chat channel, goes on once it is approved.** The approval was kept, and the agent never heard of it: its token opens no WebSocket at Datalayer. It now reads what was decided, for the approvals it asked and no others. Nothing is read once that token expires.

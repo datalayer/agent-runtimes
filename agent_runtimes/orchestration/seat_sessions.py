@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence
 
 from ..context.delegation import (
     execution_of,
@@ -33,6 +33,9 @@ from ..context.delegation import (
     session_meta,
     session_of_meta,
 )
+
+if TYPE_CHECKING:
+    from ..sessions.stopped import Stopped
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +59,7 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
     history: ``{role, content, agent?}``, its words only.
     """
     from ..agents.sessions import _id_of, _spoken_turns
+    from ..guardrails.common import IMPORTED_KEY, STOPPED_KEY, WITHHELD_KEY
 
     agents = {
         _id_of(message): str(
@@ -68,6 +72,10 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
         [m for m in messages if _spoken_turns([m])], _spoken_turns(messages)
     ):
         item: Dict[str, Any] = dict(turn)
+        for key in (STOPPED_KEY, IMPORTED_KEY, WITHHELD_KEY):
+            mark = (getattr(message, "metadata", None) or {}).get(key)
+            if mark:
+                item[key] = mark
         agent = agents.get(_id_of(message), "")
         if agent:
             item["agent"] = agent
@@ -158,14 +166,21 @@ class SeatRun:
         await self.live._sync()
         return self.meta()
 
-    async def failed(self, reason: str) -> Dict[str, Any]:
-        """The turn stopped: said on the record, sent."""
+    async def failed(
+        self, stopped: Stopped, done: Sequence[Any] = ()
+    ) -> Dict[str, Any]:
+        """The turn stopped: said in the session and on the record, sent.
+
+        ``done`` is what it said and did before, for its next task to read.
+        """
         from ..agents.record import _short
 
+        kept = self.live.keep_stopped(stopped, done)
+        reason = stopped.sentence
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
         # only turn was refused is still a session of one turn.
-        recorder.turned(self.asked, f"Stopped: {reason}")
+        recorder.turned(kept.asked, f"Stopped: {reason}")
         recorder.ended(
             "stopped", f"Stopped: {_short(reason, 300)}", {"error": _short(reason, 300)}
         )

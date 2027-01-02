@@ -715,6 +715,9 @@ class SteerCapability(AbstractCapability[Any]):
         steers = take_steers(self.run_id)
         if not steers:
             return request_context
+        from ..guardrails.new_input import check_steered
+
+        await check_steered(ctx, steers)
         part = UserPromptPart(
             content="Steering from the orchestrator:\n" + "\n\n".join(steers)
         )

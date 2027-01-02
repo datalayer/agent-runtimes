@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from pydantic_ai import RunContext
-from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
 from pydantic_ai.toolsets import AgentToolset, FunctionToolset
 
 from .middleware import AutoCheckpointMiddleware
@@ -112,11 +112,25 @@ class CheckpointsCapability(AbstractCapability[Any]):
         if self.agent_id:
             register_checkpoints(self.agent_id, self)
 
+    def get_ordering(self) -> CapabilityOrdering:
+        """Say the checks of the input are run first: what one stops is not kept."""
+        from agent_runtimes.guardrails.execution_hooks import CHECKS_FIRST
+
+        return CHECKS_FIRST
+
     async def before_run(self, ctx: RunContext[Any]) -> None:
-        try:
-            await self.middleware.on_turn_start(_serialize(ctx.messages))
-        except Exception as exc:  # noqa: BLE001 - checkpointing must not break the run
-            logger.warning("Checkpoint turn start failed: %s", exc)
+        from agent_runtimes.guardrails.execution_hooks import once_checked
+
+        # As the turn starts: its messages grow while a check runs.
+        messages = list(ctx.messages)
+
+        async def start() -> None:
+            try:
+                await self.middleware.on_turn_start(_serialize(messages))
+            except Exception as exc:  # noqa: BLE001 - checkpointing must not break the run
+                logger.warning("Checkpoint turn start failed: %s", exc)
+
+        await once_checked(ctx, start)
 
     async def before_tool_execute(
         self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any

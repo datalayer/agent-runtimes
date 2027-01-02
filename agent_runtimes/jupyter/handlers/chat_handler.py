@@ -15,10 +15,14 @@ from starlette.requests import Request
 from tornado.web import authenticated
 
 if TYPE_CHECKING:
-    from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+    from agent_runtimes.transports.vercel_displays import (
+        DisplayVercelAIAdapter as VercelAIAdapter,
+    )
 else:
     try:
-        from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+        from agent_runtimes.transports.vercel_displays import (
+            DisplayVercelAIAdapter as VercelAIAdapter,
+        )
     except (ImportError, ModuleNotFoundError):
         VercelAIAdapter = None  # type: ignore[assignment,misc]
 

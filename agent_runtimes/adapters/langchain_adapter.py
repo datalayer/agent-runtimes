@@ -18,6 +18,7 @@ from .base import (
     ToolCall,
     ToolDefinition,
     ToolResult,
+    failed_response,
 )
 
 
@@ -195,10 +196,7 @@ class LangChainAdapter(BaseAgent):
             )
 
         except Exception as e:
-            return AgentResponse(
-                content=f"Error: {str(e)}",
-                metadata={"error": str(e)},
-            )
+            return failed_response(e)
 
     async def stream(
         self,

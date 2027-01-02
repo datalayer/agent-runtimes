@@ -1095,7 +1095,7 @@ def say(
     said = {"runtime": uid, "agent_uid": agent_uid, **said}
     if as_json:
         _print_json(said)
-        if said["status"] == "failed":
+        if said["status"] in ("failed", "refused"):
             raise typer.Exit(1)
         return
     _say(f"Session {said['address']}" + ("." if session_uid else " opened."))
@@ -1103,7 +1103,7 @@ def say(
         console.print(said["answer"], markup=False, highlight=False)
     if said["status"] == "waiting":
         _say(said["failure_cause"])
-    elif said["status"] == "failed":
+    elif said["status"] in ("failed", "refused"):
         _refuse(said["failure_cause"] or "The turn failed.")
 
 

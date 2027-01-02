@@ -371,9 +371,12 @@ async def test_a_stream_whose_closing_raises_still_keeps_the_record():
         async def aclose(self) -> None:
             raise RuntimeError("Attempted to exit cancel scope in a different task")
 
-    with pytest.raises(RuntimeError):
+    async def run() -> None:
         async for _ in capability.wrap_run_event_stream(ctx, stream=Stream()):
             pass
+
+    with pytest.raises(RuntimeError):
+        await capability.wrap_run(ctx, handler=run)
     for _ in range(20):
         if sent and sent[0]["entries"][-1]["kind"] == "output":
             break

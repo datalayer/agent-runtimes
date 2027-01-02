@@ -37,6 +37,8 @@ from urllib.parse import quote
 
 import httpx
 
+from agent_runtimes.sessions.refused import REFUSED
+
 #: How a slug is written, one DNS label: lower-case letters, digits and hyphens, at most 63.
 SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
@@ -903,13 +905,16 @@ def session_result(lines: Iterable[str]) -> tuple[str, dict[str, Any]]:
     """What a woken session's stream amounts to: its uid, and its result.
 
     The stream is the session API's AG-UI events, as server-sent events. Its
-    result is ``completed`` when its run finished, ``failed`` with the error
-    the stream said — or when it ended before its run did — and ``waiting``
-    when it asked somebody something: nobody is present to answer.
+    result is ``completed`` when its run finished, ``refused`` with the
+    sentence that says so when a person, a rule, or nobody answering in time
+    refused what it was about to do, ``failed`` with the error the stream
+    said — or when it ended before its run did — and ``waiting`` when it
+    asked somebody something: nobody is present to answer.
     """
     uid = ""
     text: list[str] = []
     error = ""
+    stopped = "failed"
     asked = ""
     finished = False
     for line in lines:
@@ -934,11 +939,13 @@ def session_result(lines: Iterable[str]) -> tuple[str, dict[str, Any]]:
             text.append(str(event.get("delta") or ""))
         elif kind == "RUN_ERROR":
             error = str(event.get("message") or "The run failed.")
+            if event.get("code") == REFUSED:
+                stopped = REFUSED
         elif kind == "RUN_FINISHED":
             finished = True
     output = {"text": "".join(text)}
     if error:
-        return uid, {"status": "failed", "output": output, "failure_cause": error}
+        return uid, {"status": stopped, "output": output, "failure_cause": error}
     if asked:
         return uid, {
             "status": "waiting",

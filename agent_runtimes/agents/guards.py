@@ -66,12 +66,17 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.common import (
+    GuardrailBlockedError,
+    OutputBlockedError,
+    RefusedError,
+)
 
 # What a credential is, and what it becomes in what is shown, are the
 # runtime's: the secrets it holds by their value, then what looks
 # like one. Named here too, as the checks have always named them.
 from agent_runtimes.guardrails.credentials import credentials_in, redact
+from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -437,8 +442,12 @@ async def asked_and_answered(
         answered(tool, under, "approved", "")
 
 
-class AgentCheckBlockedError(GuardrailBlockedError):
+class AgentCheckBlockedError(RefusedError):
     """What an agent's checks stopped, in a sentence."""
+
+
+class AnswerCheckBlockedError(AgentCheckBlockedError, OutputBlockedError):
+    """An answer a Gate of the agent stopped: it is not given."""
 
 
 @dataclass(frozen=True)
@@ -870,8 +879,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
     ) -> ModelRequestContext:
         # The session's start, before its model is first asked: after every
         # capability's `before_run`, so the record is open to its entries.
-        prompt = ctx.prompt if isinstance(ctx.prompt, str) else None
-        await self.preflight(str(ctx.conversation_id or ctx.run_id or "run"), prompt)
+        await self.preflight(
+            str(ctx.conversation_id or ctx.run_id or "run"), new_text(ctx) or None
+        )
         return request_context
 
     async def before_tool_execute(
@@ -1020,7 +1030,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
             raise ModelRetry(f"{verdict.sentence} Answer again without it.")
         if verdict.action in ("stop", "ask"):
             # An answer is not a call to approve: one that a Gate stops is not given.
-            raise AgentCheckBlockedError(verdict.sentence)
+            raise AnswerCheckBlockedError(verdict.sentence)
         return output
 
 

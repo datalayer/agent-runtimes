@@ -94,7 +94,9 @@ from agent_runtimes.agents.session_kinds import (
     session_kind,
 )
 from agent_runtimes.guardrails.credentials import redact, redacted
+from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.displays import mcp_server_of
+from agent_runtimes.sessions.stopped import Stopped, stopped_of, what_is_kept
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -1334,6 +1336,8 @@ class AgentRecordCapability(AbstractCapability[Any]):
         default_factory=dict, init=False, repr=False
     )
     _sending: Set[Any] = field(default_factory=set, init=False, repr=False)
+    #: The runs whose answer was streamed to its end, not ended themselves yet.
+    _given: Set[str] = field(default_factory=set, init=False, repr=False)
     _started: Set[str] = field(default_factory=set, init=False, repr=False)
 
     def _key(self, ctx: RunContext[Any]) -> str:
@@ -1369,7 +1373,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         self.recorder.ran(session)
         # A person's Approve or Dismiss on a recommendation's card arrives as
         # their turn: kept in the record before the agent reads it.
-        asked = self._asked(ctx)
+        asked = new_text(ctx)
         if "a2ui-submission" in asked:
             from agent_runtimes.tools.recommendations import decided_in
 
@@ -1495,6 +1499,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         summary: str,
         payload: Dict[str, Any],
         answered: Optional[str] = None,
+        stopped: Optional[Stopped] = None,
     ) -> None:
         """Add the run's last entries and send its session, once.
 
@@ -1509,7 +1514,12 @@ class AgentRecordCapability(AbstractCapability[Any]):
             return
         _SESSION.set(session)
         if answered is not None and self.recorder.kept("turn"):
-            self.recorder.turned(self._asked(ctx), answered, spoken)
+            asked = self._asked(ctx)
+            if stopped is not None:
+                question = ModelRequest(parts=[UserPromptPart(asked)])
+                asked = what_is_kept(stopped, [question]).asked
+                spoken = None if stopped.withheld else spoken
+            self.recorder.turned(asked, answered, spoken)
         self.recorder.ended(status, summary, payload)
         await self.recorder.flush(session)
 
@@ -1548,34 +1558,50 @@ class AgentRecordCapability(AbstractCapability[Any]):
             # this: the run goes on, or says how it stopped (`on_run_error`).
             cancelled = True
             raise
+        except Exception:
+            # It failed before its answer was whole.
+            final = False
+            raise
         finally:
             # First, before closing what it wraps: closing an MCP server's
             # stream from another task raises (anyio's cancel scope), and
             # nothing after a raise in a `finally` runs.
-            if (cancelled or (final and not called)) and key in self._sessions:
-                # The answer is given, or the client went: sent now, in a task
-                # of its own, which neither a cancellation nor a client that
-                # stops reading at `RUN_FINISHED` (and stops the runtime with
-                # it, as the terminal does) takes away.
-                answer = self._answers.get(key, "")
-                task = asyncio.get_running_loop().create_task(
-                    self._close(
-                        ctx,
-                        "answered" if final else "gone",
-                        _short(answer, 300),
-                        {"length": len(answer)},
-                        # A client gone before the answer leaves no turn.
-                        answered=answer if final else None,
-                    )
-                )
-                # Held until done: a task nothing refers to may be collected.
-                self._sending.add(task)
-                task.add_done_callback(self._sending.discard)
+            if final and (cancelled or not called):
+                # Given, and not checked yet: closed as the run ends.
+                self._given.add(key)
+            elif cancelled:
+                self._send(ctx, "gone")
             close = getattr(stream, "aclose", None)
             if close is not None:
                 await close()
 
+    def _send(self, ctx: RunContext[Any], status: str) -> None:
+        """Close a run whose answer was streamed, or whose client went: in a
+        task of its own, which neither a cancellation nor a client that stops
+        reading at `RUN_FINISHED` (and stops the runtime with it, as the
+        terminal does) takes away.
+        """
+        if self._key(ctx) not in self._sessions:
+            return
+        answer = self._answers.get(self._key(ctx), "")
+        task = asyncio.get_running_loop().create_task(
+            self._close(
+                ctx,
+                status,
+                _short(answer, 300),
+                {"length": len(answer)},
+                # A client gone before the answer leaves no turn.
+                answered=answer if status == "answered" else None,
+            )
+        )
+        # Held until done: a task nothing refers to may be collected.
+        self._sending.add(task)
+        task.add_done_callback(self._sending.discard)
+
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:
+        if self._key(ctx) in self._given:
+            self._send(ctx, "answered")
+            return result
         output = getattr(result, "output", "")
         await self._close(
             ctx,
@@ -1586,7 +1612,36 @@ class AgentRecordCapability(AbstractCapability[Any]):
         )
         return result
 
+    async def wrap_run(self, ctx: RunContext[Any], *, handler: Any) -> Any:
+        try:
+            return await handler()
+        except Exception as error:
+            # A check that stops a run before it starts reaches no
+            # `on_run_error`: its session would read *In progress* for ever.
+            # A run already closed is not closed twice.
+            await self._stopped(ctx, error)
+            raise
+        except BaseException:
+            # The client went once it had the answer.
+            if self._key(ctx) in self._given:
+                self._send(ctx, "answered")
+            raise
+        finally:
+            self._given.discard(self._key(ctx))
+
     async def on_run_error(self, ctx: RunContext[Any], *, error: BaseException) -> Any:
+        await self._stopped(ctx, error)
+        raise error
+
+    async def _stopped(self, ctx: RunContext[Any], error: BaseException) -> None:
+        """Keep how a run stopped: one whose answer was given, and that no
+        check stopped, answered.
+        """
+        stopped = stopped_of(error)
+        checked = stopped.unsaid or stopped.withheld or stopped.texts
+        if self._key(ctx) in self._given and not checked:
+            self._send(ctx, "answered")
+            return
         # A run a rule or a check stopped is recorded too: that is when it
         # matters — its turn with it, so a session whose only turn was
         # refused has a turn to list and resume from.
@@ -1596,8 +1651,8 @@ class AgentRecordCapability(AbstractCapability[Any]):
             f"Stopped: {_short(error, 300)}",
             {"error": type(error).__name__},
             answered=f"Stopped: {error}",
+            stopped=stopped,
         )
-        raise error
 
 
 __all__ = [

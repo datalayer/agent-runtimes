@@ -137,7 +137,7 @@ def _turn_key(session_id: str, sequence: int) -> str:
 
 async def append_turn(
     session_id: str, role: str, text: str, store: ProtocolStateStore | None = None
-) -> None:
+) -> int:
     """
     Keep one turn of a session's conversation.
 
@@ -151,10 +151,31 @@ async def append_turn(
         What was said.
     store : ProtocolStateStore | None
         The store; this process's when omitted.
+
+    Returns
+    -------
+    int
+        Its place in the conversation (`replace_turn`).
     """
     target = _target(store)
     sequence = len(await target.list(TURN, prefix=f"{session_id}/")) + 1
     await target.put(
+        TURN,
+        _turn_key(session_id, sequence),
+        {"sequence": sequence, "role": role, "text": text, "at": time.time()},
+    )
+    return sequence
+
+
+async def replace_turn(
+    session_id: str,
+    sequence: int,
+    role: str,
+    text: str,
+    store: ProtocolStateStore | None = None,
+) -> None:
+    """Keep other words in the place of a turn (`append_turn`)."""
+    await _target(store).put(
         TURN,
         _turn_key(session_id, sequence),
         {"sequence": sequence, "role": role, "text": text, "at": time.time()},

@@ -240,7 +240,7 @@ async def test_a_step_up_nobody_answers_in_time_is_a_deny() -> None:
         answer_after=30,
         answered=lambda tool, under, said, note: answered.append(said),
     )
-    with pytest.raises(ToolApprovalTimeoutError, match="nobody answered"):
+    with pytest.raises(ToolApprovalTimeoutError, match="Nobody answered"):
         await desk.call(SEND, {"to": "marta@example.com"})
     assert desk.decisions() == ["STEP_UP", "DENY"]
     assert desk.receipts[1]["resolution"]["method"] == "timeout"

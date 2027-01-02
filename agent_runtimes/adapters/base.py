@@ -104,6 +104,26 @@ class AgentResponse:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+def failed_response(error: Exception) -> AgentResponse:
+    """
+    Say the response of a run that failed: why, without a credential.
+
+    Parameters
+    ----------
+    error : Exception
+        What the run raised.
+
+    Returns
+    -------
+    AgentResponse
+        Its sentence, in the content and in ``metadata["error"]``.
+    """
+    from ..guardrails.credentials import redact
+
+    said = redact(str(error))
+    return AgentResponse(content=f"Error: {said}", metadata={"error": said})
+
+
 @dataclass
 class ToolDefinition:
     """

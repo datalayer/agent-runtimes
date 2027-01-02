@@ -313,7 +313,7 @@ async def _chat_in_its_session(
     live, bearer = await chat_session(agent_id, str(body.get("id") or ""), request)
     try:
         if not live.turns:
-            await live.begin_with(*_past_of(raw))
+            await live.begin_with(_past_of(raw))
         turn = live.chat_turn(last_user_prompt(body) or "", bearer)
     except SessionRefused as refused:
         return JSONResponse({"detail": refused.reason}, status_code=refused.status)
@@ -336,12 +336,11 @@ async def _chat_in_its_session(
     return response
 
 
-def _past_of(raw: bytes) -> tuple[list[Any], str]:
+def _past_of(raw: bytes) -> list[Any]:
     """What a chat request carries before its new turn — the messages up to
-    its last answer, as Pydantic AI's — and the first thing the person said:
-    what a session opened by a chat that already has a past starts with
-    (`LiveSession.begin_with`). Nothing for a request with no answer in it,
-    one the adapter cannot read (it refuses it itself), or a past that ends
+    its last answer, as Pydantic AI's: what a session opened by a chat that
+    already has a past starts with (`LiveSession.begin_with`). Nothing for a
+    request with no answer in it, one the adapter cannot read (it refuses it itself), or a past that ends
     on a tool call still waiting for its result.
     """
     from pydantic_ai.messages import (
@@ -349,16 +348,16 @@ def _past_of(raw: bytes) -> tuple[list[Any], str]:
         ModelResponse,
         ToolCallPart,
         ToolReturnPart,
-        UserPromptPart,
     )
-    from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+
+    from ..transports.vercel_displays import DisplayVercelAIAdapter
 
     try:
-        messages = VercelAIAdapter.load_messages(
-            VercelAIAdapter.build_run_input(raw).messages
+        messages = DisplayVercelAIAdapter.load_messages(
+            DisplayVercelAIAdapter.build_run_input(raw).messages
         )
     except Exception:  # noqa: BLE001 - the adapter says what is wrong with the request
-        return [], ""
+        return []
     last = max(
         (i for i, m in enumerate(messages) if isinstance(m, ModelResponse)), default=-1
     )
@@ -378,15 +377,5 @@ def _past_of(raw: bytes) -> tuple[list[Any], str]:
         if isinstance(part, ToolReturnPart)
     }
     if called - returned:
-        return [], ""
-    first = next(
-        (
-            part.content
-            for message in past
-            if isinstance(message, ModelRequest)
-            for part in message.parts
-            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
-        ),
-        "",
-    )
-    return past, first
+        return []
+    return past

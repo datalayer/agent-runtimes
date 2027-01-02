@@ -37,7 +37,7 @@ from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import DeferredToolResults, ToolDefinition, ToolDenied
 
 from .approved_calls import digest_of, is_for, shown
-from .common import GuardrailBlockedError
+from .common import GuardrailBlockedError, RefusedError
 
 logger = logging.getLogger(__name__)
 
@@ -513,21 +513,24 @@ class ToolApprovalConfig:
 # ============================================================================
 
 
-class ToolApprovalTimeoutError(GuardrailBlockedError):
+def unanswered(tool_name: str) -> str:
+    """The sentence of a call whose approval nobody answered in its time."""
+    return f"Nobody answered in time whether `{tool_name}` may run, so it did not run."
+
+
+class ToolApprovalTimeoutError(RefusedError):
     """Raised when the approval request times out."""
 
 
-class ToolApprovalRejectedError(GuardrailBlockedError):
-    """Raised when the tool call is rejected by the human."""
+class ToolApprovalRejectedError(RefusedError):
+    """Raised when the tool call is rejected: by the person asked, or by a policy."""
 
-    def __init__(self, tool_name: str, note: str | None = None):
-        """Name the rejected tool and the reviewer's note."""
+    def __init__(self, tool_name: str, note: str | None = None, by: str = "A person"):
+        """Name the rejected tool, the note given, and who refused it."""
         self.tool_name = tool_name
         self.note = note
-        msg = f"Tool '{tool_name}' was rejected by human reviewer"
-        if note:
-            msg += f": {note}"
-        super().__init__(msg)
+        msg = f"{by} refused the call of `{tool_name}`, so it did not run"
+        super().__init__(f"{msg}: {note}" if note else f"{msg}.")
 
 
 class ToolApprovalExecutionReservationError(GuardrailBlockedError):
@@ -785,9 +788,7 @@ class ToolApprovalManager:
         try:
             await asyncio.wait_for(event.wait(), timeout=self.config.timeout)
         except asyncio.TimeoutError:
-            raise ToolApprovalTimeoutError(
-                f"Approval for tool '{tool_name}' timed out after {self.config.timeout}s"
-            )
+            raise ToolApprovalTimeoutError(unanswered(tool_name))
         finally:
             remove_pending_approval_event(approval_id)
 
@@ -1477,6 +1478,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             raise ToolApprovalRejectedError(
                 call.tool_name,
                 hook_note or "Denied by tool authorization policy hook",
+                by="A policy",
             )
 
         if self._has_tool_grant(

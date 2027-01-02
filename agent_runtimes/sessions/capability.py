@@ -22,6 +22,10 @@ and the capability saves the run's conversation as the run ends
 whose adapter holds the history — says so (`saving_elsewhere`), and the hook
 leaves it to them.
 
+A turn that stops before its answer (a call refused, a model that fails) is
+kept too: `keeping` wraps the run, and saves what was asked, what was done and
+why it stopped (`agent_runtimes.sessions.stopped`).
+
 A save that lost a race, or a session opened twice, is Pydantic AI's
 `ConversationConflict`, surfaced as a `SessionsRefused` (409) in a sentence.
 
@@ -37,10 +41,11 @@ import contextlib
 import contextvars
 import dataclasses
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
+from typing import Any, AsyncIterator, Dict, Iterator, List, Mapping, Optional, Sequence
 
 from agent_teams.mentions.contract import MODES, mode_of
 from pydantic import TypeAdapter
+from pydantic_ai.agent import capture_run_conversation
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import (
@@ -58,6 +63,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.usage import RunUsage
 
+from agent_runtimes.guardrails.common import imported
 from agent_runtimes.sessions.addresses import (
     CLOUD,
     LOCAL,
@@ -70,6 +76,13 @@ from agent_runtimes.sessions.addresses import (
     ulid_of,
 )
 from agent_runtimes.sessions.refused import SessionsRefused
+from agent_runtimes.sessions.stopped import (
+    _KEEPING,
+    Stopped,
+    TurnKept,
+    is_kept,
+    what_is_kept,
+)
 from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
 
 _USAGE = TypeAdapter(RunUsage)
@@ -340,6 +353,10 @@ class SessionsCapability(AbstractCapability[Any]):
         ModelRequestContext
             The request, itself when the turn tells nothing.
         """
+        turn = _KEEPING.get()
+        if turn is not None:
+            # It goes on: an answer it had was not its last.
+            turn.whole = False
         told = _TEAM_TOLD.get()
         if not told:
             return request_context
@@ -354,6 +371,32 @@ class SessionsCapability(AbstractCapability[Any]):
                 ],
             ),
         )
+
+    async def wrap_run(self, ctx: Any, *, handler: Any) -> Any:
+        """Tell the turn being kept (`keeping`) what its run raised."""
+        turn = _KEEPING.get()
+        if turn is None or ctx.conversation_id != turn.session_uid:
+            return await handler()
+        try:
+            return await handler()
+        except BaseException as error:
+            turn.error = error
+            raise
+
+    async def after_output_process(
+        self, ctx: Any, *, output_context: Any, output: Any
+    ) -> Any:
+        """Tell the turn being kept that its run has its answer: a check of it
+        that stops it stops what the conversation ends with, a tool's or words.
+        """
+        turn = _KEEPING.get()
+        if (
+            turn is not None
+            and ctx.conversation_id == turn.session_uid
+            and not ctx.partial_output
+        ):
+            turn.whole = True
+        return output
 
     async def after_run(self, ctx: Any, *, result: Any) -> Any:
         """Save a run's conversation when it is a session of this agent that
@@ -550,6 +593,83 @@ class SessionsCapability(AbstractCapability[Any]):
             ) from None
         return await self.touch(uid, turns=turns_of(whole.messages))
 
+    @contextlib.asynccontextmanager
+    async def keeping(
+        self,
+        session_uid: str,
+        *,
+        scope: Optional[str] = None,
+        asked: Any = "",
+        asked_id: str = "",
+    ) -> AsyncIterator[TurnKept]:
+        """Around the run of a turn: one that stops is kept in its session.
+
+        A run that raises is kept as the block ends. One whose transport says
+        it failed in its stream is kept by `TurnKept.keep`, which the caller
+        awaits before it passes that on: a client that reads the turn stopped
+        finds it kept. A run that ends costs nothing here.
+
+        Parameters
+        ----------
+        session_uid : str
+            The session's uid.
+        scope : str, optional
+            Whose the session is.
+        asked, asked_id : str
+            What the turn is asked, and the id it is said under: kept also
+            when the run stops before it reads it.
+
+        Yields
+        ------
+        TurnKept
+            The turn.
+        """
+        with capture_run_conversation() as captured:
+            turn = TurnKept(self, session_uid, captured, scope, asked, asked_id)
+            token = _KEEPING.set(turn)
+            try:
+                yield turn
+            except BaseException as error:
+                if not isinstance(error, GeneratorExit):
+                    turn.error = turn.error or error
+                    await turn.keep()
+                raise
+            finally:
+                _KEEPING.reset(token)
+
+    async def keep_stopped(
+        self,
+        session_uid: str,
+        conversation: Optional[Conversation],
+        stopped: Stopped,
+        turn: Sequence[ModelMessage],
+        *,
+        scope: Optional[str] = None,
+    ) -> None:
+        """Save a turn that stopped, after what the session holds by now.
+
+        Raises
+        ------
+        SessionsRefused
+            404 for a session not kept here; 409 when it is saved by somebody
+            else each time it is tried.
+        """
+        for last_try in (False, False, True):
+            kept = await self.conversation(session_uid, scope=scope)
+            if not turn or is_kept(turn, kept.messages):
+                return
+            kept.messages = what_is_kept(stopped, turn, kept.messages).messages
+            if conversation is not None and conversation.revision == kept.revision:
+                kept.usage = conversation.usage
+            # A call it waited on is closed: the turn that answered it stopped.
+            kept.deferred_tool_requests = None
+            try:
+                await self.save(kept, scope=scope)
+                return
+            except SessionsRefused as refused:
+                if last_try or refused.status != 409:
+                    raise
+
     def _mode_unchanged(
         self, record: ConversationRecord, changes: Mapping[str, Any]
     ) -> None:
@@ -619,7 +739,10 @@ class SessionsCapability(AbstractCapability[Any]):
             )
         conversation = await self.conversation(address_or_uid, scope=scope)
         with saving_elsewhere():
-            result = await runner.run(prompt, conversation=conversation, **kwargs)
+            async with self.keeping(
+                conversation.conversation_id, scope=scope, asked=prompt
+            ):
+                result = await runner.run(prompt, conversation=conversation, **kwargs)
         await self.save(result, scope=scope)
         return result
 
@@ -735,6 +858,7 @@ class SessionsCapability(AbstractCapability[Any]):
         scope: Optional[str] = None,
         locality: Optional[str] = None,
         replace: bool = False,
+        checked: bool = False,
     ) -> SessionInfo:
         """A session from its export, under its own uid, as a session of this
         agent: the Operator resuming a runtime, a transfer landing.
@@ -742,7 +866,9 @@ class SessionsCapability(AbstractCapability[Any]):
         ``scope`` names whose it is here when the export's is not kept;
         ``locality`` what it is here (a transferred cloud session stays
         ``cloud`` on a local agent unless said). One kept already is refused
-        (409) unless ``replace`` says to write over it. Of
+        (409) unless ``replace`` says to write over it. What it was asked is
+        read by the checks of this agent, with its next turn, unless
+        ``checked``: the platform giving back a conversation as it was. Of
         what the session used of its limits, only what holds it to more is
         taken: never a person's yes.
 
@@ -788,7 +914,11 @@ class SessionsCapability(AbstractCapability[Any]):
                     f"Session {self.address_of(uid)} is kept here already: delete it first, or import with replace.",
                 )
             await self.store.delete(uid)
-        conversation = Conversation(messages=messages, usage=usage, conversation_id=uid)
+        conversation = Conversation(
+            messages=messages if checked else imported(messages),
+            usage=usage,
+            conversation_id=uid,
+        )
         try:
             await self.store.save(conversation, scope=owner)
         except ConversationConflict as conflict:
@@ -825,7 +955,7 @@ class SessionsCapability(AbstractCapability[Any]):
         """Every session of an export, imported: what a resume gives back."""
         imported = []
         for one in exported.get("conversations") or []:
-            imported.append(await self.import_(one, replace=replace))
+            imported.append(await self.import_(one, replace=replace, checked=True))
         return imported
 
 

@@ -300,11 +300,18 @@ export type CallOutcome = {
 
 const WAITING =
   /is suspended until|waiting for (?:an |your )?approval|approval (?:is )?(?:pending|required)/i;
-/** A person said no to it, where a policy had it wait. */
+/**
+ * A person said no to it, where a policy had it wait. `rejected by human
+ * reviewer` is what a conversation kept from before says.
+ */
 const DECLINED =
-  /rejected by (?:a )?human(?: reviewer)?|denied by (?:the )?reviewer|refused it/i;
+  /a person refused the call of `[^`]*`, so it did not run|you refused .+: it was not run|rejected by human reviewer|denied by (?:the )?reviewer|refused it/i;
+/**
+ * It was not let do it, nobody saying no. With `DECLINED`, every sentence of
+ * `agent_runtimes/tests/fixtures/refusal_sentences.json`.
+ */
 const REFUSED =
-  /not allowed|is not permitted|access (?:denied|rights)|nobody answered in time|left to you|no rule of its own covers/i;
+  /not allowed|is not permitted|access (?:denied|rights)|a policy refused the call of `[^`]*`, so it did not run|nobody answered in time|left to you|leave it to (?:you|me)|no rule of its own|the connection only reads|agent's connection leaves|is not connected to what|was not called|without an account|nobody is asked/i;
 
 /** The sentence a call answered, when it did not answer data. */
 function sentenceOf(result: unknown, error: string | undefined): string {
@@ -343,6 +350,14 @@ function plainReason(sentence: string): string {
   return said.length > 240 || /[{}<>]|Traceback|\n/.test(said) ? '' : said;
 }
 
+/** What was written with a refusal, after the words that say it. */
+function noteAfter(sentence: string, said: RegExpExecArray): string {
+  return (
+    /^\s*:\s*(.+)$/s.exec(sentence.slice(said.index + said[0].length))?.[1] ??
+    ''
+  );
+}
+
 export function callOutcome(result: unknown, error?: string): CallOutcome {
   const sentence = sentenceOf(result, error);
   if (!sentence) {
@@ -354,13 +369,21 @@ export function callOutcome(result: unknown, error?: string): CallOutcome {
   const declined = DECLINED.exec(sentence);
   if (declined) {
     // What the person wrote with it, when they did.
-    const note = /^\s*:\s*(.+)$/s.exec(
-      sentence.slice(declined.index + declined[0].length),
-    )?.[1];
-    return { end: 'declined', reason: note ? plainReason(note) : '' };
+    return {
+      end: 'declined',
+      reason: plainReason(noteAfter(sentence, declined)),
+    };
   }
-  return REFUSED.test(sentence)
-    ? { end: 'refused', reason: plainReason(sentence) }
+  const refused = REFUSED.exec(sentence);
+  return refused
+    ? {
+        end: 'refused',
+        // A policy's note is the reason; the others say it themselves.
+        reason: plainReason(
+          (/^a policy/i.test(refused[0]) && noteAfter(sentence, refused)) ||
+            sentence,
+        ),
+      }
     : { end: 'failed', reason: '' };
 }
 

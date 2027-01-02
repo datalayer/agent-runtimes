@@ -951,7 +951,9 @@ def run_cloud_app_conversation(
         cause = str(result.get("failure_cause") or "")
         # An opening with nothing to say runs nothing of an agent
         # without code: no run frames it, and it is not a failure.
-        if result["status"] == "failed" and (framed or cause != UNFINISHED):
+        if result["status"] in ("failed", "refused") and (
+            framed or cause != UNFINISHED
+        ):
             return failed("turn_failed", cause or "The turn failed.", cause, url)
         return None
 

@@ -29,7 +29,8 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from .common import GuardrailBlockedError
+from .common import GuardrailBlockedError, OutputBlockedError, OutputCheckCapability
+from .new_input import InputCheckCapability
 
 __all__ = [
     "BlockedKeywordsCapability",
@@ -48,7 +49,7 @@ def _found(check: Callable[[Any], Optional[Finding]], value: Any) -> Optional[Fi
 
 
 @dataclass
-class PromptInjectionCapability(AbstractCapability[Any]):
+class PromptInjectionCapability(InputCheckCapability):
     """A prompt that tries to take the agent over stops the run."""
 
     sensitivity: Literal["low", "medium", "high"] = "medium"
@@ -62,16 +63,16 @@ class PromptInjectionCapability(AbstractCapability[Any]):
             custom_patterns=tuple(self.custom_patterns or ()),
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None:
-            raise GuardrailBlockedError(
-                f"Prompt injection detected (pattern: {found.found[0]})"
-            )
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the pattern a prompt matches, or ``None``."""
+        found = self._check.check(text)
+        if found is None:
+            return None
+        return f"Prompt injection detected (pattern: {found.found[0]})"
 
 
 @dataclass
-class PiiDetectorCapability(AbstractCapability[Any]):
+class PiiDetectorCapability(InputCheckCapability):
     """Personal data in the prompt stops the run, or is let through when only logged."""
 
     detect: list[str] | None = None
@@ -85,12 +86,14 @@ class PiiDetectorCapability(AbstractCapability[Any]):
             custom_patterns=dict(self.custom_patterns or {}),
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None and self.action == "block":
-            raise GuardrailBlockedError(
-                f"PII detected in input: {', '.join(found.found)}"
-            )
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the kinds of personal data a text holds, or ``None``."""
+        if self.action != "block":
+            return None
+        found = self._check.check(text)
+        if found is None:
+            return None
+        return f"PII detected in input: {', '.join(found.found)}"
 
 
 #: The kinds a spec may name under ``secret_redaction.detect``: the Shield's
@@ -112,7 +115,7 @@ SECRET_KINDS = {
 
 
 @dataclass
-class SecretRedactionCapability(AbstractCapability[Any]):
+class SecretRedactionCapability(OutputCheckCapability):
     """A credential in the model's output stops the run.
 
     A secret the runtime holds is always looked for. ``detect`` narrows the
@@ -165,14 +168,12 @@ class SecretRedactionCapability(AbstractCapability[Any]):
         kinds += [kind for kind, shape in self._named if shape.search(output)]
         if kinds:
             kinds = list(dict.fromkeys(kinds))
-            raise GuardrailBlockedError(
-                f"Secret detected in output: {', '.join(kinds)}"
-            )
+            raise OutputBlockedError(f"Secret detected in output: {', '.join(kinds)}")
         return result
 
 
 @dataclass
-class BlockedKeywordsCapability(AbstractCapability[Any]):
+class BlockedKeywordsCapability(InputCheckCapability):
     """A blocked keyword in the prompt stops the run."""
 
     keywords: list[str] = field(default_factory=list)
@@ -189,14 +190,14 @@ class BlockedKeywordsCapability(AbstractCapability[Any]):
             use_regex=self.use_regex,
         )
 
-    async def before_run(self, ctx: RunContext[Any]) -> None:
-        found = _found(self._check.check, ctx.prompt)
-        if found is not None:
-            raise GuardrailBlockedError(f"Blocked keyword detected: {found.found[0]}")
+    async def why_blocked(self, text: str) -> Optional[str]:
+        """Say the blocked keyword a text holds, or ``None``."""
+        found = self._check.check(text)
+        return None if found is None else f"Blocked keyword detected: {found.found[0]}"
 
 
 @dataclass
-class NoRefusalsCapability(AbstractCapability[Any]):
+class NoRefusalsCapability(OutputCheckCapability):
     """Block refusal-style model outputs."""
 
     patterns: list[str] | None = None
@@ -221,7 +222,7 @@ class NoRefusalsCapability(AbstractCapability[Any]):
             if pattern.search(output):
                 if self.allow_partial and len(output) >= self.min_response_length:
                     continue
-                raise GuardrailBlockedError(
+                raise OutputBlockedError(
                     f"Model refusal detected (pattern: {pattern.pattern})"
                 )
         return result

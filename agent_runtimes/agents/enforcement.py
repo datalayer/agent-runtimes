@@ -195,7 +195,7 @@ from agent_runtimes.guardrails.aarm import (
     receipt_signer,
     runtime_authorize,
 )
-from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.guardrails.common import GuardrailBlockedError, RefusedError
 from agent_runtimes.mcp.datalayer_gateway import TEAMS_SERVER_ID
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -319,7 +319,7 @@ def _company_confirm(tool_name: str) -> Optional[str]:
 NOT_READ = "The policies in force could not be read when it was answered."
 
 
-class AgentRuleBlockedError(GuardrailBlockedError):
+class AgentRuleBlockedError(RefusedError):
     """A tool call the agent's rules leave to the person."""
 
     def __init__(self, decision: RuleDecision, sentence: str = ""):
@@ -1916,7 +1916,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
         A yes is read with the documents in force when it comes
         (`_at_the_answer`): one that refuses the call by then wins over it.
         """
-        from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
+        from agent_runtimes.guardrails.tool_approvals import (
+            ToolApprovalTimeoutError,
+            unanswered,
+        )
 
         told: List[str] = []
 
@@ -1960,10 +1963,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             if not told:
                 answered(tool_name, sentence, "unanswered", "")
             resolved(None)
-            raise ToolApprovalTimeoutError(
-                f"`{tool_name}` was not called: nobody answered within "
-                f"{outcome.timeout_seconds} seconds."
-            ) from error
+            raise ToolApprovalTimeoutError(unanswered(tool_name)) from error
         except BaseException:
             resolved(False, "person")
             raise

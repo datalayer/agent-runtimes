@@ -30,7 +30,14 @@ from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
+from ..guardrails.common import (
+    IMPORTED_KEY,
+    STOPPED_KEY,
+    WITHHELD_KEY,
+    GuardrailBlockedError,
+)
 from ..guardrails.model_budget import reached, usage_limits_for
+from ..guardrails.new_input import CONTINUE_APPROVED
 from ..guardrails.tool_approvals import (
     ToolApprovalConfig,
     ToolApprovalManager,
@@ -46,12 +53,13 @@ from .base import (
     ToolCall,
     ToolDefinition,
     ToolResult,
+    failed_response,
 )
 
 logger = logging.getLogger(__name__)
 
 _MAX_DEFERRED_APPROVAL_CONTINUATIONS = 5
-_DEFERRED_CONTINUATION_PROMPT = "Continue with the approved tool results."
+_DEFERRED_CONTINUATION_PROMPT = CONTINUE_APPROVED
 
 #: The roles a conversation names the agent's own turns with: the transports'
 #: ``assistant``, and A2A's ``agent``.
@@ -96,9 +104,29 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
         if not isinstance(content, str):
             raise ValueError(f"A conversation message carries no text: {message!r}")
         if role == "user":
-            messages.append(ModelRequest(parts=[UserPromptPart(content=content)]))
+            messages.append(
+                ModelRequest(
+                    parts=[UserPromptPart(content=content)],
+                    metadata={WITHHELD_KEY: True}
+                    if message.get(WITHHELD_KEY)
+                    else None,
+                )
+            )
         elif role in _AGENT_ROLES:
-            messages.append(ModelResponse(parts=[TextPart(content=content)]))
+            # How a turn that stopped ends, or an answer a client says was
+            # given: what it follows may not have been checked
+            # (`guardrails.new_input`).
+            marks = {
+                key: message[key]
+                for key in (STOPPED_KEY, IMPORTED_KEY)
+                if message.get(key)
+            }
+            messages.append(
+                ModelResponse(
+                    parts=[TextPart(content=content)],
+                    metadata=marks or None,
+                )
+            )
         elif role == "system":
             messages.append(ModelRequest(parts=[SystemPromptPart(content=content)]))
         else:
@@ -983,10 +1011,7 @@ class PydanticAIAdapter(BaseAgent):
             )
 
         except Exception as e:
-            return AgentResponse(
-                content=f"Error: {str(e)}",
-                metadata={"error": str(e)},
-            )
+            return failed_response(e)
 
     async def stream(
         self,
@@ -1193,6 +1218,10 @@ class PydanticAIAdapter(BaseAgent):
             # Stopped by the budget the delegation set: said as such, so the
             # transport can tell its caller which limit it was.
             yield StreamEvent(type="error", data=reached(e))
+        except GuardrailBlockedError as blocked:
+            # As it is: what it stopped (a call, the input, the answer) says
+            # how the transport says it, and what of the turn is kept.
+            yield StreamEvent(type="error", data=blocked)
         except Exception as e:
             yield StreamEvent(type="error", data=str(e))
         finally:

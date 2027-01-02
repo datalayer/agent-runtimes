@@ -18,6 +18,7 @@ refused in a sentence.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator
 
 import jwt
@@ -289,7 +290,11 @@ async def test_a_session_of_another_run_and_an_unknown_team_are_refused(
 @pytest.mark.asyncio
 async def test_a_seats_stopped_task_keeps_its_turn() -> None:
     """A seat session whose only task stopped has that turn: listed, counted, resumable."""
+    from pydantic_ai.messages import ModelRequest, UserPromptPart
+
+    from agent_runtimes.agents.sessions import LiveSession
     from agent_runtimes.orchestration.seat_sessions import SeatRun
+    from agent_runtimes.sessions.stopped import Stopped, cut_answer, words_of
 
     class Recorder:
         def __init__(self) -> None:
@@ -308,6 +313,12 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         uid = "s1"
         turn = "running"
         recorder = Recorder()
+        history = SimpleNamespace(
+            messages=[ModelRequest(parts=[UserPromptPart("run the tests")])]
+        )
+        _originals: dict[int, Any] = {}
+        keep_stopped = LiveSession.keep_stopped
+        _hold = LiveSession._hold
 
         async def _sync(self) -> None:
             pass
@@ -321,10 +332,16 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         asked="run the tests",
         opened=True,
     )
-    meta = await seat.failed("refused by the Shield")
+    meta = await seat.failed(
+        Stopped("refused by the Shield"), cut_answer([("I read it.", None)], cut=True)
+    )
+    _, *said = live.history.messages
+    assert [words_of(one) for one in said] == ["I read it.", "refused by the Shield"]
     assert live.recorder.rows == [
         ("turn", ("run the tests", "Stopped: refused by the Shield")),
         ("ended", "stopped"),
         ("flush", "s1"),
     ]
+    # Its last message says the turn stopped, for the checks of the next task.
+    assert [one.metadata.get("stopped") for one in said] == [None, "failed"]
     assert live.turn == "idle" and "s1" in str(meta)

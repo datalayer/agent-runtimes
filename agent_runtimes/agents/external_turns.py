@@ -189,6 +189,13 @@ def peek(
     return known
 
 
+def held(key: str) -> Optional[ExternalTurn]:
+    """The turn a key names in this process's memory, whatever it was asked
+    with, or `None`.
+    """
+    return _TURNS.get(key)
+
+
 async def recall(key: str, *, now: Optional[float] = None) -> None:
     """Read back the turn the store keeps under a key, when this process does
     not hold it — after a restart — so that `peek` and `claim` know it. A turn

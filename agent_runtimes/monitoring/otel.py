@@ -66,6 +66,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
+from agent_runtimes.guardrails.new_input import new_text
 from agent_runtimes.mcp.tracing import TRACE_HEADERS, trace_headers
 
 try:
@@ -119,8 +120,9 @@ class OTelHooksCapability(AbstractCapability[Any]):
         attrs = {
             "agent.model": str(getattr(ctx.model, "model_id", "unknown")),
         }
-        if self.emit_prompt_preview and getattr(ctx, "prompt", None):
-            attrs["agent.prompt.preview"] = str(ctx.prompt)[:200]
+        asked = new_text(ctx) if self.emit_prompt_preview else ""
+        if asked:
+            attrs["agent.prompt.preview"] = asked[:200]
         emitter.add_counter("agent_runtimes.capability.run.started", 1, attrs)
 
     async def after_run(self, ctx: RunContext[Any], *, result: Any) -> Any:

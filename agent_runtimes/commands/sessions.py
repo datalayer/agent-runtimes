@@ -3504,6 +3504,8 @@ def join(
         # How many times the poster was told an agent they named was not run.
         refused = 0
         answered = _run(say_hearing_holds(place, text, session_uid, token))
+        if answered["status"] == "refused":
+            raise SessionsRefused(answered["failure_cause"])
         if answered["status"] == "failed":
             raise SessionsRefused(
                 f"The turn failed: {answered['failure_cause'] or 'unsaid'}."

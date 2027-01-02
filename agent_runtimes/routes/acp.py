@@ -1054,7 +1054,14 @@ async def _handle_prompt(
     if model:
         context_metadata["model"] = model
     from ..context.delegation import delegated_budget, refusal_meta
+    from ..guardrails.common import GuardrailBlockedError
     from ..guardrails.model_budget import ModelBudgetReached, acp_stop_reason
+    from ..sessions.stopped import (
+        cut_answer,
+        stopped_of,
+        what_is_kept,
+        words_of,
+    )
 
     # The model budget the delegation set on this turn, in the schema's `_meta`:
     # the adapter applies it as the run's usage limits.
@@ -1129,7 +1136,7 @@ async def _handle_prompt(
     session = await sessions.load_session(session_id)
     # Kept before it runs: a runtime that stops mid-turn still replays what
     # was asked on `session/load`.
-    await sessions.append_turn(session_id, "user", prompt)
+    asked_at = await sessions.append_turn(session_id, "user", prompt)
     session_agent_id = session.agent_id if session else None
     # What the turn spends, counted from here: answered with the turn, so the
     # control plane knows what its attempt cost, and kept in the metrics.
@@ -1216,6 +1223,8 @@ async def _handle_prompt(
                         stop_reason = acp_stop_reason(event_data.limit)
                         budget_meta = refusal_meta(event_data)
                         break
+                    if isinstance(event_data, GuardrailBlockedError):
+                        raise event_data
                     if event_type == "error":
                         # A failed turn is the prompt's error, not an update
                         # the schema does not have.
@@ -1366,6 +1375,33 @@ async def _handle_prompt(
 
     except Exception as e:
         logger.error(f"Agent prompt error: {e}")
+        from ..adapters.pydantic_ai_adapter import model_messages
+
+        # What may be kept of the session: the prompt is in it already.
+        before = await sessions.turns(session_id)
+        given = model_messages(
+            [
+                {
+                    "role": "user" if one["role"] == "user" else "assistant",
+                    "content": one["text"],
+                }
+                for one in before
+            ]
+        )
+        at = next(i for i, one in enumerate(before) if one["sequence"] == asked_at)
+        done = cut_answer(
+            [("".join(response_chunks), None)] if response_chunks else [],
+            cut=bool(response_chunks),
+        )
+        kept_turn = what_is_kept(stopped_of(e), [given[at], *done], given[:at])
+        for one, was, now in zip(
+            before, given, [*kept_turn.earlier, kept_turn.turn[0]]
+        ):
+            if now is not was:
+                await sessions.replace_turn(
+                    session_id, one["sequence"], one["role"], words_of(now)
+                )
+        await sessions.append_turn(session_id, "agent", kept_turn.answered)
         await _send_error(
             websocket,
             message.id,
@@ -1663,9 +1699,11 @@ async def _send_error(
     data: Any = None,
 ) -> None:
     """
-    Send an error response.
+    Send an error response, without a credential: it may say an exception's words.
     """
-    error = ACPError(code=code, message=message, data=data)
+    from ..guardrails.credentials import redact
+
+    error = ACPError(code=code, message=redact(message), data=data)
     await websocket.send_json(
         ACPMessage(id=message_id, error=error.model_dump()).model_dump()
     )

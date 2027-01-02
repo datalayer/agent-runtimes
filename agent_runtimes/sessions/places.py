@@ -419,11 +419,12 @@ class RuntimePlace(Place):
 
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
-        and nobody is there to answer) or ``failed``, said in
-        ``failure_cause``; ``answer`` is what the agent said. And, when the
-        turn went without servers its agent reaches in each person's name
-        because the caller has not let it act in theirs
-        (`acting.ACTING_REQUIRED_EVENT`), ``goes_without``: those servers.
+        and nobody is there to answer), ``refused`` (a person, a rule, or
+        nobody answering in time refused what it was about to do) or
+        ``failed``, said in ``failure_cause`` and kept in the session;
+        ``answer`` is what the agent said. And, when the turn went without
+        servers its agent reaches in each person's name because the caller has
+        not let it act in theirs (`acting.ACTING_REQUIRED_EVENT`), ``goes_without``: those servers.
         And ``for_others`` when the message named only other agents: the
         session's own agent was not run, and ``answer`` is empty.
         """

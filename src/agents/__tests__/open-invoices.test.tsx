@@ -246,7 +246,7 @@ describe('the open invoices', () => {
       store.record([
         posted('p1', {
           status: 'error',
-          error: `Tool '${POST}' was rejected by human reviewer: wrong supplier`,
+          error: `A person refused the call of \`${POST}\`, so it did not run: wrong supplier`,
         }),
       ]);
     });
